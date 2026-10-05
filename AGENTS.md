@@ -10,3 +10,5 @@
 <!-- LOVABLE:END -->
 
 - Project reference docs (old ERP scan, requirements) live in `docs/`; read them before building any module. Why: single source of truth for scope.
+- All portal data is read through `src/lib/portal-data.ts` (demo data now) and the session through `src/lib/session.ts`; swap these for the school's own API later. Why: app is self-hosted with no Lovable backend.
+- Fee lock is decided by `feeSummary()` using the admin-set grace days; the real server must enforce the same rule. Why: client-side lock alone can be bypassed.
