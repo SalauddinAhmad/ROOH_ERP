@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Project reference docs (old ERP scan, requirements) live in `docs/`; read them before building any module. Why: single source of truth for scope.
