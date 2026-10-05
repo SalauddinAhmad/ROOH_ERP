@@ -21,7 +21,7 @@ function PortalHome() {
     <div className="space-y-5">
       <section className="relative overflow-hidden rounded-3xl bg-hero p-6 text-primary-foreground sm:p-8">
         <p className="text-sm text-primary-foreground/70">{greet},</p>
-        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{s.name.split(" ")[0]} 👋</h1>
+        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{s.name.split(" ")[0]}</h1>
         <p className="mt-1 text-sm text-primary-foreground/70">{s.className} · Section {s.section} · Roll {s.roll} · {s.session}</p>
         {fs.due.length > 0 && (
           <Link to="/portal/fees" className="mt-5 flex items-center justify-between rounded-2xl bg-primary-foreground/10 p-4 backdrop-blur transition hover:bg-primary-foreground/15">
