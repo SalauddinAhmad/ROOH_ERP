@@ -38,6 +38,7 @@ export interface Student {
 /** Admin setting: days after due date before the account is locked. */
 export const SCHOOL_SETTINGS = {
   name: "ROOH International School",
+  campusLabel: "Campus-1",
   feeLockGraceDays: 5,
   officeHours: "Sun–Thu, 8:00 AM – 2:30 PM",
   accountsPhone: "+880 1XXX-XXXXXX",

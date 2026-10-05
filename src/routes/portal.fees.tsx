@@ -39,7 +39,7 @@ function FeesPage() {
       {fs.due.length > 0 && (
         <Card title="How to pay">
           <div className="grid gap-3 sm:grid-cols-3">
-            <Info icon={Building2} title="Pay at the accounts office" text={`${SCHOOL_SETTINGS.campusLabel ?? "Campus-1"} accounts desk`} />
+            <Info icon={Building2} title="Pay at the accounts office" text={`${SCHOOL_SETTINGS.campusLabel} accounts desk`} />
             <Info icon={Clock} title="Office hours" text={SCHOOL_SETTINGS.officeHours} />
             <Info icon={Phone} title="Accounts helpline" text={SCHOOL_SETTINGS.accountsPhone} />
           </div>
