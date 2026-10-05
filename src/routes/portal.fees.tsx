@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Building2, CheckCircle2, Clock, Phone, Receipt, AlertCircle } from "lucide-react";
-import { usePortalStudent } from "./portal";
-import { Card } from "./portal.index";
+import { usePortalStudent } from "@/components/portal/context";
+import { Card } from "@/components/portal/Card";
 import { feeSummary, fmtDate, SCHOOL_SETTINGS, taka } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/portal/fees")({

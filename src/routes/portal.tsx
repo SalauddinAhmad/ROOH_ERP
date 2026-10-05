@@ -1,19 +1,18 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { createContext, useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Home, BookOpen, Wallet, UserRound, LogOut, Bell, AlertTriangle, Lock } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { clearSession, useStudent } from "@/lib/session";
-import { feeSummary, fmtDate, taka, type Student } from "@/lib/portal-data";
-import { Brand } from "./index";
+import { feeSummary, fmtDate, taka} from "@/lib/portal-data";
+import { Brand } from "@/components/portal/Brand";
+import { PortalStudentContext as Ctx } from "@/components/portal/context";
 
 export const Route = createFileRoute("/portal")({
   head: () => ({ meta: [{ title: "Student Portal — ROOH International School" }, { name: "robots", content: "noindex" }] }),
   component: PortalLayout,
 });
 
-const Ctx = createContext<Student | null>(null);
-export const usePortalStudent = () => useContext(Ctx)!;
 
 const NAV = [
   { to: "/portal", label: "Home", icon: Home, exact: true },

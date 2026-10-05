@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { usePortalStudent } from "./portal";
-import { Card } from "./portal.index";
+import { usePortalStudent } from "@/components/portal/context";
+import { Card } from "@/components/portal/Card";
 import { HOMEWORK, RESULTS, ROUTINE } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/portal/academics")({

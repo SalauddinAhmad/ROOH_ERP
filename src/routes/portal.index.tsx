@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CalendarCheck, Clock, BookMarked, Trophy, ChevronRight, Wallet } from "lucide-react";
-import { usePortalStudent } from "./portal";
+import { Card } from "@/components/portal/Card";
+import { usePortalStudent } from "@/components/portal/context";
 import { feeSummary, fmtDate, HOMEWORK, NOTICES, ROUTINE, taka } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/portal/")({
@@ -108,14 +109,3 @@ function Stat({ icon: Icon, label, value, sub }: { icon: typeof Clock; label: st
   );
 }
 
-export function Card({ title, link, className = "", children }: { title: string; link?: string; className?: string; children: React.ReactNode }) {
-  return (
-    <section className={`rounded-3xl border bg-card p-5 shadow-soft ${className}`}>
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-semibold text-primary">{title}</h2>
-        {link && <Link to={link} className="text-xs font-semibold text-brand">View all</Link>}
-      </div>
-      {children}
-    </section>
-  );
-}
