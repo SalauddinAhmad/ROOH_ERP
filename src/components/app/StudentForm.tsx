@@ -1,7 +1,8 @@
 // Student record form, shared by Student Admission and the edit sheet in Student Details.
 import { z } from "zod";
 import { CampusSelect, Field, FileField, FormGrid, FormSection, SelectField, TextArea, campusSchema, splitCampus, v } from "./forms";
-import { CLASSES, CURRENT_SESSION, GENDERS, RELIGIONS, SECTIONS_LIST, SESSIONS, useStudents, type StudentRec } from "@/lib/student-store";
+import { ExtraFields, SchoolHistoryEditor, readExtra, readSchools } from "./AdmissionExtras";
+import { CLASSES, CURRENT_SESSION, GENDERS, RELIGIONS, SECTIONS_LIST, SESSIONS, useStudents, type StudentProfile, type StudentRec } from "@/lib/student-store";
 
 export const studentSchema = z.object({
   id: z.string().trim().regex(/^[A-Za-z0-9-]{3,30}$/, "must be 3–30 letters, numbers or dashes"),
@@ -16,6 +17,15 @@ export const toRecord = (d: StudentInput, base: Partial<StudentRec> = {}): Stude
   const { campus, ...rest } = d;
   return { status: "Active", admittedOn: new Date().toISOString().slice(0, 10), ...base, ...rest, ...splitCampus(campus) };
 };
+
+/** Reads the old-ERP extras (place of birth, passport, schools, guardian, Yes/No) from the form. */
+export function readProfile(form: HTMLFormElement, hand: string): StudentProfile | string {
+  const x = readExtra(form, hand);
+  if (typeof x === "string") return x;
+  const fd = new FormData(form);
+  const t = (k: string, max: number) => String(fd.get(k) ?? "").trim().slice(0, max);
+  return { placeOfBirth: t("placeOfBirth", 80), passport: t("passport", 30), ...readSchools(form), extra: x.extra, ...x.flags };
+}
 
 type Defaults = Partial<Omit<StudentRec, "photo">> & { campus?: string };
 export function StudentFields({ d = {}, idLocked = false, withPhoto = false }: { d?: Defaults; idLocked?: boolean; withPhoto?: boolean }) {
@@ -42,7 +52,9 @@ export function StudentFields({ d = {}, idLocked = false, withPhoto = false }: {
           <SelectField label="Gender" name="gender" required options={GENDERS} defaultValue={d.gender} />
           <Field label="Nationality" name="nationality" required defaultValue={d.nationality ?? "Bangladeshi"} />
           <SelectField label="Religion" name="religion" required options={RELIGIONS} defaultValue={d.religion ?? "Islam"} />
+          <Field label="Place of Birth" name="placeOfBirth" defaultValue={d.profile?.placeOfBirth} />
           <Field label="Birth Certificate" name="birthCert" defaultValue={d.birthCert} />
+          <Field label="Passport Number" name="passport" defaultValue={d.profile?.passport} />
           {withPhoto && <FileField label="Student's Image" name="photo" accept="image/jpeg,image/png,image/webp" />}
         </FormGrid>
       </FormSection>
@@ -55,6 +67,8 @@ export function StudentFields({ d = {}, idLocked = false, withPhoto = false }: {
         </FormGrid>
         <TextArea label="Address" name="address" required {...(d.address ? { defaultValue: d.address } : {})} />
       </FormSection>
+      <ExtraFields e={d.profile?.extra} flags={d.profile} />
+      <SchoolHistoryEditor current={d.profile?.currentSchool} previous={d.profile?.previousSchools ?? []} />
     </div>
   );
 }
