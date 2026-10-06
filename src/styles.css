@@ -37,6 +37,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-record-surface: var(--record-surface);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -54,6 +55,7 @@
 
 /* Brand: teal #00393C, orange #F68949, slate #303E3F, cream #FFE8D2 */
 :root {
+  --record-surface: #F8FAFB;
   --radius: 0.875rem;
   --background: oklch(0.985 0.006 75);
   --foreground: oklch(0.33 0.015 200);
@@ -95,6 +97,11 @@
   --sidebar-ring: oklch(0.73 0.15 50);
   --shadow-soft: 0 1px 2px oklch(0.3 0.03 200 / 0.04), 0 8px 24px -12px oklch(0.3 0.03 200 / 0.12);
   --gradient-hero: linear-gradient(135deg, oklch(0.32 0.055 200), oklch(0.42 0.07 195));
+}
+
+@media print {
+  .student-record-header { break-inside: avoid; }
+  #student-record-content section { break-inside: avoid; box-shadow: none; }
 }
 
 @layer base {
