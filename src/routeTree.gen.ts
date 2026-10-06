@@ -183,6 +183,11 @@ import { Route as StaffOpsSpListRouteImport } from './routes/staff.ops.sp-list'
 import { Route as StaffOpsStockRouteImport } from './routes/staff.ops.stock'
 import { Route as StaffOpsSuppliersRouteImport } from './routes/staff.ops.suppliers'
 import { Route as StaffOpsVendorsRouteImport } from './routes/staff.ops.vendors'
+import { Route as StaffSettingsAttendancePeriodRouteImport } from './routes/staff.settings.attendance-period'
+import { Route as StaffSettingsIdPrefixRouteImport } from './routes/staff.settings.id-prefix'
+import { Route as StaffSettingsSchoolRouteImport } from './routes/staff.settings.school'
+import { Route as StaffSettingsSessionRouteImport } from './routes/staff.settings.session'
+import { Route as StaffSettingsUsersRouteImport } from './routes/staff.settings.users'
 import { Route as StaffStudentIdRouteImport } from './routes/staff.student.$id'
 import { Route as StaffStudentsAdmissionFormRouteImport } from './routes/staff.students.admission-form'
 import { Route as StaffStudentsAdmissionTestRouteImport } from './routes/staff.students.admission-test'
@@ -1120,6 +1125,32 @@ const StaffOpsVendorsRoute = StaffOpsVendorsRouteImport.update({
   path: '/ops/vendors',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffSettingsAttendancePeriodRoute =
+  StaffSettingsAttendancePeriodRouteImport.update({
+    id: '/settings/attendance-period',
+    path: '/settings/attendance-period',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffSettingsIdPrefixRoute = StaffSettingsIdPrefixRouteImport.update({
+  id: '/settings/id-prefix',
+  path: '/settings/id-prefix',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffSettingsSchoolRoute = StaffSettingsSchoolRouteImport.update({
+  id: '/settings/school',
+  path: '/settings/school',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffSettingsSessionRoute = StaffSettingsSessionRouteImport.update({
+  id: '/settings/session',
+  path: '/settings/session',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffSettingsUsersRoute = StaffSettingsUsersRouteImport.update({
+  id: '/settings/users',
+  path: '/settings/users',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffStudentIdRoute = StaffStudentIdRouteImport.update({
   id: '/student/$id',
   path: '/student/$id',
@@ -1390,6 +1421,11 @@ export interface FileRoutesByFullPath {
   '/staff/ops/stock': typeof StaffOpsStockRoute
   '/staff/ops/suppliers': typeof StaffOpsSuppliersRoute
   '/staff/ops/vendors': typeof StaffOpsVendorsRoute
+  '/staff/settings/attendance-period': typeof StaffSettingsAttendancePeriodRoute
+  '/staff/settings/id-prefix': typeof StaffSettingsIdPrefixRoute
+  '/staff/settings/school': typeof StaffSettingsSchoolRoute
+  '/staff/settings/session': typeof StaffSettingsSessionRoute
+  '/staff/settings/users': typeof StaffSettingsUsersRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
@@ -1582,6 +1618,11 @@ export interface FileRoutesByTo {
   '/staff/ops/stock': typeof StaffOpsStockRoute
   '/staff/ops/suppliers': typeof StaffOpsSuppliersRoute
   '/staff/ops/vendors': typeof StaffOpsVendorsRoute
+  '/staff/settings/attendance-period': typeof StaffSettingsAttendancePeriodRoute
+  '/staff/settings/id-prefix': typeof StaffSettingsIdPrefixRoute
+  '/staff/settings/school': typeof StaffSettingsSchoolRoute
+  '/staff/settings/session': typeof StaffSettingsSessionRoute
+  '/staff/settings/users': typeof StaffSettingsUsersRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
@@ -1777,6 +1818,11 @@ export interface FileRoutesById {
   '/staff/ops/stock': typeof StaffOpsStockRoute
   '/staff/ops/suppliers': typeof StaffOpsSuppliersRoute
   '/staff/ops/vendors': typeof StaffOpsVendorsRoute
+  '/staff/settings/attendance-period': typeof StaffSettingsAttendancePeriodRoute
+  '/staff/settings/id-prefix': typeof StaffSettingsIdPrefixRoute
+  '/staff/settings/school': typeof StaffSettingsSchoolRoute
+  '/staff/settings/session': typeof StaffSettingsSessionRoute
+  '/staff/settings/users': typeof StaffSettingsUsersRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
@@ -1973,6 +2019,11 @@ export interface FileRouteTypes {
     | '/staff/ops/stock'
     | '/staff/ops/suppliers'
     | '/staff/ops/vendors'
+    | '/staff/settings/attendance-period'
+    | '/staff/settings/id-prefix'
+    | '/staff/settings/school'
+    | '/staff/settings/session'
+    | '/staff/settings/users'
     | '/staff/student/$id'
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
@@ -2165,6 +2216,11 @@ export interface FileRouteTypes {
     | '/staff/ops/stock'
     | '/staff/ops/suppliers'
     | '/staff/ops/vendors'
+    | '/staff/settings/attendance-period'
+    | '/staff/settings/id-prefix'
+    | '/staff/settings/school'
+    | '/staff/settings/session'
+    | '/staff/settings/users'
     | '/staff/student/$id'
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
@@ -2359,6 +2415,11 @@ export interface FileRouteTypes {
     | '/staff/ops/stock'
     | '/staff/ops/suppliers'
     | '/staff/ops/vendors'
+    | '/staff/settings/attendance-period'
+    | '/staff/settings/id-prefix'
+    | '/staff/settings/school'
+    | '/staff/settings/session'
+    | '/staff/settings/users'
     | '/staff/student/$id'
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
@@ -3605,6 +3666,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffOpsVendorsRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/settings/attendance-period': {
+      id: '/staff/settings/attendance-period'
+      path: '/settings/attendance-period'
+      fullPath: '/staff/settings/attendance-period'
+      preLoaderRoute: typeof StaffSettingsAttendancePeriodRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/settings/id-prefix': {
+      id: '/staff/settings/id-prefix'
+      path: '/settings/id-prefix'
+      fullPath: '/staff/settings/id-prefix'
+      preLoaderRoute: typeof StaffSettingsIdPrefixRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/settings/school': {
+      id: '/staff/settings/school'
+      path: '/settings/school'
+      fullPath: '/staff/settings/school'
+      preLoaderRoute: typeof StaffSettingsSchoolRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/settings/session': {
+      id: '/staff/settings/session'
+      path: '/settings/session'
+      fullPath: '/staff/settings/session'
+      preLoaderRoute: typeof StaffSettingsSessionRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/settings/users': {
+      id: '/staff/settings/users'
+      path: '/settings/users'
+      fullPath: '/staff/settings/users'
+      preLoaderRoute: typeof StaffSettingsUsersRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/student/$id': {
       id: '/staff/student/$id'
       path: '/student/$id'
@@ -3919,6 +4015,11 @@ interface StaffRouteChildren {
   StaffOpsStockRoute: typeof StaffOpsStockRoute
   StaffOpsSuppliersRoute: typeof StaffOpsSuppliersRoute
   StaffOpsVendorsRoute: typeof StaffOpsVendorsRoute
+  StaffSettingsAttendancePeriodRoute: typeof StaffSettingsAttendancePeriodRoute
+  StaffSettingsIdPrefixRoute: typeof StaffSettingsIdPrefixRoute
+  StaffSettingsSchoolRoute: typeof StaffSettingsSchoolRoute
+  StaffSettingsSessionRoute: typeof StaffSettingsSessionRoute
+  StaffSettingsUsersRoute: typeof StaffSettingsUsersRoute
   StaffStudentIdRoute: typeof StaffStudentIdRoute
   StaffStudentsAdmissionFormRoute: typeof StaffStudentsAdmissionFormRoute
   StaffStudentsAdmissionTestRoute: typeof StaffStudentsAdmissionTestRoute
@@ -4110,6 +4211,11 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffOpsStockRoute: StaffOpsStockRoute,
   StaffOpsSuppliersRoute: StaffOpsSuppliersRoute,
   StaffOpsVendorsRoute: StaffOpsVendorsRoute,
+  StaffSettingsAttendancePeriodRoute: StaffSettingsAttendancePeriodRoute,
+  StaffSettingsIdPrefixRoute: StaffSettingsIdPrefixRoute,
+  StaffSettingsSchoolRoute: StaffSettingsSchoolRoute,
+  StaffSettingsSessionRoute: StaffSettingsSessionRoute,
+  StaffSettingsUsersRoute: StaffSettingsUsersRoute,
   StaffStudentIdRoute: StaffStudentIdRoute,
   StaffStudentsAdmissionFormRoute: StaffStudentsAdmissionFormRoute,
   StaffStudentsAdmissionTestRoute: StaffStudentsAdmissionTestRoute,
