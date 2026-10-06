@@ -6,7 +6,7 @@ export function Brand({ light, className = "h-11" }: { light?: boolean; classNam
     <img
       src={logo.url}
       alt="ROOH International School"
-      className={`w-auto ${className} ${light ? "brightness-0 invert" : ""}`}
+      className={`block w-auto max-w-full self-start object-contain object-left ${className} ${light ? "brightness-0 invert" : ""}`}
     />
   );
 }

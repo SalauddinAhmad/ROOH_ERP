@@ -14,3 +14,4 @@
 - Fee lock is decided by `feeSummary()` using the admin-set grace days; the real server must enforce the same rule. Why: client-side lock alone can be bypassed.
 - All signed-in areas use `AppShell` + blocks from `src/components/app/ui.tsx`; follow `docs/design-guide.md`. Why: one consistent pattern across every section.
 - React contexts live in `src/components/app/context.ts`, never in route files. Why: route code-splitting creates duplicate context instances.
+- Staff, roles/permissions, leave, check-ins and class data go through `src/lib/hr-store.ts`; route access uses `RequirePerm` and nav is filtered by `permsOf()`. Why: one permission model for every module; the real API must enforce the same checks.
