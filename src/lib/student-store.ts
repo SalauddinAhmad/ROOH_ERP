@@ -51,6 +51,12 @@ export interface StudentRec extends Campus {
   house: string; hand: "Left Hand" | "Right Hand"; dob: string; gender: string; nationality: string; religion: string;
   birthCert: string; fatherName: string; fatherPhone: string; motherName: string; motherPhone: string; address: string;
   status: "Active" | "Alumni"; admittedOn: string; fromForm?: string | undefined; photo?: FileMeta | undefined;
+  profile?: StudentProfile | undefined;
+}
+/** Old-ERP extra details carried from the application (optional so old records stay valid). */
+export interface StudentProfile {
+  placeOfBirth: string; passport: string; currentSchool?: SchoolHistory | undefined; previousSchools: SchoolHistory[];
+  extra?: ApplicantExtra | undefined; specialNeeds: boolean; medicalCondition: boolean; siblingInSchool: boolean;
 }
 export interface House { id: string; name: string; approved: boolean }
 export type ApprovalStatus = "Pending" | "Approved" | "Rejected";

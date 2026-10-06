@@ -8,8 +8,10 @@ const toISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSta
 const fromISO = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); return m ? new Date(+m[1]!, +m[2]! - 1, +m[3]!) : undefined; };
 const nice = (d: Date) => d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 
-export function DateField({ label, name, required, defaultValue, className = "", disabled }: { label: string; name: string; required?: boolean | undefined; defaultValue?: string | undefined; className?: string | undefined; disabled?: boolean | undefined }) {
-  const [val, setVal] = useState(defaultValue ?? "");
+export function DateField({ label, name, required, defaultValue, className = "", disabled, value, onChange, min }: { label: string; name?: string | undefined; value?: string | undefined; onChange?: ((v: string) => void) | undefined; min?: string | undefined; required?: boolean | undefined; defaultValue?: string | undefined; className?: string | undefined; disabled?: boolean | undefined }) {
+  const [own, setOwn] = useState(defaultValue ?? "");
+  const val = value ?? own;
+  const setVal = (v: string) => { setOwn(v); onChange?.(v); };
   const [open, setOpen] = useState(false);
   const date = fromISO(val);
   const pick = (d?: Date) => { setVal(d ? toISO(d) : ""); setOpen(false); };
@@ -17,7 +19,7 @@ export function DateField({ label, name, required, defaultValue, className = "",
   return (
     <div className={`space-y-1.5 ${className}`}>
       <span className="block text-xs font-semibold text-muted-foreground">{label}{required && <span className="text-destructive"> *</span>}</span>
-      <input type="hidden" name={name} value={val} data-label={label} />
+      {name && <input type="hidden" name={name} value={val} data-label={label} />}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild disabled={disabled}>
           <button type="button" aria-label={label} className="group flex h-11 w-full items-center gap-3 rounded-xl border bg-background px-3 text-left text-sm outline-none transition hover:border-brand focus:border-brand focus:ring-2 focus:ring-brand/20 data-[state=open]:border-brand">
@@ -34,7 +36,7 @@ export function DateField({ label, name, required, defaultValue, className = "",
             {date && <button type="button" onClick={() => pick()} aria-label="Clear date" className="rounded-full p-1.5 opacity-80 hover:bg-primary-foreground/10 hover:opacity-100"><X className="size-4" /></button>}
           </div>
           <Calendar
-            mode="single" selected={date} onSelect={(d) => pick(d)} defaultMonth={date ?? now}
+            mode="single" selected={date} disabled={min ? { before: fromISO(min) ?? new Date(0) } : undefined} onSelect={(d) => pick(d)} defaultMonth={date ?? now}
             captionLayout="dropdown" startMonth={new Date(now.getFullYear() - 80, 0)} endMonth={new Date(now.getFullYear() + 5, 11)}
             className="pointer-events-auto bg-card p-3 [--cell-size:2.4rem]"
             classNames={{ today: "rounded-md bg-brand-soft text-brand font-bold", dropdown_root: "relative rounded-lg border border-brand/30 bg-secondary/40" }}
