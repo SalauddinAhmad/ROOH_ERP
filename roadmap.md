@@ -11,7 +11,7 @@
 - [x] 5b. HR: Evaluation (6), Recruitment (4), Daily Task (3)
 - [x] 6. Finance & Accounts (19 pages: income, expenses, cash book, reports, budget, Karz)
 - [ ] 7. Front Office
-- [ ] 8. Store & Operations
+- [x] 8. Store & Operations (24 pages: store, procurement chain + audit, transport)
 - [ ] 9. Settings (remaining pages)
 
 - [x] Guardian app fee popup/lock linked to Fees section

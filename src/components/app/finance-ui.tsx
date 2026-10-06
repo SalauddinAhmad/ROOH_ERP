@@ -21,13 +21,13 @@ import {
 export function FinancePage(props: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode }) {
   return <ModulePage perm="module.finance" section="finance" sectionLabel="Finance & Accounts" {...props} />;
 }
-const lbl = "block space-y-1.5 text-xs font-semibold text-muted-foreground";
-const btn = "h-12 rounded-xl bg-brand px-6 text-sm font-semibold text-brand-foreground transition hover:opacity-90 disabled:opacity-50";
-const tone = (s: string) => (["Approved", "Paid", "Closed", "Settled"].includes(s) ? "success" : ["Rejected"].includes(s) ? "danger" : ["Running", "Submitted"].includes(s) ? "info" : "brand") as "success" | "danger" | "info" | "brand";
-const ok = (r: { ok: boolean; error?: string }, msg: string) => { if (!r.ok) { toast.error(r.error ?? "Could not save"); return false; } toast.success(msg); return true; };
+export const lbl = "block space-y-1.5 text-xs font-semibold text-muted-foreground";
+export const btn = "h-12 rounded-xl bg-brand px-6 text-sm font-semibold text-brand-foreground transition hover:opacity-90 disabled:opacity-50";
+export const tone = (s: string) => (["Approved", "Paid", "Closed", "Settled"].includes(s) ? "success" : ["Rejected"].includes(s) ? "danger" : ["Running", "Submitted"].includes(s) ? "info" : "brand") as "success" | "danger" | "info" | "brand";
+export const ok = (r: { ok: boolean; error?: string }, msg: string) => { if (!r.ok) { toast.error(r.error ?? "Could not save"); return false; } toast.success(msg); return true; };
 const firstOfMonth = () => today().slice(0, 8) + "01";
 
-function Sel({ label, value, onChange, options, placeholder = "Select" }: { label: string; value: string; onChange: (v: string) => void; options: readonly (string | { value: string; label: string })[]; placeholder?: string }) {
+export function Sel({ label, value, onChange, options, placeholder = "Select" }: { label: string; value: string; onChange: (v: string) => void; options: readonly (string | { value: string; label: string })[]; placeholder?: string }) {
   return (
     <label className={lbl}>{label}
       <select value={value} onChange={(e) => onChange(e.target.value)} className={inputCls} aria-label={label}>
@@ -37,20 +37,20 @@ function Sel({ label, value, onChange, options, placeholder = "Select" }: { labe
     </label>
   );
 }
-function Txt({ label, value, onChange, max = 120, type = "text", placeholder }: { label: string; value: string; onChange: (v: string) => void; max?: number; type?: string; placeholder?: string }) {
+export function Txt({ label, value, onChange, max = 120, type = "text", placeholder }: { label: string; value: string; onChange: (v: string) => void; max?: number; type?: string; placeholder?: string }) {
   return <label className={lbl}>{label}<input type={type} inputMode={type === "number" ? "decimal" : undefined} min={type === "number" ? 0 : undefined} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value.slice(0, max))} className={inputCls} /></label>;
 }
-function Sure({ v, set }: { v: boolean; set: (b: boolean) => void }) {
+export function Sure({ v, set }: { v: boolean; set: (b: boolean) => void }) {
   return <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={v} onChange={(e) => set(e.target.checked)} className="size-5 accent-[var(--color-brand)]" />Are you sure to submit?</label>;
 }
 function Range({ from, to, setFrom, setTo, children }: { from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void; children?: ReactNode }) {
   return <div className="grid gap-3 sm:grid-cols-4 print:hidden"><DateField label="From" value={from} onChange={setFrom} /><DateField label="To" value={to} onChange={setTo} />{children}</div>;
 }
-function useCampuses() {
+export function useCampuses() {
   const b = useHR((s) => s.branches);
   return b.flatMap((x) => x.buildings.length > 1 ? x.buildings.map((bl) => `${x.name} · ${bl.name}`) : [x.name]);
 }
-const isApprover = (role?: string) => role === "super_admin";
+export const isApprover = (role?: string) => role === "super_admin";
 
 /** Balance cards for Cash / Bank / Other. */
 export function BalanceCards() {

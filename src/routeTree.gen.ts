@@ -24,6 +24,7 @@ import { Route as StaffClassRouteImport } from './routes/staff.class'
 import { Route as StaffDocumentsRouteImport } from './routes/staff.documents'
 import { Route as StaffLeaveRouteImport } from './routes/staff.leave'
 import { Route as StaffLeaveRequestsRouteImport } from './routes/staff.leave-requests'
+import { Route as StaffOpsRouteRouteImport } from './routes/staff.ops.route'
 import { Route as StaffPerformanceRouteImport } from './routes/staff.performance'
 import { Route as StaffRolesRouteImport } from './routes/staff.roles'
 import { Route as StaffTeamRouteImport } from './routes/staff.team'
@@ -159,6 +160,29 @@ import { Route as StaffHrTaskManagementRouteImport } from './routes/staff.hr.tas
 import { Route as StaffHrTaskViewRouteImport } from './routes/staff.hr.task-view'
 import { Route as StaffHrTitlesRouteImport } from './routes/staff.hr.titles'
 import { Route as StaffMSectionRouteImport } from './routes/staff.m.$section'
+import { Route as StaffOpsAssignRouteRouteImport } from './routes/staff.ops.assign-route'
+import { Route as StaffOpsAuditRouteImport } from './routes/staff.ops.audit'
+import { Route as StaffOpsBillingRouteImport } from './routes/staff.ops.billing'
+import { Route as StaffOpsCsGenerateRouteImport } from './routes/staff.ops.cs-generate'
+import { Route as StaffOpsCsListRouteImport } from './routes/staff.ops.cs-list'
+import { Route as StaffOpsCustomersRouteImport } from './routes/staff.ops.customers'
+import { Route as StaffOpsFrRouteImport } from './routes/staff.ops.fr'
+import { Route as StaffOpsFrListRouteImport } from './routes/staff.ops.fr-list'
+import { Route as StaffOpsInvoicesRouteImport } from './routes/staff.ops.invoices'
+import { Route as StaffOpsOrderRouteImport } from './routes/staff.ops.order'
+import { Route as StaffOpsOrdersRouteImport } from './routes/staff.ops.orders'
+import { Route as StaffOpsProductsRouteImport } from './routes/staff.ops.products'
+import { Route as StaffOpsPurchaseRouteImport } from './routes/staff.ops.purchase'
+import { Route as StaffOpsPurchasesRouteImport } from './routes/staff.ops.purchases'
+import { Route as StaffOpsRequisitionRouteImport } from './routes/staff.ops.requisition'
+import { Route as StaffOpsRequisitionsRouteImport } from './routes/staff.ops.requisitions'
+import { Route as StaffOpsSaleRouteImport } from './routes/staff.ops.sale'
+import { Route as StaffOpsSalesRouteImport } from './routes/staff.ops.sales'
+import { Route as StaffOpsSpRouteImport } from './routes/staff.ops.sp'
+import { Route as StaffOpsSpListRouteImport } from './routes/staff.ops.sp-list'
+import { Route as StaffOpsStockRouteImport } from './routes/staff.ops.stock'
+import { Route as StaffOpsSuppliersRouteImport } from './routes/staff.ops.suppliers'
+import { Route as StaffOpsVendorsRouteImport } from './routes/staff.ops.vendors'
 import { Route as StaffStudentIdRouteImport } from './routes/staff.student.$id'
 import { Route as StaffStudentsAdmissionFormRouteImport } from './routes/staff.students.admission-form'
 import { Route as StaffStudentsAdmissionTestRouteImport } from './routes/staff.students.admission-test'
@@ -251,6 +275,11 @@ const StaffLeaveRoute = StaffLeaveRouteImport.update({
 const StaffLeaveRequestsRoute = StaffLeaveRequestsRouteImport.update({
   id: '/leave-requests',
   path: '/leave-requests',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffOpsRouteRoute = StaffOpsRouteRouteImport.update({
+  id: '/ops',
+  path: '/ops',
   getParentRoute: () => StaffRoute,
 } as any)
 const StaffPerformanceRoute = StaffPerformanceRouteImport.update({
@@ -976,6 +1005,121 @@ const StaffMSectionRoute = StaffMSectionRouteImport.update({
   path: '/m/$section',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffOpsAssignRouteRoute = StaffOpsAssignRouteRouteImport.update({
+  id: '/assign-route',
+  path: '/assign-route',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsAuditRoute = StaffOpsAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsBillingRoute = StaffOpsBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsCsGenerateRoute = StaffOpsCsGenerateRouteImport.update({
+  id: '/cs-generate',
+  path: '/cs-generate',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsCsListRoute = StaffOpsCsListRouteImport.update({
+  id: '/cs-list',
+  path: '/cs-list',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsCustomersRoute = StaffOpsCustomersRouteImport.update({
+  id: '/customers',
+  path: '/customers',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsFrRoute = StaffOpsFrRouteImport.update({
+  id: '/fr',
+  path: '/fr',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsFrListRoute = StaffOpsFrListRouteImport.update({
+  id: '/fr-list',
+  path: '/fr-list',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsInvoicesRoute = StaffOpsInvoicesRouteImport.update({
+  id: '/invoices',
+  path: '/invoices',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsOrderRoute = StaffOpsOrderRouteImport.update({
+  id: '/order',
+  path: '/order',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsOrdersRoute = StaffOpsOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsProductsRoute = StaffOpsProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsPurchaseRoute = StaffOpsPurchaseRouteImport.update({
+  id: '/purchase',
+  path: '/purchase',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsPurchasesRoute = StaffOpsPurchasesRouteImport.update({
+  id: '/purchases',
+  path: '/purchases',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsRequisitionRoute = StaffOpsRequisitionRouteImport.update({
+  id: '/requisition',
+  path: '/requisition',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsRequisitionsRoute = StaffOpsRequisitionsRouteImport.update({
+  id: '/requisitions',
+  path: '/requisitions',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsSaleRoute = StaffOpsSaleRouteImport.update({
+  id: '/sale',
+  path: '/sale',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsSalesRoute = StaffOpsSalesRouteImport.update({
+  id: '/sales',
+  path: '/sales',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsSpRoute = StaffOpsSpRouteImport.update({
+  id: '/sp',
+  path: '/sp',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsSpListRoute = StaffOpsSpListRouteImport.update({
+  id: '/sp-list',
+  path: '/sp-list',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsStockRoute = StaffOpsStockRouteImport.update({
+  id: '/stock',
+  path: '/stock',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsSuppliersRoute = StaffOpsSuppliersRouteImport.update({
+  id: '/suppliers',
+  path: '/suppliers',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
+const StaffOpsVendorsRoute = StaffOpsVendorsRouteImport.update({
+  id: '/vendors',
+  path: '/vendors',
+  getParentRoute: () => StaffOpsRouteRoute,
+} as any)
 const StaffStudentIdRoute = StaffStudentIdRouteImport.update({
   id: '/student/$id',
   path: '/student/$id',
@@ -1075,6 +1219,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/portal': typeof PortalRouteWithChildren
   '/staff': typeof StaffRouteWithChildren
+  '/staff/ops': typeof StaffOpsRouteRouteWithChildren
   '/portal/academics': typeof PortalAcademicsRoute
   '/portal/fees': typeof PortalFeesRoute
   '/portal/profile': typeof PortalProfileRoute
@@ -1222,6 +1367,29 @@ export interface FileRoutesByFullPath {
   '/staff/hr/task-view': typeof StaffHrTaskViewRoute
   '/staff/hr/titles': typeof StaffHrTitlesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
+  '/staff/ops/assign-route': typeof StaffOpsAssignRouteRoute
+  '/staff/ops/audit': typeof StaffOpsAuditRoute
+  '/staff/ops/billing': typeof StaffOpsBillingRoute
+  '/staff/ops/cs-generate': typeof StaffOpsCsGenerateRoute
+  '/staff/ops/cs-list': typeof StaffOpsCsListRoute
+  '/staff/ops/customers': typeof StaffOpsCustomersRoute
+  '/staff/ops/fr': typeof StaffOpsFrRoute
+  '/staff/ops/fr-list': typeof StaffOpsFrListRoute
+  '/staff/ops/invoices': typeof StaffOpsInvoicesRoute
+  '/staff/ops/order': typeof StaffOpsOrderRoute
+  '/staff/ops/orders': typeof StaffOpsOrdersRoute
+  '/staff/ops/products': typeof StaffOpsProductsRoute
+  '/staff/ops/purchase': typeof StaffOpsPurchaseRoute
+  '/staff/ops/purchases': typeof StaffOpsPurchasesRoute
+  '/staff/ops/requisition': typeof StaffOpsRequisitionRoute
+  '/staff/ops/requisitions': typeof StaffOpsRequisitionsRoute
+  '/staff/ops/sale': typeof StaffOpsSaleRoute
+  '/staff/ops/sales': typeof StaffOpsSalesRoute
+  '/staff/ops/sp': typeof StaffOpsSpRoute
+  '/staff/ops/sp-list': typeof StaffOpsSpListRoute
+  '/staff/ops/stock': typeof StaffOpsStockRoute
+  '/staff/ops/suppliers': typeof StaffOpsSuppliersRoute
+  '/staff/ops/vendors': typeof StaffOpsVendorsRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
@@ -1243,6 +1411,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/staff/ops': typeof StaffOpsRouteRouteWithChildren
   '/portal/academics': typeof PortalAcademicsRoute
   '/portal/fees': typeof PortalFeesRoute
   '/portal/profile': typeof PortalProfileRoute
@@ -1390,6 +1559,29 @@ export interface FileRoutesByTo {
   '/staff/hr/task-view': typeof StaffHrTaskViewRoute
   '/staff/hr/titles': typeof StaffHrTitlesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
+  '/staff/ops/assign-route': typeof StaffOpsAssignRouteRoute
+  '/staff/ops/audit': typeof StaffOpsAuditRoute
+  '/staff/ops/billing': typeof StaffOpsBillingRoute
+  '/staff/ops/cs-generate': typeof StaffOpsCsGenerateRoute
+  '/staff/ops/cs-list': typeof StaffOpsCsListRoute
+  '/staff/ops/customers': typeof StaffOpsCustomersRoute
+  '/staff/ops/fr': typeof StaffOpsFrRoute
+  '/staff/ops/fr-list': typeof StaffOpsFrListRoute
+  '/staff/ops/invoices': typeof StaffOpsInvoicesRoute
+  '/staff/ops/order': typeof StaffOpsOrderRoute
+  '/staff/ops/orders': typeof StaffOpsOrdersRoute
+  '/staff/ops/products': typeof StaffOpsProductsRoute
+  '/staff/ops/purchase': typeof StaffOpsPurchaseRoute
+  '/staff/ops/purchases': typeof StaffOpsPurchasesRoute
+  '/staff/ops/requisition': typeof StaffOpsRequisitionRoute
+  '/staff/ops/requisitions': typeof StaffOpsRequisitionsRoute
+  '/staff/ops/sale': typeof StaffOpsSaleRoute
+  '/staff/ops/sales': typeof StaffOpsSalesRoute
+  '/staff/ops/sp': typeof StaffOpsSpRoute
+  '/staff/ops/sp-list': typeof StaffOpsSpListRoute
+  '/staff/ops/stock': typeof StaffOpsStockRoute
+  '/staff/ops/suppliers': typeof StaffOpsSuppliersRoute
+  '/staff/ops/vendors': typeof StaffOpsVendorsRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
@@ -1414,6 +1606,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/portal': typeof PortalRouteWithChildren
   '/staff': typeof StaffRouteWithChildren
+  '/staff/ops': typeof StaffOpsRouteRouteWithChildren
   '/portal/academics': typeof PortalAcademicsRoute
   '/portal/fees': typeof PortalFeesRoute
   '/portal/profile': typeof PortalProfileRoute
@@ -1561,6 +1754,29 @@ export interface FileRoutesById {
   '/staff/hr/task-view': typeof StaffHrTaskViewRoute
   '/staff/hr/titles': typeof StaffHrTitlesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
+  '/staff/ops/assign-route': typeof StaffOpsAssignRouteRoute
+  '/staff/ops/audit': typeof StaffOpsAuditRoute
+  '/staff/ops/billing': typeof StaffOpsBillingRoute
+  '/staff/ops/cs-generate': typeof StaffOpsCsGenerateRoute
+  '/staff/ops/cs-list': typeof StaffOpsCsListRoute
+  '/staff/ops/customers': typeof StaffOpsCustomersRoute
+  '/staff/ops/fr': typeof StaffOpsFrRoute
+  '/staff/ops/fr-list': typeof StaffOpsFrListRoute
+  '/staff/ops/invoices': typeof StaffOpsInvoicesRoute
+  '/staff/ops/order': typeof StaffOpsOrderRoute
+  '/staff/ops/orders': typeof StaffOpsOrdersRoute
+  '/staff/ops/products': typeof StaffOpsProductsRoute
+  '/staff/ops/purchase': typeof StaffOpsPurchaseRoute
+  '/staff/ops/purchases': typeof StaffOpsPurchasesRoute
+  '/staff/ops/requisition': typeof StaffOpsRequisitionRoute
+  '/staff/ops/requisitions': typeof StaffOpsRequisitionsRoute
+  '/staff/ops/sale': typeof StaffOpsSaleRoute
+  '/staff/ops/sales': typeof StaffOpsSalesRoute
+  '/staff/ops/sp': typeof StaffOpsSpRoute
+  '/staff/ops/sp-list': typeof StaffOpsSpListRoute
+  '/staff/ops/stock': typeof StaffOpsStockRoute
+  '/staff/ops/suppliers': typeof StaffOpsSuppliersRoute
+  '/staff/ops/vendors': typeof StaffOpsVendorsRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
@@ -1586,6 +1802,7 @@ export interface FileRouteTypes {
     | '/'
     | '/portal'
     | '/staff'
+    | '/staff/ops'
     | '/portal/academics'
     | '/portal/fees'
     | '/portal/profile'
@@ -1733,6 +1950,29 @@ export interface FileRouteTypes {
     | '/staff/hr/task-view'
     | '/staff/hr/titles'
     | '/staff/m/$section'
+    | '/staff/ops/assign-route'
+    | '/staff/ops/audit'
+    | '/staff/ops/billing'
+    | '/staff/ops/cs-generate'
+    | '/staff/ops/cs-list'
+    | '/staff/ops/customers'
+    | '/staff/ops/fr'
+    | '/staff/ops/fr-list'
+    | '/staff/ops/invoices'
+    | '/staff/ops/order'
+    | '/staff/ops/orders'
+    | '/staff/ops/products'
+    | '/staff/ops/purchase'
+    | '/staff/ops/purchases'
+    | '/staff/ops/requisition'
+    | '/staff/ops/requisitions'
+    | '/staff/ops/sale'
+    | '/staff/ops/sales'
+    | '/staff/ops/sp'
+    | '/staff/ops/sp-list'
+    | '/staff/ops/stock'
+    | '/staff/ops/suppliers'
+    | '/staff/ops/vendors'
     | '/staff/student/$id'
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
@@ -1754,6 +1994,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/staff/ops'
     | '/portal/academics'
     | '/portal/fees'
     | '/portal/profile'
@@ -1901,6 +2142,29 @@ export interface FileRouteTypes {
     | '/staff/hr/task-view'
     | '/staff/hr/titles'
     | '/staff/m/$section'
+    | '/staff/ops/assign-route'
+    | '/staff/ops/audit'
+    | '/staff/ops/billing'
+    | '/staff/ops/cs-generate'
+    | '/staff/ops/cs-list'
+    | '/staff/ops/customers'
+    | '/staff/ops/fr'
+    | '/staff/ops/fr-list'
+    | '/staff/ops/invoices'
+    | '/staff/ops/order'
+    | '/staff/ops/orders'
+    | '/staff/ops/products'
+    | '/staff/ops/purchase'
+    | '/staff/ops/purchases'
+    | '/staff/ops/requisition'
+    | '/staff/ops/requisitions'
+    | '/staff/ops/sale'
+    | '/staff/ops/sales'
+    | '/staff/ops/sp'
+    | '/staff/ops/sp-list'
+    | '/staff/ops/stock'
+    | '/staff/ops/suppliers'
+    | '/staff/ops/vendors'
     | '/staff/student/$id'
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
@@ -1924,6 +2188,7 @@ export interface FileRouteTypes {
     | '/'
     | '/portal'
     | '/staff'
+    | '/staff/ops'
     | '/portal/academics'
     | '/portal/fees'
     | '/portal/profile'
@@ -2071,6 +2336,29 @@ export interface FileRouteTypes {
     | '/staff/hr/task-view'
     | '/staff/hr/titles'
     | '/staff/m/$section'
+    | '/staff/ops/assign-route'
+    | '/staff/ops/audit'
+    | '/staff/ops/billing'
+    | '/staff/ops/cs-generate'
+    | '/staff/ops/cs-list'
+    | '/staff/ops/customers'
+    | '/staff/ops/fr'
+    | '/staff/ops/fr-list'
+    | '/staff/ops/invoices'
+    | '/staff/ops/order'
+    | '/staff/ops/orders'
+    | '/staff/ops/products'
+    | '/staff/ops/purchase'
+    | '/staff/ops/purchases'
+    | '/staff/ops/requisition'
+    | '/staff/ops/requisitions'
+    | '/staff/ops/sale'
+    | '/staff/ops/sales'
+    | '/staff/ops/sp'
+    | '/staff/ops/sp-list'
+    | '/staff/ops/stock'
+    | '/staff/ops/suppliers'
+    | '/staff/ops/vendors'
     | '/staff/student/$id'
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
@@ -2202,6 +2490,13 @@ declare module '@tanstack/react-router' {
       path: '/leave-requests'
       fullPath: '/staff/leave-requests'
       preLoaderRoute: typeof StaffLeaveRequestsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/ops': {
+      id: '/staff/ops'
+      path: '/ops'
+      fullPath: '/staff/ops'
+      preLoaderRoute: typeof StaffOpsRouteRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/performance': {
@@ -3149,6 +3444,167 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffMSectionRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/ops/assign-route': {
+      id: '/staff/ops/assign-route'
+      path: '/assign-route'
+      fullPath: '/staff/ops/assign-route'
+      preLoaderRoute: typeof StaffOpsAssignRouteRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/audit': {
+      id: '/staff/ops/audit'
+      path: '/audit'
+      fullPath: '/staff/ops/audit'
+      preLoaderRoute: typeof StaffOpsAuditRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/billing': {
+      id: '/staff/ops/billing'
+      path: '/billing'
+      fullPath: '/staff/ops/billing'
+      preLoaderRoute: typeof StaffOpsBillingRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/cs-generate': {
+      id: '/staff/ops/cs-generate'
+      path: '/cs-generate'
+      fullPath: '/staff/ops/cs-generate'
+      preLoaderRoute: typeof StaffOpsCsGenerateRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/cs-list': {
+      id: '/staff/ops/cs-list'
+      path: '/cs-list'
+      fullPath: '/staff/ops/cs-list'
+      preLoaderRoute: typeof StaffOpsCsListRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/customers': {
+      id: '/staff/ops/customers'
+      path: '/customers'
+      fullPath: '/staff/ops/customers'
+      preLoaderRoute: typeof StaffOpsCustomersRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/fr': {
+      id: '/staff/ops/fr'
+      path: '/fr'
+      fullPath: '/staff/ops/fr'
+      preLoaderRoute: typeof StaffOpsFrRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/fr-list': {
+      id: '/staff/ops/fr-list'
+      path: '/fr-list'
+      fullPath: '/staff/ops/fr-list'
+      preLoaderRoute: typeof StaffOpsFrListRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/invoices': {
+      id: '/staff/ops/invoices'
+      path: '/invoices'
+      fullPath: '/staff/ops/invoices'
+      preLoaderRoute: typeof StaffOpsInvoicesRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/order': {
+      id: '/staff/ops/order'
+      path: '/order'
+      fullPath: '/staff/ops/order'
+      preLoaderRoute: typeof StaffOpsOrderRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/orders': {
+      id: '/staff/ops/orders'
+      path: '/orders'
+      fullPath: '/staff/ops/orders'
+      preLoaderRoute: typeof StaffOpsOrdersRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/products': {
+      id: '/staff/ops/products'
+      path: '/products'
+      fullPath: '/staff/ops/products'
+      preLoaderRoute: typeof StaffOpsProductsRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/purchase': {
+      id: '/staff/ops/purchase'
+      path: '/purchase'
+      fullPath: '/staff/ops/purchase'
+      preLoaderRoute: typeof StaffOpsPurchaseRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/purchases': {
+      id: '/staff/ops/purchases'
+      path: '/purchases'
+      fullPath: '/staff/ops/purchases'
+      preLoaderRoute: typeof StaffOpsPurchasesRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/requisition': {
+      id: '/staff/ops/requisition'
+      path: '/requisition'
+      fullPath: '/staff/ops/requisition'
+      preLoaderRoute: typeof StaffOpsRequisitionRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/requisitions': {
+      id: '/staff/ops/requisitions'
+      path: '/requisitions'
+      fullPath: '/staff/ops/requisitions'
+      preLoaderRoute: typeof StaffOpsRequisitionsRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/sale': {
+      id: '/staff/ops/sale'
+      path: '/sale'
+      fullPath: '/staff/ops/sale'
+      preLoaderRoute: typeof StaffOpsSaleRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/sales': {
+      id: '/staff/ops/sales'
+      path: '/sales'
+      fullPath: '/staff/ops/sales'
+      preLoaderRoute: typeof StaffOpsSalesRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/sp': {
+      id: '/staff/ops/sp'
+      path: '/sp'
+      fullPath: '/staff/ops/sp'
+      preLoaderRoute: typeof StaffOpsSpRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/sp-list': {
+      id: '/staff/ops/sp-list'
+      path: '/sp-list'
+      fullPath: '/staff/ops/sp-list'
+      preLoaderRoute: typeof StaffOpsSpListRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/stock': {
+      id: '/staff/ops/stock'
+      path: '/stock'
+      fullPath: '/staff/ops/stock'
+      preLoaderRoute: typeof StaffOpsStockRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/suppliers': {
+      id: '/staff/ops/suppliers'
+      path: '/suppliers'
+      fullPath: '/staff/ops/suppliers'
+      preLoaderRoute: typeof StaffOpsSuppliersRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
+    '/staff/ops/vendors': {
+      id: '/staff/ops/vendors'
+      path: '/vendors'
+      fullPath: '/staff/ops/vendors'
+      preLoaderRoute: typeof StaffOpsVendorsRouteImport
+      parentRoute: typeof StaffOpsRouteRoute
+    }
     '/staff/student/$id': {
       id: '/staff/student/$id'
       path: '/student/$id'
@@ -3295,7 +3751,64 @@ const PortalRouteChildren: PortalRouteChildren = {
 const PortalRouteWithChildren =
   PortalRoute._addFileChildren(PortalRouteChildren)
 
+interface StaffOpsRouteRouteChildren {
+  StaffOpsAssignRouteRoute: typeof StaffOpsAssignRouteRoute
+  StaffOpsAuditRoute: typeof StaffOpsAuditRoute
+  StaffOpsBillingRoute: typeof StaffOpsBillingRoute
+  StaffOpsCsGenerateRoute: typeof StaffOpsCsGenerateRoute
+  StaffOpsCsListRoute: typeof StaffOpsCsListRoute
+  StaffOpsCustomersRoute: typeof StaffOpsCustomersRoute
+  StaffOpsFrRoute: typeof StaffOpsFrRoute
+  StaffOpsFrListRoute: typeof StaffOpsFrListRoute
+  StaffOpsInvoicesRoute: typeof StaffOpsInvoicesRoute
+  StaffOpsOrderRoute: typeof StaffOpsOrderRoute
+  StaffOpsOrdersRoute: typeof StaffOpsOrdersRoute
+  StaffOpsProductsRoute: typeof StaffOpsProductsRoute
+  StaffOpsPurchaseRoute: typeof StaffOpsPurchaseRoute
+  StaffOpsPurchasesRoute: typeof StaffOpsPurchasesRoute
+  StaffOpsRequisitionRoute: typeof StaffOpsRequisitionRoute
+  StaffOpsRequisitionsRoute: typeof StaffOpsRequisitionsRoute
+  StaffOpsSaleRoute: typeof StaffOpsSaleRoute
+  StaffOpsSalesRoute: typeof StaffOpsSalesRoute
+  StaffOpsSpRoute: typeof StaffOpsSpRoute
+  StaffOpsSpListRoute: typeof StaffOpsSpListRoute
+  StaffOpsStockRoute: typeof StaffOpsStockRoute
+  StaffOpsSuppliersRoute: typeof StaffOpsSuppliersRoute
+  StaffOpsVendorsRoute: typeof StaffOpsVendorsRoute
+}
+
+const StaffOpsRouteRouteChildren: StaffOpsRouteRouteChildren = {
+  StaffOpsAssignRouteRoute: StaffOpsAssignRouteRoute,
+  StaffOpsAuditRoute: StaffOpsAuditRoute,
+  StaffOpsBillingRoute: StaffOpsBillingRoute,
+  StaffOpsCsGenerateRoute: StaffOpsCsGenerateRoute,
+  StaffOpsCsListRoute: StaffOpsCsListRoute,
+  StaffOpsCustomersRoute: StaffOpsCustomersRoute,
+  StaffOpsFrRoute: StaffOpsFrRoute,
+  StaffOpsFrListRoute: StaffOpsFrListRoute,
+  StaffOpsInvoicesRoute: StaffOpsInvoicesRoute,
+  StaffOpsOrderRoute: StaffOpsOrderRoute,
+  StaffOpsOrdersRoute: StaffOpsOrdersRoute,
+  StaffOpsProductsRoute: StaffOpsProductsRoute,
+  StaffOpsPurchaseRoute: StaffOpsPurchaseRoute,
+  StaffOpsPurchasesRoute: StaffOpsPurchasesRoute,
+  StaffOpsRequisitionRoute: StaffOpsRequisitionRoute,
+  StaffOpsRequisitionsRoute: StaffOpsRequisitionsRoute,
+  StaffOpsSaleRoute: StaffOpsSaleRoute,
+  StaffOpsSalesRoute: StaffOpsSalesRoute,
+  StaffOpsSpRoute: StaffOpsSpRoute,
+  StaffOpsSpListRoute: StaffOpsSpListRoute,
+  StaffOpsStockRoute: StaffOpsStockRoute,
+  StaffOpsSuppliersRoute: StaffOpsSuppliersRoute,
+  StaffOpsVendorsRoute: StaffOpsVendorsRoute,
+}
+
+const StaffOpsRouteRouteWithChildren = StaffOpsRouteRoute._addFileChildren(
+  StaffOpsRouteRouteChildren,
+)
+
 interface StaffRouteChildren {
+  StaffOpsRouteRoute: typeof StaffOpsRouteRouteWithChildren
   StaffAttendanceRoute: typeof StaffAttendanceRoute
   StaffBranchesRoute: typeof StaffBranchesRoute
   StaffChecklistRoute: typeof StaffChecklistRoute
@@ -3460,6 +3973,7 @@ interface StaffRouteChildren {
 }
 
 const StaffRouteChildren: StaffRouteChildren = {
+  StaffOpsRouteRoute: StaffOpsRouteRouteWithChildren,
   StaffAttendanceRoute: StaffAttendanceRoute,
   StaffBranchesRoute: StaffBranchesRoute,
   StaffChecklistRoute: StaffChecklistRoute,
