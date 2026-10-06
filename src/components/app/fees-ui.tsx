@@ -14,7 +14,7 @@ import { fmtDate, taka } from "@/lib/portal-data";
 export function FeesPage(props: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode }) {
   return <ModulePage perm="module.fees" section="fees" sectionLabel="Fees" {...props} />;
 }
-export const approvalTone = (s: string) => (s === "Approved" ? "success" : s === "Rejected" ? "danger" : "warning") as "success" | "danger" | "warning";
+export const approvalTone = (s: string) => (s === "Approved" ? "success" : s === "Rejected" ? "danger" : "brand") as "success" | "danger" | "brand";
 
 /** Month picker that submits "YYYY-MM". */
 export function MonthField({ label, name, defaultValue = thisMonth(), required }: { label: string; name: string; defaultValue?: string; required?: boolean }) {
