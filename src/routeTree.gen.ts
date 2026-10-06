@@ -27,6 +27,23 @@ import { Route as StaffLeaveRequestsRouteImport } from './routes/staff.leave-req
 import { Route as StaffPerformanceRouteImport } from './routes/staff.performance'
 import { Route as StaffRolesRouteImport } from './routes/staff.roles'
 import { Route as StaffTeamRouteImport } from './routes/staff.team'
+import { Route as StaffFeesApprovalRouteImport } from './routes/staff.fees.approval'
+import { Route as StaffFeesCollectRouteImport } from './routes/staff.fees.collect'
+import { Route as StaffFeesCollectedRouteImport } from './routes/staff.fees.collected'
+import { Route as StaffFeesDiscountAssignRouteImport } from './routes/staff.fees.discount-assign'
+import { Route as StaffFeesDiscountTypesRouteImport } from './routes/staff.fees.discount-types'
+import { Route as StaffFeesDueReportRouteImport } from './routes/staff.fees.due-report'
+import { Route as StaffFeesDuesForwardRouteImport } from './routes/staff.fees.dues-forward'
+import { Route as StaffFeesExtraForwardRouteImport } from './routes/staff.fees.extra-forward'
+import { Route as StaffFeesExtraListRouteImport } from './routes/staff.fees.extra-list'
+import { Route as StaffFeesFacilitiesRouteImport } from './routes/staff.fees.facilities'
+import { Route as StaffFeesFinancialAidRouteImport } from './routes/staff.fees.financial-aid'
+import { Route as StaffFeesForwardRouteImport } from './routes/staff.fees.forward'
+import { Route as StaffFeesForwardedRouteImport } from './routes/staff.fees.forwarded'
+import { Route as StaffFeesInfoRouteImport } from './routes/staff.fees.info'
+import { Route as StaffFeesQuickRouteImport } from './routes/staff.fees.quick'
+import { Route as StaffFeesReceiptRouteImport } from './routes/staff.fees.receipt'
+import { Route as StaffFeesTypesRouteImport } from './routes/staff.fees.types'
 import { Route as StaffMSectionRouteImport } from './routes/staff.m.$section'
 import { Route as StaffStudentsAdmissionFormRouteImport } from './routes/staff.students.admission-form'
 import { Route as StaffStudentsAdmissionTestRouteImport } from './routes/staff.students.admission-test'
@@ -134,6 +151,91 @@ const StaffRolesRoute = StaffRolesRouteImport.update({
 const StaffTeamRoute = StaffTeamRouteImport.update({
   id: '/team',
   path: '/team',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesApprovalRoute = StaffFeesApprovalRouteImport.update({
+  id: '/fees/approval',
+  path: '/fees/approval',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesCollectRoute = StaffFeesCollectRouteImport.update({
+  id: '/fees/collect',
+  path: '/fees/collect',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesCollectedRoute = StaffFeesCollectedRouteImport.update({
+  id: '/fees/collected',
+  path: '/fees/collected',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesDiscountAssignRoute = StaffFeesDiscountAssignRouteImport.update({
+  id: '/fees/discount-assign',
+  path: '/fees/discount-assign',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesDiscountTypesRoute = StaffFeesDiscountTypesRouteImport.update({
+  id: '/fees/discount-types',
+  path: '/fees/discount-types',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesDueReportRoute = StaffFeesDueReportRouteImport.update({
+  id: '/fees/due-report',
+  path: '/fees/due-report',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesDuesForwardRoute = StaffFeesDuesForwardRouteImport.update({
+  id: '/fees/dues-forward',
+  path: '/fees/dues-forward',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesExtraForwardRoute = StaffFeesExtraForwardRouteImport.update({
+  id: '/fees/extra-forward',
+  path: '/fees/extra-forward',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesExtraListRoute = StaffFeesExtraListRouteImport.update({
+  id: '/fees/extra-list',
+  path: '/fees/extra-list',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesFacilitiesRoute = StaffFeesFacilitiesRouteImport.update({
+  id: '/fees/facilities',
+  path: '/fees/facilities',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesFinancialAidRoute = StaffFeesFinancialAidRouteImport.update({
+  id: '/fees/financial-aid',
+  path: '/fees/financial-aid',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesForwardRoute = StaffFeesForwardRouteImport.update({
+  id: '/fees/forward',
+  path: '/fees/forward',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesForwardedRoute = StaffFeesForwardedRouteImport.update({
+  id: '/fees/forwarded',
+  path: '/fees/forwarded',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesInfoRoute = StaffFeesInfoRouteImport.update({
+  id: '/fees/info',
+  path: '/fees/info',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesQuickRoute = StaffFeesQuickRouteImport.update({
+  id: '/fees/quick',
+  path: '/fees/quick',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesReceiptRoute = StaffFeesReceiptRouteImport.update({
+  id: '/fees/receipt',
+  path: '/fees/receipt',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFeesTypesRoute = StaffFeesTypesRouteImport.update({
+  id: '/fees/types',
+  path: '/fees/types',
   getParentRoute: () => StaffRoute,
 } as any)
 const StaffMSectionRoute = StaffMSectionRouteImport.update({
@@ -250,6 +352,23 @@ export interface FileRoutesByFullPath {
   '/staff/team': typeof StaffTeamRoute
   '/portal/': typeof PortalIndexRoute
   '/staff/': typeof StaffIndexRoute
+  '/staff/fees/approval': typeof StaffFeesApprovalRoute
+  '/staff/fees/collect': typeof StaffFeesCollectRoute
+  '/staff/fees/collected': typeof StaffFeesCollectedRoute
+  '/staff/fees/discount-assign': typeof StaffFeesDiscountAssignRoute
+  '/staff/fees/discount-types': typeof StaffFeesDiscountTypesRoute
+  '/staff/fees/due-report': typeof StaffFeesDueReportRoute
+  '/staff/fees/dues-forward': typeof StaffFeesDuesForwardRoute
+  '/staff/fees/extra-forward': typeof StaffFeesExtraForwardRoute
+  '/staff/fees/extra-list': typeof StaffFeesExtraListRoute
+  '/staff/fees/facilities': typeof StaffFeesFacilitiesRoute
+  '/staff/fees/financial-aid': typeof StaffFeesFinancialAidRoute
+  '/staff/fees/forward': typeof StaffFeesForwardRoute
+  '/staff/fees/forwarded': typeof StaffFeesForwardedRoute
+  '/staff/fees/info': typeof StaffFeesInfoRoute
+  '/staff/fees/quick': typeof StaffFeesQuickRoute
+  '/staff/fees/receipt': typeof StaffFeesReceiptRoute
+  '/staff/fees/types': typeof StaffFeesTypesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
@@ -286,6 +405,23 @@ export interface FileRoutesByTo {
   '/staff/team': typeof StaffTeamRoute
   '/portal': typeof PortalIndexRoute
   '/staff': typeof StaffIndexRoute
+  '/staff/fees/approval': typeof StaffFeesApprovalRoute
+  '/staff/fees/collect': typeof StaffFeesCollectRoute
+  '/staff/fees/collected': typeof StaffFeesCollectedRoute
+  '/staff/fees/discount-assign': typeof StaffFeesDiscountAssignRoute
+  '/staff/fees/discount-types': typeof StaffFeesDiscountTypesRoute
+  '/staff/fees/due-report': typeof StaffFeesDueReportRoute
+  '/staff/fees/dues-forward': typeof StaffFeesDuesForwardRoute
+  '/staff/fees/extra-forward': typeof StaffFeesExtraForwardRoute
+  '/staff/fees/extra-list': typeof StaffFeesExtraListRoute
+  '/staff/fees/facilities': typeof StaffFeesFacilitiesRoute
+  '/staff/fees/financial-aid': typeof StaffFeesFinancialAidRoute
+  '/staff/fees/forward': typeof StaffFeesForwardRoute
+  '/staff/fees/forwarded': typeof StaffFeesForwardedRoute
+  '/staff/fees/info': typeof StaffFeesInfoRoute
+  '/staff/fees/quick': typeof StaffFeesQuickRoute
+  '/staff/fees/receipt': typeof StaffFeesReceiptRoute
+  '/staff/fees/types': typeof StaffFeesTypesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
@@ -325,6 +461,23 @@ export interface FileRoutesById {
   '/staff/team': typeof StaffTeamRoute
   '/portal/': typeof PortalIndexRoute
   '/staff/': typeof StaffIndexRoute
+  '/staff/fees/approval': typeof StaffFeesApprovalRoute
+  '/staff/fees/collect': typeof StaffFeesCollectRoute
+  '/staff/fees/collected': typeof StaffFeesCollectedRoute
+  '/staff/fees/discount-assign': typeof StaffFeesDiscountAssignRoute
+  '/staff/fees/discount-types': typeof StaffFeesDiscountTypesRoute
+  '/staff/fees/due-report': typeof StaffFeesDueReportRoute
+  '/staff/fees/dues-forward': typeof StaffFeesDuesForwardRoute
+  '/staff/fees/extra-forward': typeof StaffFeesExtraForwardRoute
+  '/staff/fees/extra-list': typeof StaffFeesExtraListRoute
+  '/staff/fees/facilities': typeof StaffFeesFacilitiesRoute
+  '/staff/fees/financial-aid': typeof StaffFeesFinancialAidRoute
+  '/staff/fees/forward': typeof StaffFeesForwardRoute
+  '/staff/fees/forwarded': typeof StaffFeesForwardedRoute
+  '/staff/fees/info': typeof StaffFeesInfoRoute
+  '/staff/fees/quick': typeof StaffFeesQuickRoute
+  '/staff/fees/receipt': typeof StaffFeesReceiptRoute
+  '/staff/fees/types': typeof StaffFeesTypesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
@@ -365,6 +518,23 @@ export interface FileRouteTypes {
     | '/staff/team'
     | '/portal/'
     | '/staff/'
+    | '/staff/fees/approval'
+    | '/staff/fees/collect'
+    | '/staff/fees/collected'
+    | '/staff/fees/discount-assign'
+    | '/staff/fees/discount-types'
+    | '/staff/fees/due-report'
+    | '/staff/fees/dues-forward'
+    | '/staff/fees/extra-forward'
+    | '/staff/fees/extra-list'
+    | '/staff/fees/facilities'
+    | '/staff/fees/financial-aid'
+    | '/staff/fees/forward'
+    | '/staff/fees/forwarded'
+    | '/staff/fees/info'
+    | '/staff/fees/quick'
+    | '/staff/fees/receipt'
+    | '/staff/fees/types'
     | '/staff/m/$section'
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
@@ -401,6 +571,23 @@ export interface FileRouteTypes {
     | '/staff/team'
     | '/portal'
     | '/staff'
+    | '/staff/fees/approval'
+    | '/staff/fees/collect'
+    | '/staff/fees/collected'
+    | '/staff/fees/discount-assign'
+    | '/staff/fees/discount-types'
+    | '/staff/fees/due-report'
+    | '/staff/fees/dues-forward'
+    | '/staff/fees/extra-forward'
+    | '/staff/fees/extra-list'
+    | '/staff/fees/facilities'
+    | '/staff/fees/financial-aid'
+    | '/staff/fees/forward'
+    | '/staff/fees/forwarded'
+    | '/staff/fees/info'
+    | '/staff/fees/quick'
+    | '/staff/fees/receipt'
+    | '/staff/fees/types'
     | '/staff/m/$section'
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
@@ -439,6 +626,23 @@ export interface FileRouteTypes {
     | '/staff/team'
     | '/portal/'
     | '/staff/'
+    | '/staff/fees/approval'
+    | '/staff/fees/collect'
+    | '/staff/fees/collected'
+    | '/staff/fees/discount-assign'
+    | '/staff/fees/discount-types'
+    | '/staff/fees/due-report'
+    | '/staff/fees/dues-forward'
+    | '/staff/fees/extra-forward'
+    | '/staff/fees/extra-list'
+    | '/staff/fees/facilities'
+    | '/staff/fees/financial-aid'
+    | '/staff/fees/forward'
+    | '/staff/fees/forwarded'
+    | '/staff/fees/info'
+    | '/staff/fees/quick'
+    | '/staff/fees/receipt'
+    | '/staff/fees/types'
     | '/staff/m/$section'
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
@@ -591,6 +795,125 @@ declare module '@tanstack/react-router' {
       path: '/team'
       fullPath: '/staff/team'
       preLoaderRoute: typeof StaffTeamRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/approval': {
+      id: '/staff/fees/approval'
+      path: '/fees/approval'
+      fullPath: '/staff/fees/approval'
+      preLoaderRoute: typeof StaffFeesApprovalRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/collect': {
+      id: '/staff/fees/collect'
+      path: '/fees/collect'
+      fullPath: '/staff/fees/collect'
+      preLoaderRoute: typeof StaffFeesCollectRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/collected': {
+      id: '/staff/fees/collected'
+      path: '/fees/collected'
+      fullPath: '/staff/fees/collected'
+      preLoaderRoute: typeof StaffFeesCollectedRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/discount-assign': {
+      id: '/staff/fees/discount-assign'
+      path: '/fees/discount-assign'
+      fullPath: '/staff/fees/discount-assign'
+      preLoaderRoute: typeof StaffFeesDiscountAssignRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/discount-types': {
+      id: '/staff/fees/discount-types'
+      path: '/fees/discount-types'
+      fullPath: '/staff/fees/discount-types'
+      preLoaderRoute: typeof StaffFeesDiscountTypesRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/due-report': {
+      id: '/staff/fees/due-report'
+      path: '/fees/due-report'
+      fullPath: '/staff/fees/due-report'
+      preLoaderRoute: typeof StaffFeesDueReportRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/dues-forward': {
+      id: '/staff/fees/dues-forward'
+      path: '/fees/dues-forward'
+      fullPath: '/staff/fees/dues-forward'
+      preLoaderRoute: typeof StaffFeesDuesForwardRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/extra-forward': {
+      id: '/staff/fees/extra-forward'
+      path: '/fees/extra-forward'
+      fullPath: '/staff/fees/extra-forward'
+      preLoaderRoute: typeof StaffFeesExtraForwardRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/extra-list': {
+      id: '/staff/fees/extra-list'
+      path: '/fees/extra-list'
+      fullPath: '/staff/fees/extra-list'
+      preLoaderRoute: typeof StaffFeesExtraListRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/facilities': {
+      id: '/staff/fees/facilities'
+      path: '/fees/facilities'
+      fullPath: '/staff/fees/facilities'
+      preLoaderRoute: typeof StaffFeesFacilitiesRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/financial-aid': {
+      id: '/staff/fees/financial-aid'
+      path: '/fees/financial-aid'
+      fullPath: '/staff/fees/financial-aid'
+      preLoaderRoute: typeof StaffFeesFinancialAidRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/forward': {
+      id: '/staff/fees/forward'
+      path: '/fees/forward'
+      fullPath: '/staff/fees/forward'
+      preLoaderRoute: typeof StaffFeesForwardRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/forwarded': {
+      id: '/staff/fees/forwarded'
+      path: '/fees/forwarded'
+      fullPath: '/staff/fees/forwarded'
+      preLoaderRoute: typeof StaffFeesForwardedRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/info': {
+      id: '/staff/fees/info'
+      path: '/fees/info'
+      fullPath: '/staff/fees/info'
+      preLoaderRoute: typeof StaffFeesInfoRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/quick': {
+      id: '/staff/fees/quick'
+      path: '/fees/quick'
+      fullPath: '/staff/fees/quick'
+      preLoaderRoute: typeof StaffFeesQuickRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/receipt': {
+      id: '/staff/fees/receipt'
+      path: '/fees/receipt'
+      fullPath: '/staff/fees/receipt'
+      preLoaderRoute: typeof StaffFeesReceiptRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/types': {
+      id: '/staff/fees/types'
+      path: '/fees/types'
+      fullPath: '/staff/fees/types'
+      preLoaderRoute: typeof StaffFeesTypesRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/m/$section': {
@@ -751,6 +1074,23 @@ interface StaffRouteChildren {
   StaffRolesRoute: typeof StaffRolesRoute
   StaffTeamRoute: typeof StaffTeamRoute
   StaffIndexRoute: typeof StaffIndexRoute
+  StaffFeesApprovalRoute: typeof StaffFeesApprovalRoute
+  StaffFeesCollectRoute: typeof StaffFeesCollectRoute
+  StaffFeesCollectedRoute: typeof StaffFeesCollectedRoute
+  StaffFeesDiscountAssignRoute: typeof StaffFeesDiscountAssignRoute
+  StaffFeesDiscountTypesRoute: typeof StaffFeesDiscountTypesRoute
+  StaffFeesDueReportRoute: typeof StaffFeesDueReportRoute
+  StaffFeesDuesForwardRoute: typeof StaffFeesDuesForwardRoute
+  StaffFeesExtraForwardRoute: typeof StaffFeesExtraForwardRoute
+  StaffFeesExtraListRoute: typeof StaffFeesExtraListRoute
+  StaffFeesFacilitiesRoute: typeof StaffFeesFacilitiesRoute
+  StaffFeesFinancialAidRoute: typeof StaffFeesFinancialAidRoute
+  StaffFeesForwardRoute: typeof StaffFeesForwardRoute
+  StaffFeesForwardedRoute: typeof StaffFeesForwardedRoute
+  StaffFeesInfoRoute: typeof StaffFeesInfoRoute
+  StaffFeesQuickRoute: typeof StaffFeesQuickRoute
+  StaffFeesReceiptRoute: typeof StaffFeesReceiptRoute
+  StaffFeesTypesRoute: typeof StaffFeesTypesRoute
   StaffMSectionRoute: typeof StaffMSectionRoute
   StaffStudentsAdmissionFormRoute: typeof StaffStudentsAdmissionFormRoute
   StaffStudentsAdmissionTestRoute: typeof StaffStudentsAdmissionTestRoute
@@ -783,6 +1123,23 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffRolesRoute: StaffRolesRoute,
   StaffTeamRoute: StaffTeamRoute,
   StaffIndexRoute: StaffIndexRoute,
+  StaffFeesApprovalRoute: StaffFeesApprovalRoute,
+  StaffFeesCollectRoute: StaffFeesCollectRoute,
+  StaffFeesCollectedRoute: StaffFeesCollectedRoute,
+  StaffFeesDiscountAssignRoute: StaffFeesDiscountAssignRoute,
+  StaffFeesDiscountTypesRoute: StaffFeesDiscountTypesRoute,
+  StaffFeesDueReportRoute: StaffFeesDueReportRoute,
+  StaffFeesDuesForwardRoute: StaffFeesDuesForwardRoute,
+  StaffFeesExtraForwardRoute: StaffFeesExtraForwardRoute,
+  StaffFeesExtraListRoute: StaffFeesExtraListRoute,
+  StaffFeesFacilitiesRoute: StaffFeesFacilitiesRoute,
+  StaffFeesFinancialAidRoute: StaffFeesFinancialAidRoute,
+  StaffFeesForwardRoute: StaffFeesForwardRoute,
+  StaffFeesForwardedRoute: StaffFeesForwardedRoute,
+  StaffFeesInfoRoute: StaffFeesInfoRoute,
+  StaffFeesQuickRoute: StaffFeesQuickRoute,
+  StaffFeesReceiptRoute: StaffFeesReceiptRoute,
+  StaffFeesTypesRoute: StaffFeesTypesRoute,
   StaffMSectionRoute: StaffMSectionRoute,
   StaffStudentsAdmissionFormRoute: StaffStudentsAdmissionFormRoute,
   StaffStudentsAdmissionTestRoute: StaffStudentsAdmissionTestRoute,

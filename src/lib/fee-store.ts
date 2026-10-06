@@ -1,0 +1,183 @@
+// Demo Fees store kept in this browser (localStorage), same pattern as student-store.
+// Replace with the school's own API; the server must re-validate everything and enforce `module.fees`.
+import { useSyncExternalStore } from "react";
+import { getStudents } from "./student-store";
+
+export const PAY_MODES = ["Cash", "Bank", "bKash", "Nagad", "Other"] as const;
+export type Approval = "Pending" | "Approved" | "Rejected";
+
+export interface FeeType { id: string; name: string; approved: boolean }
+/** Global = every class; Specific = one class (and optionally one campus). */
+export interface FeeInfo { id: string; scope: "Global" | "Specific"; branchId: string; typeName: string; className: string; description: string; amount: number; recurring: boolean; active: boolean }
+export interface Facility { id: string; name: string; amount: number; recurring: boolean; active: boolean; approved: boolean }
+export interface FacilityMember { studentId: string; facilityId: string; since: string }
+export type InvoiceKind = "Regular" | "Dues" | "Extra";
+/** One forwarded fee for one student for one month. */
+export interface Invoice { id: string; studentId: string; month: string; typeName: string; description: string; amount: number; dueDate: string; kind: InvoiceKind; createdOn: string }
+export interface PaymentLine { invoiceId: string; amount: number }
+export interface Payment { id: string; receiptNo: string; studentId: string; date: string; mode: string; reference: string; lines: PaymentLine[]; total: number; collectedBy: string; status: Approval; note: string }
+export interface DiscountType { id: string; name: string }
+/** Financial aid: a discount on one fee type for one student. */
+export interface Discount { id: string; studentId: string; typeName: string; applicableFor: string; mode: "%" | "Fixed"; value: number; status: Approval; createdOn: string }
+
+interface State {
+  feeTypes: FeeType[]; feeInfos: FeeInfo[]; facilities: Facility[]; members: FacilityMember[];
+  invoices: Invoice[]; payments: Payment[]; discountTypes: DiscountType[]; discounts: Discount[]; receiptSeq: number;
+}
+
+const KEY = "rooh-fee-store-v1";
+const iso = (d = new Date()) => d.toISOString().slice(0, 10);
+export const thisMonth = () => iso().slice(0, 7);
+const monthShift = (m: string, by: number) => { const [y, mo] = m.split("-").map(Number); const d = new Date(y!, mo! - 1 + by, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
+
+const seed = (): State => {
+  const types = ["Admission Fee", "Session Fee", "Tuition Fee", "Transport (Pick & Drop)", "Transport (Drop)", "Exam Fee"];
+  const tuition: Record<string, number> = { PG: 4500, Nursery: 4500, KG: 5000, "Grade 1": 5500, "Grade 2": 5500, "Grade 3": 6000, "Grade 4": 6000, "Grade 5": 6500 };
+  const infos: FeeInfo[] = [
+    ...Object.entries(tuition).map(([c, a], i) => ({ id: `FI-T${i}`, scope: "Specific" as const, branchId: "", typeName: "Tuition Fee", className: c, description: `Monthly tuition — ${c}`, amount: a, recurring: true, active: true })),
+    { id: "FI-S", scope: "Global", branchId: "", typeName: "Session Fee", className: "", description: "Yearly session fee", amount: 12000, recurring: false, active: true },
+    { id: "FI-A", scope: "Global", branchId: "", typeName: "Admission Fee", className: "", description: "One-time admission fee", amount: 25000, recurring: false, active: true },
+  ];
+  const facilities: Facility[] = [
+    { id: "FC-1", name: "Karate", amount: 1500, recurring: true, active: true, approved: true },
+    { id: "FC-2", name: "Nasheed", amount: 800, recurring: true, active: true, approved: true },
+    { id: "FC-3", name: "Hostel Fee", amount: 9000, recurring: true, active: true, approved: false },
+  ];
+  // Forward last month's and this month's tuition for the demo students; last month is paid.
+  const studs = getStudents().students.filter((s) => s.status === "Active");
+  const invoices: Invoice[] = []; const payments: Payment[] = [];
+  const m0 = monthShift(thisMonth(), -1), m1 = thisMonth();
+  let seq = 0;
+  studs.forEach((s) => {
+    const amt = tuition[s.className] ?? 5000;
+    [m0, m1].forEach((m) => invoices.push({ id: `IN-${s.id}-${m}`, studentId: s.id, month: m, typeName: "Tuition Fee", description: `Monthly tuition — ${s.className}`, amount: amt, dueDate: `${m}-10`, kind: "Regular", createdOn: `${m}-01` }));
+    seq++;
+    payments.push({ id: `PY-${seq}`, receiptNo: `RCT-${new Date().getFullYear()}-${String(seq).padStart(4, "0")}`, studentId: s.id, date: `${m0}-08`, mode: "Cash", reference: "", lines: [{ invoiceId: `IN-${s.id}-${m0}`, amount: amt }], total: amt, collectedBy: "Accounts Office", status: "Approved", note: "" });
+  });
+  return {
+    feeTypes: types.map((n, i) => ({ id: `FT-${i + 1}`, name: n, approved: true })),
+    feeInfos: infos, facilities, members: studs[0] ? [{ studentId: studs[0].id, facilityId: "FC-1", since: m0 }] : [],
+    invoices, payments,
+    discountTypes: ["Employee Discount", "Siblings Discount", "Special Discount", "Tuition Fee Waiver", "School Supplies"].map((n, i) => ({ id: `DT-${i + 1}`, name: n })),
+    discounts: studs[1] ? [{ id: "DS-1", studentId: studs[1].id, typeName: "Siblings Discount", applicableFor: "Tuition Fee", mode: "%", value: 10, status: "Approved", createdOn: iso() }] : [],
+    receiptSeq: seq,
+  };
+};
+
+let state: State | null = null;
+const listeners = new Set<() => void>();
+function load(): State {
+  if (state) return state;
+  if (typeof window === "undefined") return seed();
+  try { const raw = localStorage.getItem(KEY); state = raw ? { ...seed(), ...(JSON.parse(raw) as Partial<State>) } : seed(); }
+  catch { state = seed(); }
+  return state;
+}
+function set(fn: (s: State) => State) {
+  state = fn(load());
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage full — keep in memory */ }
+  listeners.forEach((l) => l());
+}
+let SERVER_STATE: State | null = null;
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+export function useFees<T>(select: (s: State) => T): T {
+  return select(useSyncExternalStore(subscribe, load, () => (SERVER_STATE ??= seed())));
+}
+export const getFees = () => load();
+
+// ---------- Money maths (one place, the server must use the same rules) ----------
+/** Discount on an invoice from approved financial aid for the same fee type. */
+export function discountOn(inv: Invoice, s: State = load()) {
+  return s.discounts.filter((d) => d.status === "Approved" && d.studentId === inv.studentId && d.applicableFor === inv.typeName)
+    .reduce((a, d) => a + (d.mode === "%" ? Math.round((inv.amount * d.value) / 100) : d.value), 0);
+}
+/** Paid = every non-rejected payment line (pending ones still need approval). */
+export function paidOn(invId: string, s: State = load(), approvedOnly = false) {
+  return s.payments.filter((p) => (approvedOnly ? p.status === "Approved" : p.status !== "Rejected")).flatMap((p) => p.lines).filter((l) => l.invoiceId === invId).reduce((a, l) => a + l.amount, 0);
+}
+export function balanceOf(inv: Invoice, s: State = load()) {
+  const net = Math.max(0, inv.amount - discountOn(inv, s));
+  const paid = paidOn(inv.id, s);
+  return { net, paid, discount: inv.amount - net, due: Math.max(0, net - paid) };
+}
+export function studentDues(studentId: string, s: State = load()) {
+  const rows = s.invoices.filter((i) => i.studentId === studentId).map((i) => ({ inv: i, ...balanceOf(i, s) })).sort((a, b) => a.inv.month.localeCompare(b.inv.month));
+  const open = rows.filter((r) => r.due > 0);
+  const lastPay = s.payments.filter((p) => p.studentId === studentId && p.status !== "Rejected").sort((a, b) => b.date.localeCompare(a.date))[0];
+  return { rows, open, due: open.reduce((a, r) => a + r.due, 0), months: [...new Set(open.map((r) => r.inv.month))], lastPay };
+}
+export const monthLabel = (m: string) => { const [y, mo] = m.split("-").map(Number); return new Date(y!, mo! - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "numeric" }); };
+
+// ---------- Actions ----------
+const dupKey = (i: Pick<Invoice, "studentId" | "month" | "typeName" | "kind" | "description">) => `${i.studentId}|${i.month}|${i.typeName}|${i.kind}|${i.description}`;
+export const fees = {
+  addFeeType(name: string) {
+    if (load().feeTypes.some((t) => t.name.toLowerCase() === name.toLowerCase())) return "This fee type already exists";
+    set((s) => ({ ...s, feeTypes: [...s.feeTypes, { id: uid("FT-"), name, approved: false }] })); return null;
+  },
+  approveFeeType(id: string) { set((s) => ({ ...s, feeTypes: s.feeTypes.map((t) => (t.id === id ? { ...t, approved: true } : t)) })); },
+  removeFeeType(id: string) {
+    const t = load().feeTypes.find((x) => x.id === id);
+    if (t && load().feeInfos.some((f) => f.typeName === t.name)) return "Fee amounts still use this type";
+    set((s) => ({ ...s, feeTypes: s.feeTypes.filter((x) => x.id !== id) })); return null;
+  },
+  saveFeeInfo(f: Omit<FeeInfo, "id"> & { id?: string | undefined }) {
+    set((s) => ({ ...s, feeInfos: f.id ? s.feeInfos.map((x) => (x.id === f.id ? { ...x, ...f, id: x.id } : x)) : [...s.feeInfos, { ...f, id: uid("FI-") }] }));
+  },
+  toggleFeeInfo(id: string) { set((s) => ({ ...s, feeInfos: s.feeInfos.map((x) => (x.id === id ? { ...x, active: !x.active } : x)) })); },
+  saveFacility(f: Omit<Facility, "id" | "approved"> & { id?: string | undefined }) {
+    if (load().facilities.some((x) => x.id !== f.id && x.name.toLowerCase() === f.name.toLowerCase())) return "This facility already exists";
+    set((s) => ({ ...s, facilities: f.id ? s.facilities.map((x) => (x.id === f.id ? { ...x, ...f, id: x.id } : x)) : [...s.facilities, { ...f, id: uid("FC-"), approved: false }] })); return null;
+  },
+  approveFacility(id: string) { set((s) => ({ ...s, facilities: s.facilities.map((x) => (x.id === id ? { ...x, approved: true } : x)) })); },
+  join(studentId: string, facilityId: string) {
+    if (load().members.some((m) => m.studentId === studentId && m.facilityId === facilityId)) return "Already enrolled";
+    set((s) => ({ ...s, members: [...s.members, { studentId, facilityId, since: thisMonth() }] })); return null;
+  },
+  leave(studentId: string, facilityId: string) { set((s) => ({ ...s, members: s.members.filter((m) => !(m.studentId === studentId && m.facilityId === facilityId)) })); },
+  /** Adds invoices, skipping any that already exist. Returns how many were added. */
+  forward(list: Omit<Invoice, "id" | "createdOn">[]) {
+    const have = new Set(load().invoices.map(dupKey));
+    const add = list.filter((i) => i.amount > 0 && !have.has(dupKey(i)) && (have.add(dupKey(i)), true)).map((i) => ({ ...i, id: uid("IN-"), createdOn: iso() }));
+    if (add.length) set((s) => ({ ...s, invoices: [...s.invoices, ...add] }));
+    return add.length;
+  },
+  removeInvoice(id: string) {
+    if (paidOn(id) > 0) return "Money was already collected against this fee";
+    set((s) => ({ ...s, invoices: s.invoices.filter((i) => i.id !== id) })); return null;
+  },
+  collect(p: Omit<Payment, "id" | "receiptNo" | "total" | "status">) {
+    const s = load();
+    const lines = p.lines.filter((l) => l.amount > 0);
+    if (!lines.length) return { error: "Enter an amount to collect" };
+    for (const l of lines) {
+      const inv = s.invoices.find((i) => i.id === l.invoiceId);
+      if (!inv || inv.studentId !== p.studentId) return { error: "Unknown fee line" };
+      if (l.amount > balanceOf(inv, s).due) return { error: `${inv.typeName} (${monthLabel(inv.month)}) is more than the amount due` };
+    }
+    const seq = s.receiptSeq + 1;
+    const pay: Payment = { ...p, lines, id: uid("PY-"), receiptNo: `RCT-${new Date().getFullYear()}-${String(seq).padStart(4, "0")}`, total: lines.reduce((a, l) => a + l.amount, 0), status: "Pending" };
+    set((x) => ({ ...x, payments: [pay, ...x.payments], receiptSeq: seq }));
+    return { payment: pay };
+  },
+  decidePayment(id: string, status: "Approved" | "Rejected") { set((s) => ({ ...s, payments: s.payments.map((p) => (p.id === id && p.status === "Pending" ? { ...p, status } : p)) })); },
+  addDiscountType(name: string) {
+    if (load().discountTypes.some((t) => t.name.toLowerCase() === name.toLowerCase())) return "This discount type already exists";
+    set((s) => ({ ...s, discountTypes: [...s.discountTypes, { id: uid("DT-"), name }] })); return null;
+  },
+  removeDiscountType(id: string) {
+    const t = load().discountTypes.find((x) => x.id === id);
+    if (t && load().discounts.some((d) => d.typeName === t.name)) return "Students still have this discount";
+    set((s) => ({ ...s, discountTypes: s.discountTypes.filter((x) => x.id !== id) })); return null;
+  },
+  assignDiscount(studentIds: string[], d: Omit<Discount, "id" | "studentId" | "status" | "createdOn">) {
+    const have = load().discounts;
+    const add = studentIds.filter((id) => !have.some((x) => x.studentId === id && x.applicableFor === d.applicableFor && x.typeName === d.typeName && x.status !== "Rejected"))
+      .map((studentId) => ({ ...d, studentId, id: uid("DS-"), status: "Pending" as const, createdOn: iso() }));
+    if (add.length) set((s) => ({ ...s, discounts: [...add, ...s.discounts] }));
+    return add.length;
+  },
+  decideDiscount(id: string, status: "Approved" | "Rejected") { set((s) => ({ ...s, discounts: s.discounts.map((d) => (d.id === id ? { ...d, status } : d)) })); },
+  removeDiscount(id: string) { set((s) => ({ ...s, discounts: s.discounts.filter((d) => d.id !== id) })); },
+};

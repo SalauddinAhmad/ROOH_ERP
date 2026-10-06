@@ -2,7 +2,8 @@
 
 - [x] Super Admin dashboard, branches & buildings, 9-section menu
 - [x] 1. Admissions & Students (17 pages, audited vs old ERP, branded calendar, multi-school history)
-- [ ] 2. Fees (collection, receipts, dues, discounts; link to guardian fee popup/lock)
+- [x] 2. Fees (17 pages: setup, forward, collect, approve, receipts, due report, discounts)
+- [ ] 2b. Link Fees to the guardian app fee popup/lock and SMS (needs school SMS service)
 - [ ] 3. Academics
 - [ ] 4. Exams & Results
 - [ ] 5. HR & Payroll (remaining pages)
