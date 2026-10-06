@@ -53,8 +53,8 @@ export const SECTIONS = [
     id: "exams", label: "Exams & Results", icon: GraduationCap,
     summary: "Progress reports, term results, promotion and exam papers.",
     menus: [
-      { name: "Student Progress Report", pages: p("Report Parameter", "Monthly Report", "Performance Summary", "Student Class Performance", "Make Term Result", "Term Report", "Student Promotion", "Promoted Student List") },
-      { name: "Examination", pages: p("Admit Card Generate", "Exam Eligibility", "Temporary Pass", "Exam Schedule", "Admission Admit Card") },
+      { name: "Student Progress Report", pages: [{ name: "Report Parameter", built: "/staff/exams/report-parameter" }, { name: "Monthly Report", built: "/staff/exams/monthly-report" }, { name: "Performance Summary", built: "/staff/exams/performance-summary" }, { name: "Student Class Performance", built: "/staff/exams/class-performance" }, { name: "Make Term Result", built: "/staff/exams/make-result" }, { name: "Term Report", built: "/staff/exams/term-report" }, { name: "Student Promotion", built: "/staff/exams/promotion" }, { name: "Promoted Student List", built: "/staff/exams/promoted-list" }] },
+      { name: "Examination", pages: [{ name: "Admit Card Generate", built: "/staff/exams/admit-card" }, { name: "Exam Eligibility", built: "/staff/exams/eligibility" }, { name: "Temporary Pass", built: "/staff/exams/temporary-pass" }, { name: "Exam Schedule", built: "/staff/exams/schedule" }, { name: "Admission Admit Card", built: "/staff/exams/admission-admit-card" }] },
     ],
   },
   {
@@ -102,7 +102,7 @@ export const SECTIONS = [
     id: "settings", label: "Settings", icon: Settings,
     summary: "School profile, branches & buildings, sessions, grading, roles and users.",
     menus: [
-      { name: "Settings", pages: [...p("School", "Grading Settings"), { name: "Role", built: "/staff/roles" }, { name: "Session Settings" }, { name: "Branches & Buildings", built: "/staff/branches" }, ...p("User Settings", "User Id Prefix", "Employee Attendance Period")] },
+      { name: "Settings", pages: [...p("School"), { name: "Grading Settings", built: "/staff/exams/grading" }, { name: "Role", built: "/staff/roles" }, { name: "Session Settings" }, { name: "Branches & Buildings", built: "/staff/branches" }, ...p("User Settings", "User Id Prefix", "Employee Attendance Period")] },
     ],
   },
 ] as const satisfies readonly Section[];

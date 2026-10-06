@@ -4,9 +4,9 @@
 - [x] Student master record: chosen redesign, saved photo, admission/assessment, fees/receipts/facilities, historical attendance, coursework/groups/extra classes/current schedules, SPR targets, clubs/library, incidents/exit/TC (desktop/mobile verified)
 - [x] 1. Admissions & Students (17 pages, audited vs old ERP, branded calendar, multi-school history)
 - [x] 2. Fees (17 pages: setup, forward, collect, approve, receipts, due report, discounts)
-- [ ] 2b. Link Fees to the guardian app fee popup/lock and SMS (needs school SMS service)
-- [ ] 3. Academics
-- [ ] 4. Exams & Results
+- [ ] 2b. Real SMS sending (blocked: school SMS provider + server key)
+- [x] 3. Academics
+- [x] 4. Exams & Results (13 pages + Grading Settings, report cards on student record)
 - [ ] 5. HR & Payroll (remaining pages)
 - [ ] 6. Finance & Accounts
 - [ ] 7. Front Office
@@ -17,4 +17,4 @@
 - [x] Fees & SMS Settings page (real sending needs school server + provider key)
 - [x] Academics: Class & Subject, Department Hub, Academic (19 pages)
 - [x] Academics remaining: Hifz SPR, Arabic SPR, ECA & Club, Library (19 pages)
-- [ ] Next: Exams & Results, HR & Payroll, Finance & Accounts, Front Office, Store & Inventory, System Settings
+- [ ] Next: HR & Payroll, Finance & Accounts, Front Office, Store & Inventory, System Settings
