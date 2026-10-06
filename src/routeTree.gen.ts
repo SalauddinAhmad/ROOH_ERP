@@ -33,6 +33,7 @@ import { Route as StaffStudentsAdmissionTestRouteImport } from './routes/staff.s
 import { Route as StaffStudentsAdmitRouteImport } from './routes/staff.students.admit'
 import { Route as StaffStudentsApplicantsRouteImport } from './routes/staff.students.applicants'
 import { Route as StaffStudentsEligibleRouteImport } from './routes/staff.students.eligible'
+import { Route as StaffStudentsPendingRouteImport } from './routes/staff.students.pending'
 import { Route as StaffStudentsSoldFormRouteImport } from './routes/staff.students.sold-form'
 
 const IndexRoute = IndexRouteImport.update({
@@ -157,6 +158,11 @@ const StaffStudentsEligibleRoute = StaffStudentsEligibleRouteImport.update({
   path: '/students/eligible',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffStudentsPendingRoute = StaffStudentsPendingRouteImport.update({
+  id: '/students/pending',
+  path: '/students/pending',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffStudentsSoldFormRoute = StaffStudentsSoldFormRouteImport.update({
   id: '/students/sold-form',
   path: '/students/sold-form',
@@ -188,6 +194,7 @@ export interface FileRoutesByFullPath {
   '/staff/students/admit': typeof StaffStudentsAdmitRoute
   '/staff/students/applicants': typeof StaffStudentsApplicantsRoute
   '/staff/students/eligible': typeof StaffStudentsEligibleRoute
+  '/staff/students/pending': typeof StaffStudentsPendingRoute
   '/staff/students/sold-form': typeof StaffStudentsSoldFormRoute
 }
 export interface FileRoutesByTo {
@@ -213,6 +220,7 @@ export interface FileRoutesByTo {
   '/staff/students/admit': typeof StaffStudentsAdmitRoute
   '/staff/students/applicants': typeof StaffStudentsApplicantsRoute
   '/staff/students/eligible': typeof StaffStudentsEligibleRoute
+  '/staff/students/pending': typeof StaffStudentsPendingRoute
   '/staff/students/sold-form': typeof StaffStudentsSoldFormRoute
 }
 export interface FileRoutesById {
@@ -241,6 +249,7 @@ export interface FileRoutesById {
   '/staff/students/admit': typeof StaffStudentsAdmitRoute
   '/staff/students/applicants': typeof StaffStudentsApplicantsRoute
   '/staff/students/eligible': typeof StaffStudentsEligibleRoute
+  '/staff/students/pending': typeof StaffStudentsPendingRoute
   '/staff/students/sold-form': typeof StaffStudentsSoldFormRoute
 }
 export interface FileRouteTypes {
@@ -270,6 +279,7 @@ export interface FileRouteTypes {
     | '/staff/students/admit'
     | '/staff/students/applicants'
     | '/staff/students/eligible'
+    | '/staff/students/pending'
     | '/staff/students/sold-form'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -295,6 +305,7 @@ export interface FileRouteTypes {
     | '/staff/students/admit'
     | '/staff/students/applicants'
     | '/staff/students/eligible'
+    | '/staff/students/pending'
     | '/staff/students/sold-form'
   id:
     | '__root__'
@@ -322,6 +333,7 @@ export interface FileRouteTypes {
     | '/staff/students/admit'
     | '/staff/students/applicants'
     | '/staff/students/eligible'
+    | '/staff/students/pending'
     | '/staff/students/sold-form'
   fileRoutesById: FileRoutesById
 }
@@ -501,6 +513,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffStudentsEligibleRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/students/pending': {
+      id: '/staff/students/pending'
+      path: '/students/pending'
+      fullPath: '/staff/students/pending'
+      preLoaderRoute: typeof StaffStudentsPendingRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/students/sold-form': {
       id: '/staff/students/sold-form'
       path: '/students/sold-form'
@@ -546,6 +565,7 @@ interface StaffRouteChildren {
   StaffStudentsAdmitRoute: typeof StaffStudentsAdmitRoute
   StaffStudentsApplicantsRoute: typeof StaffStudentsApplicantsRoute
   StaffStudentsEligibleRoute: typeof StaffStudentsEligibleRoute
+  StaffStudentsPendingRoute: typeof StaffStudentsPendingRoute
   StaffStudentsSoldFormRoute: typeof StaffStudentsSoldFormRoute
 }
 
@@ -567,6 +587,7 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffStudentsAdmitRoute: StaffStudentsAdmitRoute,
   StaffStudentsApplicantsRoute: StaffStudentsApplicantsRoute,
   StaffStudentsEligibleRoute: StaffStudentsEligibleRoute,
+  StaffStudentsPendingRoute: StaffStudentsPendingRoute,
   StaffStudentsSoldFormRoute: StaffStudentsSoldFormRoute,
 }
 
