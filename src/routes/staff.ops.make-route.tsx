@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { MakeRoutePage } from "@/components/app/ops-ui";
 
-export const Route = createFileRoute("/staff/ops")({
+export const Route = createFileRoute("/staff/ops/make-route")({
   head: () => ({ meta: [{ title: "Make Route — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
   component: () => <MakeRoutePage />,
 });
