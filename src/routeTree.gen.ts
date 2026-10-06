@@ -27,6 +27,12 @@ import { Route as StaffLeaveRequestsRouteImport } from './routes/staff.leave-req
 import { Route as StaffPerformanceRouteImport } from './routes/staff.performance'
 import { Route as StaffRolesRouteImport } from './routes/staff.roles'
 import { Route as StaffTeamRouteImport } from './routes/staff.team'
+import { Route as StaffAcademicsArabicDailyProgressRouteImport } from './routes/staff.academics.arabic-daily-progress'
+import { Route as StaffAcademicsArabicHalaqaAssignRouteImport } from './routes/staff.academics.arabic-halaqa-assign'
+import { Route as StaffAcademicsArabicHalaqaStudentsRouteImport } from './routes/staff.academics.arabic-halaqa-students'
+import { Route as StaffAcademicsArabicMonthTargetRouteImport } from './routes/staff.academics.arabic-month-target'
+import { Route as StaffAcademicsArabicProgressReportRouteImport } from './routes/staff.academics.arabic-progress-report'
+import { Route as StaffAcademicsArabicTermTargetRouteImport } from './routes/staff.academics.arabic-term-target'
 import { Route as StaffAcademicsAttendanceRouteImport } from './routes/staff.academics.attendance'
 import { Route as StaffAcademicsAttendanceDeviceRouteImport } from './routes/staff.academics.attendance-device'
 import { Route as StaffAcademicsClassRoutineRouteImport } from './routes/staff.academics.class-routine'
@@ -35,11 +41,24 @@ import { Route as StaffAcademicsClassStaffRouteImport } from './routes/staff.aca
 import { Route as StaffAcademicsClassTestRouteImport } from './routes/staff.academics.class-test'
 import { Route as StaffAcademicsClassworkRouteImport } from './routes/staff.academics.classwork'
 import { Route as StaffAcademicsDiaryRouteImport } from './routes/staff.academics.diary'
+import { Route as StaffAcademicsEcaEnrollmentRouteImport } from './routes/staff.academics.eca-enrollment'
+import { Route as StaffAcademicsEcaMembersRouteImport } from './routes/staff.academics.eca-members'
 import { Route as StaffAcademicsExtraClassRouteImport } from './routes/staff.academics.extra-class'
 import { Route as StaffAcademicsExtraClassListRouteImport } from './routes/staff.academics.extra-class-list'
 import { Route as StaffAcademicsGroupProjectRouteImport } from './routes/staff.academics.group-project'
+import { Route as StaffAcademicsHifzDailyProgressRouteImport } from './routes/staff.academics.hifz-daily-progress'
+import { Route as StaffAcademicsHifzHalaqaAssignRouteImport } from './routes/staff.academics.hifz-halaqa-assign'
+import { Route as StaffAcademicsHifzHalaqaStudentsRouteImport } from './routes/staff.academics.hifz-halaqa-students'
+import { Route as StaffAcademicsHifzMonthTargetRouteImport } from './routes/staff.academics.hifz-month-target'
+import { Route as StaffAcademicsHifzProgressReportRouteImport } from './routes/staff.academics.hifz-progress-report'
+import { Route as StaffAcademicsHifzTermTargetRouteImport } from './routes/staff.academics.hifz-term-target'
 import { Route as StaffAcademicsHomeworkRouteImport } from './routes/staff.academics.homework'
 import { Route as StaffAcademicsLessonPlansRouteImport } from './routes/staff.academics.lesson-plans'
+import { Route as StaffAcademicsLibraryIssueRouteImport } from './routes/staff.academics.library-issue'
+import { Route as StaffAcademicsLibraryItemsRouteImport } from './routes/staff.academics.library-items'
+import { Route as StaffAcademicsLibraryReceiveRouteImport } from './routes/staff.academics.library-receive'
+import { Route as StaffAcademicsLibraryReturnRouteImport } from './routes/staff.academics.library-return'
+import { Route as StaffAcademicsLibrarySellRouteImport } from './routes/staff.academics.library-sell'
 import { Route as StaffAcademicsMeetingsRouteImport } from './routes/staff.academics.meetings'
 import { Route as StaffAcademicsSubjectsRouteImport } from './routes/staff.academics.subjects'
 import { Route as StaffAcademicsSubstituteRouteImport } from './routes/staff.academics.substitute'
@@ -173,6 +192,42 @@ const StaffTeamRoute = StaffTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffAcademicsArabicDailyProgressRoute =
+  StaffAcademicsArabicDailyProgressRouteImport.update({
+    id: '/academics/arabic-daily-progress',
+    path: '/academics/arabic-daily-progress',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsArabicHalaqaAssignRoute =
+  StaffAcademicsArabicHalaqaAssignRouteImport.update({
+    id: '/academics/arabic-halaqa-assign',
+    path: '/academics/arabic-halaqa-assign',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsArabicHalaqaStudentsRoute =
+  StaffAcademicsArabicHalaqaStudentsRouteImport.update({
+    id: '/academics/arabic-halaqa-students',
+    path: '/academics/arabic-halaqa-students',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsArabicMonthTargetRoute =
+  StaffAcademicsArabicMonthTargetRouteImport.update({
+    id: '/academics/arabic-month-target',
+    path: '/academics/arabic-month-target',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsArabicProgressReportRoute =
+  StaffAcademicsArabicProgressReportRouteImport.update({
+    id: '/academics/arabic-progress-report',
+    path: '/academics/arabic-progress-report',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsArabicTermTargetRoute =
+  StaffAcademicsArabicTermTargetRouteImport.update({
+    id: '/academics/arabic-term-target',
+    path: '/academics/arabic-term-target',
+    getParentRoute: () => StaffRoute,
+  } as any)
 const StaffAcademicsAttendanceRoute =
   StaffAcademicsAttendanceRouteImport.update({
     id: '/academics/attendance',
@@ -218,6 +273,18 @@ const StaffAcademicsDiaryRoute = StaffAcademicsDiaryRouteImport.update({
   path: '/academics/diary',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffAcademicsEcaEnrollmentRoute =
+  StaffAcademicsEcaEnrollmentRouteImport.update({
+    id: '/academics/eca-enrollment',
+    path: '/academics/eca-enrollment',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsEcaMembersRoute =
+  StaffAcademicsEcaMembersRouteImport.update({
+    id: '/academics/eca-members',
+    path: '/academics/eca-members',
+    getParentRoute: () => StaffRoute,
+  } as any)
 const StaffAcademicsExtraClassRoute =
   StaffAcademicsExtraClassRouteImport.update({
     id: '/academics/extra-class',
@@ -236,6 +303,42 @@ const StaffAcademicsGroupProjectRoute =
     path: '/academics/group-project',
     getParentRoute: () => StaffRoute,
   } as any)
+const StaffAcademicsHifzDailyProgressRoute =
+  StaffAcademicsHifzDailyProgressRouteImport.update({
+    id: '/academics/hifz-daily-progress',
+    path: '/academics/hifz-daily-progress',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsHifzHalaqaAssignRoute =
+  StaffAcademicsHifzHalaqaAssignRouteImport.update({
+    id: '/academics/hifz-halaqa-assign',
+    path: '/academics/hifz-halaqa-assign',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsHifzHalaqaStudentsRoute =
+  StaffAcademicsHifzHalaqaStudentsRouteImport.update({
+    id: '/academics/hifz-halaqa-students',
+    path: '/academics/hifz-halaqa-students',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsHifzMonthTargetRoute =
+  StaffAcademicsHifzMonthTargetRouteImport.update({
+    id: '/academics/hifz-month-target',
+    path: '/academics/hifz-month-target',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsHifzProgressReportRoute =
+  StaffAcademicsHifzProgressReportRouteImport.update({
+    id: '/academics/hifz-progress-report',
+    path: '/academics/hifz-progress-report',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsHifzTermTargetRoute =
+  StaffAcademicsHifzTermTargetRouteImport.update({
+    id: '/academics/hifz-term-target',
+    path: '/academics/hifz-term-target',
+    getParentRoute: () => StaffRoute,
+  } as any)
 const StaffAcademicsHomeworkRoute = StaffAcademicsHomeworkRouteImport.update({
   id: '/academics/homework',
   path: '/academics/homework',
@@ -245,6 +348,36 @@ const StaffAcademicsLessonPlansRoute =
   StaffAcademicsLessonPlansRouteImport.update({
     id: '/academics/lesson-plans',
     path: '/academics/lesson-plans',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsLibraryIssueRoute =
+  StaffAcademicsLibraryIssueRouteImport.update({
+    id: '/academics/library-issue',
+    path: '/academics/library-issue',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsLibraryItemsRoute =
+  StaffAcademicsLibraryItemsRouteImport.update({
+    id: '/academics/library-items',
+    path: '/academics/library-items',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsLibraryReceiveRoute =
+  StaffAcademicsLibraryReceiveRouteImport.update({
+    id: '/academics/library-receive',
+    path: '/academics/library-receive',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsLibraryReturnRoute =
+  StaffAcademicsLibraryReturnRouteImport.update({
+    id: '/academics/library-return',
+    path: '/academics/library-return',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsLibrarySellRoute =
+  StaffAcademicsLibrarySellRouteImport.update({
+    id: '/academics/library-sell',
+    path: '/academics/library-sell',
     getParentRoute: () => StaffRoute,
   } as any)
 const StaffAcademicsMeetingsRoute = StaffAcademicsMeetingsRouteImport.update({
@@ -485,6 +618,12 @@ export interface FileRoutesByFullPath {
   '/staff/team': typeof StaffTeamRoute
   '/portal/': typeof PortalIndexRoute
   '/staff/': typeof StaffIndexRoute
+  '/staff/academics/arabic-daily-progress': typeof StaffAcademicsArabicDailyProgressRoute
+  '/staff/academics/arabic-halaqa-assign': typeof StaffAcademicsArabicHalaqaAssignRoute
+  '/staff/academics/arabic-halaqa-students': typeof StaffAcademicsArabicHalaqaStudentsRoute
+  '/staff/academics/arabic-month-target': typeof StaffAcademicsArabicMonthTargetRoute
+  '/staff/academics/arabic-progress-report': typeof StaffAcademicsArabicProgressReportRoute
+  '/staff/academics/arabic-term-target': typeof StaffAcademicsArabicTermTargetRoute
   '/staff/academics/attendance': typeof StaffAcademicsAttendanceRoute
   '/staff/academics/attendance-device': typeof StaffAcademicsAttendanceDeviceRoute
   '/staff/academics/class-routine': typeof StaffAcademicsClassRoutineRoute
@@ -493,11 +632,24 @@ export interface FileRoutesByFullPath {
   '/staff/academics/class-test': typeof StaffAcademicsClassTestRoute
   '/staff/academics/classwork': typeof StaffAcademicsClassworkRoute
   '/staff/academics/diary': typeof StaffAcademicsDiaryRoute
+  '/staff/academics/eca-enrollment': typeof StaffAcademicsEcaEnrollmentRoute
+  '/staff/academics/eca-members': typeof StaffAcademicsEcaMembersRoute
   '/staff/academics/extra-class': typeof StaffAcademicsExtraClassRoute
   '/staff/academics/extra-class-list': typeof StaffAcademicsExtraClassListRoute
   '/staff/academics/group-project': typeof StaffAcademicsGroupProjectRoute
+  '/staff/academics/hifz-daily-progress': typeof StaffAcademicsHifzDailyProgressRoute
+  '/staff/academics/hifz-halaqa-assign': typeof StaffAcademicsHifzHalaqaAssignRoute
+  '/staff/academics/hifz-halaqa-students': typeof StaffAcademicsHifzHalaqaStudentsRoute
+  '/staff/academics/hifz-month-target': typeof StaffAcademicsHifzMonthTargetRoute
+  '/staff/academics/hifz-progress-report': typeof StaffAcademicsHifzProgressReportRoute
+  '/staff/academics/hifz-term-target': typeof StaffAcademicsHifzTermTargetRoute
   '/staff/academics/homework': typeof StaffAcademicsHomeworkRoute
   '/staff/academics/lesson-plans': typeof StaffAcademicsLessonPlansRoute
+  '/staff/academics/library-issue': typeof StaffAcademicsLibraryIssueRoute
+  '/staff/academics/library-items': typeof StaffAcademicsLibraryItemsRoute
+  '/staff/academics/library-receive': typeof StaffAcademicsLibraryReceiveRoute
+  '/staff/academics/library-return': typeof StaffAcademicsLibraryReturnRoute
+  '/staff/academics/library-sell': typeof StaffAcademicsLibrarySellRoute
   '/staff/academics/meetings': typeof StaffAcademicsMeetingsRoute
   '/staff/academics/subjects': typeof StaffAcademicsSubjectsRoute
   '/staff/academics/substitute': typeof StaffAcademicsSubstituteRoute
@@ -558,6 +710,12 @@ export interface FileRoutesByTo {
   '/staff/team': typeof StaffTeamRoute
   '/portal': typeof PortalIndexRoute
   '/staff': typeof StaffIndexRoute
+  '/staff/academics/arabic-daily-progress': typeof StaffAcademicsArabicDailyProgressRoute
+  '/staff/academics/arabic-halaqa-assign': typeof StaffAcademicsArabicHalaqaAssignRoute
+  '/staff/academics/arabic-halaqa-students': typeof StaffAcademicsArabicHalaqaStudentsRoute
+  '/staff/academics/arabic-month-target': typeof StaffAcademicsArabicMonthTargetRoute
+  '/staff/academics/arabic-progress-report': typeof StaffAcademicsArabicProgressReportRoute
+  '/staff/academics/arabic-term-target': typeof StaffAcademicsArabicTermTargetRoute
   '/staff/academics/attendance': typeof StaffAcademicsAttendanceRoute
   '/staff/academics/attendance-device': typeof StaffAcademicsAttendanceDeviceRoute
   '/staff/academics/class-routine': typeof StaffAcademicsClassRoutineRoute
@@ -566,11 +724,24 @@ export interface FileRoutesByTo {
   '/staff/academics/class-test': typeof StaffAcademicsClassTestRoute
   '/staff/academics/classwork': typeof StaffAcademicsClassworkRoute
   '/staff/academics/diary': typeof StaffAcademicsDiaryRoute
+  '/staff/academics/eca-enrollment': typeof StaffAcademicsEcaEnrollmentRoute
+  '/staff/academics/eca-members': typeof StaffAcademicsEcaMembersRoute
   '/staff/academics/extra-class': typeof StaffAcademicsExtraClassRoute
   '/staff/academics/extra-class-list': typeof StaffAcademicsExtraClassListRoute
   '/staff/academics/group-project': typeof StaffAcademicsGroupProjectRoute
+  '/staff/academics/hifz-daily-progress': typeof StaffAcademicsHifzDailyProgressRoute
+  '/staff/academics/hifz-halaqa-assign': typeof StaffAcademicsHifzHalaqaAssignRoute
+  '/staff/academics/hifz-halaqa-students': typeof StaffAcademicsHifzHalaqaStudentsRoute
+  '/staff/academics/hifz-month-target': typeof StaffAcademicsHifzMonthTargetRoute
+  '/staff/academics/hifz-progress-report': typeof StaffAcademicsHifzProgressReportRoute
+  '/staff/academics/hifz-term-target': typeof StaffAcademicsHifzTermTargetRoute
   '/staff/academics/homework': typeof StaffAcademicsHomeworkRoute
   '/staff/academics/lesson-plans': typeof StaffAcademicsLessonPlansRoute
+  '/staff/academics/library-issue': typeof StaffAcademicsLibraryIssueRoute
+  '/staff/academics/library-items': typeof StaffAcademicsLibraryItemsRoute
+  '/staff/academics/library-receive': typeof StaffAcademicsLibraryReceiveRoute
+  '/staff/academics/library-return': typeof StaffAcademicsLibraryReturnRoute
+  '/staff/academics/library-sell': typeof StaffAcademicsLibrarySellRoute
   '/staff/academics/meetings': typeof StaffAcademicsMeetingsRoute
   '/staff/academics/subjects': typeof StaffAcademicsSubjectsRoute
   '/staff/academics/substitute': typeof StaffAcademicsSubstituteRoute
@@ -634,6 +805,12 @@ export interface FileRoutesById {
   '/staff/team': typeof StaffTeamRoute
   '/portal/': typeof PortalIndexRoute
   '/staff/': typeof StaffIndexRoute
+  '/staff/academics/arabic-daily-progress': typeof StaffAcademicsArabicDailyProgressRoute
+  '/staff/academics/arabic-halaqa-assign': typeof StaffAcademicsArabicHalaqaAssignRoute
+  '/staff/academics/arabic-halaqa-students': typeof StaffAcademicsArabicHalaqaStudentsRoute
+  '/staff/academics/arabic-month-target': typeof StaffAcademicsArabicMonthTargetRoute
+  '/staff/academics/arabic-progress-report': typeof StaffAcademicsArabicProgressReportRoute
+  '/staff/academics/arabic-term-target': typeof StaffAcademicsArabicTermTargetRoute
   '/staff/academics/attendance': typeof StaffAcademicsAttendanceRoute
   '/staff/academics/attendance-device': typeof StaffAcademicsAttendanceDeviceRoute
   '/staff/academics/class-routine': typeof StaffAcademicsClassRoutineRoute
@@ -642,11 +819,24 @@ export interface FileRoutesById {
   '/staff/academics/class-test': typeof StaffAcademicsClassTestRoute
   '/staff/academics/classwork': typeof StaffAcademicsClassworkRoute
   '/staff/academics/diary': typeof StaffAcademicsDiaryRoute
+  '/staff/academics/eca-enrollment': typeof StaffAcademicsEcaEnrollmentRoute
+  '/staff/academics/eca-members': typeof StaffAcademicsEcaMembersRoute
   '/staff/academics/extra-class': typeof StaffAcademicsExtraClassRoute
   '/staff/academics/extra-class-list': typeof StaffAcademicsExtraClassListRoute
   '/staff/academics/group-project': typeof StaffAcademicsGroupProjectRoute
+  '/staff/academics/hifz-daily-progress': typeof StaffAcademicsHifzDailyProgressRoute
+  '/staff/academics/hifz-halaqa-assign': typeof StaffAcademicsHifzHalaqaAssignRoute
+  '/staff/academics/hifz-halaqa-students': typeof StaffAcademicsHifzHalaqaStudentsRoute
+  '/staff/academics/hifz-month-target': typeof StaffAcademicsHifzMonthTargetRoute
+  '/staff/academics/hifz-progress-report': typeof StaffAcademicsHifzProgressReportRoute
+  '/staff/academics/hifz-term-target': typeof StaffAcademicsHifzTermTargetRoute
   '/staff/academics/homework': typeof StaffAcademicsHomeworkRoute
   '/staff/academics/lesson-plans': typeof StaffAcademicsLessonPlansRoute
+  '/staff/academics/library-issue': typeof StaffAcademicsLibraryIssueRoute
+  '/staff/academics/library-items': typeof StaffAcademicsLibraryItemsRoute
+  '/staff/academics/library-receive': typeof StaffAcademicsLibraryReceiveRoute
+  '/staff/academics/library-return': typeof StaffAcademicsLibraryReturnRoute
+  '/staff/academics/library-sell': typeof StaffAcademicsLibrarySellRoute
   '/staff/academics/meetings': typeof StaffAcademicsMeetingsRoute
   '/staff/academics/subjects': typeof StaffAcademicsSubjectsRoute
   '/staff/academics/substitute': typeof StaffAcademicsSubstituteRoute
@@ -711,6 +901,12 @@ export interface FileRouteTypes {
     | '/staff/team'
     | '/portal/'
     | '/staff/'
+    | '/staff/academics/arabic-daily-progress'
+    | '/staff/academics/arabic-halaqa-assign'
+    | '/staff/academics/arabic-halaqa-students'
+    | '/staff/academics/arabic-month-target'
+    | '/staff/academics/arabic-progress-report'
+    | '/staff/academics/arabic-term-target'
     | '/staff/academics/attendance'
     | '/staff/academics/attendance-device'
     | '/staff/academics/class-routine'
@@ -719,11 +915,24 @@ export interface FileRouteTypes {
     | '/staff/academics/class-test'
     | '/staff/academics/classwork'
     | '/staff/academics/diary'
+    | '/staff/academics/eca-enrollment'
+    | '/staff/academics/eca-members'
     | '/staff/academics/extra-class'
     | '/staff/academics/extra-class-list'
     | '/staff/academics/group-project'
+    | '/staff/academics/hifz-daily-progress'
+    | '/staff/academics/hifz-halaqa-assign'
+    | '/staff/academics/hifz-halaqa-students'
+    | '/staff/academics/hifz-month-target'
+    | '/staff/academics/hifz-progress-report'
+    | '/staff/academics/hifz-term-target'
     | '/staff/academics/homework'
     | '/staff/academics/lesson-plans'
+    | '/staff/academics/library-issue'
+    | '/staff/academics/library-items'
+    | '/staff/academics/library-receive'
+    | '/staff/academics/library-return'
+    | '/staff/academics/library-sell'
     | '/staff/academics/meetings'
     | '/staff/academics/subjects'
     | '/staff/academics/substitute'
@@ -784,6 +993,12 @@ export interface FileRouteTypes {
     | '/staff/team'
     | '/portal'
     | '/staff'
+    | '/staff/academics/arabic-daily-progress'
+    | '/staff/academics/arabic-halaqa-assign'
+    | '/staff/academics/arabic-halaqa-students'
+    | '/staff/academics/arabic-month-target'
+    | '/staff/academics/arabic-progress-report'
+    | '/staff/academics/arabic-term-target'
     | '/staff/academics/attendance'
     | '/staff/academics/attendance-device'
     | '/staff/academics/class-routine'
@@ -792,11 +1007,24 @@ export interface FileRouteTypes {
     | '/staff/academics/class-test'
     | '/staff/academics/classwork'
     | '/staff/academics/diary'
+    | '/staff/academics/eca-enrollment'
+    | '/staff/academics/eca-members'
     | '/staff/academics/extra-class'
     | '/staff/academics/extra-class-list'
     | '/staff/academics/group-project'
+    | '/staff/academics/hifz-daily-progress'
+    | '/staff/academics/hifz-halaqa-assign'
+    | '/staff/academics/hifz-halaqa-students'
+    | '/staff/academics/hifz-month-target'
+    | '/staff/academics/hifz-progress-report'
+    | '/staff/academics/hifz-term-target'
     | '/staff/academics/homework'
     | '/staff/academics/lesson-plans'
+    | '/staff/academics/library-issue'
+    | '/staff/academics/library-items'
+    | '/staff/academics/library-receive'
+    | '/staff/academics/library-return'
+    | '/staff/academics/library-sell'
     | '/staff/academics/meetings'
     | '/staff/academics/subjects'
     | '/staff/academics/substitute'
@@ -859,6 +1087,12 @@ export interface FileRouteTypes {
     | '/staff/team'
     | '/portal/'
     | '/staff/'
+    | '/staff/academics/arabic-daily-progress'
+    | '/staff/academics/arabic-halaqa-assign'
+    | '/staff/academics/arabic-halaqa-students'
+    | '/staff/academics/arabic-month-target'
+    | '/staff/academics/arabic-progress-report'
+    | '/staff/academics/arabic-term-target'
     | '/staff/academics/attendance'
     | '/staff/academics/attendance-device'
     | '/staff/academics/class-routine'
@@ -867,11 +1101,24 @@ export interface FileRouteTypes {
     | '/staff/academics/class-test'
     | '/staff/academics/classwork'
     | '/staff/academics/diary'
+    | '/staff/academics/eca-enrollment'
+    | '/staff/academics/eca-members'
     | '/staff/academics/extra-class'
     | '/staff/academics/extra-class-list'
     | '/staff/academics/group-project'
+    | '/staff/academics/hifz-daily-progress'
+    | '/staff/academics/hifz-halaqa-assign'
+    | '/staff/academics/hifz-halaqa-students'
+    | '/staff/academics/hifz-month-target'
+    | '/staff/academics/hifz-progress-report'
+    | '/staff/academics/hifz-term-target'
     | '/staff/academics/homework'
     | '/staff/academics/lesson-plans'
+    | '/staff/academics/library-issue'
+    | '/staff/academics/library-items'
+    | '/staff/academics/library-receive'
+    | '/staff/academics/library-return'
+    | '/staff/academics/library-sell'
     | '/staff/academics/meetings'
     | '/staff/academics/subjects'
     | '/staff/academics/substitute'
@@ -1050,6 +1297,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffTeamRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/academics/arabic-daily-progress': {
+      id: '/staff/academics/arabic-daily-progress'
+      path: '/academics/arabic-daily-progress'
+      fullPath: '/staff/academics/arabic-daily-progress'
+      preLoaderRoute: typeof StaffAcademicsArabicDailyProgressRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/arabic-halaqa-assign': {
+      id: '/staff/academics/arabic-halaqa-assign'
+      path: '/academics/arabic-halaqa-assign'
+      fullPath: '/staff/academics/arabic-halaqa-assign'
+      preLoaderRoute: typeof StaffAcademicsArabicHalaqaAssignRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/arabic-halaqa-students': {
+      id: '/staff/academics/arabic-halaqa-students'
+      path: '/academics/arabic-halaqa-students'
+      fullPath: '/staff/academics/arabic-halaqa-students'
+      preLoaderRoute: typeof StaffAcademicsArabicHalaqaStudentsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/arabic-month-target': {
+      id: '/staff/academics/arabic-month-target'
+      path: '/academics/arabic-month-target'
+      fullPath: '/staff/academics/arabic-month-target'
+      preLoaderRoute: typeof StaffAcademicsArabicMonthTargetRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/arabic-progress-report': {
+      id: '/staff/academics/arabic-progress-report'
+      path: '/academics/arabic-progress-report'
+      fullPath: '/staff/academics/arabic-progress-report'
+      preLoaderRoute: typeof StaffAcademicsArabicProgressReportRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/arabic-term-target': {
+      id: '/staff/academics/arabic-term-target'
+      path: '/academics/arabic-term-target'
+      fullPath: '/staff/academics/arabic-term-target'
+      preLoaderRoute: typeof StaffAcademicsArabicTermTargetRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/academics/attendance': {
       id: '/staff/academics/attendance'
       path: '/academics/attendance'
@@ -1106,6 +1395,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffAcademicsDiaryRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/academics/eca-enrollment': {
+      id: '/staff/academics/eca-enrollment'
+      path: '/academics/eca-enrollment'
+      fullPath: '/staff/academics/eca-enrollment'
+      preLoaderRoute: typeof StaffAcademicsEcaEnrollmentRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/eca-members': {
+      id: '/staff/academics/eca-members'
+      path: '/academics/eca-members'
+      fullPath: '/staff/academics/eca-members'
+      preLoaderRoute: typeof StaffAcademicsEcaMembersRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/academics/extra-class': {
       id: '/staff/academics/extra-class'
       path: '/academics/extra-class'
@@ -1127,6 +1430,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffAcademicsGroupProjectRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/academics/hifz-daily-progress': {
+      id: '/staff/academics/hifz-daily-progress'
+      path: '/academics/hifz-daily-progress'
+      fullPath: '/staff/academics/hifz-daily-progress'
+      preLoaderRoute: typeof StaffAcademicsHifzDailyProgressRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/hifz-halaqa-assign': {
+      id: '/staff/academics/hifz-halaqa-assign'
+      path: '/academics/hifz-halaqa-assign'
+      fullPath: '/staff/academics/hifz-halaqa-assign'
+      preLoaderRoute: typeof StaffAcademicsHifzHalaqaAssignRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/hifz-halaqa-students': {
+      id: '/staff/academics/hifz-halaqa-students'
+      path: '/academics/hifz-halaqa-students'
+      fullPath: '/staff/academics/hifz-halaqa-students'
+      preLoaderRoute: typeof StaffAcademicsHifzHalaqaStudentsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/hifz-month-target': {
+      id: '/staff/academics/hifz-month-target'
+      path: '/academics/hifz-month-target'
+      fullPath: '/staff/academics/hifz-month-target'
+      preLoaderRoute: typeof StaffAcademicsHifzMonthTargetRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/hifz-progress-report': {
+      id: '/staff/academics/hifz-progress-report'
+      path: '/academics/hifz-progress-report'
+      fullPath: '/staff/academics/hifz-progress-report'
+      preLoaderRoute: typeof StaffAcademicsHifzProgressReportRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/hifz-term-target': {
+      id: '/staff/academics/hifz-term-target'
+      path: '/academics/hifz-term-target'
+      fullPath: '/staff/academics/hifz-term-target'
+      preLoaderRoute: typeof StaffAcademicsHifzTermTargetRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/academics/homework': {
       id: '/staff/academics/homework'
       path: '/academics/homework'
@@ -1139,6 +1484,41 @@ declare module '@tanstack/react-router' {
       path: '/academics/lesson-plans'
       fullPath: '/staff/academics/lesson-plans'
       preLoaderRoute: typeof StaffAcademicsLessonPlansRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/library-issue': {
+      id: '/staff/academics/library-issue'
+      path: '/academics/library-issue'
+      fullPath: '/staff/academics/library-issue'
+      preLoaderRoute: typeof StaffAcademicsLibraryIssueRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/library-items': {
+      id: '/staff/academics/library-items'
+      path: '/academics/library-items'
+      fullPath: '/staff/academics/library-items'
+      preLoaderRoute: typeof StaffAcademicsLibraryItemsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/library-receive': {
+      id: '/staff/academics/library-receive'
+      path: '/academics/library-receive'
+      fullPath: '/staff/academics/library-receive'
+      preLoaderRoute: typeof StaffAcademicsLibraryReceiveRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/library-return': {
+      id: '/staff/academics/library-return'
+      path: '/academics/library-return'
+      fullPath: '/staff/academics/library-return'
+      preLoaderRoute: typeof StaffAcademicsLibraryReturnRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/library-sell': {
+      id: '/staff/academics/library-sell'
+      path: '/academics/library-sell'
+      fullPath: '/staff/academics/library-sell'
+      preLoaderRoute: typeof StaffAcademicsLibrarySellRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/academics/meetings': {
@@ -1467,6 +1847,12 @@ interface StaffRouteChildren {
   StaffRolesRoute: typeof StaffRolesRoute
   StaffTeamRoute: typeof StaffTeamRoute
   StaffIndexRoute: typeof StaffIndexRoute
+  StaffAcademicsArabicDailyProgressRoute: typeof StaffAcademicsArabicDailyProgressRoute
+  StaffAcademicsArabicHalaqaAssignRoute: typeof StaffAcademicsArabicHalaqaAssignRoute
+  StaffAcademicsArabicHalaqaStudentsRoute: typeof StaffAcademicsArabicHalaqaStudentsRoute
+  StaffAcademicsArabicMonthTargetRoute: typeof StaffAcademicsArabicMonthTargetRoute
+  StaffAcademicsArabicProgressReportRoute: typeof StaffAcademicsArabicProgressReportRoute
+  StaffAcademicsArabicTermTargetRoute: typeof StaffAcademicsArabicTermTargetRoute
   StaffAcademicsAttendanceRoute: typeof StaffAcademicsAttendanceRoute
   StaffAcademicsAttendanceDeviceRoute: typeof StaffAcademicsAttendanceDeviceRoute
   StaffAcademicsClassRoutineRoute: typeof StaffAcademicsClassRoutineRoute
@@ -1475,11 +1861,24 @@ interface StaffRouteChildren {
   StaffAcademicsClassTestRoute: typeof StaffAcademicsClassTestRoute
   StaffAcademicsClassworkRoute: typeof StaffAcademicsClassworkRoute
   StaffAcademicsDiaryRoute: typeof StaffAcademicsDiaryRoute
+  StaffAcademicsEcaEnrollmentRoute: typeof StaffAcademicsEcaEnrollmentRoute
+  StaffAcademicsEcaMembersRoute: typeof StaffAcademicsEcaMembersRoute
   StaffAcademicsExtraClassRoute: typeof StaffAcademicsExtraClassRoute
   StaffAcademicsExtraClassListRoute: typeof StaffAcademicsExtraClassListRoute
   StaffAcademicsGroupProjectRoute: typeof StaffAcademicsGroupProjectRoute
+  StaffAcademicsHifzDailyProgressRoute: typeof StaffAcademicsHifzDailyProgressRoute
+  StaffAcademicsHifzHalaqaAssignRoute: typeof StaffAcademicsHifzHalaqaAssignRoute
+  StaffAcademicsHifzHalaqaStudentsRoute: typeof StaffAcademicsHifzHalaqaStudentsRoute
+  StaffAcademicsHifzMonthTargetRoute: typeof StaffAcademicsHifzMonthTargetRoute
+  StaffAcademicsHifzProgressReportRoute: typeof StaffAcademicsHifzProgressReportRoute
+  StaffAcademicsHifzTermTargetRoute: typeof StaffAcademicsHifzTermTargetRoute
   StaffAcademicsHomeworkRoute: typeof StaffAcademicsHomeworkRoute
   StaffAcademicsLessonPlansRoute: typeof StaffAcademicsLessonPlansRoute
+  StaffAcademicsLibraryIssueRoute: typeof StaffAcademicsLibraryIssueRoute
+  StaffAcademicsLibraryItemsRoute: typeof StaffAcademicsLibraryItemsRoute
+  StaffAcademicsLibraryReceiveRoute: typeof StaffAcademicsLibraryReceiveRoute
+  StaffAcademicsLibraryReturnRoute: typeof StaffAcademicsLibraryReturnRoute
+  StaffAcademicsLibrarySellRoute: typeof StaffAcademicsLibrarySellRoute
   StaffAcademicsMeetingsRoute: typeof StaffAcademicsMeetingsRoute
   StaffAcademicsSubjectsRoute: typeof StaffAcademicsSubjectsRoute
   StaffAcademicsSubstituteRoute: typeof StaffAcademicsSubstituteRoute
@@ -1536,6 +1935,15 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffRolesRoute: StaffRolesRoute,
   StaffTeamRoute: StaffTeamRoute,
   StaffIndexRoute: StaffIndexRoute,
+  StaffAcademicsArabicDailyProgressRoute:
+    StaffAcademicsArabicDailyProgressRoute,
+  StaffAcademicsArabicHalaqaAssignRoute: StaffAcademicsArabicHalaqaAssignRoute,
+  StaffAcademicsArabicHalaqaStudentsRoute:
+    StaffAcademicsArabicHalaqaStudentsRoute,
+  StaffAcademicsArabicMonthTargetRoute: StaffAcademicsArabicMonthTargetRoute,
+  StaffAcademicsArabicProgressReportRoute:
+    StaffAcademicsArabicProgressReportRoute,
+  StaffAcademicsArabicTermTargetRoute: StaffAcademicsArabicTermTargetRoute,
   StaffAcademicsAttendanceRoute: StaffAcademicsAttendanceRoute,
   StaffAcademicsAttendanceDeviceRoute: StaffAcademicsAttendanceDeviceRoute,
   StaffAcademicsClassRoutineRoute: StaffAcademicsClassRoutineRoute,
@@ -1544,11 +1952,24 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffAcademicsClassTestRoute: StaffAcademicsClassTestRoute,
   StaffAcademicsClassworkRoute: StaffAcademicsClassworkRoute,
   StaffAcademicsDiaryRoute: StaffAcademicsDiaryRoute,
+  StaffAcademicsEcaEnrollmentRoute: StaffAcademicsEcaEnrollmentRoute,
+  StaffAcademicsEcaMembersRoute: StaffAcademicsEcaMembersRoute,
   StaffAcademicsExtraClassRoute: StaffAcademicsExtraClassRoute,
   StaffAcademicsExtraClassListRoute: StaffAcademicsExtraClassListRoute,
   StaffAcademicsGroupProjectRoute: StaffAcademicsGroupProjectRoute,
+  StaffAcademicsHifzDailyProgressRoute: StaffAcademicsHifzDailyProgressRoute,
+  StaffAcademicsHifzHalaqaAssignRoute: StaffAcademicsHifzHalaqaAssignRoute,
+  StaffAcademicsHifzHalaqaStudentsRoute: StaffAcademicsHifzHalaqaStudentsRoute,
+  StaffAcademicsHifzMonthTargetRoute: StaffAcademicsHifzMonthTargetRoute,
+  StaffAcademicsHifzProgressReportRoute: StaffAcademicsHifzProgressReportRoute,
+  StaffAcademicsHifzTermTargetRoute: StaffAcademicsHifzTermTargetRoute,
   StaffAcademicsHomeworkRoute: StaffAcademicsHomeworkRoute,
   StaffAcademicsLessonPlansRoute: StaffAcademicsLessonPlansRoute,
+  StaffAcademicsLibraryIssueRoute: StaffAcademicsLibraryIssueRoute,
+  StaffAcademicsLibraryItemsRoute: StaffAcademicsLibraryItemsRoute,
+  StaffAcademicsLibraryReceiveRoute: StaffAcademicsLibraryReceiveRoute,
+  StaffAcademicsLibraryReturnRoute: StaffAcademicsLibraryReturnRoute,
+  StaffAcademicsLibrarySellRoute: StaffAcademicsLibrarySellRoute,
   StaffAcademicsMeetingsRoute: StaffAcademicsMeetingsRoute,
   StaffAcademicsSubjectsRoute: StaffAcademicsSubjectsRoute,
   StaffAcademicsSubstituteRoute: StaffAcademicsSubstituteRoute,
