@@ -12,3 +12,5 @@
 - Project reference docs (old ERP scan, requirements) live in `docs/`; read them before building any module. Why: single source of truth for scope.
 - All portal data is read through `src/lib/portal-data.ts` (demo data now) and the session through `src/lib/session.ts`; swap these for the school's own API later. Why: app is self-hosted with no Lovable backend.
 - Fee lock is decided by `feeSummary()` using the admin-set grace days; the real server must enforce the same rule. Why: client-side lock alone can be bypassed.
+- All signed-in areas use `AppShell` + blocks from `src/components/app/ui.tsx`; follow `docs/design-guide.md`. Why: one consistent pattern across every section.
+- React contexts live in `src/components/app/context.ts`, never in route files. Why: route code-splitting creates duplicate context instances.
