@@ -28,17 +28,24 @@ import { Route as StaffPerformanceRouteImport } from './routes/staff.performance
 import { Route as StaffRolesRouteImport } from './routes/staff.roles'
 import { Route as StaffTeamRouteImport } from './routes/staff.team'
 import { Route as StaffAcademicsAttendanceRouteImport } from './routes/staff.academics.attendance'
+import { Route as StaffAcademicsAttendanceDeviceRouteImport } from './routes/staff.academics.attendance-device'
 import { Route as StaffAcademicsClassRoutineRouteImport } from './routes/staff.academics.class-routine'
 import { Route as StaffAcademicsClassSectionsRouteImport } from './routes/staff.academics.class-sections'
 import { Route as StaffAcademicsClassStaffRouteImport } from './routes/staff.academics.class-staff'
 import { Route as StaffAcademicsClassTestRouteImport } from './routes/staff.academics.class-test'
 import { Route as StaffAcademicsClassworkRouteImport } from './routes/staff.academics.classwork'
+import { Route as StaffAcademicsDiaryRouteImport } from './routes/staff.academics.diary'
+import { Route as StaffAcademicsExtraClassRouteImport } from './routes/staff.academics.extra-class'
+import { Route as StaffAcademicsExtraClassListRouteImport } from './routes/staff.academics.extra-class-list'
+import { Route as StaffAcademicsGroupProjectRouteImport } from './routes/staff.academics.group-project'
 import { Route as StaffAcademicsHomeworkRouteImport } from './routes/staff.academics.homework'
 import { Route as StaffAcademicsLessonPlansRouteImport } from './routes/staff.academics.lesson-plans'
 import { Route as StaffAcademicsMeetingsRouteImport } from './routes/staff.academics.meetings'
 import { Route as StaffAcademicsSubjectsRouteImport } from './routes/staff.academics.subjects'
+import { Route as StaffAcademicsSubstituteRouteImport } from './routes/staff.academics.substitute'
 import { Route as StaffAcademicsTeacherRoutineRouteImport } from './routes/staff.academics.teacher-routine'
 import { Route as StaffAcademicsTermProjectRouteImport } from './routes/staff.academics.term-project'
+import { Route as StaffAcademicsWeeklyScheduleRouteImport } from './routes/staff.academics.weekly-schedule'
 import { Route as StaffFeesApprovalRouteImport } from './routes/staff.fees.approval'
 import { Route as StaffFeesCollectRouteImport } from './routes/staff.fees.collect'
 import { Route as StaffFeesCollectedRouteImport } from './routes/staff.fees.collected'
@@ -172,6 +179,12 @@ const StaffAcademicsAttendanceRoute =
     path: '/academics/attendance',
     getParentRoute: () => StaffRoute,
   } as any)
+const StaffAcademicsAttendanceDeviceRoute =
+  StaffAcademicsAttendanceDeviceRouteImport.update({
+    id: '/academics/attendance-device',
+    path: '/academics/attendance-device',
+    getParentRoute: () => StaffRoute,
+  } as any)
 const StaffAcademicsClassRoutineRoute =
   StaffAcademicsClassRoutineRouteImport.update({
     id: '/academics/class-routine',
@@ -200,6 +213,29 @@ const StaffAcademicsClassworkRoute = StaffAcademicsClassworkRouteImport.update({
   path: '/academics/classwork',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffAcademicsDiaryRoute = StaffAcademicsDiaryRouteImport.update({
+  id: '/academics/diary',
+  path: '/academics/diary',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffAcademicsExtraClassRoute =
+  StaffAcademicsExtraClassRouteImport.update({
+    id: '/academics/extra-class',
+    path: '/academics/extra-class',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsExtraClassListRoute =
+  StaffAcademicsExtraClassListRouteImport.update({
+    id: '/academics/extra-class-list',
+    path: '/academics/extra-class-list',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsGroupProjectRoute =
+  StaffAcademicsGroupProjectRouteImport.update({
+    id: '/academics/group-project',
+    path: '/academics/group-project',
+    getParentRoute: () => StaffRoute,
+  } as any)
 const StaffAcademicsHomeworkRoute = StaffAcademicsHomeworkRouteImport.update({
   id: '/academics/homework',
   path: '/academics/homework',
@@ -221,6 +257,12 @@ const StaffAcademicsSubjectsRoute = StaffAcademicsSubjectsRouteImport.update({
   path: '/academics/subjects',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffAcademicsSubstituteRoute =
+  StaffAcademicsSubstituteRouteImport.update({
+    id: '/academics/substitute',
+    path: '/academics/substitute',
+    getParentRoute: () => StaffRoute,
+  } as any)
 const StaffAcademicsTeacherRoutineRoute =
   StaffAcademicsTeacherRoutineRouteImport.update({
     id: '/academics/teacher-routine',
@@ -231,6 +273,12 @@ const StaffAcademicsTermProjectRoute =
   StaffAcademicsTermProjectRouteImport.update({
     id: '/academics/term-project',
     path: '/academics/term-project',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsWeeklyScheduleRoute =
+  StaffAcademicsWeeklyScheduleRouteImport.update({
+    id: '/academics/weekly-schedule',
+    path: '/academics/weekly-schedule',
     getParentRoute: () => StaffRoute,
   } as any)
 const StaffFeesApprovalRoute = StaffFeesApprovalRouteImport.update({
@@ -438,17 +486,24 @@ export interface FileRoutesByFullPath {
   '/portal/': typeof PortalIndexRoute
   '/staff/': typeof StaffIndexRoute
   '/staff/academics/attendance': typeof StaffAcademicsAttendanceRoute
+  '/staff/academics/attendance-device': typeof StaffAcademicsAttendanceDeviceRoute
   '/staff/academics/class-routine': typeof StaffAcademicsClassRoutineRoute
   '/staff/academics/class-sections': typeof StaffAcademicsClassSectionsRoute
   '/staff/academics/class-staff': typeof StaffAcademicsClassStaffRoute
   '/staff/academics/class-test': typeof StaffAcademicsClassTestRoute
   '/staff/academics/classwork': typeof StaffAcademicsClassworkRoute
+  '/staff/academics/diary': typeof StaffAcademicsDiaryRoute
+  '/staff/academics/extra-class': typeof StaffAcademicsExtraClassRoute
+  '/staff/academics/extra-class-list': typeof StaffAcademicsExtraClassListRoute
+  '/staff/academics/group-project': typeof StaffAcademicsGroupProjectRoute
   '/staff/academics/homework': typeof StaffAcademicsHomeworkRoute
   '/staff/academics/lesson-plans': typeof StaffAcademicsLessonPlansRoute
   '/staff/academics/meetings': typeof StaffAcademicsMeetingsRoute
   '/staff/academics/subjects': typeof StaffAcademicsSubjectsRoute
+  '/staff/academics/substitute': typeof StaffAcademicsSubstituteRoute
   '/staff/academics/teacher-routine': typeof StaffAcademicsTeacherRoutineRoute
   '/staff/academics/term-project': typeof StaffAcademicsTermProjectRoute
+  '/staff/academics/weekly-schedule': typeof StaffAcademicsWeeklyScheduleRoute
   '/staff/fees/approval': typeof StaffFeesApprovalRoute
   '/staff/fees/collect': typeof StaffFeesCollectRoute
   '/staff/fees/collected': typeof StaffFeesCollectedRoute
@@ -504,17 +559,24 @@ export interface FileRoutesByTo {
   '/portal': typeof PortalIndexRoute
   '/staff': typeof StaffIndexRoute
   '/staff/academics/attendance': typeof StaffAcademicsAttendanceRoute
+  '/staff/academics/attendance-device': typeof StaffAcademicsAttendanceDeviceRoute
   '/staff/academics/class-routine': typeof StaffAcademicsClassRoutineRoute
   '/staff/academics/class-sections': typeof StaffAcademicsClassSectionsRoute
   '/staff/academics/class-staff': typeof StaffAcademicsClassStaffRoute
   '/staff/academics/class-test': typeof StaffAcademicsClassTestRoute
   '/staff/academics/classwork': typeof StaffAcademicsClassworkRoute
+  '/staff/academics/diary': typeof StaffAcademicsDiaryRoute
+  '/staff/academics/extra-class': typeof StaffAcademicsExtraClassRoute
+  '/staff/academics/extra-class-list': typeof StaffAcademicsExtraClassListRoute
+  '/staff/academics/group-project': typeof StaffAcademicsGroupProjectRoute
   '/staff/academics/homework': typeof StaffAcademicsHomeworkRoute
   '/staff/academics/lesson-plans': typeof StaffAcademicsLessonPlansRoute
   '/staff/academics/meetings': typeof StaffAcademicsMeetingsRoute
   '/staff/academics/subjects': typeof StaffAcademicsSubjectsRoute
+  '/staff/academics/substitute': typeof StaffAcademicsSubstituteRoute
   '/staff/academics/teacher-routine': typeof StaffAcademicsTeacherRoutineRoute
   '/staff/academics/term-project': typeof StaffAcademicsTermProjectRoute
+  '/staff/academics/weekly-schedule': typeof StaffAcademicsWeeklyScheduleRoute
   '/staff/fees/approval': typeof StaffFeesApprovalRoute
   '/staff/fees/collect': typeof StaffFeesCollectRoute
   '/staff/fees/collected': typeof StaffFeesCollectedRoute
@@ -573,17 +635,24 @@ export interface FileRoutesById {
   '/portal/': typeof PortalIndexRoute
   '/staff/': typeof StaffIndexRoute
   '/staff/academics/attendance': typeof StaffAcademicsAttendanceRoute
+  '/staff/academics/attendance-device': typeof StaffAcademicsAttendanceDeviceRoute
   '/staff/academics/class-routine': typeof StaffAcademicsClassRoutineRoute
   '/staff/academics/class-sections': typeof StaffAcademicsClassSectionsRoute
   '/staff/academics/class-staff': typeof StaffAcademicsClassStaffRoute
   '/staff/academics/class-test': typeof StaffAcademicsClassTestRoute
   '/staff/academics/classwork': typeof StaffAcademicsClassworkRoute
+  '/staff/academics/diary': typeof StaffAcademicsDiaryRoute
+  '/staff/academics/extra-class': typeof StaffAcademicsExtraClassRoute
+  '/staff/academics/extra-class-list': typeof StaffAcademicsExtraClassListRoute
+  '/staff/academics/group-project': typeof StaffAcademicsGroupProjectRoute
   '/staff/academics/homework': typeof StaffAcademicsHomeworkRoute
   '/staff/academics/lesson-plans': typeof StaffAcademicsLessonPlansRoute
   '/staff/academics/meetings': typeof StaffAcademicsMeetingsRoute
   '/staff/academics/subjects': typeof StaffAcademicsSubjectsRoute
+  '/staff/academics/substitute': typeof StaffAcademicsSubstituteRoute
   '/staff/academics/teacher-routine': typeof StaffAcademicsTeacherRoutineRoute
   '/staff/academics/term-project': typeof StaffAcademicsTermProjectRoute
+  '/staff/academics/weekly-schedule': typeof StaffAcademicsWeeklyScheduleRoute
   '/staff/fees/approval': typeof StaffFeesApprovalRoute
   '/staff/fees/collect': typeof StaffFeesCollectRoute
   '/staff/fees/collected': typeof StaffFeesCollectedRoute
@@ -643,17 +712,24 @@ export interface FileRouteTypes {
     | '/portal/'
     | '/staff/'
     | '/staff/academics/attendance'
+    | '/staff/academics/attendance-device'
     | '/staff/academics/class-routine'
     | '/staff/academics/class-sections'
     | '/staff/academics/class-staff'
     | '/staff/academics/class-test'
     | '/staff/academics/classwork'
+    | '/staff/academics/diary'
+    | '/staff/academics/extra-class'
+    | '/staff/academics/extra-class-list'
+    | '/staff/academics/group-project'
     | '/staff/academics/homework'
     | '/staff/academics/lesson-plans'
     | '/staff/academics/meetings'
     | '/staff/academics/subjects'
+    | '/staff/academics/substitute'
     | '/staff/academics/teacher-routine'
     | '/staff/academics/term-project'
+    | '/staff/academics/weekly-schedule'
     | '/staff/fees/approval'
     | '/staff/fees/collect'
     | '/staff/fees/collected'
@@ -709,17 +785,24 @@ export interface FileRouteTypes {
     | '/portal'
     | '/staff'
     | '/staff/academics/attendance'
+    | '/staff/academics/attendance-device'
     | '/staff/academics/class-routine'
     | '/staff/academics/class-sections'
     | '/staff/academics/class-staff'
     | '/staff/academics/class-test'
     | '/staff/academics/classwork'
+    | '/staff/academics/diary'
+    | '/staff/academics/extra-class'
+    | '/staff/academics/extra-class-list'
+    | '/staff/academics/group-project'
     | '/staff/academics/homework'
     | '/staff/academics/lesson-plans'
     | '/staff/academics/meetings'
     | '/staff/academics/subjects'
+    | '/staff/academics/substitute'
     | '/staff/academics/teacher-routine'
     | '/staff/academics/term-project'
+    | '/staff/academics/weekly-schedule'
     | '/staff/fees/approval'
     | '/staff/fees/collect'
     | '/staff/fees/collected'
@@ -777,17 +860,24 @@ export interface FileRouteTypes {
     | '/portal/'
     | '/staff/'
     | '/staff/academics/attendance'
+    | '/staff/academics/attendance-device'
     | '/staff/academics/class-routine'
     | '/staff/academics/class-sections'
     | '/staff/academics/class-staff'
     | '/staff/academics/class-test'
     | '/staff/academics/classwork'
+    | '/staff/academics/diary'
+    | '/staff/academics/extra-class'
+    | '/staff/academics/extra-class-list'
+    | '/staff/academics/group-project'
     | '/staff/academics/homework'
     | '/staff/academics/lesson-plans'
     | '/staff/academics/meetings'
     | '/staff/academics/subjects'
+    | '/staff/academics/substitute'
     | '/staff/academics/teacher-routine'
     | '/staff/academics/term-project'
+    | '/staff/academics/weekly-schedule'
     | '/staff/fees/approval'
     | '/staff/fees/collect'
     | '/staff/fees/collected'
@@ -967,6 +1057,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffAcademicsAttendanceRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/academics/attendance-device': {
+      id: '/staff/academics/attendance-device'
+      path: '/academics/attendance-device'
+      fullPath: '/staff/academics/attendance-device'
+      preLoaderRoute: typeof StaffAcademicsAttendanceDeviceRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/academics/class-routine': {
       id: '/staff/academics/class-routine'
       path: '/academics/class-routine'
@@ -1002,6 +1099,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffAcademicsClassworkRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/academics/diary': {
+      id: '/staff/academics/diary'
+      path: '/academics/diary'
+      fullPath: '/staff/academics/diary'
+      preLoaderRoute: typeof StaffAcademicsDiaryRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/extra-class': {
+      id: '/staff/academics/extra-class'
+      path: '/academics/extra-class'
+      fullPath: '/staff/academics/extra-class'
+      preLoaderRoute: typeof StaffAcademicsExtraClassRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/extra-class-list': {
+      id: '/staff/academics/extra-class-list'
+      path: '/academics/extra-class-list'
+      fullPath: '/staff/academics/extra-class-list'
+      preLoaderRoute: typeof StaffAcademicsExtraClassListRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/group-project': {
+      id: '/staff/academics/group-project'
+      path: '/academics/group-project'
+      fullPath: '/staff/academics/group-project'
+      preLoaderRoute: typeof StaffAcademicsGroupProjectRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/academics/homework': {
       id: '/staff/academics/homework'
       path: '/academics/homework'
@@ -1030,6 +1155,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffAcademicsSubjectsRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/academics/substitute': {
+      id: '/staff/academics/substitute'
+      path: '/academics/substitute'
+      fullPath: '/staff/academics/substitute'
+      preLoaderRoute: typeof StaffAcademicsSubstituteRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/academics/teacher-routine': {
       id: '/staff/academics/teacher-routine'
       path: '/academics/teacher-routine'
@@ -1042,6 +1174,13 @@ declare module '@tanstack/react-router' {
       path: '/academics/term-project'
       fullPath: '/staff/academics/term-project'
       preLoaderRoute: typeof StaffAcademicsTermProjectRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/weekly-schedule': {
+      id: '/staff/academics/weekly-schedule'
+      path: '/academics/weekly-schedule'
+      fullPath: '/staff/academics/weekly-schedule'
+      preLoaderRoute: typeof StaffAcademicsWeeklyScheduleRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/fees/approval': {
@@ -1329,17 +1468,24 @@ interface StaffRouteChildren {
   StaffTeamRoute: typeof StaffTeamRoute
   StaffIndexRoute: typeof StaffIndexRoute
   StaffAcademicsAttendanceRoute: typeof StaffAcademicsAttendanceRoute
+  StaffAcademicsAttendanceDeviceRoute: typeof StaffAcademicsAttendanceDeviceRoute
   StaffAcademicsClassRoutineRoute: typeof StaffAcademicsClassRoutineRoute
   StaffAcademicsClassSectionsRoute: typeof StaffAcademicsClassSectionsRoute
   StaffAcademicsClassStaffRoute: typeof StaffAcademicsClassStaffRoute
   StaffAcademicsClassTestRoute: typeof StaffAcademicsClassTestRoute
   StaffAcademicsClassworkRoute: typeof StaffAcademicsClassworkRoute
+  StaffAcademicsDiaryRoute: typeof StaffAcademicsDiaryRoute
+  StaffAcademicsExtraClassRoute: typeof StaffAcademicsExtraClassRoute
+  StaffAcademicsExtraClassListRoute: typeof StaffAcademicsExtraClassListRoute
+  StaffAcademicsGroupProjectRoute: typeof StaffAcademicsGroupProjectRoute
   StaffAcademicsHomeworkRoute: typeof StaffAcademicsHomeworkRoute
   StaffAcademicsLessonPlansRoute: typeof StaffAcademicsLessonPlansRoute
   StaffAcademicsMeetingsRoute: typeof StaffAcademicsMeetingsRoute
   StaffAcademicsSubjectsRoute: typeof StaffAcademicsSubjectsRoute
+  StaffAcademicsSubstituteRoute: typeof StaffAcademicsSubstituteRoute
   StaffAcademicsTeacherRoutineRoute: typeof StaffAcademicsTeacherRoutineRoute
   StaffAcademicsTermProjectRoute: typeof StaffAcademicsTermProjectRoute
+  StaffAcademicsWeeklyScheduleRoute: typeof StaffAcademicsWeeklyScheduleRoute
   StaffFeesApprovalRoute: typeof StaffFeesApprovalRoute
   StaffFeesCollectRoute: typeof StaffFeesCollectRoute
   StaffFeesCollectedRoute: typeof StaffFeesCollectedRoute
@@ -1391,17 +1537,24 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffTeamRoute: StaffTeamRoute,
   StaffIndexRoute: StaffIndexRoute,
   StaffAcademicsAttendanceRoute: StaffAcademicsAttendanceRoute,
+  StaffAcademicsAttendanceDeviceRoute: StaffAcademicsAttendanceDeviceRoute,
   StaffAcademicsClassRoutineRoute: StaffAcademicsClassRoutineRoute,
   StaffAcademicsClassSectionsRoute: StaffAcademicsClassSectionsRoute,
   StaffAcademicsClassStaffRoute: StaffAcademicsClassStaffRoute,
   StaffAcademicsClassTestRoute: StaffAcademicsClassTestRoute,
   StaffAcademicsClassworkRoute: StaffAcademicsClassworkRoute,
+  StaffAcademicsDiaryRoute: StaffAcademicsDiaryRoute,
+  StaffAcademicsExtraClassRoute: StaffAcademicsExtraClassRoute,
+  StaffAcademicsExtraClassListRoute: StaffAcademicsExtraClassListRoute,
+  StaffAcademicsGroupProjectRoute: StaffAcademicsGroupProjectRoute,
   StaffAcademicsHomeworkRoute: StaffAcademicsHomeworkRoute,
   StaffAcademicsLessonPlansRoute: StaffAcademicsLessonPlansRoute,
   StaffAcademicsMeetingsRoute: StaffAcademicsMeetingsRoute,
   StaffAcademicsSubjectsRoute: StaffAcademicsSubjectsRoute,
+  StaffAcademicsSubstituteRoute: StaffAcademicsSubstituteRoute,
   StaffAcademicsTeacherRoutineRoute: StaffAcademicsTeacherRoutineRoute,
   StaffAcademicsTermProjectRoute: StaffAcademicsTermProjectRoute,
+  StaffAcademicsWeeklyScheduleRoute: StaffAcademicsWeeklyScheduleRoute,
   StaffFeesApprovalRoute: StaffFeesApprovalRoute,
   StaffFeesCollectRoute: StaffFeesCollectRoute,
   StaffFeesCollectedRoute: StaffFeesCollectedRoute,

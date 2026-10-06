@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Card, Pill } from "@/components/app/ui";
+import { DateField } from "@/components/app/DateField";
 import { AcademicsPage, PickFirst, useClassPicker, useTeacherName, useTeachers } from "@/components/app/academics-ui";
 import { ConfirmBox, DataTable, Field, FilterSelect, GhostBtn, SelectField, SubmitBtn, confirmSchema, parseForm, v } from "@/components/app/forms";
 import { TERMS, academics, classKey, dayOf, today, useAcademics, type Term } from "@/lib/academic-store";
@@ -40,7 +41,7 @@ function SubstitutePage() {
         <Card title="Assign substitute">
           {!pick.ready ? <PickFirst /> : (
             <form key={key} onSubmit={save} noValidate className="space-y-4">
-              <Field label="Date" name="date" type="date" required defaultValue={date} onChange={(e) => setDate(e.target.value)} />
+              <DateField label="Date" name="date" required value={date} onChange={setDate} />
               <SelectField label="Day · Period · Subject" name="period" required options={opts} />
               <SelectField label="Substitute teacher" name="substituteId" required options={teachers} />
               <ConfirmBox /><SubmitBtn>Submit</SubmitBtn>
