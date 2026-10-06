@@ -49,7 +49,7 @@ export function readFile(form: HTMLFormElement, name: string, kinds: (keyof type
 }
 
 // ---------- Inputs ----------
-function Wrap({ label, required, children, className = "" }: { label: string; required?: boolean | undefined; children: ReactNode; className?: string }) {
+function Wrap({ label, required, children, className = "" }: { label: string; required?: boolean | undefined; children: ReactNode; className?: string | undefined }) {
   return (
     <label className={`block space-y-1.5 ${className}`}>
       <span className="text-xs font-semibold text-muted-foreground">{label}{required && <span className="text-destructive"> *</span>}</span>

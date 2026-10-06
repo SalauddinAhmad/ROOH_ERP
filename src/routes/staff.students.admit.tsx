@@ -10,7 +10,7 @@ import { getHR } from "@/lib/hr-store";
 import { CURRENT_SESSION, getStudents, nextStudentId, students, useStudents, type StudentRec } from "@/lib/student-store";
 
 export const Route = createFileRoute("/staff/students/admit")({
-  validateSearch: (s: Record<string, unknown>) => ({ form: typeof s.form === "string" ? s.form.slice(0, 30) : undefined }),
+  validateSearch: (s: Record<string, unknown>) => ({ form: typeof s['form'] === "string" ? s['form'].slice(0, 30) : undefined }),
   head: () => ({ meta: [{ title: "Student Admission — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
   component: AdmitPage,
 });
