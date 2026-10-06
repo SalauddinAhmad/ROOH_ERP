@@ -65,11 +65,19 @@ import { Route as StaffAcademicsSubstituteRouteImport } from './routes/staff.aca
 import { Route as StaffAcademicsTeacherRoutineRouteImport } from './routes/staff.academics.teacher-routine'
 import { Route as StaffAcademicsTermProjectRouteImport } from './routes/staff.academics.term-project'
 import { Route as StaffAcademicsWeeklyScheduleRouteImport } from './routes/staff.academics.weekly-schedule'
+import { Route as StaffExamsAdmissionAdmitCardRouteImport } from './routes/staff.exams.admission-admit-card'
+import { Route as StaffExamsAdmitCardRouteImport } from './routes/staff.exams.admit-card'
 import { Route as StaffExamsClassPerformanceRouteImport } from './routes/staff.exams.class-performance'
+import { Route as StaffExamsEligibilityRouteImport } from './routes/staff.exams.eligibility'
+import { Route as StaffExamsGradingRouteImport } from './routes/staff.exams.grading'
 import { Route as StaffExamsMakeResultRouteImport } from './routes/staff.exams.make-result'
 import { Route as StaffExamsMonthlyReportRouteImport } from './routes/staff.exams.monthly-report'
 import { Route as StaffExamsPerformanceSummaryRouteImport } from './routes/staff.exams.performance-summary'
+import { Route as StaffExamsPromotedListRouteImport } from './routes/staff.exams.promoted-list'
+import { Route as StaffExamsPromotionRouteImport } from './routes/staff.exams.promotion'
 import { Route as StaffExamsReportParameterRouteImport } from './routes/staff.exams.report-parameter'
+import { Route as StaffExamsScheduleRouteImport } from './routes/staff.exams.schedule'
+import { Route as StaffExamsTemporaryPassRouteImport } from './routes/staff.exams.temporary-pass'
 import { Route as StaffExamsTermReportRouteImport } from './routes/staff.exams.term-report'
 import { Route as StaffFeesApprovalRouteImport } from './routes/staff.fees.approval'
 import { Route as StaffFeesCollectRouteImport } from './routes/staff.fees.collect'
@@ -421,12 +429,33 @@ const StaffAcademicsWeeklyScheduleRoute =
     path: '/academics/weekly-schedule',
     getParentRoute: () => StaffRoute,
   } as any)
+const StaffExamsAdmissionAdmitCardRoute =
+  StaffExamsAdmissionAdmitCardRouteImport.update({
+    id: '/exams/admission-admit-card',
+    path: '/exams/admission-admit-card',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffExamsAdmitCardRoute = StaffExamsAdmitCardRouteImport.update({
+  id: '/exams/admit-card',
+  path: '/exams/admit-card',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffExamsClassPerformanceRoute =
   StaffExamsClassPerformanceRouteImport.update({
     id: '/exams/class-performance',
     path: '/exams/class-performance',
     getParentRoute: () => StaffRoute,
   } as any)
+const StaffExamsEligibilityRoute = StaffExamsEligibilityRouteImport.update({
+  id: '/exams/eligibility',
+  path: '/exams/eligibility',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffExamsGradingRoute = StaffExamsGradingRouteImport.update({
+  id: '/exams/grading',
+  path: '/exams/grading',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffExamsMakeResultRoute = StaffExamsMakeResultRouteImport.update({
   id: '/exams/make-result',
   path: '/exams/make-result',
@@ -443,12 +472,32 @@ const StaffExamsPerformanceSummaryRoute =
     path: '/exams/performance-summary',
     getParentRoute: () => StaffRoute,
   } as any)
+const StaffExamsPromotedListRoute = StaffExamsPromotedListRouteImport.update({
+  id: '/exams/promoted-list',
+  path: '/exams/promoted-list',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffExamsPromotionRoute = StaffExamsPromotionRouteImport.update({
+  id: '/exams/promotion',
+  path: '/exams/promotion',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffExamsReportParameterRoute =
   StaffExamsReportParameterRouteImport.update({
     id: '/exams/report-parameter',
     path: '/exams/report-parameter',
     getParentRoute: () => StaffRoute,
   } as any)
+const StaffExamsScheduleRoute = StaffExamsScheduleRouteImport.update({
+  id: '/exams/schedule',
+  path: '/exams/schedule',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffExamsTemporaryPassRoute = StaffExamsTemporaryPassRouteImport.update({
+  id: '/exams/temporary-pass',
+  path: '/exams/temporary-pass',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffExamsTermReportRoute = StaffExamsTermReportRouteImport.update({
   id: '/exams/term-report',
   path: '/exams/term-report',
@@ -701,11 +750,19 @@ export interface FileRoutesByFullPath {
   '/staff/academics/teacher-routine': typeof StaffAcademicsTeacherRoutineRoute
   '/staff/academics/term-project': typeof StaffAcademicsTermProjectRoute
   '/staff/academics/weekly-schedule': typeof StaffAcademicsWeeklyScheduleRoute
+  '/staff/exams/admission-admit-card': typeof StaffExamsAdmissionAdmitCardRoute
+  '/staff/exams/admit-card': typeof StaffExamsAdmitCardRoute
   '/staff/exams/class-performance': typeof StaffExamsClassPerformanceRoute
+  '/staff/exams/eligibility': typeof StaffExamsEligibilityRoute
+  '/staff/exams/grading': typeof StaffExamsGradingRoute
   '/staff/exams/make-result': typeof StaffExamsMakeResultRoute
   '/staff/exams/monthly-report': typeof StaffExamsMonthlyReportRoute
   '/staff/exams/performance-summary': typeof StaffExamsPerformanceSummaryRoute
+  '/staff/exams/promoted-list': typeof StaffExamsPromotedListRoute
+  '/staff/exams/promotion': typeof StaffExamsPromotionRoute
   '/staff/exams/report-parameter': typeof StaffExamsReportParameterRoute
+  '/staff/exams/schedule': typeof StaffExamsScheduleRoute
+  '/staff/exams/temporary-pass': typeof StaffExamsTemporaryPassRoute
   '/staff/exams/term-report': typeof StaffExamsTermReportRoute
   '/staff/fees/approval': typeof StaffFeesApprovalRoute
   '/staff/fees/collect': typeof StaffFeesCollectRoute
@@ -800,11 +857,19 @@ export interface FileRoutesByTo {
   '/staff/academics/teacher-routine': typeof StaffAcademicsTeacherRoutineRoute
   '/staff/academics/term-project': typeof StaffAcademicsTermProjectRoute
   '/staff/academics/weekly-schedule': typeof StaffAcademicsWeeklyScheduleRoute
+  '/staff/exams/admission-admit-card': typeof StaffExamsAdmissionAdmitCardRoute
+  '/staff/exams/admit-card': typeof StaffExamsAdmitCardRoute
   '/staff/exams/class-performance': typeof StaffExamsClassPerformanceRoute
+  '/staff/exams/eligibility': typeof StaffExamsEligibilityRoute
+  '/staff/exams/grading': typeof StaffExamsGradingRoute
   '/staff/exams/make-result': typeof StaffExamsMakeResultRoute
   '/staff/exams/monthly-report': typeof StaffExamsMonthlyReportRoute
   '/staff/exams/performance-summary': typeof StaffExamsPerformanceSummaryRoute
+  '/staff/exams/promoted-list': typeof StaffExamsPromotedListRoute
+  '/staff/exams/promotion': typeof StaffExamsPromotionRoute
   '/staff/exams/report-parameter': typeof StaffExamsReportParameterRoute
+  '/staff/exams/schedule': typeof StaffExamsScheduleRoute
+  '/staff/exams/temporary-pass': typeof StaffExamsTemporaryPassRoute
   '/staff/exams/term-report': typeof StaffExamsTermReportRoute
   '/staff/fees/approval': typeof StaffFeesApprovalRoute
   '/staff/fees/collect': typeof StaffFeesCollectRoute
@@ -902,11 +967,19 @@ export interface FileRoutesById {
   '/staff/academics/teacher-routine': typeof StaffAcademicsTeacherRoutineRoute
   '/staff/academics/term-project': typeof StaffAcademicsTermProjectRoute
   '/staff/academics/weekly-schedule': typeof StaffAcademicsWeeklyScheduleRoute
+  '/staff/exams/admission-admit-card': typeof StaffExamsAdmissionAdmitCardRoute
+  '/staff/exams/admit-card': typeof StaffExamsAdmitCardRoute
   '/staff/exams/class-performance': typeof StaffExamsClassPerformanceRoute
+  '/staff/exams/eligibility': typeof StaffExamsEligibilityRoute
+  '/staff/exams/grading': typeof StaffExamsGradingRoute
   '/staff/exams/make-result': typeof StaffExamsMakeResultRoute
   '/staff/exams/monthly-report': typeof StaffExamsMonthlyReportRoute
   '/staff/exams/performance-summary': typeof StaffExamsPerformanceSummaryRoute
+  '/staff/exams/promoted-list': typeof StaffExamsPromotedListRoute
+  '/staff/exams/promotion': typeof StaffExamsPromotionRoute
   '/staff/exams/report-parameter': typeof StaffExamsReportParameterRoute
+  '/staff/exams/schedule': typeof StaffExamsScheduleRoute
+  '/staff/exams/temporary-pass': typeof StaffExamsTemporaryPassRoute
   '/staff/exams/term-report': typeof StaffExamsTermReportRoute
   '/staff/fees/approval': typeof StaffFeesApprovalRoute
   '/staff/fees/collect': typeof StaffFeesCollectRoute
@@ -1005,11 +1078,19 @@ export interface FileRouteTypes {
     | '/staff/academics/teacher-routine'
     | '/staff/academics/term-project'
     | '/staff/academics/weekly-schedule'
+    | '/staff/exams/admission-admit-card'
+    | '/staff/exams/admit-card'
     | '/staff/exams/class-performance'
+    | '/staff/exams/eligibility'
+    | '/staff/exams/grading'
     | '/staff/exams/make-result'
     | '/staff/exams/monthly-report'
     | '/staff/exams/performance-summary'
+    | '/staff/exams/promoted-list'
+    | '/staff/exams/promotion'
     | '/staff/exams/report-parameter'
+    | '/staff/exams/schedule'
+    | '/staff/exams/temporary-pass'
     | '/staff/exams/term-report'
     | '/staff/fees/approval'
     | '/staff/fees/collect'
@@ -1104,11 +1185,19 @@ export interface FileRouteTypes {
     | '/staff/academics/teacher-routine'
     | '/staff/academics/term-project'
     | '/staff/academics/weekly-schedule'
+    | '/staff/exams/admission-admit-card'
+    | '/staff/exams/admit-card'
     | '/staff/exams/class-performance'
+    | '/staff/exams/eligibility'
+    | '/staff/exams/grading'
     | '/staff/exams/make-result'
     | '/staff/exams/monthly-report'
     | '/staff/exams/performance-summary'
+    | '/staff/exams/promoted-list'
+    | '/staff/exams/promotion'
     | '/staff/exams/report-parameter'
+    | '/staff/exams/schedule'
+    | '/staff/exams/temporary-pass'
     | '/staff/exams/term-report'
     | '/staff/fees/approval'
     | '/staff/fees/collect'
@@ -1205,11 +1294,19 @@ export interface FileRouteTypes {
     | '/staff/academics/teacher-routine'
     | '/staff/academics/term-project'
     | '/staff/academics/weekly-schedule'
+    | '/staff/exams/admission-admit-card'
+    | '/staff/exams/admit-card'
     | '/staff/exams/class-performance'
+    | '/staff/exams/eligibility'
+    | '/staff/exams/grading'
     | '/staff/exams/make-result'
     | '/staff/exams/monthly-report'
     | '/staff/exams/performance-summary'
+    | '/staff/exams/promoted-list'
+    | '/staff/exams/promotion'
     | '/staff/exams/report-parameter'
+    | '/staff/exams/schedule'
+    | '/staff/exams/temporary-pass'
     | '/staff/exams/term-report'
     | '/staff/fees/approval'
     | '/staff/fees/collect'
@@ -1650,11 +1747,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffAcademicsWeeklyScheduleRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/exams/admission-admit-card': {
+      id: '/staff/exams/admission-admit-card'
+      path: '/exams/admission-admit-card'
+      fullPath: '/staff/exams/admission-admit-card'
+      preLoaderRoute: typeof StaffExamsAdmissionAdmitCardRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/exams/admit-card': {
+      id: '/staff/exams/admit-card'
+      path: '/exams/admit-card'
+      fullPath: '/staff/exams/admit-card'
+      preLoaderRoute: typeof StaffExamsAdmitCardRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/exams/class-performance': {
       id: '/staff/exams/class-performance'
       path: '/exams/class-performance'
       fullPath: '/staff/exams/class-performance'
       preLoaderRoute: typeof StaffExamsClassPerformanceRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/exams/eligibility': {
+      id: '/staff/exams/eligibility'
+      path: '/exams/eligibility'
+      fullPath: '/staff/exams/eligibility'
+      preLoaderRoute: typeof StaffExamsEligibilityRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/exams/grading': {
+      id: '/staff/exams/grading'
+      path: '/exams/grading'
+      fullPath: '/staff/exams/grading'
+      preLoaderRoute: typeof StaffExamsGradingRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/exams/make-result': {
@@ -1678,11 +1803,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffExamsPerformanceSummaryRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/exams/promoted-list': {
+      id: '/staff/exams/promoted-list'
+      path: '/exams/promoted-list'
+      fullPath: '/staff/exams/promoted-list'
+      preLoaderRoute: typeof StaffExamsPromotedListRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/exams/promotion': {
+      id: '/staff/exams/promotion'
+      path: '/exams/promotion'
+      fullPath: '/staff/exams/promotion'
+      preLoaderRoute: typeof StaffExamsPromotionRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/exams/report-parameter': {
       id: '/staff/exams/report-parameter'
       path: '/exams/report-parameter'
       fullPath: '/staff/exams/report-parameter'
       preLoaderRoute: typeof StaffExamsReportParameterRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/exams/schedule': {
+      id: '/staff/exams/schedule'
+      path: '/exams/schedule'
+      fullPath: '/staff/exams/schedule'
+      preLoaderRoute: typeof StaffExamsScheduleRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/exams/temporary-pass': {
+      id: '/staff/exams/temporary-pass'
+      path: '/exams/temporary-pass'
+      fullPath: '/staff/exams/temporary-pass'
+      preLoaderRoute: typeof StaffExamsTemporaryPassRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/exams/term-report': {
@@ -2021,11 +2174,19 @@ interface StaffRouteChildren {
   StaffAcademicsTeacherRoutineRoute: typeof StaffAcademicsTeacherRoutineRoute
   StaffAcademicsTermProjectRoute: typeof StaffAcademicsTermProjectRoute
   StaffAcademicsWeeklyScheduleRoute: typeof StaffAcademicsWeeklyScheduleRoute
+  StaffExamsAdmissionAdmitCardRoute: typeof StaffExamsAdmissionAdmitCardRoute
+  StaffExamsAdmitCardRoute: typeof StaffExamsAdmitCardRoute
   StaffExamsClassPerformanceRoute: typeof StaffExamsClassPerformanceRoute
+  StaffExamsEligibilityRoute: typeof StaffExamsEligibilityRoute
+  StaffExamsGradingRoute: typeof StaffExamsGradingRoute
   StaffExamsMakeResultRoute: typeof StaffExamsMakeResultRoute
   StaffExamsMonthlyReportRoute: typeof StaffExamsMonthlyReportRoute
   StaffExamsPerformanceSummaryRoute: typeof StaffExamsPerformanceSummaryRoute
+  StaffExamsPromotedListRoute: typeof StaffExamsPromotedListRoute
+  StaffExamsPromotionRoute: typeof StaffExamsPromotionRoute
   StaffExamsReportParameterRoute: typeof StaffExamsReportParameterRoute
+  StaffExamsScheduleRoute: typeof StaffExamsScheduleRoute
+  StaffExamsTemporaryPassRoute: typeof StaffExamsTemporaryPassRoute
   StaffExamsTermReportRoute: typeof StaffExamsTermReportRoute
   StaffFeesApprovalRoute: typeof StaffFeesApprovalRoute
   StaffFeesCollectRoute: typeof StaffFeesCollectRoute
@@ -2119,11 +2280,19 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffAcademicsTeacherRoutineRoute: StaffAcademicsTeacherRoutineRoute,
   StaffAcademicsTermProjectRoute: StaffAcademicsTermProjectRoute,
   StaffAcademicsWeeklyScheduleRoute: StaffAcademicsWeeklyScheduleRoute,
+  StaffExamsAdmissionAdmitCardRoute: StaffExamsAdmissionAdmitCardRoute,
+  StaffExamsAdmitCardRoute: StaffExamsAdmitCardRoute,
   StaffExamsClassPerformanceRoute: StaffExamsClassPerformanceRoute,
+  StaffExamsEligibilityRoute: StaffExamsEligibilityRoute,
+  StaffExamsGradingRoute: StaffExamsGradingRoute,
   StaffExamsMakeResultRoute: StaffExamsMakeResultRoute,
   StaffExamsMonthlyReportRoute: StaffExamsMonthlyReportRoute,
   StaffExamsPerformanceSummaryRoute: StaffExamsPerformanceSummaryRoute,
+  StaffExamsPromotedListRoute: StaffExamsPromotedListRoute,
+  StaffExamsPromotionRoute: StaffExamsPromotionRoute,
   StaffExamsReportParameterRoute: StaffExamsReportParameterRoute,
+  StaffExamsScheduleRoute: StaffExamsScheduleRoute,
+  StaffExamsTemporaryPassRoute: StaffExamsTemporaryPassRoute,
   StaffExamsTermReportRoute: StaffExamsTermReportRoute,
   StaffFeesApprovalRoute: StaffFeesApprovalRoute,
   StaffFeesCollectRoute: StaffFeesCollectRoute,
