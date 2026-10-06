@@ -12,11 +12,10 @@ import { ProfileView, SchoolList } from "@/components/app/AdmissionExtras";
 import { DataTable, useCampusName } from "@/components/app/forms";
 import { ageOf, fullName, useStudents } from "@/lib/student-store";
 import { monthLabel, studentDues, useFees, type Payment } from "@/lib/fee-store";
-import { DAYS, classKey, useAcademics } from "@/lib/academic-store";
+import { DAYS, TERMS, classKey, useAcademics } from "@/lib/academic-store";
 import { useSpr } from "@/lib/spr-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { ReportCard } from "@/components/app/exams-ui";
-import { TERMS } from "@/lib/academic-store";
 import { useExams } from "@/lib/exam-store";
 
 export const Route = createFileRoute("/staff/student/$id")({
