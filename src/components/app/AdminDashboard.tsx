@@ -122,7 +122,7 @@ export function AdminDashboard() {
           </div>
           <div className="grid grid-cols-2 gap-2 text-right sm:flex sm:gap-6">
             <div><p className="text-[11px] uppercase tracking-wide text-primary-foreground/60">Collected today</p><p className="text-lg font-bold">{tk(collectedToday)}</p></div>
-            <div><p className="text-[11px] uppercase tracking-wide text-primary-foreground/60">This month</p><p className="text-lg font-bold">{tk(collectedMonth)}</p></div>
+            <div><p className="text-[11px] uppercase tracking-wide text-primary-foreground/60">{range.label}</p><p className="text-lg font-bold">{tk(collected)}</p></div>
             <div><p className="text-[11px] uppercase tracking-wide text-primary-foreground/60">Total dues</p><p className="text-lg font-bold">{tk(dues)}</p></div>
           </div>
         </div>
