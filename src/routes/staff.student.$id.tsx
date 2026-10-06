@@ -15,6 +15,9 @@ import { monthLabel, studentDues, useFees, type Payment } from "@/lib/fee-store"
 import { DAYS, classKey, useAcademics } from "@/lib/academic-store";
 import { useSpr } from "@/lib/spr-store";
 import { fmtDate, taka } from "@/lib/portal-data";
+import { ReportCard } from "@/components/app/exams-ui";
+import { TERMS } from "@/lib/academic-store";
+import { useExams } from "@/lib/exam-store";
 
 export const Route = createFileRoute("/staff/student/$id")({
   head: ({ params }) => ({ meta: [
@@ -28,7 +31,7 @@ export const Route = createFileRoute("/staff/student/$id")({
   component: StudentRecordPage,
 });
 
-const TABS = ["Overview", "Admission", "Fees", "Attendance", "Academics", "Hifz & Arabic", "Clubs & Library", "Records"] as const;
+const TABS = ["Overview", "Admission", "Fees", "Attendance", "Academics", "Exams & Results", "Hifz & Arabic", "Clubs & Library", "Records"] as const;
 type Tab = (typeof TABS)[number];
 
 function StudentRecordPage() {
@@ -37,6 +40,7 @@ function StudentRecordPage() {
   const fst = useFees((s) => s);
   const ast = useAcademics((s) => s);
   const pst = useSpr((s) => s);
+  const est = useExams((s) => s);
   const [tab, setTab] = useState<Tab>("Overview");
   const [receipt, setReceipt] = useState<Payment | null>(null);
   const campus = useCampusName();
@@ -252,6 +256,13 @@ function StudentRecordPage() {
           </div>
           <Card title={`Current class routine · ${s.className}-${s.section}`}><DataTable rows={DAYS.flatMap((day) => (routine?.[day] ?? []).map((slot, index) => ({ day, slot, index })))} rowKey={(r) => `${r.day}-${r.index}`} cols={[{ label: "Day", cell: (r) => r.day }, { label: "Period", cell: (r) => r.index + 1 }, { label: "Time", cell: (r) => { const p = ast.periods[r.index]; return p ? `${p.start}–${p.end}` : "—"; } }, { label: "Subject", cell: (r) => r.slot.subject, primary: true }, { label: "Teacher", cell: (r) => teacherName(r.slot.teacherId) }]} /></Card>
           <Card title="Current class weekly plans">{weekly.length ? weekly.map((w) => <div key={w.id} className="mb-5"><h3 className="mb-2 font-semibold text-primary">{monthLabel(w.month)} · {w.week} · {w.term}</h3><DataTable rows={w.rows} rowKey={(r) => `${r.day}-${r.subject}`} cols={[{ label: "Day / subject", cell: (r) => `${r.day} · ${r.subject}`, primary: true }, { label: "Books / notebooks", cell: (r) => `${r.books} · ${r.notebooks}` }, { label: "Classwork", cell: (r) => r.classwork }, { label: "Homework", cell: (r) => r.homework }]} /></div>) : <Empty />}</Card>
+        </>}
+        {tab === "Exams & Results" && <>
+          {TERMS.map((t) => <ReportCard key={t} student={s} term={t} />)}
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Card title="Promotions"><DataTable rows={est.promotions.filter((p) => p.studentId === id)} rowKey={(p) => p.id} empty="No promotion yet" cols={[{ label: "Date", cell: (p) => fmtDate(p.date) }, { label: "From → To", cell: (p) => `${p.from.className}-${p.from.section} (${p.from.session}) → ${p.to.className}-${p.to.section} (${p.to.session})`, primary: true }, { label: "Type", cell: (p) => <Pill tone={p.type === "Failed" ? "danger" : "success"}>{p.type}</Pill> }]} /></Card>
+            <Card title="Exam eligibility & passes"><DataTable rows={[...TERMS.flatMap((t) => { const e = est.eligibility[`${t}|${id}`]; return e ? [{ k: `e-${t}`, what: `${t} eligibility`, status: e.status, when: e.date }] : []; }), ...est.passes.filter((p) => p.studentId === id).map((p) => ({ k: p.id, what: `Temporary pass · ${p.exam} (${fmtDate(p.start)}–${fmtDate(p.end)})`, status: p.status, when: p.start }))]} rowKey={(r) => r.k} empty="Nothing recorded" cols={[{ label: "Record", cell: (r) => r.what, primary: true }, { label: "Status", cell: (r) => <Pill tone={r.status === "Approved" ? "success" : r.status === "Rejected" ? "danger" : "neutral"}>{r.status}</Pill> }, { label: "Date", cell: (r) => fmtDate(r.when) }]} /></Card>
+          </div>
         </>}
         {tab === "Hifz & Arabic" && <Card title="Term & monthly targets"><DataTable rows={targets} rowKey={(t) => `${t.program}-${t.halaqaId}-${t.period}`} cols={[{ label: "Program", cell: (t) => t.program }, { label: "Halaqa", cell: (t) => pst.halaqas.find((h) => h.id === t.halaqaId)?.number || t.halaqaId }, { label: "Period", cell: (t) => t.period.replace("term:", "").replace("month:", "") }, { label: "Target", cell: (t) => t.target, primary: true }]} /></Card>}
         {tab === "Clubs & Library" && <Card title="Library purchases"><DataTable rows={buys} rowKey={(b) => b.id} cols={[{ label: "Date", cell: (b) => fmtDate(b.date) }, { label: "Item", cell: (b) => item(b.itemId), primary: true }, { label: "Quantity", cell: (b) => b.qty }, { label: "Amount", cell: (b) => taka(b.amount) }]} /></Card>}
