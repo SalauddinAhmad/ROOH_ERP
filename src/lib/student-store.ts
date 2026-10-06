@@ -20,7 +20,7 @@ export const PAYMENT_MODES = ["Cash", "Bank", "Other"] as const;
 export const CURRENT_SESSION = "2026-2027";
 
 /** Uploaded files are only described (name/size/type) until the school's server stores them. */
-export interface FileMeta { name: string; size: number; type: string }
+export interface FileMeta { name: string; size: number; type: string; url?: string | undefined; dataUrl?: string | undefined }
 export interface Campus { branchId: string; buildingId: string }
 
 export interface SoldForm extends Campus {
