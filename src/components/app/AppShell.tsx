@@ -45,7 +45,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen lg:flex">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto bg-sidebar p-5 text-sidebar-foreground lg:flex">
+      <aside className="print:hidden sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto bg-sidebar p-5 text-sidebar-foreground lg:flex">
         <Brand light className="h-10" />
         <nav className="mt-8 space-y-5">
           {groups.map((g) => (
@@ -63,7 +63,7 @@ export function AppShell({
       </aside>
 
       <div className="min-w-0 flex-1 pb-24 lg:pb-0">
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b bg-background/85 px-4 py-3 backdrop-blur sm:px-8">
+        <header className="print:hidden sticky top-0 z-20 flex items-center justify-between border-b bg-background/85 px-4 py-3 backdrop-blur sm:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <div className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft font-bold text-accent-foreground">{initials}</div>
             <div className="min-w-0 leading-tight">
@@ -79,7 +79,7 @@ export function AppShell({
         <main className="mx-auto max-w-6xl px-4 py-5 sm:px-8 sm:py-8">{children}</main>
       </div>
 
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 grid border-t bg-card/95 pt-2 backdrop-blur lg:hidden" style={{ gridTemplateColumns: `repeat(${tabs.length + (overflow ? 1 : 0)}, minmax(0, 1fr))` }}>
+      <nav className="print:hidden pb-safe fixed inset-x-0 bottom-0 z-30 grid border-t bg-card/95 pt-2 backdrop-blur lg:hidden" style={{ gridTemplateColumns: `repeat(${tabs.length + (overflow ? 1 : 0)}, minmax(0, 1fr))` }}>
         {tabs.map((n) => (
           <Link key={n.to} to={n.to} activeOptions={{ exact: !!n.exact }} className="flex flex-col items-center gap-1 py-1 text-[11px] font-medium text-muted-foreground" activeProps={{ className: "text-primary" }}>
             {({ isActive }) => <TabInner icon={n.icon} label={n.label} active={isActive} />}

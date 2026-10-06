@@ -6,8 +6,7 @@ import { z } from "zod";
 import { Card, Pill } from "@/components/app/ui";
 import { StudentsPage } from "@/components/app/ModulePage";
 import { ConfirmBox, DataTable, Field, FileField, FormGrid, SearchBar, SelectField, SubmitBtn, TextArea, confirmSchema, inputCls, matches, parseForm, readFile, v } from "@/components/app/forms";
-import { CLASSES, ageOf, fullName, students, testTotal, useStudents } from "@/lib/student-store";
-import { statusTone } from "./staff.students.applicants";
+import { CLASSES, ageOf, fullName, statusTone, students, testTotal, useStudents } from "@/lib/student-store";
 
 export const Route = createFileRoute("/staff/students/admission-test")({
   head: () => ({ meta: [{ title: "Admission Test — ROOH ERP" }, { name: "robots", content: "noindex" }] }),

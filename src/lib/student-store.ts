@@ -187,3 +187,6 @@ export const students = {
   },
   saveCert(c: CertSettings) { set((s) => ({ ...s, cert: c })); },
 };
+
+export const statusTone = (s: ApplicantStatus | ApprovalStatus) =>
+  ({ Pending: "neutral", Eligible: "success", "Not Eligible": "danger", Admitted: "info", Approved: "success", Rejected: "danger" } as const)[s];

@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Brand } from "@/components/app/Brand";
 import { Card, Pill } from "@/components/app/ui";
 import { StudentsPage } from "@/components/app/ModulePage";
 import { DataTable, FilterSelect, GhostBtn, PrintBtn, SearchBar, matches, useCampusName } from "@/components/app/forms";
-import { CLASSES, SESSIONS, ageOf, fullName, useStudents, type Applicant, type ApplicantStatus } from "@/lib/student-store";
+import { CLASSES, SESSIONS, ageOf, fullName, useStudents, statusTone, type Applicant } from "@/lib/student-store";
 import { fmtDate } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/students/applicants")({
@@ -12,7 +12,6 @@ export const Route = createFileRoute("/staff/students/applicants")({
   component: ApplicantsPage,
 });
 
-export const statusTone = (s: ApplicantStatus) => ({ Pending: "neutral", Eligible: "success", "Not Eligible": "danger", Admitted: "info" } as const)[s];
 
 function ApplicantsPage() {
   const all = useStudents((s) => s.applicants);
@@ -30,7 +29,7 @@ function ApplicantsPage() {
               <div className="flex items-center justify-between gap-3 border-b pb-3"><Brand className="h-8" /><span className="text-xs font-bold tracking-widest text-primary uppercase">Admit Card</span></div>
               <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
                 {[["Form No", a.formNo], ["Name", fullName(a)], ["Class", a.classFor], ["Session", a.session], ["Campus", campus(a.branchId, a.buildingId)], ["Test date", a.test ? fmtDate(a.test.date) : "To be announced"]].map(([k, val]) => (
-                  <><dt key={`${k}-k`} className="text-muted-foreground">{k}</dt><dd key={`${k}-v`} className="font-medium">{val}</dd></>
+                  <Fragment key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-medium">{val}</dd></Fragment>
                 ))}
               </dl>
               <p className="mt-6 text-right text-xs text-muted-foreground">Admission Office signature</p>
