@@ -14,4 +14,6 @@
 
 - [x] Guardian app fee popup/lock linked to Fees section
 - [x] Fees & SMS Settings page (real sending needs school server + provider key)
-- [ ] Next: Academics, Exams & Results, HR & Payroll, Finance & Accounts, Front Office, Store & Inventory, System Settings
+- [x] Academics: Class & Subject, Department Hub, Academic (19 pages)
+- [ ] Academics remaining: Hifz SPR, Arabic SPR, ECA & Club, Library
+- [ ] Next: Exams & Results, HR & Payroll, Finance & Accounts, Front Office, Store & Inventory, System Settings
