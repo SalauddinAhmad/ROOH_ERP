@@ -197,28 +197,35 @@ function LoginPage() {
         </p>
       </aside>
 
-      {/* Mobile app screen — logo, toggle and glass sign-in */}
-      <section className="relative z-10 flex min-h-screen flex-col px-6 pt-14 pb-safe lg:hidden">
-        <div className="flex flex-col items-center text-center">
-          <div className="flex size-24 items-center justify-center rounded-full border border-primary-foreground/15 bg-cream shadow-2xl shadow-black/20 backdrop-blur-md">
-            <Brand className="h-14" />
+      {/* Mobile app screen — teal hero + light sheet (two-tone, not one flat color) */}
+      <section className="relative z-10 flex min-h-screen flex-col lg:hidden">
+        <div className="relative bg-hero px-6 pt-14 pb-28 text-primary-foreground">
+          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+            <div className="absolute -top-20 -right-24 size-72 rounded-full bg-brand/25 blur-3xl" />
+            <div className="absolute -bottom-24 -left-20 size-80 rounded-full bg-primary-foreground/8 blur-3xl" />
+            <div className="absolute top-1/2 -right-10 size-56 rounded-full bg-cream/10 blur-3xl" />
           </div>
-          <h1 className="font-display mt-7 text-4xl font-bold tracking-tight text-primary-foreground">Sign In</h1>
-          <p className="mt-2 text-sm leading-relaxed text-primary-foreground/60">
-            Sign in with the ID given by the school.
-          </p>
-          <div className="mt-7 w-full max-w-sm">{renderToggle("glass")}</div>
+          <div className="relative flex flex-col items-center text-center">
+            <div className="rounded-2xl bg-cream px-6 py-4 shadow-2xl shadow-black/25">
+              <Brand className="h-12" />
+            </div>
+            <h1 className="font-display mt-7 text-4xl font-bold tracking-tight">Sign In</h1>
+            <p className="mt-2 text-sm leading-relaxed text-primary-foreground/65">
+              Sign in with the ID given by the school.
+            </p>
+          </div>
         </div>
 
-        <div className="mx-auto mt-8 w-full max-w-sm rounded-[2rem] border border-primary-foreground/12 bg-primary-foreground/8 p-6 shadow-2xl shadow-black/20 backdrop-blur-xl">
-          {renderFields("glass")}
+        <div className="relative -mt-16 flex-1 rounded-t-[2.25rem] bg-background px-6 pt-9 pb-safe shadow-[0_-12px_40px_-12px_rgba(0,20,25,0.45)]">
+          <div className="mx-auto w-full max-w-sm">
+            {renderToggle("light")}
+            <div className="mt-7">{renderFields("light")}</div>
+            <div className="mt-7">{renderDemo("light")}</div>
+            <p className="mt-10 pb-4 text-center text-[0.65rem] font-medium uppercase tracking-[0.25em] text-primary/35">
+              Knowledge · Character · Future
+            </p>
+          </div>
         </div>
-
-        <div className="mx-auto mt-5 w-full max-w-sm">{renderDemo("glass")}</div>
-
-        <p className="mt-auto pt-10 text-center text-[0.65rem] font-medium uppercase tracking-[0.25em] text-primary-foreground/35">
-          Knowledge · Character · Future
-        </p>
       </section>
 
       {/* Form panel — desktop only */}
