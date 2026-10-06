@@ -1,6 +1,8 @@
 // Shared building blocks. Every screen in every area is composed from these so
 // the whole ERP keeps one visual pattern. See docs/design-guide.md.
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { ChevronLeft } from "lucide-react";
+import { SECTIONS } from "@/lib/modules";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -8,6 +10,7 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
+        <BackLink />
         <h1 className="text-2xl font-bold text-primary">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
@@ -81,5 +84,18 @@ export function ProgressBar({ value, tone = "brand" }: { value: number; tone?: "
     <div className="h-2 overflow-hidden rounded-full bg-muted">
       <div className={`h-full rounded-full transition-all ${bar}`} style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
     </div>
+  );
+}
+
+/** Back link for staff pages: a section page goes to the dashboard, a menu page to its section. */
+function BackLink() {
+  const path = useRouterState({ select: (s) => s.location.pathname.replace(/\/+$/, "") });
+  if (!path.startsWith("/staff/")) return null;
+  const section = path.startsWith("/staff/m/") ? undefined : SECTIONS.find((s) => s.menus.some((m) => m.pages.some((p) => "built" in p && p.built === path)));
+  const cls = "mb-2 inline-flex items-center gap-1 rounded-full py-1 pr-3 text-sm font-medium text-muted-foreground transition hover:text-brand print:hidden";
+  return section ? (
+    <Link to="/staff/m/$section" params={{ section: section.id }} className={cls}><ChevronLeft className="size-4" /> {section.label}</Link>
+  ) : (
+    <Link to="/staff" className={cls}><ChevronLeft className="size-4" /> Dashboard</Link>
   );
 }
