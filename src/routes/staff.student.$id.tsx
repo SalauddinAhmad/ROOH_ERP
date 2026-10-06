@@ -12,6 +12,7 @@ import { ProfileView, SchoolList } from "@/components/app/AdmissionExtras";
 import { DataTable, useCampusName } from "@/components/app/forms";
 import { ageOf, fullName, useStudents } from "@/lib/student-store";
 import { monthLabel, studentDues, useFees, type Payment } from "@/lib/fee-store";
+import { useFinance } from "@/lib/finance-store";
 import { DAYS, TERMS, classKey, useAcademics } from "@/lib/academic-store";
 import { useSpr } from "@/lib/spr-store";
 import { fmtDate, taka } from "@/lib/portal-data";
@@ -246,6 +247,7 @@ function StudentRecordPage() {
             </Card>
           </div>
         )}
+        {tab === "Fees" && <StudentIncomeCard id={id} />}
         {tab === "Fees" && <Card title="Facility enrolments"><DataTable rows={facilityMembers} rowKey={(m) => m.facilityId} cols={[{ label: "Facility", cell: (m) => fst.facilities.find((f) => f.id === m.facilityId)?.name || m.facilityId, primary: true }, { label: "Since", cell: (m) => monthLabel(m.since) }, { label: "Fee", cell: (m) => taka(fst.facilities.find((f) => f.id === m.facilityId)?.amount || 0) }]} /></Card>}
         {tab === "Academics" && <>
           <Card title="Assignments & coursework"><DataTable rows={assignments} rowKey={(t) => t.id} cols={[{ label: "Date", cell: (t) => fmtDate(t.date) }, { label: "Title", cell: (t) => <span>{t.title}<span className="block text-xs text-muted-foreground">{t.kind} · {t.subject} · {t.className}-{t.section}</span></span>, primary: true }, { label: "Details", cell: (t) => t.details }, { label: "Marks", cell: (t) => t.marks[id] === undefined ? "Not marked" : `${t.marks[id]}/${t.fullMarks}` }]} /></Card>
@@ -283,3 +285,9 @@ function Journey({ rows }: { rows: { key: string; date: string; title: string; d
   return <ol className="space-y-4 border-l-2 border-brand/30 pl-4">{rows.map((r) => <li key={r.key}><p className="text-xs text-muted-foreground">{fmtDate(r.date)}</p><h4 className="text-sm font-semibold text-primary">{r.title}</h4><p className="text-xs break-words text-muted-foreground">{r.detail}</p></li>)}</ol>;
 }
 function Empty() { return <p className="py-6 text-center text-sm text-muted-foreground">Nothing recorded yet.</p>; }
+
+function StudentIncomeCard({ id }: { id: string }) {
+  const all = useFinance((s) => s.incomes);
+  const rows = all.filter((i) => i.studentId === id);
+  return <Card title={`Items bought — Student Income (${rows.length})`}><DataTable rows={rows} rowKey={(i) => i.id} empty="No items bought" cols={[{ label: "Item", cell: (i) => <b className="text-primary">{i.head}</b>, primary: true }, { label: "Date", cell: (i) => fmtDate(i.date) }, { label: "Qty", cell: (i) => i.qty }, { label: "Amount", cell: (i) => taka(i.amount) }, { label: "Status", cell: (i) => <Pill tone={i.status === "Approved" ? "success" : i.status === "Rejected" ? "danger" : "brand"}>{i.status}</Pill> }]} /></Card>;
+}

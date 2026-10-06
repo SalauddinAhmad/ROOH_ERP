@@ -97,6 +97,25 @@ import { Route as StaffFeesQuickRouteImport } from './routes/staff.fees.quick'
 import { Route as StaffFeesReceiptRouteImport } from './routes/staff.fees.receipt'
 import { Route as StaffFeesSettingsRouteImport } from './routes/staff.fees.settings'
 import { Route as StaffFeesTypesRouteImport } from './routes/staff.fees.types'
+import { Route as StaffFinanceAccountsRouteImport } from './routes/staff.finance.accounts'
+import { Route as StaffFinanceAddExpenseRouteImport } from './routes/staff.finance.add-expense'
+import { Route as StaffFinanceApproveExpenseRouteImport } from './routes/staff.finance.approve-expense'
+import { Route as StaffFinanceApproveIncomeRouteImport } from './routes/staff.finance.approve-income'
+import { Route as StaffFinanceBudgetsRouteImport } from './routes/staff.finance.budgets'
+import { Route as StaffFinanceDailyRouteImport } from './routes/staff.finance.daily'
+import { Route as StaffFinanceExpenseHeadsRouteImport } from './routes/staff.finance.expense-heads'
+import { Route as StaffFinanceGeneralIncomeRouteImport } from './routes/staff.finance.general-income'
+import { Route as StaffFinanceIncomeHeadsRouteImport } from './routes/staff.finance.income-heads'
+import { Route as StaffFinanceKarzApprovalRouteImport } from './routes/staff.finance.karz-approval'
+import { Route as StaffFinanceKarzManagementRouteImport } from './routes/staff.finance.karz-management'
+import { Route as StaffFinanceKarzRequestRouteImport } from './routes/staff.finance.karz-request'
+import { Route as StaffFinanceMakeBudgetRouteImport } from './routes/staff.finance.make-budget'
+import { Route as StaffFinancePettyCashRouteImport } from './routes/staff.finance.petty-cash'
+import { Route as StaffFinancePurchaseBillsRouteImport } from './routes/staff.finance.purchase-bills'
+import { Route as StaffFinanceStudentIncomeRouteImport } from './routes/staff.finance.student-income'
+import { Route as StaffFinanceSummaryRouteImport } from './routes/staff.finance.summary'
+import { Route as StaffFinanceTransactionsRouteImport } from './routes/staff.finance.transactions'
+import { Route as StaffFinanceTransferRouteImport } from './routes/staff.finance.transfer'
 import { Route as StaffHrAdjustmentsRouteImport } from './routes/staff.hr.adjustments'
 import { Route as StaffHrAitRouteImport } from './routes/staff.hr.ait'
 import { Route as StaffHrAitReportRouteImport } from './routes/staff.hr.ait-report'
@@ -635,6 +654,110 @@ const StaffFeesTypesRoute = StaffFeesTypesRouteImport.update({
   path: '/fees/types',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffFinanceAccountsRoute = StaffFinanceAccountsRouteImport.update({
+  id: '/finance/accounts',
+  path: '/finance/accounts',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFinanceAddExpenseRoute = StaffFinanceAddExpenseRouteImport.update({
+  id: '/finance/add-expense',
+  path: '/finance/add-expense',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFinanceApproveExpenseRoute =
+  StaffFinanceApproveExpenseRouteImport.update({
+    id: '/finance/approve-expense',
+    path: '/finance/approve-expense',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffFinanceApproveIncomeRoute =
+  StaffFinanceApproveIncomeRouteImport.update({
+    id: '/finance/approve-income',
+    path: '/finance/approve-income',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffFinanceBudgetsRoute = StaffFinanceBudgetsRouteImport.update({
+  id: '/finance/budgets',
+  path: '/finance/budgets',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFinanceDailyRoute = StaffFinanceDailyRouteImport.update({
+  id: '/finance/daily',
+  path: '/finance/daily',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFinanceExpenseHeadsRoute =
+  StaffFinanceExpenseHeadsRouteImport.update({
+    id: '/finance/expense-heads',
+    path: '/finance/expense-heads',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffFinanceGeneralIncomeRoute =
+  StaffFinanceGeneralIncomeRouteImport.update({
+    id: '/finance/general-income',
+    path: '/finance/general-income',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffFinanceIncomeHeadsRoute = StaffFinanceIncomeHeadsRouteImport.update({
+  id: '/finance/income-heads',
+  path: '/finance/income-heads',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFinanceKarzApprovalRoute =
+  StaffFinanceKarzApprovalRouteImport.update({
+    id: '/finance/karz-approval',
+    path: '/finance/karz-approval',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffFinanceKarzManagementRoute =
+  StaffFinanceKarzManagementRouteImport.update({
+    id: '/finance/karz-management',
+    path: '/finance/karz-management',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffFinanceKarzRequestRoute = StaffFinanceKarzRequestRouteImport.update({
+  id: '/finance/karz-request',
+  path: '/finance/karz-request',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFinanceMakeBudgetRoute = StaffFinanceMakeBudgetRouteImport.update({
+  id: '/finance/make-budget',
+  path: '/finance/make-budget',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFinancePettyCashRoute = StaffFinancePettyCashRouteImport.update({
+  id: '/finance/petty-cash',
+  path: '/finance/petty-cash',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFinancePurchaseBillsRoute =
+  StaffFinancePurchaseBillsRouteImport.update({
+    id: '/finance/purchase-bills',
+    path: '/finance/purchase-bills',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffFinanceStudentIncomeRoute =
+  StaffFinanceStudentIncomeRouteImport.update({
+    id: '/finance/student-income',
+    path: '/finance/student-income',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffFinanceSummaryRoute = StaffFinanceSummaryRouteImport.update({
+  id: '/finance/summary',
+  path: '/finance/summary',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFinanceTransactionsRoute =
+  StaffFinanceTransactionsRouteImport.update({
+    id: '/finance/transactions',
+    path: '/finance/transactions',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffFinanceTransferRoute = StaffFinanceTransferRouteImport.update({
+  id: '/finance/transfer',
+  path: '/finance/transfer',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffHrAdjustmentsRoute = StaffHrAdjustmentsRouteImport.update({
   id: '/hr/adjustments',
   path: '/hr/adjustments',
@@ -1037,6 +1160,25 @@ export interface FileRoutesByFullPath {
   '/staff/fees/receipt': typeof StaffFeesReceiptRoute
   '/staff/fees/settings': typeof StaffFeesSettingsRoute
   '/staff/fees/types': typeof StaffFeesTypesRoute
+  '/staff/finance/accounts': typeof StaffFinanceAccountsRoute
+  '/staff/finance/add-expense': typeof StaffFinanceAddExpenseRoute
+  '/staff/finance/approve-expense': typeof StaffFinanceApproveExpenseRoute
+  '/staff/finance/approve-income': typeof StaffFinanceApproveIncomeRoute
+  '/staff/finance/budgets': typeof StaffFinanceBudgetsRoute
+  '/staff/finance/daily': typeof StaffFinanceDailyRoute
+  '/staff/finance/expense-heads': typeof StaffFinanceExpenseHeadsRoute
+  '/staff/finance/general-income': typeof StaffFinanceGeneralIncomeRoute
+  '/staff/finance/income-heads': typeof StaffFinanceIncomeHeadsRoute
+  '/staff/finance/karz-approval': typeof StaffFinanceKarzApprovalRoute
+  '/staff/finance/karz-management': typeof StaffFinanceKarzManagementRoute
+  '/staff/finance/karz-request': typeof StaffFinanceKarzRequestRoute
+  '/staff/finance/make-budget': typeof StaffFinanceMakeBudgetRoute
+  '/staff/finance/petty-cash': typeof StaffFinancePettyCashRoute
+  '/staff/finance/purchase-bills': typeof StaffFinancePurchaseBillsRoute
+  '/staff/finance/student-income': typeof StaffFinanceStudentIncomeRoute
+  '/staff/finance/summary': typeof StaffFinanceSummaryRoute
+  '/staff/finance/transactions': typeof StaffFinanceTransactionsRoute
+  '/staff/finance/transfer': typeof StaffFinanceTransferRoute
   '/staff/hr/adjustments': typeof StaffHrAdjustmentsRoute
   '/staff/hr/ait': typeof StaffHrAitRoute
   '/staff/hr/ait-report': typeof StaffHrAitReportRoute
@@ -1186,6 +1328,25 @@ export interface FileRoutesByTo {
   '/staff/fees/receipt': typeof StaffFeesReceiptRoute
   '/staff/fees/settings': typeof StaffFeesSettingsRoute
   '/staff/fees/types': typeof StaffFeesTypesRoute
+  '/staff/finance/accounts': typeof StaffFinanceAccountsRoute
+  '/staff/finance/add-expense': typeof StaffFinanceAddExpenseRoute
+  '/staff/finance/approve-expense': typeof StaffFinanceApproveExpenseRoute
+  '/staff/finance/approve-income': typeof StaffFinanceApproveIncomeRoute
+  '/staff/finance/budgets': typeof StaffFinanceBudgetsRoute
+  '/staff/finance/daily': typeof StaffFinanceDailyRoute
+  '/staff/finance/expense-heads': typeof StaffFinanceExpenseHeadsRoute
+  '/staff/finance/general-income': typeof StaffFinanceGeneralIncomeRoute
+  '/staff/finance/income-heads': typeof StaffFinanceIncomeHeadsRoute
+  '/staff/finance/karz-approval': typeof StaffFinanceKarzApprovalRoute
+  '/staff/finance/karz-management': typeof StaffFinanceKarzManagementRoute
+  '/staff/finance/karz-request': typeof StaffFinanceKarzRequestRoute
+  '/staff/finance/make-budget': typeof StaffFinanceMakeBudgetRoute
+  '/staff/finance/petty-cash': typeof StaffFinancePettyCashRoute
+  '/staff/finance/purchase-bills': typeof StaffFinancePurchaseBillsRoute
+  '/staff/finance/student-income': typeof StaffFinanceStudentIncomeRoute
+  '/staff/finance/summary': typeof StaffFinanceSummaryRoute
+  '/staff/finance/transactions': typeof StaffFinanceTransactionsRoute
+  '/staff/finance/transfer': typeof StaffFinanceTransferRoute
   '/staff/hr/adjustments': typeof StaffHrAdjustmentsRoute
   '/staff/hr/ait': typeof StaffHrAitRoute
   '/staff/hr/ait-report': typeof StaffHrAitReportRoute
@@ -1338,6 +1499,25 @@ export interface FileRoutesById {
   '/staff/fees/receipt': typeof StaffFeesReceiptRoute
   '/staff/fees/settings': typeof StaffFeesSettingsRoute
   '/staff/fees/types': typeof StaffFeesTypesRoute
+  '/staff/finance/accounts': typeof StaffFinanceAccountsRoute
+  '/staff/finance/add-expense': typeof StaffFinanceAddExpenseRoute
+  '/staff/finance/approve-expense': typeof StaffFinanceApproveExpenseRoute
+  '/staff/finance/approve-income': typeof StaffFinanceApproveIncomeRoute
+  '/staff/finance/budgets': typeof StaffFinanceBudgetsRoute
+  '/staff/finance/daily': typeof StaffFinanceDailyRoute
+  '/staff/finance/expense-heads': typeof StaffFinanceExpenseHeadsRoute
+  '/staff/finance/general-income': typeof StaffFinanceGeneralIncomeRoute
+  '/staff/finance/income-heads': typeof StaffFinanceIncomeHeadsRoute
+  '/staff/finance/karz-approval': typeof StaffFinanceKarzApprovalRoute
+  '/staff/finance/karz-management': typeof StaffFinanceKarzManagementRoute
+  '/staff/finance/karz-request': typeof StaffFinanceKarzRequestRoute
+  '/staff/finance/make-budget': typeof StaffFinanceMakeBudgetRoute
+  '/staff/finance/petty-cash': typeof StaffFinancePettyCashRoute
+  '/staff/finance/purchase-bills': typeof StaffFinancePurchaseBillsRoute
+  '/staff/finance/student-income': typeof StaffFinanceStudentIncomeRoute
+  '/staff/finance/summary': typeof StaffFinanceSummaryRoute
+  '/staff/finance/transactions': typeof StaffFinanceTransactionsRoute
+  '/staff/finance/transfer': typeof StaffFinanceTransferRoute
   '/staff/hr/adjustments': typeof StaffHrAdjustmentsRoute
   '/staff/hr/ait': typeof StaffHrAitRoute
   '/staff/hr/ait-report': typeof StaffHrAitReportRoute
@@ -1491,6 +1671,25 @@ export interface FileRouteTypes {
     | '/staff/fees/receipt'
     | '/staff/fees/settings'
     | '/staff/fees/types'
+    | '/staff/finance/accounts'
+    | '/staff/finance/add-expense'
+    | '/staff/finance/approve-expense'
+    | '/staff/finance/approve-income'
+    | '/staff/finance/budgets'
+    | '/staff/finance/daily'
+    | '/staff/finance/expense-heads'
+    | '/staff/finance/general-income'
+    | '/staff/finance/income-heads'
+    | '/staff/finance/karz-approval'
+    | '/staff/finance/karz-management'
+    | '/staff/finance/karz-request'
+    | '/staff/finance/make-budget'
+    | '/staff/finance/petty-cash'
+    | '/staff/finance/purchase-bills'
+    | '/staff/finance/student-income'
+    | '/staff/finance/summary'
+    | '/staff/finance/transactions'
+    | '/staff/finance/transfer'
     | '/staff/hr/adjustments'
     | '/staff/hr/ait'
     | '/staff/hr/ait-report'
@@ -1640,6 +1839,25 @@ export interface FileRouteTypes {
     | '/staff/fees/receipt'
     | '/staff/fees/settings'
     | '/staff/fees/types'
+    | '/staff/finance/accounts'
+    | '/staff/finance/add-expense'
+    | '/staff/finance/approve-expense'
+    | '/staff/finance/approve-income'
+    | '/staff/finance/budgets'
+    | '/staff/finance/daily'
+    | '/staff/finance/expense-heads'
+    | '/staff/finance/general-income'
+    | '/staff/finance/income-heads'
+    | '/staff/finance/karz-approval'
+    | '/staff/finance/karz-management'
+    | '/staff/finance/karz-request'
+    | '/staff/finance/make-budget'
+    | '/staff/finance/petty-cash'
+    | '/staff/finance/purchase-bills'
+    | '/staff/finance/student-income'
+    | '/staff/finance/summary'
+    | '/staff/finance/transactions'
+    | '/staff/finance/transfer'
     | '/staff/hr/adjustments'
     | '/staff/hr/ait'
     | '/staff/hr/ait-report'
@@ -1791,6 +2009,25 @@ export interface FileRouteTypes {
     | '/staff/fees/receipt'
     | '/staff/fees/settings'
     | '/staff/fees/types'
+    | '/staff/finance/accounts'
+    | '/staff/finance/add-expense'
+    | '/staff/finance/approve-expense'
+    | '/staff/finance/approve-income'
+    | '/staff/finance/budgets'
+    | '/staff/finance/daily'
+    | '/staff/finance/expense-heads'
+    | '/staff/finance/general-income'
+    | '/staff/finance/income-heads'
+    | '/staff/finance/karz-approval'
+    | '/staff/finance/karz-management'
+    | '/staff/finance/karz-request'
+    | '/staff/finance/make-budget'
+    | '/staff/finance/petty-cash'
+    | '/staff/finance/purchase-bills'
+    | '/staff/finance/student-income'
+    | '/staff/finance/summary'
+    | '/staff/finance/transactions'
+    | '/staff/finance/transfer'
     | '/staff/hr/adjustments'
     | '/staff/hr/ait'
     | '/staff/hr/ait-report'
@@ -2478,6 +2715,139 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffFeesTypesRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/finance/accounts': {
+      id: '/staff/finance/accounts'
+      path: '/finance/accounts'
+      fullPath: '/staff/finance/accounts'
+      preLoaderRoute: typeof StaffFinanceAccountsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/add-expense': {
+      id: '/staff/finance/add-expense'
+      path: '/finance/add-expense'
+      fullPath: '/staff/finance/add-expense'
+      preLoaderRoute: typeof StaffFinanceAddExpenseRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/approve-expense': {
+      id: '/staff/finance/approve-expense'
+      path: '/finance/approve-expense'
+      fullPath: '/staff/finance/approve-expense'
+      preLoaderRoute: typeof StaffFinanceApproveExpenseRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/approve-income': {
+      id: '/staff/finance/approve-income'
+      path: '/finance/approve-income'
+      fullPath: '/staff/finance/approve-income'
+      preLoaderRoute: typeof StaffFinanceApproveIncomeRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/budgets': {
+      id: '/staff/finance/budgets'
+      path: '/finance/budgets'
+      fullPath: '/staff/finance/budgets'
+      preLoaderRoute: typeof StaffFinanceBudgetsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/daily': {
+      id: '/staff/finance/daily'
+      path: '/finance/daily'
+      fullPath: '/staff/finance/daily'
+      preLoaderRoute: typeof StaffFinanceDailyRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/expense-heads': {
+      id: '/staff/finance/expense-heads'
+      path: '/finance/expense-heads'
+      fullPath: '/staff/finance/expense-heads'
+      preLoaderRoute: typeof StaffFinanceExpenseHeadsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/general-income': {
+      id: '/staff/finance/general-income'
+      path: '/finance/general-income'
+      fullPath: '/staff/finance/general-income'
+      preLoaderRoute: typeof StaffFinanceGeneralIncomeRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/income-heads': {
+      id: '/staff/finance/income-heads'
+      path: '/finance/income-heads'
+      fullPath: '/staff/finance/income-heads'
+      preLoaderRoute: typeof StaffFinanceIncomeHeadsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/karz-approval': {
+      id: '/staff/finance/karz-approval'
+      path: '/finance/karz-approval'
+      fullPath: '/staff/finance/karz-approval'
+      preLoaderRoute: typeof StaffFinanceKarzApprovalRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/karz-management': {
+      id: '/staff/finance/karz-management'
+      path: '/finance/karz-management'
+      fullPath: '/staff/finance/karz-management'
+      preLoaderRoute: typeof StaffFinanceKarzManagementRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/karz-request': {
+      id: '/staff/finance/karz-request'
+      path: '/finance/karz-request'
+      fullPath: '/staff/finance/karz-request'
+      preLoaderRoute: typeof StaffFinanceKarzRequestRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/make-budget': {
+      id: '/staff/finance/make-budget'
+      path: '/finance/make-budget'
+      fullPath: '/staff/finance/make-budget'
+      preLoaderRoute: typeof StaffFinanceMakeBudgetRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/petty-cash': {
+      id: '/staff/finance/petty-cash'
+      path: '/finance/petty-cash'
+      fullPath: '/staff/finance/petty-cash'
+      preLoaderRoute: typeof StaffFinancePettyCashRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/purchase-bills': {
+      id: '/staff/finance/purchase-bills'
+      path: '/finance/purchase-bills'
+      fullPath: '/staff/finance/purchase-bills'
+      preLoaderRoute: typeof StaffFinancePurchaseBillsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/student-income': {
+      id: '/staff/finance/student-income'
+      path: '/finance/student-income'
+      fullPath: '/staff/finance/student-income'
+      preLoaderRoute: typeof StaffFinanceStudentIncomeRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/summary': {
+      id: '/staff/finance/summary'
+      path: '/finance/summary'
+      fullPath: '/staff/finance/summary'
+      preLoaderRoute: typeof StaffFinanceSummaryRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/transactions': {
+      id: '/staff/finance/transactions'
+      path: '/finance/transactions'
+      fullPath: '/staff/finance/transactions'
+      preLoaderRoute: typeof StaffFinanceTransactionsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/transfer': {
+      id: '/staff/finance/transfer'
+      path: '/finance/transfer'
+      fullPath: '/staff/finance/transfer'
+      preLoaderRoute: typeof StaffFinanceTransferRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/hr/adjustments': {
       id: '/staff/hr/adjustments'
       path: '/hr/adjustments'
@@ -3007,6 +3377,25 @@ interface StaffRouteChildren {
   StaffFeesReceiptRoute: typeof StaffFeesReceiptRoute
   StaffFeesSettingsRoute: typeof StaffFeesSettingsRoute
   StaffFeesTypesRoute: typeof StaffFeesTypesRoute
+  StaffFinanceAccountsRoute: typeof StaffFinanceAccountsRoute
+  StaffFinanceAddExpenseRoute: typeof StaffFinanceAddExpenseRoute
+  StaffFinanceApproveExpenseRoute: typeof StaffFinanceApproveExpenseRoute
+  StaffFinanceApproveIncomeRoute: typeof StaffFinanceApproveIncomeRoute
+  StaffFinanceBudgetsRoute: typeof StaffFinanceBudgetsRoute
+  StaffFinanceDailyRoute: typeof StaffFinanceDailyRoute
+  StaffFinanceExpenseHeadsRoute: typeof StaffFinanceExpenseHeadsRoute
+  StaffFinanceGeneralIncomeRoute: typeof StaffFinanceGeneralIncomeRoute
+  StaffFinanceIncomeHeadsRoute: typeof StaffFinanceIncomeHeadsRoute
+  StaffFinanceKarzApprovalRoute: typeof StaffFinanceKarzApprovalRoute
+  StaffFinanceKarzManagementRoute: typeof StaffFinanceKarzManagementRoute
+  StaffFinanceKarzRequestRoute: typeof StaffFinanceKarzRequestRoute
+  StaffFinanceMakeBudgetRoute: typeof StaffFinanceMakeBudgetRoute
+  StaffFinancePettyCashRoute: typeof StaffFinancePettyCashRoute
+  StaffFinancePurchaseBillsRoute: typeof StaffFinancePurchaseBillsRoute
+  StaffFinanceStudentIncomeRoute: typeof StaffFinanceStudentIncomeRoute
+  StaffFinanceSummaryRoute: typeof StaffFinanceSummaryRoute
+  StaffFinanceTransactionsRoute: typeof StaffFinanceTransactionsRoute
+  StaffFinanceTransferRoute: typeof StaffFinanceTransferRoute
   StaffHrAdjustmentsRoute: typeof StaffHrAdjustmentsRoute
   StaffHrAitRoute: typeof StaffHrAitRoute
   StaffHrAitReportRoute: typeof StaffHrAitReportRoute
@@ -3155,6 +3544,25 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffFeesReceiptRoute: StaffFeesReceiptRoute,
   StaffFeesSettingsRoute: StaffFeesSettingsRoute,
   StaffFeesTypesRoute: StaffFeesTypesRoute,
+  StaffFinanceAccountsRoute: StaffFinanceAccountsRoute,
+  StaffFinanceAddExpenseRoute: StaffFinanceAddExpenseRoute,
+  StaffFinanceApproveExpenseRoute: StaffFinanceApproveExpenseRoute,
+  StaffFinanceApproveIncomeRoute: StaffFinanceApproveIncomeRoute,
+  StaffFinanceBudgetsRoute: StaffFinanceBudgetsRoute,
+  StaffFinanceDailyRoute: StaffFinanceDailyRoute,
+  StaffFinanceExpenseHeadsRoute: StaffFinanceExpenseHeadsRoute,
+  StaffFinanceGeneralIncomeRoute: StaffFinanceGeneralIncomeRoute,
+  StaffFinanceIncomeHeadsRoute: StaffFinanceIncomeHeadsRoute,
+  StaffFinanceKarzApprovalRoute: StaffFinanceKarzApprovalRoute,
+  StaffFinanceKarzManagementRoute: StaffFinanceKarzManagementRoute,
+  StaffFinanceKarzRequestRoute: StaffFinanceKarzRequestRoute,
+  StaffFinanceMakeBudgetRoute: StaffFinanceMakeBudgetRoute,
+  StaffFinancePettyCashRoute: StaffFinancePettyCashRoute,
+  StaffFinancePurchaseBillsRoute: StaffFinancePurchaseBillsRoute,
+  StaffFinanceStudentIncomeRoute: StaffFinanceStudentIncomeRoute,
+  StaffFinanceSummaryRoute: StaffFinanceSummaryRoute,
+  StaffFinanceTransactionsRoute: StaffFinanceTransactionsRoute,
+  StaffFinanceTransferRoute: StaffFinanceTransferRoute,
   StaffHrAdjustmentsRoute: StaffHrAdjustmentsRoute,
   StaffHrAitRoute: StaffHrAitRoute,
   StaffHrAitReportRoute: StaffHrAitReportRoute,
