@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { getStudent, type Student } from "./portal-data";
 import type { Employee } from "./staff-data";
 import { useHR } from "./hr-store";
+import { portalFeeItems, useFees } from "./fee-store";
 
 const KEY = "rooh-portal-student";
 const STAFF_KEY = "rooh-staff-employee";
@@ -25,7 +26,11 @@ export function useStudent(): Student | null | undefined {
     const id = localStorage.getItem(KEY);
     setS(id ? getStudent(id) : null);
   }, []);
-  return s;
+  // Live fees from the Fees section: whatever staff forward/collect shows here instantly.
+  const live = useFees((st) => st);
+  if (!s) return s;
+  const items = portalFeeItems(s.id, live);
+  return { ...s, graceDays: live.settings.graceDays, fees: items.length ? items : s.fees };
 }
 
 export function useEmployee(): Employee | null | undefined {

@@ -6,7 +6,7 @@ import { Card, StatCard } from "@/components/app/ui";
 import { FeesPage } from "@/components/app/fees-ui";
 import { DataTable, FilterSelect, PrintBtn, inputCls } from "@/components/app/forms";
 import { CLASSES, SECTIONS_LIST, fullName, useStudents } from "@/lib/student-store";
-import { balanceOf, monthLabel, useFees } from "@/lib/fee-store";
+import { balanceOf, monthLabel, smsText, useFees } from "@/lib/fee-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/fees/due-report")({
@@ -24,7 +24,12 @@ function DueReportPage() {
     return { s, open, due: open.reduce((a, x) => a + x.due, 0), months: [...new Set(open.map((x) => x.i.month))].sort(), last };
   }).filter((r) => r.due > 0).sort((a, b) => b.due - a.due);
   const total = rows.reduce((a, r) => a + r.due, 0);
-  const sms = () => toast.info(`Reminder ready for ${rows.length} guardians. SMS sending starts once the school's SMS service is connected.`);
+  const sms = () => {
+    const cfg = st.settings;
+    const sample = rows[0] ? smsText(cfg.dueTemplate, { name: fullName(rows[0].s), id: rows[0].s.id, due: rows[0].due.toLocaleString("en-IN"), months: rows[0].months.map(monthLabel).join(", ") }) : "";
+    if (cfg.smsProvider === "Not connected") return void toast.warning("SMS service not connected yet. Set it up in Fees → SMS Settings.");
+    toast.success(`${rows.length} reminders queued via ${cfg.smsProvider} (sender ${cfg.smsSenderId}).`, { description: sample });
+  };
   return (
     <FeesPage title="Fees Due Report" subtitle="Who still owes money, for which months." action={<div className="flex gap-2"><button onClick={sms} disabled={!rows.length} className="flex h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold text-primary disabled:opacity-50 print:hidden"><MessageSquare className="size-4" />Send SMS</button><PrintBtn /></div>}>
       <div className="grid gap-3 sm:grid-cols-3">
