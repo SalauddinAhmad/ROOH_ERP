@@ -21,6 +21,28 @@ import { useFront } from "@/lib/front-store";
 const tk = (n: number) => `৳${Math.round(n).toLocaleString("en-IN")}`;
 const today = () => new Date().toISOString().slice(0, 10);
 
+type Period = "today" | "month" | "session" | "custom";
+const PERIODS: { id: Period; label: string }[] = [
+  { id: "today", label: "Today" },
+  { id: "month", label: "This month" },
+  { id: "session", label: "This session" },
+  { id: "custom", label: "Custom" },
+];
+/** Session "2026-2027" runs with the calendar year of its first part (Jan–Dec 2026). */
+function rangeOf(period: Period, from: string, to: string): { from: string; to: string; label: string } {
+  const now = today();
+  if (period === "today") return { from: now, to: now, label: "Today" };
+  if (period === "month") return { from: now.slice(0, 7) + "-01", to: now, label: monthLabel(now.slice(0, 7)) };
+  if (period === "session") {
+    const y = CURRENT_SESSION.slice(0, 4);
+    return { from: `${y}-01-01`, to: now, label: `Session ${CURRENT_SESSION}` };
+  }
+  const f = from && to && from > to ? to : from;
+  const t = from && to && from > to ? from : to;
+  return { from: f || now, to: t || now, label: f && t ? `${fmtDate(f)} – ${fmtDate(t)}` : "Custom range" };
+}
+const inRange = (date: string, from: string, to: string) => date >= from && date <= to;
+
 /** Super Admin home: live whole-school overview, money, pipeline and every section. */
 export function AdminDashboard() {
   const e = useEmployeeCtx();
