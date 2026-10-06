@@ -1,0 +1,57 @@
+import { beforeEach, describe, expect, it } from "vitest";
+
+const mem = new Map<string, string>();
+Object.assign(globalThis, { window: globalThis, localStorage: { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) } });
+const { leads, getLeads, __resetLeads, normPhone, parseCsv, stats } = await import("./lead-store");
+const { getStudents } = await import("./student-store");
+
+beforeEach(() => { mem.clear(); __resetLeads(); });
+const ok = (r: string | null) => expect(r).toBeNull();
+const base = { source: "Website" as const, campaign: "", guardian: "Sadia", phone: "+880 1912-345678", email: "", child: "", classWanted: "KG", area: "", assignedTo: "EMP-001", nextFollowUp: "" };
+
+describe("phones and CSV", () => {
+  it("normalises BD numbers", () => {
+    expect(normPhone("+8801912345678")).toBe("01912345678");
+    expect(normPhone("1912345678")).toBe("01912345678");
+    expect(normPhone("0121234567")).toBe("");
+  });
+  it("parses quoted CSV", () => {
+    expect(parseCsv('a,b\r\n"x, y","he said ""hi"""\n')).toEqual([["a", "b"], ["x, y", 'he said "hi"']]);
+  });
+});
+
+describe("lead lifecycle", () => {
+  it("adds, rejects duplicates, logs calls and moves stages", () => {
+    ok(leads.save(base, "EMP-001"));
+    const l = getLeads().leads.find((x) => x.guardian === "Sadia")!;
+    expect(l.phone).toBe("01912345678");
+    expect(leads.save({ ...base, guardian: "Other" }, "E")).toMatch(/already belongs/);
+    ok(leads.log(l.id, "Call", "Answered", "Wants KG", "EMP-001", "2026-10-10"));
+    expect(getLeads().leads.find((x) => x.id === l.id)!.stage).toBe("Contacted");
+    expect(leads.move(l.id, "Lost", "E")).toMatch(/reason/);
+    expect(leads.move(l.id, "Applied", "E", { applicantId: "nope" })).toMatch(/Applicant ID/);
+    expect(leads.move(l.id, "Admitted", "E", { studentId: "RIS-9999-999" })).toMatch(/Student ID/);
+    const sid = getStudents().students[0]!.id;
+    ok(leads.move(l.id, "Admitted", "E", { studentId: sid }));
+    expect(leads.move(l.id, "Lost", "E", { lostReason: "x" })).toMatch(/closed/);
+    const done = getLeads().leads.find((x) => x.id === l.id)!;
+    expect(done.activities.map((a) => a.kind)).toEqual(["Stage", "Call", "Created"]);
+    expect(stats(getLeads().leads).admitted).toBe(1);
+  });
+  it("validates input", () => {
+    expect(leads.save({ ...base, phone: "123" }, "E")).toMatch(/mobile/);
+    expect(leads.save({ ...base, guardian: " " }, "E")).toMatch(/guardian/);
+    expect(leads.save({ ...base, email: "bad" }, "E")).toMatch(/email/);
+    expect(leads.log("LD-1001", "Note", "", " ", "E")).toMatch(/note/);
+  });
+});
+
+describe("import", () => {
+  it("imports Facebook CSV, skipping invalid and duplicate rows, strips formulas", () => {
+    const csv = "full_name,phone_number,email,campaign_name\nRina,+8801555000111,,Admission 2027\n=HYPERLINK(),01555000222,,\nBad,123,,\nDup,01711223344,,\n";
+    const r = leads.importCsv(csv, "Facebook Ads", "EMP-001");
+    expect(r).toEqual({ added: 2, duplicates: 1, invalid: 1 });
+    expect(getLeads().leads.some((l) => l.guardian.startsWith("="))).toBe(false);
+    expect(leads.importCsv("x,y\n1,2", "Website", "E").error).toMatch(/name column/);
+  });
+});

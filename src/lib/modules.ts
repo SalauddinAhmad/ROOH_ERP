@@ -24,6 +24,7 @@ export const SECTIONS = [
     summary: "Visitors, complaints, post, contacts and school events.",
     menus: [
       { name: "Front Office", pages: [{ name: "Employee Contact", built: "/staff/front/contacts" }, { name: "Complain Box", built: "/staff/front/complaints" }, { name: "Postal Dispatch", built: "/staff/front/postal-dispatch" }, { name: "Postal Receive", built: "/staff/front/postal-receive" }, { name: "Visitors Book", built: "/staff/front/visitors" }, { name: "Event News", built: "/staff/front/event-news" }] },
+      { name: "Admission Leads", pages: [{ name: "Lead Tracker", built: "/staff/front/leads" }] },
       { name: "Events Record", pages: [{ name: "Events List", built: "/staff/front/events" }, { name: "Create Events", built: "/staff/front/create-event" }] },
     ],
   },
