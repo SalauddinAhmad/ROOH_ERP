@@ -7,7 +7,15 @@ export const CLASSES = ["PG", "Nursery", "KG", ...Array.from({ length: 10 }, (_,
 export const SECTIONS_LIST = ["A", "B", "C"] as const;
 export const SESSIONS = ["2025-2026", "2026-2027", "2027-2028", "2028-2029", "2029-2030"] as const;
 export const RELIGIONS = ["Islam", "Hinduism", "Buddhism", "Christianity"] as const;
-export const GENDERS = ["Male", "Female"] as const;
+export const GENDERS = ["Male", "Female", "Other"] as const;
+export const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"] as const;
+export const MEDIUMS = ["Bangla", "English", "Arabic"] as const;
+/** Extra admission-form details from the old ERP; all optional so older records stay valid. */
+export interface ApplicantExtra {
+  bloodGroup: string; hand: string; fatherOccupation: string; fatherNid: string; motherOccupation: string; motherNid: string;
+  guardianName: string; guardianRelation: string; guardianPhone: string; guardianAddress: string;
+  languages: string[]; specialNeedsNote: string; medicalNote: string; siblingNote: string;
+}
 export const PAYMENT_MODES = ["Cash", "Bank", "Other"] as const;
 export const CURRENT_SESSION = "2026-2027";
 
@@ -32,7 +40,10 @@ export interface Applicant extends Campus {
   birthCert: string; passport: string; photo?: FileMeta | undefined;
   fatherName: string; fatherPhone: string; motherName: string; motherPhone: string; address: string;
   currentSchool?: SchoolHistory | undefined; previousSchool?: SchoolHistory | undefined;
+  /** Every previous school (old records keep only `previousSchool`). */
+  previousSchools?: SchoolHistory[] | undefined;
   specialNeeds: boolean; medicalCondition: boolean; siblingInSchool: boolean;
+  extra?: ApplicantExtra | undefined;
   status: ApplicantStatus; test?: TestResult | undefined;
 }
 export interface StudentRec extends Campus {
