@@ -14,7 +14,7 @@ export function ProfileTable({ title, subtitle, cols, embedded }: { title: strin
   const body = (
     <>
       <Card>{f.ui}</Card>
-      <Card title={embedded ? title : undefined}><div className="space-y-2">{f.list.map((e) => <Row key={e.id} e={e} cols={cols} />)}{!f.list.length && <p className="py-6 text-center text-sm text-muted-foreground">No employee matches.</p>}</div></Card>
+      <Card {...(embedded ? { title } : {})}><div className="space-y-2">{f.list.map((e) => <Row key={e.id} e={e} cols={cols} />)}{!f.list.length && <p className="py-6 text-center text-sm text-muted-foreground">No employee matches.</p>}</div></Card>
     </>
   );
   return embedded ? body : <HRPage title={title} subtitle={subtitle}>{body}</HRPage>;
