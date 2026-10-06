@@ -1,0 +1,113 @@
+// The new ERP's section map: all 32 menus of the old ERP (docs/old-erp/scan-report.md)
+// grouped into 9 sections. Each section is guarded by one permission.
+// `built` points to a page that already exists in the new app.
+import {
+  Banknote, BookOpen, Building2, ClipboardList, GraduationCap, Landmark, PackageSearch, Settings, Users,
+  type LucideIcon,
+} from "lucide-react";
+
+export interface ModulePage { name: string; built?: string }
+export interface OldMenu { name: string; pages: ModulePage[] }
+export interface Section {
+  id: string;
+  label: string;
+  summary: string;
+  icon: LucideIcon;
+  menus: OldMenu[];
+}
+
+const p = (...names: string[]): ModulePage[] => names.map((name) => ({ name }));
+
+export const SECTIONS = [
+  {
+    id: "front-office", label: "Front Office", icon: ClipboardList,
+    summary: "Visitors, complaints, post, contacts and school events.",
+    menus: [
+      { name: "Front Office", pages: p("Employee Contact", "Complain Box", "Postal Dispatch", "Postal Receive", "Visitors Book", "Event News") },
+      { name: "Events Record", pages: p("Events List", "Create Events") },
+    ],
+  },
+  {
+    id: "students", label: "Admissions & Students", icon: Users,
+    summary: "Admission process, student records, exits, alumni and certificates.",
+    menus: [
+      { name: "Admission Process", pages: p("Sold Form", "Admission Form", "Applicant List", "Admission Test", "Eligible Student") },
+      { name: "Student Information", pages: p("Student Details", "Student Admission", "Admission Pending", "Student House", "Sibling List", "Student Exit", "Alumni Student", "Incident Report") },
+      { name: "Certifications", pages: p("ID Card Generate", "TC Application", "Program Certificate", "Certificate Customize") },
+    ],
+  },
+  {
+    id: "academics", label: "Academics", icon: BookOpen,
+    summary: "Classes, routines, daily teaching, Hifz & Arabic, clubs and library.",
+    menus: [
+      { name: "Class & Subject", pages: p("Class Teacher & Co-Ordinator", "Class & Section", "Class & Subject") },
+      { name: "Department Hub", pages: p("Weekly Meeting", "Lesson Plan", "Class Routine", "Teacher Routine") },
+      { name: "Academic", pages: p("Student Attendance", "Student Attendance Device", "Home Work", "Class Work", "Class Test", "Term Project", "Group Project", "Special & Extra Class", "Extra Class List", "Diary", "Weekly Lesson Schedule", "Substitute Teacher") },
+      { name: "Hifz SPR", pages: p("Halaqa Assign", "Halaqa Students", "Hifz Term Target", "Hifz Month Target", "Hifz Daily Progress", "Hifz Progress Report") },
+      { name: "Arabic SPR", pages: p("Halaqa Assign", "Halaqa Students", "Arabic Term Target", "Arabic Month Target", "Arabic Daily Progress", "Arabic Progress Report") },
+      { name: "ECA & Club", pages: p("ECA Enrollment", "ECA Members") },
+      { name: "Library", pages: p("Library Sell", "Receive From Store", "Library Items", "Item Issue", "Item Return") },
+    ],
+  },
+  {
+    id: "exams", label: "Exams & Results", icon: GraduationCap,
+    summary: "Progress reports, term results, promotion and exam papers.",
+    menus: [
+      { name: "Student Progress Report", pages: p("Report Parameter", "Monthly Report", "Performance Summary", "Student Class Performance", "Make Term Result", "Term Report", "Student Promotion", "Promoted Student List") },
+      { name: "Examination", pages: p("Admit Card Generate", "Exam Eligibility", "Temporary Pass", "Exam Schedule", "Admission Admit Card") },
+    ],
+  },
+  {
+    id: "fees", label: "Fees", icon: Banknote,
+    summary: "Fee setup, monthly forwarding, collection, receipts, dues and discounts.",
+    menus: [
+      { name: "Fees Collection", pages: p("Fees Type", "Fees Info", "Extra Facilities Info", "Fees Forward", "Dues Fees Forward", "Forwarded Fees", "Extra Fees Forward", "Extra Fee List", "Collect Fees", "Fees Approval", "Collected Fees", "Quick Collection", "Payment Receipt", "Fees Due Report") },
+      { name: "Fees Discount", pages: p("Discount Type", "Discount Assign", "Financial Aid") },
+    ],
+  },
+  {
+    id: "finance", label: "Finance & Accounts", icon: Landmark,
+    summary: "Income, expenses, accounts, budget and Karz-e-Hassana.",
+    menus: [
+      { name: "Income", pages: p("Student Income", "General Income", "Income Head", "Approve Income") },
+      { name: "Expenses", pages: p("Add Expense", "Expense Head", "Approve Expense") },
+      { name: "Accounts", pages: p("Petty Cash Settlement", "Purchase Bill", "Amount Transfer", "Transaction Accounts", "Transaction Reports", "Transaction Summary Report", "Daily Transaction Report") },
+      { name: "Budget", pages: p("Budget List", "Make Budget") },
+      { name: "Karz e Hassana", pages: p("Karz Request", "Karz Approval", "Karz Management") },
+    ],
+  },
+  {
+    id: "operations", label: "Store & Operations", icon: PackageSearch,
+    summary: "Store & inventory, procurement and transport routes.",
+    menus: [
+      { name: "Store & Inventory", pages: p("Customer", "Product Info", "Product Sale", "Product Sale List", "Invoice", "Vendor", "Product Purchase", "Purchase History", "Billing", "Store Products") },
+      { name: "Procurement", pages: p("Make Requisition", "Requisition List", "Suppliers", "CS Generation", "CS List", "Generate Order", "Order List", "Make FR", "FR List", "Make SP", "SP List", "Audit Trail") },
+      { name: "Transport", pages: p("Make Route", "Assign Route") },
+    ],
+  },
+  {
+    id: "hr", label: "HR & Payroll", icon: Building2,
+    summary: "Staff records, attendance, leave, letters, payroll, evaluation, hiring and tasks.",
+    menus: [
+      { name: "HRIS", pages: [...p("Title", "Designation", "Employee ID Card", "Department", "Attendance", "Daily Attendance", "Attendance Report", "Late Warning"), { name: "Employee Info", built: "/staff/team" }, { name: "Employee Add", built: "/staff/team" }, ...p("Resign Request", "Resign Management", "Resign Clearance", "Resign C&B")] },
+      { name: "Leave", pages: [{ name: "Leave Request", built: "/staff/leave" }, { name: "Leave Management", built: "/staff/leave-requests" }] },
+      { name: "HRIS Letter", pages: p("Letters", "NOC Letter", "Experience Certificate", "Exit Interview") },
+      { name: "Payroll", pages: p("Bank Account Management", "AIT Management", "Allowance Management", "Overtime Management", "AIT Report", "Salary Management", "Salary Report by HR", "Salary Generate", "Overtime Payroll", "Adjustment & Overtime", "Salary Comparison", "Bank Salary") },
+      { name: "Evaluation", pages: p("Teacher by A/HoD", "Teacher by AC/Co-Ordinator", "A/HoD by Teacher", "AC/Co-Ordinator by Teacher", "Teacher by Student", "Admin by HR") },
+      { name: "Recruitment", pages: p("Recruitment Request", "Recruitment Applicant List", "Applicant Evaluation", "CV Bank") },
+      { name: "Daily Task", pages: [{ name: "Add Task" }, { name: "Task View", built: "/staff/checklist" }, { name: "Task Management" }] },
+    ],
+  },
+  {
+    id: "settings", label: "Settings", icon: Settings,
+    summary: "School profile, branches & buildings, sessions, grading, roles and users.",
+    menus: [
+      { name: "Settings", pages: [...p("School", "Grading Settings"), { name: "Role", built: "/staff/roles" }, { name: "Session Settings" }, { name: "Branches & Buildings", built: "/staff/branches" }, ...p("User Settings", "User Id Prefix", "Employee Attendance Period")] },
+    ],
+  },
+] as const satisfies readonly Section[];
+
+export type SectionId = (typeof SECTIONS)[number]["id"];
+export const sectionPerm = (id: SectionId) => `module.${id}` as const;
+export const getSection = (id: string): Section | undefined => SECTIONS.find((s) => s.id === id);
+export const pageCount = (s: Section) => s.menus.reduce((a, m) => a + m.pages.length, 0);

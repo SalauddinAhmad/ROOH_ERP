@@ -14,6 +14,15 @@ export const PERMISSIONS = [
   { key: "leave.approve", label: "Approve or reject leave requests", group: "HR" },
   { key: "fees.collect", label: "Collect fees & issue receipts", group: "Finance" },
   { key: "roles.manage", label: "Change roles & permissions", group: "System" },
+  { key: "module.front-office", label: "Front Office & events", group: "Sections" },
+  { key: "module.students", label: "Admissions & student records", group: "Sections" },
+  { key: "module.academics", label: "Academics (classes, routines, Hifz, library)", group: "Sections" },
+  { key: "module.exams", label: "Exams & results", group: "Sections" },
+  { key: "module.fees", label: "Fees & discounts", group: "Sections" },
+  { key: "module.finance", label: "Finance & accounts", group: "Sections" },
+  { key: "module.operations", label: "Store, procurement & transport", group: "Sections" },
+  { key: "module.hr", label: "HR & payroll", group: "Sections" },
+  { key: "module.settings", label: "School settings, branches & buildings", group: "Sections" },
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number]["key"];
 
@@ -27,8 +36,8 @@ export const ROLE_LABEL: Record<Role, string> = {
 const ALL = PERMISSIONS.map((p) => p.key) as Permission[];
 const DEFAULT_ROLE_PERMS: Record<Role, Permission[]> = {
   super_admin: ALL,
-  hr_admin: ["students.view", "staff.view", "staff.manage", "leave.approve"],
-  teacher: ["class.manage", "marks.enter", "lesson.plan", "students.view"],
+  hr_admin: ["students.view", "staff.view", "staff.manage", "leave.approve", "module.hr", "module.front-office"],
+  teacher: ["class.manage", "marks.enter", "lesson.plan", "students.view", "module.academics", "module.exams"],
   staff: [],
 };
 
@@ -63,7 +72,12 @@ export interface Homework {
   title: string;
 }
 
+// ---------- Branches & buildings (multi-branch, multi-building) ----------
+export interface Building { id: string; name: string }
+export interface Branch { id: string; name: string; address: string; buildings: Building[] }
+
 interface State {
+  branches: Branch[];
   employees: Employee[];
   rolePerms: Record<Role, Permission[]>;
   leaves: LeaveRequest[];
@@ -72,11 +86,12 @@ interface State {
   homework: Record<string, Homework[]>; // by class
 }
 
-const KEY = "rooh-hr-store-v1";
+const KEY = "rooh-hr-store-v2";
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
 
 const seed = (): State => ({
+  branches: [{ id: "BR-1", name: "Main Campus", address: "Dhaka, Bangladesh", buildings: [{ id: "BL-1", name: "Main Building" }] }],
   employees: SEED_EMPLOYEES,
   rolePerms: DEFAULT_ROLE_PERMS,
   leaves: [
@@ -170,7 +185,27 @@ export function attendanceLog(e: Employee, checkins: CheckIn[] = []) {
 const nowTime = () => new Date().toTimeString().slice(0, 5);
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
 
+const clean = (v: string, max = 80) => v.replace(/\s+/g, " ").trim().slice(0, max);
+
 export const hr = {
+  addBranch(name: string, address: string) {
+    const n = clean(name);
+    if (!n) return false;
+    set((s) => ({ ...s, branches: [...s.branches, { id: uid("BR-"), name: n, address: clean(address, 160), buildings: [] }] }));
+    return true;
+  },
+  removeBranch(id: string) {
+    set((s) => (s.branches.length <= 1 ? s : { ...s, branches: s.branches.filter((b) => b.id !== id) }));
+  },
+  addBuilding(branchId: string, name: string) {
+    const n = clean(name);
+    if (!n) return false;
+    set((s) => ({ ...s, branches: s.branches.map((b) => (b.id === branchId ? { ...b, buildings: [...b.buildings, { id: uid("BL-"), name: n }] } : b)) }));
+    return true;
+  },
+  removeBuilding(branchId: string, id: string) {
+    set((s) => ({ ...s, branches: s.branches.map((b) => (b.id === branchId ? { ...b, buildings: b.buildings.filter((x) => x.id !== id) } : b)) }));
+  },
   checkIn(empId: string) {
     set((s) => ({ ...s, checkins: { ...s.checkins, [empId]: [...(s.checkins[empId] ?? []).filter((c) => c.date !== iso(new Date())), { date: iso(new Date()), inTime: nowTime() }] } }));
   },
