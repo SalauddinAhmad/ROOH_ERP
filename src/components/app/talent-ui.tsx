@@ -114,7 +114,7 @@ export function EvaluationPage({ kind }: { kind: EvalKind }) {
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
             <Sel label={cfg.target} value={target} onChange={setTarget} options={empOptions(targets)} placeholder={`Select ${cfg.target.toLowerCase()}`} />
-            <label className={lbl}>Evaluation month<MonthSelect value={month} onChange={setMonth} /></label>
+            <div className="flex flex-col gap-1.5 text-xs font-semibold text-muted-foreground">Evaluation month<MonthSelect value={month} onChange={setMonth} /></div>
             <DateField label="Expected share date" value={share} onChange={setShare} />
           </div>
           <div className="grid gap-3 lg:grid-cols-2">{lines.map((l, i) => <RatingRow key={l.criterion} line={l} onChange={(n) => setLines((x) => x.map((y, j) => (j === i ? n : y)))} />)}</div>
