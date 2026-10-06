@@ -61,8 +61,8 @@ export const SECTIONS = [
     id: "fees", label: "Fees", icon: Banknote,
     summary: "Fee setup, monthly forwarding, collection, receipts, dues and discounts.",
     menus: [
-      { name: "Fees Collection", pages: p("Fees Type", "Fees Info", "Extra Facilities Info", "Fees Forward", "Dues Fees Forward", "Forwarded Fees", "Extra Fees Forward", "Extra Fee List", "Collect Fees", "Fees Approval", "Collected Fees", "Quick Collection", "Payment Receipt", "Fees Due Report") },
-      { name: "Fees Discount", pages: p("Discount Type", "Discount Assign", "Financial Aid") },
+      { name: "Fees Collection", pages: [{ name: "Fees Type", built: "/staff/fees/types" }, { name: "Fees Info", built: "/staff/fees/info" }, { name: "Extra Facilities Info", built: "/staff/fees/facilities" }, { name: "Fees Forward", built: "/staff/fees/forward" }, { name: "Dues Fees Forward", built: "/staff/fees/dues-forward" }, { name: "Forwarded Fees", built: "/staff/fees/forwarded" }, { name: "Extra Fees Forward", built: "/staff/fees/extra-forward" }, { name: "Extra Fee List", built: "/staff/fees/extra-list" }, { name: "Collect Fees", built: "/staff/fees/collect" }, { name: "Fees Approval", built: "/staff/fees/approval" }, { name: "Collected Fees", built: "/staff/fees/collected" }, { name: "Quick Collection", built: "/staff/fees/quick" }, { name: "Payment Receipt", built: "/staff/fees/receipt" }, { name: "Fees Due Report", built: "/staff/fees/due-report" }] },
+      { name: "Fees Discount", pages: [{ name: "Discount Type", built: "/staff/fees/discount-types" }, { name: "Discount Assign", built: "/staff/fees/discount-assign" }, { name: "Financial Aid", built: "/staff/fees/financial-aid" }] },
     ],
   },
   {
