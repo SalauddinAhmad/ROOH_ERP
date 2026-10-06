@@ -206,7 +206,7 @@ function LoginPage() {
         </div>
 
         <div className="relative flex flex-col items-center px-6 pt-16 text-center">
-          <Brand className="h-16" />
+          <Brand className="h-16 self-center! object-center!" />
           <h1 className="font-display mt-10 text-3xl font-bold tracking-tight text-primary">Welcome back</h1>
           <p className="mt-1.5 text-sm text-primary/60">Sign in with the ID given by the school.</p>
         </div>
