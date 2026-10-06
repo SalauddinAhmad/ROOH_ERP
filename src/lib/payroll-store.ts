@@ -104,10 +104,10 @@ export function empAttendance(e: Employee, s: State = load()): DayRow[] {
   const byDate = new Map(base.map((r) => [r.date, r as { date: string; inTime: string; outTime: string; status: DayRow["status"] }]));
   for (const [date, m] of Object.entries(s.manual[e.id] ?? {})) byDate.set(date, { date, inTime: m.inTime, outTime: m.outTime, status: "Present" });
   return [...byDate.values()].map((r) => {
-    if (r.inTime === "—" || !r.inTime) return { ...r, inTime: "—", outTime: "—", late: 0, overtime: 0, worked: 0, status: r.status === "Leave" ? "Leave" : "Absent" };
+    if (r.inTime === "—" || !r.inTime) return { ...r, inTime: "—", outTime: "—", late: 0, overtime: 0, worked: 0, status: (r.status === "Leave" ? "Leave" : "Absent") as DayRow["status"] };
     const late = Math.max(0, toMin(r.inTime) - toMin(start));
     const out = r.outTime && r.outTime !== "—" ? toMin(r.outTime) : 0;
-    return { ...r, late, overtime: out ? Math.max(0, out - toMin(end)) : 0, worked: out ? Math.max(0, out - toMin(r.inTime)) : 0, status: late > 0 ? "Late" : "Present" };
+    return { ...r, late, overtime: out ? Math.max(0, out - toMin(end)) : 0, worked: out ? Math.max(0, out - toMin(r.inTime)) : 0, status: (late > 0 ? "Late" : "Present") as DayRow["status"] };
   }).sort((a, b) => b.date.localeCompare(a.date));
 }
 export const hhmm = (min: number) => (min ? `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}m` : "—");

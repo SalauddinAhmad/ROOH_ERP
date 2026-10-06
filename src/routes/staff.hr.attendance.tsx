@@ -2,9 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
-import { EmpCell, HRPage, empOptions } from "@/components/app/hr-ui";
+import { HRPage, empOptions } from "@/components/app/hr-ui";
 import { DateField } from "@/components/app/DateField";
-import { DataTable, SelectField, inputCls } from "@/components/app/forms";
+import { DataTable, inputCls } from "@/components/app/forms";
 import { useHR } from "@/lib/hr-store";
 import { empAttendance, hhmm, payroll, usePayroll } from "@/lib/payroll-store";
 import { fmtDate } from "@/lib/portal-data";
@@ -41,7 +41,7 @@ function Attendance() {
         <button type="button" onClick={add} className="mt-4 h-11 rounded-xl bg-brand px-5 text-sm font-semibold text-brand-foreground">Add Attendance</button>
       </Card>
       {e && (
-        <Card title={<EmpCell e={e} /> as unknown as string}>
+        <Card title={`${e.name} (${e.id}) · ${e.designation}`}>
           <div className="mb-4 grid gap-2 sm:grid-cols-3"><DateField label="From" value={from} onChange={setFrom} /><DateField label="To" value={to} onChange={setTo} /></div>
           <DataTable rowKey={(r) => r.date} rows={rows} empty="No attendance in this range" cols={[
             { label: "Date", cell: (r) => fmtDate(r.date), primary: true },

@@ -97,13 +97,34 @@ import { Route as StaffFeesQuickRouteImport } from './routes/staff.fees.quick'
 import { Route as StaffFeesReceiptRouteImport } from './routes/staff.fees.receipt'
 import { Route as StaffFeesSettingsRouteImport } from './routes/staff.fees.settings'
 import { Route as StaffFeesTypesRouteImport } from './routes/staff.fees.types'
+import { Route as StaffHrAdjustmentsRouteImport } from './routes/staff.hr.adjustments'
+import { Route as StaffHrAitRouteImport } from './routes/staff.hr.ait'
+import { Route as StaffHrAitReportRouteImport } from './routes/staff.hr.ait-report'
+import { Route as StaffHrAllowancesRouteImport } from './routes/staff.hr.allowances'
 import { Route as StaffHrAttendanceRouteImport } from './routes/staff.hr.attendance'
 import { Route as StaffHrAttendanceReportRouteImport } from './routes/staff.hr.attendance-report'
+import { Route as StaffHrBankAccountsRouteImport } from './routes/staff.hr.bank-accounts'
+import { Route as StaffHrBankSalaryRouteImport } from './routes/staff.hr.bank-salary'
 import { Route as StaffHrDailyAttendanceRouteImport } from './routes/staff.hr.daily-attendance'
 import { Route as StaffHrDepartmentsRouteImport } from './routes/staff.hr.departments'
 import { Route as StaffHrDesignationsRouteImport } from './routes/staff.hr.designations'
+import { Route as StaffHrExitInterviewRouteImport } from './routes/staff.hr.exit-interview'
+import { Route as StaffHrExperienceRouteImport } from './routes/staff.hr.experience'
 import { Route as StaffHrIdCardsRouteImport } from './routes/staff.hr.id-cards'
 import { Route as StaffHrLateWarningRouteImport } from './routes/staff.hr.late-warning'
+import { Route as StaffHrLettersRouteImport } from './routes/staff.hr.letters'
+import { Route as StaffHrNocRouteImport } from './routes/staff.hr.noc'
+import { Route as StaffHrOvertimeRouteImport } from './routes/staff.hr.overtime'
+import { Route as StaffHrOvertimePayrollRouteImport } from './routes/staff.hr.overtime-payroll'
+import { Route as StaffHrPayslipRouteImport } from './routes/staff.hr.payslip'
+import { Route as StaffHrResignCbRouteImport } from './routes/staff.hr.resign-cb'
+import { Route as StaffHrResignClearanceRouteImport } from './routes/staff.hr.resign-clearance'
+import { Route as StaffHrResignManagementRouteImport } from './routes/staff.hr.resign-management'
+import { Route as StaffHrResignRequestRouteImport } from './routes/staff.hr.resign-request'
+import { Route as StaffHrSalaryComparisonRouteImport } from './routes/staff.hr.salary-comparison'
+import { Route as StaffHrSalaryGenerateRouteImport } from './routes/staff.hr.salary-generate'
+import { Route as StaffHrSalaryManagementRouteImport } from './routes/staff.hr.salary-management'
+import { Route as StaffHrSalaryReportRouteImport } from './routes/staff.hr.salary-report'
 import { Route as StaffHrTitlesRouteImport } from './routes/staff.hr.titles'
 import { Route as StaffMSectionRouteImport } from './routes/staff.m.$section'
 import { Route as StaffStudentIdRouteImport } from './routes/staff.student.$id'
@@ -601,6 +622,26 @@ const StaffFeesTypesRoute = StaffFeesTypesRouteImport.update({
   path: '/fees/types',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffHrAdjustmentsRoute = StaffHrAdjustmentsRouteImport.update({
+  id: '/hr/adjustments',
+  path: '/hr/adjustments',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrAitRoute = StaffHrAitRouteImport.update({
+  id: '/hr/ait',
+  path: '/hr/ait',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrAitReportRoute = StaffHrAitReportRouteImport.update({
+  id: '/hr/ait-report',
+  path: '/hr/ait-report',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrAllowancesRoute = StaffHrAllowancesRouteImport.update({
+  id: '/hr/allowances',
+  path: '/hr/allowances',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffHrAttendanceRoute = StaffHrAttendanceRouteImport.update({
   id: '/hr/attendance',
   path: '/hr/attendance',
@@ -609,6 +650,16 @@ const StaffHrAttendanceRoute = StaffHrAttendanceRouteImport.update({
 const StaffHrAttendanceReportRoute = StaffHrAttendanceReportRouteImport.update({
   id: '/hr/attendance-report',
   path: '/hr/attendance-report',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrBankAccountsRoute = StaffHrBankAccountsRouteImport.update({
+  id: '/hr/bank-accounts',
+  path: '/hr/bank-accounts',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrBankSalaryRoute = StaffHrBankSalaryRouteImport.update({
+  id: '/hr/bank-salary',
+  path: '/hr/bank-salary',
   getParentRoute: () => StaffRoute,
 } as any)
 const StaffHrDailyAttendanceRoute = StaffHrDailyAttendanceRouteImport.update({
@@ -626,6 +677,16 @@ const StaffHrDesignationsRoute = StaffHrDesignationsRouteImport.update({
   path: '/hr/designations',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffHrExitInterviewRoute = StaffHrExitInterviewRouteImport.update({
+  id: '/hr/exit-interview',
+  path: '/hr/exit-interview',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrExperienceRoute = StaffHrExperienceRouteImport.update({
+  id: '/hr/experience',
+  path: '/hr/experience',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffHrIdCardsRoute = StaffHrIdCardsRouteImport.update({
   id: '/hr/id-cards',
   path: '/hr/id-cards',
@@ -634,6 +695,71 @@ const StaffHrIdCardsRoute = StaffHrIdCardsRouteImport.update({
 const StaffHrLateWarningRoute = StaffHrLateWarningRouteImport.update({
   id: '/hr/late-warning',
   path: '/hr/late-warning',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrLettersRoute = StaffHrLettersRouteImport.update({
+  id: '/hr/letters',
+  path: '/hr/letters',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrNocRoute = StaffHrNocRouteImport.update({
+  id: '/hr/noc',
+  path: '/hr/noc',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrOvertimeRoute = StaffHrOvertimeRouteImport.update({
+  id: '/hr/overtime',
+  path: '/hr/overtime',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrOvertimePayrollRoute = StaffHrOvertimePayrollRouteImport.update({
+  id: '/hr/overtime-payroll',
+  path: '/hr/overtime-payroll',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrPayslipRoute = StaffHrPayslipRouteImport.update({
+  id: '/hr/payslip',
+  path: '/hr/payslip',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrResignCbRoute = StaffHrResignCbRouteImport.update({
+  id: '/hr/resign-cb',
+  path: '/hr/resign-cb',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrResignClearanceRoute = StaffHrResignClearanceRouteImport.update({
+  id: '/hr/resign-clearance',
+  path: '/hr/resign-clearance',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrResignManagementRoute = StaffHrResignManagementRouteImport.update({
+  id: '/hr/resign-management',
+  path: '/hr/resign-management',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrResignRequestRoute = StaffHrResignRequestRouteImport.update({
+  id: '/hr/resign-request',
+  path: '/hr/resign-request',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrSalaryComparisonRoute = StaffHrSalaryComparisonRouteImport.update({
+  id: '/hr/salary-comparison',
+  path: '/hr/salary-comparison',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrSalaryGenerateRoute = StaffHrSalaryGenerateRouteImport.update({
+  id: '/hr/salary-generate',
+  path: '/hr/salary-generate',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrSalaryManagementRoute = StaffHrSalaryManagementRouteImport.update({
+  id: '/hr/salary-management',
+  path: '/hr/salary-management',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrSalaryReportRoute = StaffHrSalaryReportRouteImport.update({
+  id: '/hr/salary-report',
+  path: '/hr/salary-report',
   getParentRoute: () => StaffRoute,
 } as any)
 const StaffHrTitlesRoute = StaffHrTitlesRouteImport.update({
@@ -830,13 +956,34 @@ export interface FileRoutesByFullPath {
   '/staff/fees/receipt': typeof StaffFeesReceiptRoute
   '/staff/fees/settings': typeof StaffFeesSettingsRoute
   '/staff/fees/types': typeof StaffFeesTypesRoute
+  '/staff/hr/adjustments': typeof StaffHrAdjustmentsRoute
+  '/staff/hr/ait': typeof StaffHrAitRoute
+  '/staff/hr/ait-report': typeof StaffHrAitReportRoute
+  '/staff/hr/allowances': typeof StaffHrAllowancesRoute
   '/staff/hr/attendance': typeof StaffHrAttendanceRoute
   '/staff/hr/attendance-report': typeof StaffHrAttendanceReportRoute
+  '/staff/hr/bank-accounts': typeof StaffHrBankAccountsRoute
+  '/staff/hr/bank-salary': typeof StaffHrBankSalaryRoute
   '/staff/hr/daily-attendance': typeof StaffHrDailyAttendanceRoute
   '/staff/hr/departments': typeof StaffHrDepartmentsRoute
   '/staff/hr/designations': typeof StaffHrDesignationsRoute
+  '/staff/hr/exit-interview': typeof StaffHrExitInterviewRoute
+  '/staff/hr/experience': typeof StaffHrExperienceRoute
   '/staff/hr/id-cards': typeof StaffHrIdCardsRoute
   '/staff/hr/late-warning': typeof StaffHrLateWarningRoute
+  '/staff/hr/letters': typeof StaffHrLettersRoute
+  '/staff/hr/noc': typeof StaffHrNocRoute
+  '/staff/hr/overtime': typeof StaffHrOvertimeRoute
+  '/staff/hr/overtime-payroll': typeof StaffHrOvertimePayrollRoute
+  '/staff/hr/payslip': typeof StaffHrPayslipRoute
+  '/staff/hr/resign-cb': typeof StaffHrResignCbRoute
+  '/staff/hr/resign-clearance': typeof StaffHrResignClearanceRoute
+  '/staff/hr/resign-management': typeof StaffHrResignManagementRoute
+  '/staff/hr/resign-request': typeof StaffHrResignRequestRoute
+  '/staff/hr/salary-comparison': typeof StaffHrSalaryComparisonRoute
+  '/staff/hr/salary-generate': typeof StaffHrSalaryGenerateRoute
+  '/staff/hr/salary-management': typeof StaffHrSalaryManagementRoute
+  '/staff/hr/salary-report': typeof StaffHrSalaryReportRoute
   '/staff/hr/titles': typeof StaffHrTitlesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
@@ -945,13 +1092,34 @@ export interface FileRoutesByTo {
   '/staff/fees/receipt': typeof StaffFeesReceiptRoute
   '/staff/fees/settings': typeof StaffFeesSettingsRoute
   '/staff/fees/types': typeof StaffFeesTypesRoute
+  '/staff/hr/adjustments': typeof StaffHrAdjustmentsRoute
+  '/staff/hr/ait': typeof StaffHrAitRoute
+  '/staff/hr/ait-report': typeof StaffHrAitReportRoute
+  '/staff/hr/allowances': typeof StaffHrAllowancesRoute
   '/staff/hr/attendance': typeof StaffHrAttendanceRoute
   '/staff/hr/attendance-report': typeof StaffHrAttendanceReportRoute
+  '/staff/hr/bank-accounts': typeof StaffHrBankAccountsRoute
+  '/staff/hr/bank-salary': typeof StaffHrBankSalaryRoute
   '/staff/hr/daily-attendance': typeof StaffHrDailyAttendanceRoute
   '/staff/hr/departments': typeof StaffHrDepartmentsRoute
   '/staff/hr/designations': typeof StaffHrDesignationsRoute
+  '/staff/hr/exit-interview': typeof StaffHrExitInterviewRoute
+  '/staff/hr/experience': typeof StaffHrExperienceRoute
   '/staff/hr/id-cards': typeof StaffHrIdCardsRoute
   '/staff/hr/late-warning': typeof StaffHrLateWarningRoute
+  '/staff/hr/letters': typeof StaffHrLettersRoute
+  '/staff/hr/noc': typeof StaffHrNocRoute
+  '/staff/hr/overtime': typeof StaffHrOvertimeRoute
+  '/staff/hr/overtime-payroll': typeof StaffHrOvertimePayrollRoute
+  '/staff/hr/payslip': typeof StaffHrPayslipRoute
+  '/staff/hr/resign-cb': typeof StaffHrResignCbRoute
+  '/staff/hr/resign-clearance': typeof StaffHrResignClearanceRoute
+  '/staff/hr/resign-management': typeof StaffHrResignManagementRoute
+  '/staff/hr/resign-request': typeof StaffHrResignRequestRoute
+  '/staff/hr/salary-comparison': typeof StaffHrSalaryComparisonRoute
+  '/staff/hr/salary-generate': typeof StaffHrSalaryGenerateRoute
+  '/staff/hr/salary-management': typeof StaffHrSalaryManagementRoute
+  '/staff/hr/salary-report': typeof StaffHrSalaryReportRoute
   '/staff/hr/titles': typeof StaffHrTitlesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
@@ -1063,13 +1231,34 @@ export interface FileRoutesById {
   '/staff/fees/receipt': typeof StaffFeesReceiptRoute
   '/staff/fees/settings': typeof StaffFeesSettingsRoute
   '/staff/fees/types': typeof StaffFeesTypesRoute
+  '/staff/hr/adjustments': typeof StaffHrAdjustmentsRoute
+  '/staff/hr/ait': typeof StaffHrAitRoute
+  '/staff/hr/ait-report': typeof StaffHrAitReportRoute
+  '/staff/hr/allowances': typeof StaffHrAllowancesRoute
   '/staff/hr/attendance': typeof StaffHrAttendanceRoute
   '/staff/hr/attendance-report': typeof StaffHrAttendanceReportRoute
+  '/staff/hr/bank-accounts': typeof StaffHrBankAccountsRoute
+  '/staff/hr/bank-salary': typeof StaffHrBankSalaryRoute
   '/staff/hr/daily-attendance': typeof StaffHrDailyAttendanceRoute
   '/staff/hr/departments': typeof StaffHrDepartmentsRoute
   '/staff/hr/designations': typeof StaffHrDesignationsRoute
+  '/staff/hr/exit-interview': typeof StaffHrExitInterviewRoute
+  '/staff/hr/experience': typeof StaffHrExperienceRoute
   '/staff/hr/id-cards': typeof StaffHrIdCardsRoute
   '/staff/hr/late-warning': typeof StaffHrLateWarningRoute
+  '/staff/hr/letters': typeof StaffHrLettersRoute
+  '/staff/hr/noc': typeof StaffHrNocRoute
+  '/staff/hr/overtime': typeof StaffHrOvertimeRoute
+  '/staff/hr/overtime-payroll': typeof StaffHrOvertimePayrollRoute
+  '/staff/hr/payslip': typeof StaffHrPayslipRoute
+  '/staff/hr/resign-cb': typeof StaffHrResignCbRoute
+  '/staff/hr/resign-clearance': typeof StaffHrResignClearanceRoute
+  '/staff/hr/resign-management': typeof StaffHrResignManagementRoute
+  '/staff/hr/resign-request': typeof StaffHrResignRequestRoute
+  '/staff/hr/salary-comparison': typeof StaffHrSalaryComparisonRoute
+  '/staff/hr/salary-generate': typeof StaffHrSalaryGenerateRoute
+  '/staff/hr/salary-management': typeof StaffHrSalaryManagementRoute
+  '/staff/hr/salary-report': typeof StaffHrSalaryReportRoute
   '/staff/hr/titles': typeof StaffHrTitlesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
@@ -1182,13 +1371,34 @@ export interface FileRouteTypes {
     | '/staff/fees/receipt'
     | '/staff/fees/settings'
     | '/staff/fees/types'
+    | '/staff/hr/adjustments'
+    | '/staff/hr/ait'
+    | '/staff/hr/ait-report'
+    | '/staff/hr/allowances'
     | '/staff/hr/attendance'
     | '/staff/hr/attendance-report'
+    | '/staff/hr/bank-accounts'
+    | '/staff/hr/bank-salary'
     | '/staff/hr/daily-attendance'
     | '/staff/hr/departments'
     | '/staff/hr/designations'
+    | '/staff/hr/exit-interview'
+    | '/staff/hr/experience'
     | '/staff/hr/id-cards'
     | '/staff/hr/late-warning'
+    | '/staff/hr/letters'
+    | '/staff/hr/noc'
+    | '/staff/hr/overtime'
+    | '/staff/hr/overtime-payroll'
+    | '/staff/hr/payslip'
+    | '/staff/hr/resign-cb'
+    | '/staff/hr/resign-clearance'
+    | '/staff/hr/resign-management'
+    | '/staff/hr/resign-request'
+    | '/staff/hr/salary-comparison'
+    | '/staff/hr/salary-generate'
+    | '/staff/hr/salary-management'
+    | '/staff/hr/salary-report'
     | '/staff/hr/titles'
     | '/staff/m/$section'
     | '/staff/student/$id'
@@ -1297,13 +1507,34 @@ export interface FileRouteTypes {
     | '/staff/fees/receipt'
     | '/staff/fees/settings'
     | '/staff/fees/types'
+    | '/staff/hr/adjustments'
+    | '/staff/hr/ait'
+    | '/staff/hr/ait-report'
+    | '/staff/hr/allowances'
     | '/staff/hr/attendance'
     | '/staff/hr/attendance-report'
+    | '/staff/hr/bank-accounts'
+    | '/staff/hr/bank-salary'
     | '/staff/hr/daily-attendance'
     | '/staff/hr/departments'
     | '/staff/hr/designations'
+    | '/staff/hr/exit-interview'
+    | '/staff/hr/experience'
     | '/staff/hr/id-cards'
     | '/staff/hr/late-warning'
+    | '/staff/hr/letters'
+    | '/staff/hr/noc'
+    | '/staff/hr/overtime'
+    | '/staff/hr/overtime-payroll'
+    | '/staff/hr/payslip'
+    | '/staff/hr/resign-cb'
+    | '/staff/hr/resign-clearance'
+    | '/staff/hr/resign-management'
+    | '/staff/hr/resign-request'
+    | '/staff/hr/salary-comparison'
+    | '/staff/hr/salary-generate'
+    | '/staff/hr/salary-management'
+    | '/staff/hr/salary-report'
     | '/staff/hr/titles'
     | '/staff/m/$section'
     | '/staff/student/$id'
@@ -1414,13 +1645,34 @@ export interface FileRouteTypes {
     | '/staff/fees/receipt'
     | '/staff/fees/settings'
     | '/staff/fees/types'
+    | '/staff/hr/adjustments'
+    | '/staff/hr/ait'
+    | '/staff/hr/ait-report'
+    | '/staff/hr/allowances'
     | '/staff/hr/attendance'
     | '/staff/hr/attendance-report'
+    | '/staff/hr/bank-accounts'
+    | '/staff/hr/bank-salary'
     | '/staff/hr/daily-attendance'
     | '/staff/hr/departments'
     | '/staff/hr/designations'
+    | '/staff/hr/exit-interview'
+    | '/staff/hr/experience'
     | '/staff/hr/id-cards'
     | '/staff/hr/late-warning'
+    | '/staff/hr/letters'
+    | '/staff/hr/noc'
+    | '/staff/hr/overtime'
+    | '/staff/hr/overtime-payroll'
+    | '/staff/hr/payslip'
+    | '/staff/hr/resign-cb'
+    | '/staff/hr/resign-clearance'
+    | '/staff/hr/resign-management'
+    | '/staff/hr/resign-request'
+    | '/staff/hr/salary-comparison'
+    | '/staff/hr/salary-generate'
+    | '/staff/hr/salary-management'
+    | '/staff/hr/salary-report'
     | '/staff/hr/titles'
     | '/staff/m/$section'
     | '/staff/student/$id'
@@ -2067,6 +2319,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffFeesTypesRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/hr/adjustments': {
+      id: '/staff/hr/adjustments'
+      path: '/hr/adjustments'
+      fullPath: '/staff/hr/adjustments'
+      preLoaderRoute: typeof StaffHrAdjustmentsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/ait': {
+      id: '/staff/hr/ait'
+      path: '/hr/ait'
+      fullPath: '/staff/hr/ait'
+      preLoaderRoute: typeof StaffHrAitRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/ait-report': {
+      id: '/staff/hr/ait-report'
+      path: '/hr/ait-report'
+      fullPath: '/staff/hr/ait-report'
+      preLoaderRoute: typeof StaffHrAitReportRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/allowances': {
+      id: '/staff/hr/allowances'
+      path: '/hr/allowances'
+      fullPath: '/staff/hr/allowances'
+      preLoaderRoute: typeof StaffHrAllowancesRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/hr/attendance': {
       id: '/staff/hr/attendance'
       path: '/hr/attendance'
@@ -2079,6 +2359,20 @@ declare module '@tanstack/react-router' {
       path: '/hr/attendance-report'
       fullPath: '/staff/hr/attendance-report'
       preLoaderRoute: typeof StaffHrAttendanceReportRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/bank-accounts': {
+      id: '/staff/hr/bank-accounts'
+      path: '/hr/bank-accounts'
+      fullPath: '/staff/hr/bank-accounts'
+      preLoaderRoute: typeof StaffHrBankAccountsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/bank-salary': {
+      id: '/staff/hr/bank-salary'
+      path: '/hr/bank-salary'
+      fullPath: '/staff/hr/bank-salary'
+      preLoaderRoute: typeof StaffHrBankSalaryRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/hr/daily-attendance': {
@@ -2102,6 +2396,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffHrDesignationsRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/hr/exit-interview': {
+      id: '/staff/hr/exit-interview'
+      path: '/hr/exit-interview'
+      fullPath: '/staff/hr/exit-interview'
+      preLoaderRoute: typeof StaffHrExitInterviewRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/experience': {
+      id: '/staff/hr/experience'
+      path: '/hr/experience'
+      fullPath: '/staff/hr/experience'
+      preLoaderRoute: typeof StaffHrExperienceRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/hr/id-cards': {
       id: '/staff/hr/id-cards'
       path: '/hr/id-cards'
@@ -2114,6 +2422,97 @@ declare module '@tanstack/react-router' {
       path: '/hr/late-warning'
       fullPath: '/staff/hr/late-warning'
       preLoaderRoute: typeof StaffHrLateWarningRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/letters': {
+      id: '/staff/hr/letters'
+      path: '/hr/letters'
+      fullPath: '/staff/hr/letters'
+      preLoaderRoute: typeof StaffHrLettersRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/noc': {
+      id: '/staff/hr/noc'
+      path: '/hr/noc'
+      fullPath: '/staff/hr/noc'
+      preLoaderRoute: typeof StaffHrNocRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/overtime': {
+      id: '/staff/hr/overtime'
+      path: '/hr/overtime'
+      fullPath: '/staff/hr/overtime'
+      preLoaderRoute: typeof StaffHrOvertimeRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/overtime-payroll': {
+      id: '/staff/hr/overtime-payroll'
+      path: '/hr/overtime-payroll'
+      fullPath: '/staff/hr/overtime-payroll'
+      preLoaderRoute: typeof StaffHrOvertimePayrollRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/payslip': {
+      id: '/staff/hr/payslip'
+      path: '/hr/payslip'
+      fullPath: '/staff/hr/payslip'
+      preLoaderRoute: typeof StaffHrPayslipRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/resign-cb': {
+      id: '/staff/hr/resign-cb'
+      path: '/hr/resign-cb'
+      fullPath: '/staff/hr/resign-cb'
+      preLoaderRoute: typeof StaffHrResignCbRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/resign-clearance': {
+      id: '/staff/hr/resign-clearance'
+      path: '/hr/resign-clearance'
+      fullPath: '/staff/hr/resign-clearance'
+      preLoaderRoute: typeof StaffHrResignClearanceRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/resign-management': {
+      id: '/staff/hr/resign-management'
+      path: '/hr/resign-management'
+      fullPath: '/staff/hr/resign-management'
+      preLoaderRoute: typeof StaffHrResignManagementRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/resign-request': {
+      id: '/staff/hr/resign-request'
+      path: '/hr/resign-request'
+      fullPath: '/staff/hr/resign-request'
+      preLoaderRoute: typeof StaffHrResignRequestRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/salary-comparison': {
+      id: '/staff/hr/salary-comparison'
+      path: '/hr/salary-comparison'
+      fullPath: '/staff/hr/salary-comparison'
+      preLoaderRoute: typeof StaffHrSalaryComparisonRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/salary-generate': {
+      id: '/staff/hr/salary-generate'
+      path: '/hr/salary-generate'
+      fullPath: '/staff/hr/salary-generate'
+      preLoaderRoute: typeof StaffHrSalaryGenerateRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/salary-management': {
+      id: '/staff/hr/salary-management'
+      path: '/hr/salary-management'
+      fullPath: '/staff/hr/salary-management'
+      preLoaderRoute: typeof StaffHrSalaryManagementRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/salary-report': {
+      id: '/staff/hr/salary-report'
+      path: '/hr/salary-report'
+      fullPath: '/staff/hr/salary-report'
+      preLoaderRoute: typeof StaffHrSalaryReportRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/hr/titles': {
@@ -2358,13 +2757,34 @@ interface StaffRouteChildren {
   StaffFeesReceiptRoute: typeof StaffFeesReceiptRoute
   StaffFeesSettingsRoute: typeof StaffFeesSettingsRoute
   StaffFeesTypesRoute: typeof StaffFeesTypesRoute
+  StaffHrAdjustmentsRoute: typeof StaffHrAdjustmentsRoute
+  StaffHrAitRoute: typeof StaffHrAitRoute
+  StaffHrAitReportRoute: typeof StaffHrAitReportRoute
+  StaffHrAllowancesRoute: typeof StaffHrAllowancesRoute
   StaffHrAttendanceRoute: typeof StaffHrAttendanceRoute
   StaffHrAttendanceReportRoute: typeof StaffHrAttendanceReportRoute
+  StaffHrBankAccountsRoute: typeof StaffHrBankAccountsRoute
+  StaffHrBankSalaryRoute: typeof StaffHrBankSalaryRoute
   StaffHrDailyAttendanceRoute: typeof StaffHrDailyAttendanceRoute
   StaffHrDepartmentsRoute: typeof StaffHrDepartmentsRoute
   StaffHrDesignationsRoute: typeof StaffHrDesignationsRoute
+  StaffHrExitInterviewRoute: typeof StaffHrExitInterviewRoute
+  StaffHrExperienceRoute: typeof StaffHrExperienceRoute
   StaffHrIdCardsRoute: typeof StaffHrIdCardsRoute
   StaffHrLateWarningRoute: typeof StaffHrLateWarningRoute
+  StaffHrLettersRoute: typeof StaffHrLettersRoute
+  StaffHrNocRoute: typeof StaffHrNocRoute
+  StaffHrOvertimeRoute: typeof StaffHrOvertimeRoute
+  StaffHrOvertimePayrollRoute: typeof StaffHrOvertimePayrollRoute
+  StaffHrPayslipRoute: typeof StaffHrPayslipRoute
+  StaffHrResignCbRoute: typeof StaffHrResignCbRoute
+  StaffHrResignClearanceRoute: typeof StaffHrResignClearanceRoute
+  StaffHrResignManagementRoute: typeof StaffHrResignManagementRoute
+  StaffHrResignRequestRoute: typeof StaffHrResignRequestRoute
+  StaffHrSalaryComparisonRoute: typeof StaffHrSalaryComparisonRoute
+  StaffHrSalaryGenerateRoute: typeof StaffHrSalaryGenerateRoute
+  StaffHrSalaryManagementRoute: typeof StaffHrSalaryManagementRoute
+  StaffHrSalaryReportRoute: typeof StaffHrSalaryReportRoute
   StaffHrTitlesRoute: typeof StaffHrTitlesRoute
   StaffMSectionRoute: typeof StaffMSectionRoute
   StaffStudentIdRoute: typeof StaffStudentIdRoute
@@ -2472,13 +2892,34 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffFeesReceiptRoute: StaffFeesReceiptRoute,
   StaffFeesSettingsRoute: StaffFeesSettingsRoute,
   StaffFeesTypesRoute: StaffFeesTypesRoute,
+  StaffHrAdjustmentsRoute: StaffHrAdjustmentsRoute,
+  StaffHrAitRoute: StaffHrAitRoute,
+  StaffHrAitReportRoute: StaffHrAitReportRoute,
+  StaffHrAllowancesRoute: StaffHrAllowancesRoute,
   StaffHrAttendanceRoute: StaffHrAttendanceRoute,
   StaffHrAttendanceReportRoute: StaffHrAttendanceReportRoute,
+  StaffHrBankAccountsRoute: StaffHrBankAccountsRoute,
+  StaffHrBankSalaryRoute: StaffHrBankSalaryRoute,
   StaffHrDailyAttendanceRoute: StaffHrDailyAttendanceRoute,
   StaffHrDepartmentsRoute: StaffHrDepartmentsRoute,
   StaffHrDesignationsRoute: StaffHrDesignationsRoute,
+  StaffHrExitInterviewRoute: StaffHrExitInterviewRoute,
+  StaffHrExperienceRoute: StaffHrExperienceRoute,
   StaffHrIdCardsRoute: StaffHrIdCardsRoute,
   StaffHrLateWarningRoute: StaffHrLateWarningRoute,
+  StaffHrLettersRoute: StaffHrLettersRoute,
+  StaffHrNocRoute: StaffHrNocRoute,
+  StaffHrOvertimeRoute: StaffHrOvertimeRoute,
+  StaffHrOvertimePayrollRoute: StaffHrOvertimePayrollRoute,
+  StaffHrPayslipRoute: StaffHrPayslipRoute,
+  StaffHrResignCbRoute: StaffHrResignCbRoute,
+  StaffHrResignClearanceRoute: StaffHrResignClearanceRoute,
+  StaffHrResignManagementRoute: StaffHrResignManagementRoute,
+  StaffHrResignRequestRoute: StaffHrResignRequestRoute,
+  StaffHrSalaryComparisonRoute: StaffHrSalaryComparisonRoute,
+  StaffHrSalaryGenerateRoute: StaffHrSalaryGenerateRoute,
+  StaffHrSalaryManagementRoute: StaffHrSalaryManagementRoute,
+  StaffHrSalaryReportRoute: StaffHrSalaryReportRoute,
   StaffHrTitlesRoute: StaffHrTitlesRoute,
   StaffMSectionRoute: StaffMSectionRoute,
   StaffStudentIdRoute: StaffStudentIdRoute,
