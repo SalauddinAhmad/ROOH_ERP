@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { LayoutDashboard, ListChecks, Target, FolderDown, Clock, CalendarOff, School, Users, ClipboardCheck, ShieldCheck } from "lucide-react";
 import { AppShell, type NavItem } from "@/components/app/AppShell";
+import { StudentIdSearch } from "@/components/app/StudentId";
 import { EmployeeContext } from "@/components/app/context";
 import { clearSession, useEmployee } from "@/lib/session";
 import { ROLE_LABEL, permsOf, useHR, type Permission } from "@/lib/hr-store";
@@ -46,7 +47,7 @@ function StaffLayout() {
 
   return (
     <EmployeeContext.Provider value={emp}>
-      <AppShell nav={nav} user={{ name: emp.name, subtitle: `${ROLE_LABEL[emp.role]} · ${emp.designation} · ${emp.id}` }} onLogout={logout}>
+      <AppShell nav={nav} user={{ name: emp.name, subtitle: `${ROLE_LABEL[emp.role]} · ${emp.designation} · ${emp.id}` }} onLogout={logout} actions={perms.includes("module.students") ? <StudentIdSearch /> : undefined}>
         <Outlet />
       </AppShell>
     </EmployeeContext.Provider>

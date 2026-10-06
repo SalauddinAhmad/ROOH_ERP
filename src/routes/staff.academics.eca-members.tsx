@@ -1,3 +1,4 @@
+import { StudentIdLink } from "@/components/app/StudentId";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Card, Pill } from "@/components/app/ui";
@@ -23,7 +24,7 @@ function EcaMembersPage() {
       <Card title={`Members (${rows.length})`}>
         <DataTable rowKey={(r) => r.m.clubId + r.m.studentId} rows={rows} empty="No members yet" cols={[
           { label: "Student Name", cell: (r) => <b className="text-primary">{r.s ? fullName(r.s) : r.m.studentId}</b>, primary: true },
-          { label: "Student ID", cell: (r) => r.m.studentId },
+          { label: "Student ID", cell: (r) => <StudentIdLink id={r.m.studentId} /> },
           { label: "Class", cell: (r) => r.s ? `${r.s.className} - ${r.s.section}` : "—" },
           { label: "Session", cell: (r) => r.m.session },
           { label: "Club", cell: (r) => <Pill tone="brand">{r.club}</Pill> },

@@ -1,3 +1,4 @@
+import { StudentIdLink } from "@/components/app/StudentId";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/staff/students/list")({
 function StudentTable({ rows, onOpen }: { rows: StudentRec[]; onOpen: (s: StudentRec) => void }) {
   return (
     <DataTable rowKey={(r) => r.id} rows={rows} cols={[
-      { label: "Student ID", cell: (r) => r.id },
+      { label: "Student ID", cell: (r) => <StudentIdLink id={r.id} /> },
       { label: "Student Name", cell: (r) => fullName(r), primary: true },
       { label: "Class", cell: (r) => r.className },
       { label: "Section", cell: (r) => r.section },

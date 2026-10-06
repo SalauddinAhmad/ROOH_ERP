@@ -1,3 +1,4 @@
+import { StudentIdLink } from "@/components/app/StudentId";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Card, Pill } from "@/components/app/ui";
@@ -24,7 +25,7 @@ function FinancialAidPage() {
       <Card title={`${rows.length} discounts`}>
         <div className="mb-3"><SearchBar value={q} onChange={setQ}><FilterSelect value={cls} onChange={setCls} options={CLASSES} placeholder="All classes" /><FilterSelect value={type} onChange={setType} options={dtypes} placeholder="All discount types" /></SearchBar></div>
         <DataTable rowKey={(r) => r.id} rows={rows} cols={[
-          { label: "Student ID", cell: (r) => r.studentId },
+          { label: "Student ID", cell: (r) => <StudentIdLink id={r.studentId} /> },
           { label: "Student Name", cell: (r) => { const s = stu(r.studentId); return s ? fullName(s) : "—"; }, primary: true },
           { label: "Discount Type", cell: (r) => r.typeName },
           { label: "Applicable For", cell: (r) => r.applicableFor },

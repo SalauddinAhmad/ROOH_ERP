@@ -1,3 +1,4 @@
+import { StudentIdLink } from "@/components/app/StudentId";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Card, Pill } from "@/components/app/ui";
@@ -23,7 +24,7 @@ function CollectPage() {
         <DataTable rowKey={(r) => r.id} rows={rows} cols={[
           { label: "Serial", cell: (r) => rows.indexOf(r) + 1 },
           { label: "Student Name", cell: (r) => fullName(r), primary: true },
-          { label: "Student ID", cell: (r) => r.id },
+          { label: "Student ID", cell: (r) => <StudentIdLink id={r.id} /> },
           { label: "Class", cell: (r) => `${r.className}-${r.section}` },
           { label: "Gender", cell: (r) => r.gender },
           { label: "Nationality", cell: (r) => r.nationality },

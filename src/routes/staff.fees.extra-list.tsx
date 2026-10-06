@@ -1,3 +1,4 @@
+import { StudentIdLink } from "@/components/app/StudentId";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -41,7 +42,7 @@ function ExtraListPage() {
       <Card title={`${rows.length} enrolments`}>
         <div className="mb-3"><SearchBar value={q} onChange={setQ} placeholder="Search student…"><FilterSelect value={cls} onChange={setCls} options={CLASSES} placeholder="All classes" /><FilterSelect value={sec} onChange={setSec} options={SECTIONS_LIST} placeholder="All sections" /></SearchBar></div>
         <DataTable rowKey={(r) => r.m.studentId + r.m.facilityId} rows={rows} cols={[
-          { label: "Student ID", cell: (r) => r.s!.id },
+          { label: "Student ID", cell: (r) => <StudentIdLink id={r.s!.id} /> },
           { label: "Student Name", cell: (r) => fullName(r.s!), primary: true },
           { label: "Class", cell: (r) => `${r.s!.className}-${r.s!.section}` },
           { label: "Facility", cell: (r) => <Pill tone="brand">{r.f!.name}</Pill> },

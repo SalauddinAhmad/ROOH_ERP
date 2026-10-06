@@ -1,3 +1,4 @@
+import { StudentIdLink } from "@/components/app/StudentId";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -44,7 +45,7 @@ function DueReportPage() {
           <FilterSelect value={cls} onChange={setCls} options={CLASSES} placeholder="All classes" /><FilterSelect value={sec} onChange={setSec} options={SECTIONS_LIST} placeholder="All sections" />
         </div>
         <DataTable rowKey={(r) => r.s.id} rows={rows} empty="No dues — every student is paid up" cols={[
-          { label: "Student ID", cell: (r) => r.s.id },
+          { label: "Student ID", cell: (r) => <StudentIdLink id={r.s.id} /> },
           { label: "Student Name", cell: (r) => fullName(r.s), primary: true },
           { label: "Class", cell: (r) => r.s.className },
           { label: "Section", cell: (r) => r.s.section },
