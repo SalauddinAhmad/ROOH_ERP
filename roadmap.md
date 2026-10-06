@@ -11,3 +11,7 @@
 - [ ] 7. Front Office
 - [ ] 8. Store & Operations
 - [ ] 9. Settings (remaining pages)
+
+- [x] Guardian app fee popup/lock linked to Fees section
+- [x] Fees & SMS Settings page (real sending needs school server + provider key)
+- [ ] Next: Academics, Exams & Results, HR & Payroll, Finance & Accounts, Front Office, Store & Inventory, System Settings
