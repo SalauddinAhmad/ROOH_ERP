@@ -16,6 +16,10 @@ import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as PortalAcademicsRouteImport } from './routes/portal.academics'
 import { Route as PortalFeesRouteImport } from './routes/portal.fees'
 import { Route as PortalProfileRouteImport } from './routes/portal.profile'
+import { Route as StaffIndexRouteImport } from './routes/staff.index'
+import { Route as StaffChecklistRouteImport } from './routes/staff.checklist'
+import { Route as StaffDocumentsRouteImport } from './routes/staff.documents'
+import { Route as StaffPerformanceRouteImport } from './routes/staff.performance'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -52,33 +56,64 @@ const PortalProfileRoute = PortalProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => PortalRoute,
 } as any)
+const StaffIndexRoute = StaffIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffChecklistRoute = StaffChecklistRouteImport.update({
+  id: '/checklist',
+  path: '/checklist',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffDocumentsRoute = StaffDocumentsRouteImport.update({
+  id: '/documents',
+  path: '/documents',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffPerformanceRoute = StaffPerformanceRouteImport.update({
+  id: '/performance',
+  path: '/performance',
+  getParentRoute: () => StaffRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/portal': typeof PortalRouteWithChildren
-  '/staff': typeof StaffRoute
+  '/staff': typeof StaffRouteWithChildren
   '/portal/academics': typeof PortalAcademicsRoute
   '/portal/fees': typeof PortalFeesRoute
   '/portal/profile': typeof PortalProfileRoute
+  '/staff/checklist': typeof StaffChecklistRoute
+  '/staff/documents': typeof StaffDocumentsRoute
+  '/staff/performance': typeof StaffPerformanceRoute
   '/portal/': typeof PortalIndexRoute
+  '/staff/': typeof StaffIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/staff': typeof StaffRoute
   '/portal/academics': typeof PortalAcademicsRoute
   '/portal/fees': typeof PortalFeesRoute
   '/portal/profile': typeof PortalProfileRoute
+  '/staff/checklist': typeof StaffChecklistRoute
+  '/staff/documents': typeof StaffDocumentsRoute
+  '/staff/performance': typeof StaffPerformanceRoute
   '/portal': typeof PortalIndexRoute
+  '/staff': typeof StaffIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/portal': typeof PortalRouteWithChildren
-  '/staff': typeof StaffRoute
+  '/staff': typeof StaffRouteWithChildren
   '/portal/academics': typeof PortalAcademicsRoute
   '/portal/fees': typeof PortalFeesRoute
   '/portal/profile': typeof PortalProfileRoute
+  '/staff/checklist': typeof StaffChecklistRoute
+  '/staff/documents': typeof StaffDocumentsRoute
+  '/staff/performance': typeof StaffPerformanceRoute
   '/portal/': typeof PortalIndexRoute
+  '/staff/': typeof StaffIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -89,15 +124,22 @@ export interface FileRouteTypes {
     | '/portal/academics'
     | '/portal/fees'
     | '/portal/profile'
+    | '/staff/checklist'
+    | '/staff/documents'
+    | '/staff/performance'
     | '/portal/'
+    | '/staff/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/staff'
     | '/portal/academics'
     | '/portal/fees'
     | '/portal/profile'
+    | '/staff/checklist'
+    | '/staff/documents'
+    | '/staff/performance'
     | '/portal'
+    | '/staff'
   id:
     | '__root__'
     | '/'
@@ -106,13 +148,17 @@ export interface FileRouteTypes {
     | '/portal/academics'
     | '/portal/fees'
     | '/portal/profile'
+    | '/staff/checklist'
+    | '/staff/documents'
+    | '/staff/performance'
     | '/portal/'
+    | '/staff/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PortalRoute: typeof PortalRouteWithChildren
-  StaffRoute: typeof StaffRoute
+  StaffRoute: typeof StaffRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -166,6 +212,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalProfileRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/staff/': {
+      id: '/staff/'
+      path: '/'
+      fullPath: '/staff/'
+      preLoaderRoute: typeof StaffIndexRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/checklist': {
+      id: '/staff/checklist'
+      path: '/checklist'
+      fullPath: '/staff/checklist'
+      preLoaderRoute: typeof StaffChecklistRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/documents': {
+      id: '/staff/documents'
+      path: '/documents'
+      fullPath: '/staff/documents'
+      preLoaderRoute: typeof StaffDocumentsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/performance': {
+      id: '/staff/performance'
+      path: '/performance'
+      fullPath: '/staff/performance'
+      preLoaderRoute: typeof StaffPerformanceRouteImport
+      parentRoute: typeof StaffRoute
+    }
   }
 }
 
@@ -186,10 +260,26 @@ const PortalRouteChildren: PortalRouteChildren = {
 const PortalRouteWithChildren =
   PortalRoute._addFileChildren(PortalRouteChildren)
 
+interface StaffRouteChildren {
+  StaffChecklistRoute: typeof StaffChecklistRoute
+  StaffDocumentsRoute: typeof StaffDocumentsRoute
+  StaffPerformanceRoute: typeof StaffPerformanceRoute
+  StaffIndexRoute: typeof StaffIndexRoute
+}
+
+const StaffRouteChildren: StaffRouteChildren = {
+  StaffChecklistRoute: StaffChecklistRoute,
+  StaffDocumentsRoute: StaffDocumentsRoute,
+  StaffPerformanceRoute: StaffPerformanceRoute,
+  StaffIndexRoute: StaffIndexRoute,
+}
+
+const StaffRouteWithChildren = StaffRoute._addFileChildren(StaffRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PortalRoute: PortalRouteWithChildren,
-  StaffRoute: StaffRoute,
+  StaffRoute: StaffRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

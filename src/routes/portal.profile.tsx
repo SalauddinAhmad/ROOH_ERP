@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { usePortalStudent } from "@/components/portal/context";
-import { Card } from "@/components/portal/Card";
+import { usePortalStudent } from "@/components/app/context";
+import { Card } from "@/components/app/ui";
 import { fmtDate } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/portal/profile")({
