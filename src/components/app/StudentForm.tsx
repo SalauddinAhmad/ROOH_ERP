@@ -49,6 +49,7 @@ export function StudentFields({ d = {}, idLocked = false, withPhoto = false }: {
           <Field label="First Name" name="firstName" required defaultValue={d.firstName} />
           <Field label="Last Name" name="lastName" required defaultValue={d.lastName} />
           <Field label="Date of Birth" name="dob" type="date" required defaultValue={d.dob} />
+          {d.dob && <Field label="Age (years)" name="_age" readOnly value={String(Math.max(0, Math.floor((Date.now() - new Date(d.dob).getTime()) / 31557600000)))} />}
           <SelectField label="Gender" name="gender" required options={GENDERS} defaultValue={d.gender} />
           <Field label="Nationality" name="nationality" required defaultValue={d.nationality ?? "Bangladeshi"} />
           <SelectField label="Religion" name="religion" required options={RELIGIONS} defaultValue={d.religion ?? "Islam"} />

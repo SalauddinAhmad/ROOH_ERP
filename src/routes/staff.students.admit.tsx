@@ -37,6 +37,8 @@ function AdmitPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [rejected, setRejected] = useState<string[]>([]);
   const [key, setKey] = useState(0);
+  const [prefix, setPrefix] = useState("RIS");
+  const newId = () => nextStudentId().replace(/^[A-Za-z0-9]+/, prefix || "RIS");
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -80,8 +82,8 @@ function AdmitPage() {
   };
 
   const defaults = applicant
-    ? { id: nextStudentId(), campus: `${applicant.branchId}|${applicant.buildingId}`, session: applicant.session, className: applicant.test?.approvedClass ?? applicant.classFor, firstName: applicant.firstName, lastName: applicant.lastName, dob: applicant.dob, gender: applicant.gender, nationality: applicant.nationality, religion: applicant.religion, birthCert: applicant.birthCert, fatherName: applicant.fatherName, fatherPhone: applicant.fatherPhone, motherName: applicant.motherName, motherPhone: applicant.motherPhone, address: applicant.address, ...(applicant.extra?.hand === "Left Hand" || applicant.extra?.hand === "Right Hand" ? { hand: applicant.extra.hand as "Left Hand" | "Right Hand" } : {}), profile: { placeOfBirth: applicant.placeOfBirth, passport: applicant.passport, currentSchool: applicant.currentSchool, previousSchools: applicant.previousSchools ?? (applicant.previousSchool ? [applicant.previousSchool] : []), extra: applicant.extra, specialNeeds: applicant.specialNeeds, medicalCondition: applicant.medicalCondition, siblingInSchool: applicant.siblingInSchool } }
-    : { id: nextStudentId() };
+    ? { id: newId(), campus: `${applicant.branchId}|${applicant.buildingId}`, session: applicant.session, className: applicant.test?.approvedClass ?? applicant.classFor, firstName: applicant.firstName, lastName: applicant.lastName, dob: applicant.dob, gender: applicant.gender, nationality: applicant.nationality, religion: applicant.religion, birthCert: applicant.birthCert, fatherName: applicant.fatherName, fatherPhone: applicant.fatherPhone, motherName: applicant.motherName, motherPhone: applicant.motherPhone, address: applicant.address, ...(applicant.extra?.hand === "Left Hand" || applicant.extra?.hand === "Right Hand" ? { hand: applicant.extra.hand as "Left Hand" | "Right Hand" } : {}), profile: { placeOfBirth: applicant.placeOfBirth, passport: applicant.passport, currentSchool: applicant.currentSchool, previousSchools: applicant.previousSchools ?? (applicant.previousSchool ? [applicant.previousSchool] : []), extra: applicant.extra, specialNeeds: applicant.specialNeeds, medicalCondition: applicant.medicalCondition, siblingInSchool: applicant.siblingInSchool } }
+    : { id: newId() };
 
   return (
     <StudentsPage
@@ -98,7 +100,12 @@ function AdmitPage() {
         </Card>
       )}
       <Card>
-        <form key={`${key}-${applicant?.formNo ?? ""}`} onSubmit={submit} className="space-y-5" noValidate>
+        <label className="mb-5 block max-w-xs space-y-1.5">
+          <span className="text-xs font-semibold text-muted-foreground">User ID Prefix</span>
+          <input value={prefix} maxLength={8} onChange={(e) => setPrefix(e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase())} className="h-11 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20" />
+          <span className="block text-[11px] text-muted-foreground">Student ID will start with this, e.g. {newId()}</span>
+        </label>
+        <form key={`${key}-${applicant?.formNo ?? ""}-${prefix}`} onSubmit={submit} className="space-y-5" noValidate>
           <StudentFields d={defaults} withPhoto />
           <ConfirmBox />
           <SubmitBtn>Save & Submit</SubmitBtn>

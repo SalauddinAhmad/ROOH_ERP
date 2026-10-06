@@ -24,6 +24,7 @@ function StudentTable({ rows, onOpen }: { rows: StudentRec[]; onOpen: (s: Studen
       { label: "Section", cell: (r) => r.section },
       { label: "DOB", cell: (r) => fmtDate(r.dob) },
       { label: "Gender", cell: (r) => r.gender },
+      { label: "Nationality", cell: (r) => r.nationality },
       { label: "Religion", cell: (r) => r.religion },
       { label: "Father contact", cell: (r) => r.fatherPhone },
       { label: "Mother contact", cell: (r) => r.motherPhone },
