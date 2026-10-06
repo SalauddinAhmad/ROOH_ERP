@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle, ArrowRight, Building2, CalendarDays, CalendarOff, ChevronRight,
   ClipboardCheck, Coins, GraduationCap, LayoutGrid, Megaphone, PhoneCall, Plus,
   Receipt, UserPlus, Users, Wallet,
 } from "lucide-react";
+import { DateField } from "./DateField";
+import { CURRENT_SESSION } from "@/lib/student-store";
 import { Card, HeroCard, IconTile, Pill, StatCard } from "./ui";
 import { useEmployeeCtx } from "./context";
 import { useHR } from "@/lib/hr-store";
