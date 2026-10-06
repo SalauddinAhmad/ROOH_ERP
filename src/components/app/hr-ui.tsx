@@ -101,7 +101,7 @@ export function LetterDoc({ title, date, to, body }: { title: string; date: stri
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex justify-end print:hidden"><PrintBtn label="Print letter" /></div>
       <div className="overflow-hidden rounded-2xl border bg-card shadow-soft print:border-0 print:shadow-none">
-        <div className="flex items-center justify-between border-b-4 border-brand bg-primary px-8 py-5"><Brand light className="h-10" /><p className="text-right text-xs text-primary-foreground opacity-80">ROOH International School<br />Dhaka, Bangladesh</p></div>
+        <div className="flex items-center justify-between border-b-4 border-brand bg-primary px-8 py-5"><Brand light className="h-10" /><p className="text-right text-xs text-primary-foreground opacity-80">ROOH International School<br />House 35, Road 05, Sector 13, Uttara, Dhaka</p></div>
         <div className="space-y-5 px-8 py-8 text-sm leading-relaxed">
           <p className="text-right text-muted-foreground">Date: {fmtDate(date)}</p>
           <p className="font-semibold">{to}</p>
