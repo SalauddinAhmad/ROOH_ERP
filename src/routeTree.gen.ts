@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PortalRouteImport } from './routes/portal'
+import { Route as StaffRouteImport } from './routes/staff'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as PortalAcademicsRouteImport } from './routes/portal.academics'
 import { Route as PortalFeesRouteImport } from './routes/portal.fees'
@@ -24,6 +25,11 @@ const IndexRoute = IndexRouteImport.update({
 const PortalRoute = PortalRouteImport.update({
   id: '/portal',
   path: '/portal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffRoute = StaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PortalIndexRoute = PortalIndexRouteImport.update({
@@ -50,6 +56,7 @@ const PortalProfileRoute = PortalProfileRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/portal': typeof PortalRouteWithChildren
+  '/staff': typeof StaffRoute
   '/portal/academics': typeof PortalAcademicsRoute
   '/portal/fees': typeof PortalFeesRoute
   '/portal/profile': typeof PortalProfileRoute
@@ -57,6 +64,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/staff': typeof StaffRoute
   '/portal/academics': typeof PortalAcademicsRoute
   '/portal/fees': typeof PortalFeesRoute
   '/portal/profile': typeof PortalProfileRoute
@@ -66,6 +74,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/portal': typeof PortalRouteWithChildren
+  '/staff': typeof StaffRoute
   '/portal/academics': typeof PortalAcademicsRoute
   '/portal/fees': typeof PortalFeesRoute
   '/portal/profile': typeof PortalProfileRoute
@@ -76,16 +85,24 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/portal'
+    | '/staff'
     | '/portal/academics'
     | '/portal/fees'
     | '/portal/profile'
     | '/portal/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/portal/academics' | '/portal/fees' | '/portal/profile' | '/portal'
+  to:
+    | '/'
+    | '/staff'
+    | '/portal/academics'
+    | '/portal/fees'
+    | '/portal/profile'
+    | '/portal'
   id:
     | '__root__'
     | '/'
     | '/portal'
+    | '/staff'
     | '/portal/academics'
     | '/portal/fees'
     | '/portal/profile'
@@ -95,6 +112,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PortalRoute: typeof PortalRouteWithChildren
+  StaffRoute: typeof StaffRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -111,6 +129,13 @@ declare module '@tanstack/react-router' {
       path: '/portal'
       fullPath: '/portal'
       preLoaderRoute: typeof PortalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff': {
+      id: '/staff'
+      path: '/staff'
+      fullPath: '/staff'
+      preLoaderRoute: typeof StaffRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/portal/': {
@@ -164,6 +189,7 @@ const PortalRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PortalRoute: PortalRouteWithChildren,
+  StaffRoute: StaffRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
