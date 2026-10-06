@@ -31,9 +31,9 @@ export const SECTIONS = [
     id: "students", label: "Admissions & Students", icon: Users,
     summary: "Admission process, student records, exits, alumni and certificates.",
     menus: [
-      { name: "Admission Process", pages: p("Sold Form", "Admission Form", "Applicant List", "Admission Test", "Eligible Student") },
-      { name: "Student Information", pages: p("Student Details", "Student Admission", "Admission Pending", "Student House", "Sibling List", "Student Exit", "Alumni Student", "Incident Report") },
-      { name: "Certifications", pages: p("ID Card Generate", "TC Application", "Program Certificate", "Certificate Customize") },
+      { name: "Admission Process", pages: [{ name: "Sold Form", built: "/staff/students/sold-form" }, { name: "Admission Form", built: "/staff/students/admission-form" }, { name: "Applicant List", built: "/staff/students/applicants" }, { name: "Admission Test", built: "/staff/students/admission-test" }, { name: "Eligible Student", built: "/staff/students/eligible" }] },
+      { name: "Student Information", pages: [{ name: "Student Details", built: "/staff/students/list" }, { name: "Student Admission", built: "/staff/students/admit" }, { name: "Admission Pending", built: "/staff/students/pending" }, { name: "Student House", built: "/staff/students/houses" }, { name: "Sibling List", built: "/staff/students/siblings" }, { name: "Student Exit", built: "/staff/students/exit" }, { name: "Alumni Student", built: "/staff/students/alumni" }, { name: "Incident Report", built: "/staff/students/incidents" }] },
+      { name: "Certifications", pages: [{ name: "ID Card Generate", built: "/staff/students/id-cards" }, { name: "TC Application", built: "/staff/students/tc" }, { name: "Program Certificate", built: "/staff/students/program-certificate" }, { name: "Certificate Customize", built: "/staff/students/certificate-settings" }] },
     ],
   },
   {
