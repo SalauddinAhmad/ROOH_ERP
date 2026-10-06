@@ -54,10 +54,6 @@ function LoginPage() {
     [Wallet, "Clear fee status, due dates and receipts"],
   ];
 
-  /* Glass variant: fields float on the teal brand panel (mobile app style). */
-  const glass = role === undefined;
-  void glass;
-
   const renderToggle = (mode: "glass" | "light") => (
     <div className={`grid grid-cols-2 gap-1 rounded-full p-1 ${mode === "glass" ? "bg-primary-foreground/10 border border-primary-foreground/15 backdrop-blur-md" : "bg-primary/5"}`}>
       {([["student", "Student", GraduationCap], ["staff", "Staff", BriefcaseBusiness]] as const).map(([r, l, I]) => (
