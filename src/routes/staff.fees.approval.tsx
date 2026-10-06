@@ -1,3 +1,4 @@
+import { StudentIdLink } from "@/components/app/StudentId";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -28,7 +29,7 @@ function ApprovalPage() {
       <Card title={`${rows.length} payments`}>
         <div className="mb-3"><FilterSelect value={status} onChange={setStatus} options={["Pending", "Approved", "Rejected"]} placeholder="Any status" /></div>
         <DataTable rowKey={(r) => r.id} rows={rows} empty="No payments waiting" cols={[
-          { label: "Student ID", cell: (r) => r.studentId },
+          { label: "Student ID", cell: (r) => <StudentIdLink id={r.studentId} /> },
           { label: "Student Name", cell: (r) => { const s = stu(r.studentId); return s ? fullName(s) : "—"; }, primary: true },
           { label: "Total Payable", cell: (r) => taka(r.total + studentDues(r.studentId, st).due) },
           { label: "Paid", cell: (r) => <b>{taka(r.total)}</b> },

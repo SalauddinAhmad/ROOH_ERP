@@ -1,3 +1,4 @@
+import { StudentIdLink } from "@/components/app/StudentId";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -46,7 +47,7 @@ function ExitPage() {
       </Card>
       <Card title="Exits">
         <DataTable rowKey={(r) => r.id} rows={exits} cols={[
-          { label: "Student ID", cell: (r) => r.studentId },
+          { label: "Student ID", cell: (r) => <StudentIdLink id={r.studentId} /> },
           { label: "Student Name", cell: (r) => { const s = all.find((x) => x.id === r.studentId); return s ? fullName(s) : "—"; }, primary: true },
           { label: "Class", cell: (r) => { const s = all.find((x) => x.id === r.studentId); return s ? `${s.className}-${s.section}` : "—"; } },
           { label: "Exit Date", cell: (r) => fmtDate(r.exitDate) },

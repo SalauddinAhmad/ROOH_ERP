@@ -1,3 +1,4 @@
+import { StudentIdLink } from "@/components/app/StudentId";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Fingerprint } from "lucide-react";
@@ -26,7 +27,7 @@ function DevicePage() {
       {!pick.ready ? <PickFirst /> : (
         <Card title={`${pick.cls} - ${pick.sec}`}>
           <DataTable rowKey={(s) => s.id} rows={students} cols={[
-            { label: "Student ID", cell: (s) => s.id },
+            { label: "Student ID", cell: (s) => <StudentIdLink id={s.id} /> },
             { label: "Name", cell: (s) => <b className="text-primary">{fullName(s)}</b>, primary: true },
             { label: "Source", cell: () => "Teacher" },
             { label: "Status", cell: (s) => { const m = marks[s.id]; return m ? <Pill tone={m === "A" ? "danger" : m === "L" ? "brand" : "success"}>{m === "A" ? "Absent" : m === "L" ? "Late" : "Present"}</Pill> : <Pill>No record</Pill>; } },

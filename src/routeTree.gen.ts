@@ -84,6 +84,7 @@ import { Route as StaffFeesReceiptRouteImport } from './routes/staff.fees.receip
 import { Route as StaffFeesSettingsRouteImport } from './routes/staff.fees.settings'
 import { Route as StaffFeesTypesRouteImport } from './routes/staff.fees.types'
 import { Route as StaffMSectionRouteImport } from './routes/staff.m.$section'
+import { Route as StaffStudentIdRouteImport } from './routes/staff.student.$id'
 import { Route as StaffStudentsAdmissionFormRouteImport } from './routes/staff.students.admission-form'
 import { Route as StaffStudentsAdmissionTestRouteImport } from './routes/staff.students.admission-test'
 import { Route as StaffStudentsAdmitRouteImport } from './routes/staff.students.admit'
@@ -509,6 +510,11 @@ const StaffMSectionRoute = StaffMSectionRouteImport.update({
   path: '/m/$section',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffStudentIdRoute = StaffStudentIdRouteImport.update({
+  id: '/student/$id',
+  path: '/student/$id',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffStudentsAdmissionFormRoute =
   StaffStudentsAdmissionFormRouteImport.update({
     id: '/students/admission-form',
@@ -675,6 +681,7 @@ export interface FileRoutesByFullPath {
   '/staff/fees/settings': typeof StaffFeesSettingsRoute
   '/staff/fees/types': typeof StaffFeesTypesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
+  '/staff/student/$id': typeof StaffStudentIdRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
   '/staff/students/admit': typeof StaffStudentsAdmitRoute
@@ -767,6 +774,7 @@ export interface FileRoutesByTo {
   '/staff/fees/settings': typeof StaffFeesSettingsRoute
   '/staff/fees/types': typeof StaffFeesTypesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
+  '/staff/student/$id': typeof StaffStudentIdRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
   '/staff/students/admit': typeof StaffStudentsAdmitRoute
@@ -862,6 +870,7 @@ export interface FileRoutesById {
   '/staff/fees/settings': typeof StaffFeesSettingsRoute
   '/staff/fees/types': typeof StaffFeesTypesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
+  '/staff/student/$id': typeof StaffStudentIdRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
   '/staff/students/admit': typeof StaffStudentsAdmitRoute
@@ -958,6 +967,7 @@ export interface FileRouteTypes {
     | '/staff/fees/settings'
     | '/staff/fees/types'
     | '/staff/m/$section'
+    | '/staff/student/$id'
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
     | '/staff/students/admit'
@@ -1050,6 +1060,7 @@ export interface FileRouteTypes {
     | '/staff/fees/settings'
     | '/staff/fees/types'
     | '/staff/m/$section'
+    | '/staff/student/$id'
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
     | '/staff/students/admit'
@@ -1144,6 +1155,7 @@ export interface FileRouteTypes {
     | '/staff/fees/settings'
     | '/staff/fees/types'
     | '/staff/m/$section'
+    | '/staff/student/$id'
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
     | '/staff/students/admit'
@@ -1696,6 +1708,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffMSectionRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/student/$id': {
+      id: '/staff/student/$id'
+      path: '/student/$id'
+      fullPath: '/staff/student/$id'
+      preLoaderRoute: typeof StaffStudentIdRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/students/admission-form': {
       id: '/staff/students/admission-form'
       path: '/students/admission-form'
@@ -1904,6 +1923,7 @@ interface StaffRouteChildren {
   StaffFeesSettingsRoute: typeof StaffFeesSettingsRoute
   StaffFeesTypesRoute: typeof StaffFeesTypesRoute
   StaffMSectionRoute: typeof StaffMSectionRoute
+  StaffStudentIdRoute: typeof StaffStudentIdRoute
   StaffStudentsAdmissionFormRoute: typeof StaffStudentsAdmissionFormRoute
   StaffStudentsAdmissionTestRoute: typeof StaffStudentsAdmissionTestRoute
   StaffStudentsAdmitRoute: typeof StaffStudentsAdmitRoute
@@ -1995,6 +2015,7 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffFeesSettingsRoute: StaffFeesSettingsRoute,
   StaffFeesTypesRoute: StaffFeesTypesRoute,
   StaffMSectionRoute: StaffMSectionRoute,
+  StaffStudentIdRoute: StaffStudentIdRoute,
   StaffStudentsAdmissionFormRoute: StaffStudentsAdmissionFormRoute,
   StaffStudentsAdmissionTestRoute: StaffStudentsAdmissionTestRoute,
   StaffStudentsAdmitRoute: StaffStudentsAdmitRoute,
