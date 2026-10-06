@@ -164,7 +164,7 @@ function LoginPage() {
   );
 
   return (
-    <div className="relative min-h-screen w-full bg-hero lg:bg-primary/[0.06]">
+    <div className="relative min-h-screen w-full bg-hero lg:bg-none lg:bg-primary/[0.07]">
       {/* Soft glass glows behind the mobile panel */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden lg:hidden" aria-hidden>
         <div className="absolute -top-20 -right-24 size-72 rounded-full bg-brand/25 blur-3xl" />
