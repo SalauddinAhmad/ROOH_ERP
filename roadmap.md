@@ -1,7 +1,7 @@
 # Roadmap — build each ERP section in full (from docs/old-erp/scan-report.md)
 
 - [x] Super Admin dashboard, branches & buildings, 9-section menu
-- [ ] Student master record: chosen redesign, student photo, complete available admission-to-exit histories
+- [x] Student master record: chosen redesign, saved photo, admission/assessment, fees/receipts/facilities, historical attendance, coursework/groups/extra classes/current schedules, SPR targets, clubs/library, incidents/exit/TC (desktop/mobile verified)
 - [x] 1. Admissions & Students (17 pages, audited vs old ERP, branded calendar, multi-school history)
 - [x] 2. Fees (17 pages: setup, forward, collect, approve, receipts, due report, discounts)
 - [ ] 2b. Link Fees to the guardian app fee popup/lock and SMS (needs school SMS service)

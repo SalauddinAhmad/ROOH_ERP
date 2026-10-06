@@ -162,7 +162,7 @@ function Rows({ items }: { items: [string, string | undefined][] }) {
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return <section className="space-y-2"><h4 className="text-[11px] font-bold tracking-widest text-brand uppercase">{title}</h4>{children}</section>;
 }
-const yn = (b: boolean | undefined, note?: string) => (b ? `Yes${note ? ` — ${note}` : ""}` : "No");
+const yn = (b: boolean | undefined, note?: string) => (b === undefined ? "Not recorded" : b ? `Yes${note ? ` — ${note}` : ""}` : "No");
 export function SchoolList({ current, previous }: { current?: SchoolHistory | undefined; previous: SchoolHistory[] }) {
   const all = [...(current ? [{ tag: "Current", s: current }] : []), ...previous.map((s, i) => ({ tag: `Previous ${i + 1}`, s }))];
   if (!all.length) return <p className="text-sm text-muted-foreground">No school history</p>;
@@ -178,7 +178,7 @@ export function SchoolList({ current, previous }: { current?: SchoolHistory | un
 export function ProfileView({ e, flags, current, previous, placeOfBirth, passport }: { e?: ApplicantExtra | undefined; flags?: Partial<Flags> | undefined; current?: SchoolHistory | undefined; previous: SchoolHistory[]; placeOfBirth?: string | undefined; passport?: string | undefined }) {
   return (
     <div className="space-y-5">
-      <Block title="Personal"><Rows items={[["Blood group", e?.bloodGroup], ["Hand", e?.hand], ["Place of birth", placeOfBirth], ["Passport", passport], ["Languages", e?.languages.join(", ")]]} /></Block>
+      <Block title="Personal"><Rows items={[["Blood group", e?.bloodGroup], ["Hand", e?.hand], ["Place of birth", placeOfBirth], ["Passport", passport], ["Languages", e?.languages?.join(", ")]]} /></Block>
       <Block title="Parents"><Rows items={[["Father's occupation", e?.fatherOccupation], ["Father's NID", e?.fatherNid], ["Mother's occupation", e?.motherOccupation], ["Mother's NID", e?.motherNid]]} /></Block>
       <Block title="Local guardian"><Rows items={[["Name", e?.guardianName], ["Relation", e?.guardianRelation], ["Contact", e?.guardianPhone], ["Address", e?.guardianAddress]]} /></Block>
       <Block title="Other information">
