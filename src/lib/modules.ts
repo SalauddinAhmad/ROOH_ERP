@@ -80,9 +80,9 @@ export const SECTIONS = [
     id: "operations", label: "Store & Operations", icon: PackageSearch,
     summary: "Store & inventory, procurement and transport routes.",
     menus: [
-      { name: "Store & Inventory", pages: p("Customer", "Product Info", "Product Sale", "Product Sale List", "Invoice", "Vendor", "Product Purchase", "Purchase History", "Billing", "Store Products") },
-      { name: "Procurement", pages: p("Make Requisition", "Requisition List", "Suppliers", "CS Generation", "CS List", "Generate Order", "Order List", "Make FR", "FR List", "Make SP", "SP List", "Audit Trail") },
-      { name: "Transport", pages: p("Make Route", "Assign Route") },
+      { name: "Store & Inventory", pages: [{ name: "Customer", built: "/staff/ops/customers" }, { name: "Product Info", built: "/staff/ops/products" }, { name: "Product Sale", built: "/staff/ops/sale" }, { name: "Product Sale List", built: "/staff/ops/sales" }, { name: "Invoice", built: "/staff/ops/invoices" }, { name: "Vendor", built: "/staff/ops/vendors" }, { name: "Product Purchase", built: "/staff/ops/purchase" }, { name: "Purchase History", built: "/staff/ops/purchases" }, { name: "Billing", built: "/staff/ops/billing" }, { name: "Store Products", built: "/staff/ops/stock" }] },
+      { name: "Procurement", pages: [{ name: "Make Requisition", built: "/staff/ops/requisition" }, { name: "Requisition List", built: "/staff/ops/requisitions" }, { name: "Suppliers", built: "/staff/ops/suppliers" }, { name: "CS Generation", built: "/staff/ops/cs-generate" }, { name: "CS List", built: "/staff/ops/cs-list" }, { name: "Generate Order", built: "/staff/ops/order" }, { name: "Order List", built: "/staff/ops/orders" }, { name: "Make FR", built: "/staff/ops/fr" }, { name: "FR List", built: "/staff/ops/fr-list" }, { name: "Make SP", built: "/staff/ops/sp" }, { name: "SP List", built: "/staff/ops/sp-list" }, { name: "Audit Trail", built: "/staff/ops/audit" }] },
+      { name: "Transport", pages: [{ name: "Make Route", built: "/staff/ops/make-route" }, { name: "Assign Route", built: "/staff/ops/assign-route" }] },
     ],
   },
   {
