@@ -14,6 +14,7 @@ import { ageOf, fullName, useStudents } from "@/lib/student-store";
 import { monthLabel, studentDues, useFees, type Payment } from "@/lib/fee-store";
 import { useFinance } from "@/lib/finance-store";
 import { useOps } from "@/lib/ops-store";
+import { useLeads } from "@/lib/lead-store";
 import { DAYS, TERMS, classKey, useAcademics } from "@/lib/academic-store";
 import { useSpr } from "@/lib/spr-store";
 import { fmtDate, taka } from "@/lib/portal-data";
@@ -246,6 +247,7 @@ function StudentRecordPage() {
                 {tcs.map((x) => <li key={x.id} className="rounded-2xl border p-3">TC request {fmtDate(x.requestedOn)} · <Pill>{x.status}</Pill><span className="block text-muted-foreground">{x.reason}</span>{x.certNo && <span className="block text-xs">Certificate {x.certNo}</span>}</li>)}
               </ul>}
             </Card>
+            <StudentLeadCard id={id} />
           </div>
         )}
         {tab === "Fees" && <StudentIncomeCard id={id} />}
@@ -298,4 +300,9 @@ function StudentTransportCard({ id }: { id: string }) {
   const m = useOps((s) => s.members.find((x) => x.kind === "Student" && x.personId === id));
   const r = useOps((s) => s.routes.find((x) => x.id === m?.routeId));
   return <Card title="Transport route">{m && r ? <KV rows={[["Route", r.name], ["Checkpoint", m.checkpoint || "—"], ["Pick-up / drop-off", `${r.pickup} / ${r.drop}`], ["Since", fmtDate(m.since)]]} /> : <Empty />}</Card>;
+}
+
+function StudentLeadCard({ id }: { id: string }) {
+  const lead = useLeads((s) => s.leads.find((l) => l.studentId === id));
+  return <Card title="Admission enquiry (lead)">{lead ? <><KV rows={[["Lead", lead.id], ["Source", `${lead.source}${lead.campaign ? ` · ${lead.campaign}` : ""}`], ["First contact", fmtDate(lead.createdAt.slice(0, 10))], ["Calls & messages", String(lead.activities.filter((a) => a.kind !== "Stage" && a.kind !== "Import" && a.kind !== "Created").length)]]} /></> : <Empty />}</Card>;
 }
