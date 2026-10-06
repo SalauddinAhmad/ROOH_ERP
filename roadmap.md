@@ -9,7 +9,7 @@
 - [x] 4. Exams & Results (13 pages + Grading Settings, report cards on student record)
 - [x] 5. HR & Payroll: HRIS, Letters, Payroll + Payslip (29 pages)
 - [x] 5b. HR: Evaluation (6), Recruitment (4), Daily Task (3)
-- [ ] 6. Finance & Accounts
+- [x] 6. Finance & Accounts (19 pages: income, expenses, cash book, reports, budget, Karz)
 - [ ] 7. Front Office
 - [ ] 8. Store & Operations
 - [ ] 9. Settings (remaining pages)

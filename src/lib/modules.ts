@@ -69,11 +69,11 @@ export const SECTIONS = [
     id: "finance", label: "Finance & Accounts", icon: Landmark,
     summary: "Income, expenses, accounts, budget and Karz-e-Hassana.",
     menus: [
-      { name: "Income", pages: p("Student Income", "General Income", "Income Head", "Approve Income") },
-      { name: "Expenses", pages: p("Add Expense", "Expense Head", "Approve Expense") },
-      { name: "Accounts", pages: p("Petty Cash Settlement", "Purchase Bill", "Amount Transfer", "Transaction Accounts", "Transaction Reports", "Transaction Summary Report", "Daily Transaction Report") },
-      { name: "Budget", pages: p("Budget List", "Make Budget") },
-      { name: "Karz e Hassana", pages: p("Karz Request", "Karz Approval", "Karz Management") },
+      { name: "Income", pages: [{ name: "Student Income", built: "/staff/finance/student-income" }, { name: "General Income", built: "/staff/finance/general-income" }, { name: "Income Head", built: "/staff/finance/income-heads" }, { name: "Approve Income", built: "/staff/finance/approve-income" }] },
+      { name: "Expenses", pages: [{ name: "Add Expense", built: "/staff/finance/add-expense" }, { name: "Expense Head", built: "/staff/finance/expense-heads" }, { name: "Approve Expense", built: "/staff/finance/approve-expense" }] },
+      { name: "Accounts", pages: [{ name: "Petty Cash Settlement", built: "/staff/finance/petty-cash" }, { name: "Purchase Bill", built: "/staff/finance/purchase-bills" }, { name: "Amount Transfer", built: "/staff/finance/transfer" }, { name: "Transaction Accounts", built: "/staff/finance/accounts" }, { name: "Transaction Reports", built: "/staff/finance/transactions" }, { name: "Transaction Summary Report", built: "/staff/finance/summary" }, { name: "Daily Transaction Report", built: "/staff/finance/daily" }] },
+      { name: "Budget", pages: [{ name: "Budget List", built: "/staff/finance/budgets" }, { name: "Make Budget", built: "/staff/finance/make-budget" }] },
+      { name: "Karz e Hassana", pages: [{ name: "Karz Request", built: "/staff/finance/karz-request" }, { name: "Karz Approval", built: "/staff/finance/karz-approval" }, { name: "Karz Management", built: "/staff/finance/karz-management" }] },
     ],
   },
   {
