@@ -24,6 +24,7 @@ export const Route = createFileRoute("/")({
 });
 
 type Role = "student" | "staff";
+type Mode = "glass" | "light" | "premium";
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -54,20 +55,18 @@ function LoginPage() {
     [Wallet, "Clear fee status, due dates and receipts"],
   ];
 
-  const renderToggle = (mode: "glass" | "light") => (
-    <div className={`grid grid-cols-2 gap-1 rounded-full p-1 ${mode === "glass" ? "bg-primary-foreground/10 border border-primary-foreground/15 backdrop-blur-md" : "bg-primary/5"}`}>
+  const renderToggle = (mode: Mode) => (
+    <div className={`grid grid-cols-2 gap-1 rounded-full p-1 ${mode === "glass" ? "bg-primary-foreground/10 border border-primary-foreground/15 backdrop-blur-md" : mode === "premium" ? "bg-primary/[0.06]" : "bg-primary/5"}`}>
       {([["student", "Student", GraduationCap], ["staff", "Staff", BriefcaseBusiness]] as const).map(([r, l, I]) => (
         <button
           key={r}
           type="button"
           onClick={() => { setRole(r); setErr(""); }}
-          className={`flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition-all ${mode === "glass"
-            ? role === r
-              ? "bg-cream text-primary shadow-lg shadow-black/10"
-              : "text-primary-foreground/60 hover:text-primary-foreground"
-            : role === r
-              ? "bg-card text-primary shadow-sm"
-              : "text-primary/50 hover:text-primary"}`}
+          className={`flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold transition-all ${mode === "glass"
+            ? `rounded-full ${role === r ? "bg-cream text-primary shadow-lg shadow-black/10" : "text-primary-foreground/60 hover:text-primary-foreground"}`
+            : mode === "premium"
+              ? `rounded-xl ${role === r ? "border border-primary/5 bg-card text-primary shadow-[0_4px_12px_-4px_rgba(0,57,60,0.15)]" : "text-primary/50 hover:text-primary"}`
+              : `rounded-full ${role === r ? "bg-card text-primary shadow-sm" : "text-primary/50 hover:text-primary"}`}`}
         >
           <I className="size-4" /> {l}
         </button>
@@ -75,32 +74,34 @@ function LoginPage() {
     </div>
   );
 
-  const renderFields = (mode: "glass" | "light") => (
+  const renderFields = (mode: Mode) => (
     <form onSubmit={submit} className="space-y-4">
       <div>
-        <Label htmlFor="sid" className={`mb-1.5 block text-sm font-medium ${mode === "glass" ? "text-primary-foreground/80" : "text-primary"}`}>
+        <Label htmlFor="sid" className={`mb-2 block ${mode === "premium" ? "ml-1 text-[0.68rem] font-bold uppercase tracking-[0.14em] text-primary/45" : `mb-1.5 block text-sm font-medium ${mode === "glass" ? "text-primary-foreground/80" : "text-primary"}`}`}>
           {role === "student" ? "Student ID" : "Employee ID"}
         </Label>
         <div className="relative">
-          <User className={`absolute top-1/2 left-4 size-4 -translate-y-1/2 ${mode === "glass" ? "text-primary-foreground/50" : "text-primary/40"}`} />
+          <User className={`absolute top-1/2 left-4 size-4 -translate-y-1/2 ${mode === "glass" ? "text-primary-foreground/50" : "text-primary/30"}`} />
           <Input
             id="sid"
             value={id}
             onChange={(e) => setId(e.target.value)}
             placeholder={role === "student" ? "RIS-2026-001" : "EMP-001"}
             autoComplete="username"
-            className={`h-13 rounded-2xl text-base transition-all ${mode === "glass"
-              ? "border-primary-foreground/15 bg-primary-foreground/10 pl-11 text-primary-foreground backdrop-blur-md placeholder:text-primary-foreground/35 focus-visible:border-brand focus-visible:bg-primary-foreground/15 focus-visible:ring-4 focus-visible:ring-brand/30"
-              : "h-12 rounded-xl border-primary/10 pl-11 text-primary placeholder:text-primary/30 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/20"}`}
+            className={`text-base transition-all ${mode === "glass"
+              ? "h-13 rounded-2xl border-primary-foreground/15 bg-primary-foreground/10 pl-11 text-primary-foreground backdrop-blur-md placeholder:text-primary-foreground/35 focus-visible:border-brand focus-visible:bg-primary-foreground/15 focus-visible:ring-4 focus-visible:ring-brand/30"
+              : mode === "premium"
+                ? "h-14 rounded-2xl border-transparent bg-primary/[0.05] pl-11 font-medium text-primary shadow-none placeholder:text-primary/30 focus-visible:border-primary/20 focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/10"
+                : "h-12 rounded-xl border-primary/10 pl-11 text-primary placeholder:text-primary/30 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/20"}`}
           />
         </div>
       </div>
       <div>
-        <Label htmlFor="pw" className={`mb-1.5 block text-sm font-medium ${mode === "glass" ? "text-primary-foreground/80" : "text-primary"}`}>
+        <Label htmlFor="pw" className={`mb-2 block ${mode === "premium" ? "ml-1 text-[0.68rem] font-bold uppercase tracking-[0.14em] text-primary/45" : `mb-1.5 block text-sm font-medium ${mode === "glass" ? "text-primary-foreground/80" : "text-primary"}`}`}>
           Password
         </Label>
         <div className="relative">
-          <Lock className={`absolute top-1/2 left-4 size-4 -translate-y-1/2 ${mode === "glass" ? "text-primary-foreground/50" : "text-primary/40"}`} />
+          <Lock className={`absolute top-1/2 left-4 size-4 -translate-y-1/2 ${mode === "glass" ? "text-primary-foreground/50" : "text-primary/30"}`} />
           <Input
             id="pw"
             type={show ? "text" : "password"}
@@ -110,9 +111,11 @@ function LoginPage() {
             autoComplete="current-password"
             className={`text-base transition-all ${mode === "glass"
               ? "h-13 rounded-2xl border-primary-foreground/15 bg-primary-foreground/10 pr-11 pl-11 text-primary-foreground backdrop-blur-md placeholder:text-primary-foreground/35 focus-visible:border-brand focus-visible:bg-primary-foreground/15 focus-visible:ring-4 focus-visible:ring-brand/30"
-              : "h-12 rounded-xl border-primary/10 pr-11 pl-11 text-primary placeholder:text-primary/30 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/20"}`}
+              : mode === "premium"
+                ? "h-14 rounded-2xl border-transparent bg-primary/[0.05] pr-11 pl-11 font-medium text-primary shadow-none placeholder:text-primary/30 focus-visible:border-primary/20 focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/10"
+                : "h-12 rounded-xl border-primary/10 pr-11 pl-11 text-primary placeholder:text-primary/30 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/20"}`}
           />
-          <button type="button" onClick={() => setShow(!show)} className={`absolute top-1/2 right-4 -translate-y-1/2 ${mode === "glass" ? "text-primary-foreground/50 hover:text-primary-foreground" : "text-primary/40 hover:text-primary"}`} aria-label="Show password">
+          <button type="button" onClick={() => setShow(!show)} className={`absolute top-1/2 right-4 -translate-y-1/2 ${mode === "glass" ? "text-primary-foreground/50 hover:text-primary-foreground" : "text-primary/30 hover:text-primary/70"}`} aria-label="Show password">
             {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
           </button>
         </div>
@@ -124,40 +127,55 @@ function LoginPage() {
       )}
       <Button
         type="submit"
-        className={`h-13 w-full bg-brand text-base font-bold text-brand-foreground shadow-xl shadow-brand/30 transition-all hover:bg-brand/90 hover:shadow-2xl hover:shadow-brand/40 active:scale-[0.98] ${mode === "glass" ? "rounded-full" : "rounded-xl text-sm"}`}
+        className={`w-full bg-brand text-base font-bold text-brand-foreground transition-all active:scale-[0.98] ${mode === "glass"
+          ? "h-13 rounded-full text-brand-foreground shadow-xl shadow-brand/30 hover:bg-brand/90 hover:shadow-2xl hover:shadow-brand/40"
+          : mode === "premium"
+            ? "mt-2 h-14 rounded-2xl shadow-[0_14px_28px_-10px] shadow-brand/50 hover:-translate-y-0.5 hover:shadow-[0_18px_32px_-10px] hover:shadow-brand/60"
+            : "h-13 w-full rounded-xl text-sm shadow-xl shadow-brand/30 hover:bg-brand/90 hover:shadow-2xl hover:shadow-brand/40"}`}
       >
         Sign in
       </Button>
     </form>
   );
 
-  const renderDemo = (mode: "glass" | "light") => (
-    <div className={`overflow-hidden rounded-2xl ${mode === "glass" ? "border border-primary-foreground/12 bg-primary-foreground/5 backdrop-blur-sm" : "border border-cream bg-cream/30"}`}>
-      <div className={`px-4 py-3 ${mode === "glass" ? "bg-primary-foreground/5" : "bg-cream/50"}`}>
-        <h4 className={`text-xs font-bold uppercase tracking-wider ${mode === "glass" ? "text-primary-foreground/70" : "text-primary/70"}`}>
-          Demo accounts (password 123456)
+  const renderDemo = (mode: Mode) => (
+    <div className={`overflow-hidden rounded-2xl ${mode === "glass" ? "border border-primary-foreground/12 bg-primary-foreground/5 backdrop-blur-sm" : mode === "premium" ? "border border-primary/10 bg-primary/[0.03]" : "border border-cream bg-cream/30"}`}>
+      <div className={`px-4 py-3 ${mode === "glass" ? "bg-primary-foreground/5" : mode === "premium" ? "border-b border-primary/5 px-5 pt-4" : "bg-cream/50"}`}>
+        <h4 className={`text-[0.65rem] font-bold uppercase tracking-[0.18em] ${mode === "glass" ? "text-primary-foreground/70" : mode === "premium" ? "text-primary/40" : "text-xs text-primary/70"}`}>
+          {mode === "premium" ? "Demo credentials" : "Demo accounts (password 123456)"}
         </h4>
       </div>
-      <div className={`space-y-2 p-4 text-xs leading-relaxed ${mode === "glass" ? "text-primary-foreground/85" : "text-primary/80"}`}>
+      <div className={`space-y-2 p-4 text-xs leading-relaxed ${mode === "glass" ? "text-primary-foreground/85" : mode === "premium" ? "px-5 py-4" : "text-primary/80"}`}>
         {role === "student" ? (
           <>
-            <div className="flex justify-between"><span className="font-medium">RIS-2026-001</span><span className="text-brand">fees due soon (popup)</span></div>
-            <div className="flex justify-between"><span className="font-medium">RIS-2026-002</span><span className={mode === "glass" ? "text-red-300" : "text-destructive/80"}>fees overdue (account locked)</span></div>
+            <div className={`flex justify-between ${mode === "premium" ? "items-center" : ""}`}>
+              <span className={`font-medium ${mode === "premium" ? "text-primary/75" : ""}`}>RIS-2026-001</span>
+              <span className={mode === "premium" ? "text-brand" : "text-brand"}>fees due soon (popup)</span>
+            </div>
+            <div className={`flex justify-between ${mode === "premium" ? "items-center" : ""}`}>
+              <span className={`font-medium ${mode === "premium" ? "text-primary/75" : ""}`}>RIS-2026-002</span>
+              <span className={mode === "glass" ? "text-red-300" : mode === "premium" ? "text-destructive/70" : "text-destructive/80"}>fees overdue (account locked)</span>
+            </div>
           </>
         ) : (
           <>
-            <div className="flex justify-between"><span className="font-medium">EMP-000</span><span>Managing Director</span></div>
-            <div className="flex justify-between"><span className="font-medium">EMP-002</span><span>HR &amp; Admin Manager</span></div>
-            <div className="flex justify-between"><span className="font-medium">EMP-001</span><span>Class Teacher</span></div>
-            <div className="flex justify-between"><span className="font-medium">EMP-014</span><span>Accounts Officer</span></div>
+            <div className="flex justify-between"><span className={`font-medium ${mode === "premium" ? "text-primary/75" : ""}`}>EMP-000</span><span className={mode === "premium" ? "text-primary/50" : ""}>Managing Director</span></div>
+            <div className="flex justify-between"><span className={`font-medium ${mode === "premium" ? "text-primary/75" : ""}`}>EMP-002</span><span className={mode === "premium" ? "text-primary/50" : ""}>HR &amp; Admin Manager</span></div>
+            <div className="flex justify-between"><span className={`font-medium ${mode === "premium" ? "text-primary/75" : ""}`}>EMP-001</span><span className={mode === "premium" ? "text-primary/50" : ""}>Class Teacher</span></div>
+            <div className="flex justify-between"><span className={`font-medium ${mode === "premium" ? "text-primary/75" : ""}`}>EMP-014</span><span className={mode === "premium" ? "text-primary/50" : ""}>Accounts Officer</span></div>
           </>
+        )}
+        {mode === "premium" && (
+          <p className="mt-3 border-t border-primary/10 pt-3 text-[0.65rem] font-semibold tracking-wider text-primary/40">
+            Password: <span className="font-mono">123456</span>
+          </p>
         )}
       </div>
     </div>
   );
 
   return (
-    <div className="relative min-h-screen w-full bg-hero lg:bg-none lg:bg-background lg:flex lg:flex-row">
+    <div className="relative min-h-screen w-full bg-hero lg:bg-none lg:bg-cream lg:flex lg:flex-row">
       {/* Soft glass glows behind the mobile panel */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden lg:hidden" aria-hidden>
         <div className="absolute -top-20 -right-24 size-72 rounded-full bg-brand/25 blur-3xl" />
@@ -169,6 +187,8 @@ function LoginPage() {
       <aside className="relative hidden overflow-hidden bg-hero px-6 text-primary-foreground sm:px-10 lg:flex lg:w-1/2 lg:flex-col lg:justify-between lg:p-16 xl:p-24">
         <div className="pointer-events-none absolute -bottom-24 -left-24 size-96 rounded-full bg-primary-foreground/5 blur-3xl" />
         <div className="pointer-events-none absolute -top-16 -right-16 size-72 rounded-full bg-brand/15 blur-3xl" />
+        <div className="pointer-events-none absolute top-1/4 right-0 size-96 rounded-full bg-brand/10 blur-[120px]" />
+        <div className="pointer-events-none absolute top-1/2 -left-10 size-72 rounded-full bg-cream/5 blur-[100px]" />
 
         <div className="relative z-10">
           <Brand light className="h-14" />
@@ -176,23 +196,23 @@ function LoginPage() {
             <h1 className="font-display text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">
               One place for the whole school day.
             </h1>
-            <p className="mt-6 mb-10 text-lg leading-relaxed text-cream/80">
+            <p className="mt-6 mb-12 text-lg leading-relaxed text-cream/80">
               Students and guardians follow progress and fees. Staff manage daily tasks, forms and performance.
             </p>
-            <ul className="space-y-6">
+            <ul className="space-y-7">
               {features.map(([I, t], i) => (
-                <li key={i} className="flex items-start gap-4">
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-cream/20 bg-primary-foreground/5">
-                    <I className="size-3.5 text-brand" strokeWidth={2.5} />
+                <li key={i} className="group flex items-start gap-4">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-cream/15 bg-primary-foreground/5 transition-colors group-hover:border-brand/40 group-hover:bg-brand/15">
+                    <I className="size-4 text-brand" strokeWidth={2.5} />
                   </span>
-                  <span className="text-base text-primary-foreground/90">{t}</span>
+                  <span className="pt-2 text-[0.95rem] font-medium text-primary-foreground/90">{t}</span>
                 </li>
               ))}
             </ul>
           </div>
         </div>
 
-        <p className="relative z-10 mt-12 text-xs font-medium uppercase tracking-[0.2em] text-primary-foreground/40">
+        <p className="relative z-10 mt-12 text-xs font-bold uppercase tracking-[0.35em] text-primary-foreground/40">
           Knowledge · Character · Future
         </p>
       </aside>
@@ -222,16 +242,16 @@ function LoginPage() {
         </p>
       </section>
 
-      {/* Form panel — desktop only */}
-      <main className="hidden flex-1 items-center justify-center px-10 lg:flex xl:p-24">
-        <div className="w-full max-w-sm">
-          <div className="mb-8">
-            <h2 className="font-display text-2xl font-bold text-primary sm:text-3xl">Welcome back</h2>
-            <p className="mt-2 text-sm text-primary/60">Sign in with the ID given by the school.</p>
+      {/* Form panel — desktop only: floating premium card on warm cream field */}
+      <main className="hidden flex-1 items-center justify-center px-10 py-16 lg:flex xl:px-24">
+        <div className="w-full max-w-[460px] rounded-[2rem] border border-card/70 bg-card p-8 shadow-[0_40px_80px_-32px_rgba(0,57,60,0.25)] sm:p-10">
+          <div className="mb-8 text-center">
+            <h2 className="font-display text-3xl font-bold text-primary">Welcome back</h2>
+            <p className="mt-2 text-sm text-primary/55">Sign in with the ID given by the school.</p>
           </div>
-          {renderToggle("light")}
-          <div className="mt-6">{renderFields("light")}</div>
-          <div className="mt-10">{renderDemo("light")}</div>
+          {renderToggle("premium")}
+          <div className="mt-7">{renderFields("premium")}</div>
+          <div className="mt-8">{renderDemo("premium")}</div>
         </div>
       </main>
     </div>
