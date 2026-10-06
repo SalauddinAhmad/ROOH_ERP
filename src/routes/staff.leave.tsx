@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Card, PageHeader, Pill, ProgressBar } from "@/components/app/ui";
 import { useEmployeeCtx } from "@/components/app/context";
+import { DateField } from "@/components/app/DateField";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -90,8 +91,8 @@ function ApplyDialog({ open, onOpenChange, onSubmit, remaining, defaultContact }
             {TYPES.map((t) => <button key={t} onClick={() => setType(t)} className={`rounded-lg py-2 text-xs font-semibold ${type === t ? "bg-card text-primary shadow-soft" : "text-muted-foreground"}`}>{t}</button>)}
           </div>
           <div className={`grid gap-3 ${single ? "" : "grid-cols-2"}`}>
-            <div className="space-y-1.5"><Label>{single ? "Date" : "From"}</Label><Input type="date" value={from} onChange={(ev) => { setFrom(ev.target.value); if (single || to < ev.target.value) setTo(ev.target.value); }} className="h-11 rounded-xl" /></div>
-            {!single && <div className="space-y-1.5"><Label>To</Label><Input type="date" value={to} min={from} onChange={(ev) => setTo(ev.target.value)} className="h-11 rounded-xl" /></div>}
+            <DateField label={single ? "Date" : "From"} value={from} onChange={(v) => { setFrom(v); if (single || to < v) setTo(v); }} />
+            {!single && <DateField label="To" value={to} min={from} onChange={setTo} />}
           </div>
           <div className="space-y-1.5"><Label>Reason for application</Label><Textarea value={reason} onChange={(ev) => setReason(ev.target.value)} placeholder="Briefly explain the reason…" className="min-h-20 rounded-xl" /></div>
           <div className="space-y-1.5"><Label>Contact number during leave</Label><Input value={contact} onChange={(ev) => setContact(ev.target.value)} className="h-11 rounded-xl" /></div>

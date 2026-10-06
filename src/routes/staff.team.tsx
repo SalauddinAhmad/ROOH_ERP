@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Card, PageHeader, Pill } from "@/components/app/ui";
 import { RequirePerm } from "@/components/app/RequirePerm";
 import { useEmployeeCtx } from "@/components/app/context";
+import { DateField } from "@/components/app/DateField";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -100,7 +101,7 @@ function EmployeeDialog({ emp, isNew, allowSuper, onClose }: { emp: Employee; is
             <F label="Designation"><Input value={e.designation} onChange={(v) => set("designation", v.target.value)} placeholder="e.g. Class Teacher" className="h-11 rounded-xl" /></F>
             <F label="Department"><Sel value={e.department} options={DEPARTMENTS} onChange={(v) => set("department", v)} /></F>
             <F label="Reports to"><Input value={e.reportsTo} onChange={(v) => set("reportsTo", v.target.value)} className="h-11 rounded-xl" /></F>
-            <F label="Joining date"><Input type="date" value={e.joined} onChange={(v) => set("joined", v.target.value)} className="h-11 rounded-xl" /></F>
+            <DateField label="Joining date" value={e.joined} onChange={(v) => set("joined", v)} />
             <F label="Phone"><Input value={e.phone} onChange={(v) => set("phone", v.target.value)} className="h-11 rounded-xl" /></F>
             <F label="Email"><Input type="email" value={e.email} onChange={(v) => set("email", v.target.value)} className="h-11 rounded-xl" /></F>
             <F label="Office start"><Input type="time" value={start} onChange={(v) => set("workingHours", `${v.target.value}-${end}`)} className="h-11 rounded-xl" /></F>
