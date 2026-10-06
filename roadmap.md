@@ -23,3 +23,4 @@
 
 
 - [x] Mobile app-style glass sign-in screen (logo, Student/Staff toggle, Student ID, Password, Sign in) — verified mobile + desktop, sign-in flows pass.
+- [ ] Settings: School, Session, User Settings, User Id Prefix, Employee Attendance Period (from old ERP)
