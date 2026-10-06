@@ -15,3 +15,4 @@
 - All signed-in areas use `AppShell` + blocks from `src/components/app/ui.tsx`; follow `docs/design-guide.md`. Why: one consistent pattern across every section.
 - React contexts live in `src/components/app/context.ts`, never in route files. Why: route code-splitting creates duplicate context instances.
 - Staff, roles/permissions, leave, check-ins and class data go through `src/lib/hr-store.ts`; route access uses `RequirePerm` and nav is filtered by `permsOf()`. Why: one permission model for every module; the real API must enforce the same checks.
+- ERP sections (old 32 menus grouped into 9) are defined only in `src/lib/modules.ts`; each section is gated by a `module.<id>` permission and branches/buildings live in `hr-store`. Why: one registry drives nav, dashboard and access.
