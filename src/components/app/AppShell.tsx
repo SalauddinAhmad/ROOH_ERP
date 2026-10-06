@@ -60,7 +60,7 @@ export function AppShell({
         <main className="mx-auto max-w-6xl px-4 py-5 sm:px-8 sm:py-8">{children}</main>
       </div>
 
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 pt-2 backdrop-blur lg:hidden" style={{ display: "grid", gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}>
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 grid border-t bg-card/95 pt-2 backdrop-blur lg:hidden" style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}>
         {nav.map((n) => (
           <Link key={n.to} to={n.to} activeOptions={{ exact: !!n.exact }} className="flex flex-col items-center gap-1 py-1 text-[11px] font-medium text-muted-foreground" activeProps={{ className: "text-primary" }}>
             {({ isActive }) => (

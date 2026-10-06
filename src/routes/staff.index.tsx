@@ -38,7 +38,7 @@ function StaffHome() {
         <StatCard icon={ListChecks} label="Today" value={`${pct}%`} sub="Checklist done" tone={pct === 100 ? "success" : "brand"} />
         <StatCard icon={CalendarDays} label="Last 10 days" value={`${avg}%`} sub="Average completion" />
         <StatCard icon={Target} label="KPI score" value={String(kpi)} sub={kpiRating(kpi)} />
-        <StatCard icon={UserCheck} label="Reports to" value={e.reportsTo.split(" ")[0] ?? ""} sub={e.reportsTo} />
+        <StatCard icon={UserCheck} label="Responsibilities" value={String(e.responsibilities.length)} sub="In your job description" />
       </section>
 
       <div className="grid gap-5 lg:grid-cols-3">
