@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { useHR } from "@/lib/hr-store";
 import type { FileMeta } from "@/lib/student-store";
+import { DateField } from "./DateField";
 
 export const inputCls = "h-11 w-full rounded-xl border bg-background px-3 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20";
 
@@ -59,7 +60,8 @@ function Wrap({ label, required, children, className = "" }: { label: string; re
 }
 type InputProps = { label: string; name: string; required?: boolean; className?: string } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "name">;
 export function Field({ label, name, required, className, ...rest }: InputProps) {
-  return <Wrap label={label} required={required} className={className}><input name={name} data-label={label} className={inputCls} maxLength={rest.type === "number" || rest.type === "date" ? undefined : 120} {...rest} /></Wrap>;
+  if (rest.type === "date") return <DateField label={label} name={name} required={required} className={className} disabled={rest.disabled} defaultValue={typeof rest.defaultValue === "string" ? rest.defaultValue : undefined} />;
+  return <Wrap label={label} required={required} className={className}><input name={name} data-label={label} className={inputCls} maxLength={rest.type === "number" ? undefined : 120} {...rest} /></Wrap>;
 }
 export function SelectField({ label, name, options, required, defaultValue, placeholder = "Select", className, onChange }: { label: string; name: string; options: readonly (string | { value: string; label: string })[]; required?: boolean; defaultValue?: string | undefined; placeholder?: string; className?: string; onChange?: (v: string) => void }) {
   return (
