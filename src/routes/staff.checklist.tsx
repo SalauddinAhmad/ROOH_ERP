@@ -41,7 +41,7 @@ function Checklist() {
   );
 }
 
-function TaskRow({ item, sub, onChange }: { item: ChecklistItem; sub?: TaskSubmission; onChange: (p: Partial<TaskSubmission>) => void }) {
+function TaskRow({ item, sub, onChange }: { item: ChecklistItem; sub?: TaskSubmission | undefined; onChange: (p: Partial<TaskSubmission>) => void }) {
   const done = !!sub?.done;
   const [note, setNote] = useState(sub?.note ?? "");
   const fileRef = useRef<HTMLInputElement>(null);

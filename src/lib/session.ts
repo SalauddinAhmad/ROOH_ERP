@@ -39,9 +39,9 @@ export function useEmployee(): Employee | null | undefined {
 // ---- Daily checklist submissions (demo: kept in this browser) ----
 export interface TaskSubmission {
   done: boolean;
-  note?: string;
-  fileName?: string;
-  submittedAt?: string;
+  note?: string | undefined;
+  fileName?: string | undefined;
+  submittedAt?: string | undefined;
 }
 export type DaySubmissions = Record<string, TaskSubmission>;
 
