@@ -102,8 +102,16 @@ import { Route as StaffHrAttendanceReportRouteImport } from './routes/staff.hr.a
 import { Route as StaffHrDailyAttendanceRouteImport } from './routes/staff.hr.daily-attendance'
 import { Route as StaffHrDepartmentsRouteImport } from './routes/staff.hr.departments'
 import { Route as StaffHrDesignationsRouteImport } from './routes/staff.hr.designations'
+import { Route as StaffHrExitInterviewRouteImport } from './routes/staff.hr.exit-interview'
+import { Route as StaffHrExperienceRouteImport } from './routes/staff.hr.experience'
 import { Route as StaffHrIdCardsRouteImport } from './routes/staff.hr.id-cards'
 import { Route as StaffHrLateWarningRouteImport } from './routes/staff.hr.late-warning'
+import { Route as StaffHrLettersRouteImport } from './routes/staff.hr.letters'
+import { Route as StaffHrNocRouteImport } from './routes/staff.hr.noc'
+import { Route as StaffHrResignCbRouteImport } from './routes/staff.hr.resign-cb'
+import { Route as StaffHrResignClearanceRouteImport } from './routes/staff.hr.resign-clearance'
+import { Route as StaffHrResignManagementRouteImport } from './routes/staff.hr.resign-management'
+import { Route as StaffHrResignRequestRouteImport } from './routes/staff.hr.resign-request'
 import { Route as StaffHrTitlesRouteImport } from './routes/staff.hr.titles'
 import { Route as StaffMSectionRouteImport } from './routes/staff.m.$section'
 import { Route as StaffStudentIdRouteImport } from './routes/staff.student.$id'
@@ -626,6 +634,16 @@ const StaffHrDesignationsRoute = StaffHrDesignationsRouteImport.update({
   path: '/hr/designations',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffHrExitInterviewRoute = StaffHrExitInterviewRouteImport.update({
+  id: '/hr/exit-interview',
+  path: '/hr/exit-interview',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrExperienceRoute = StaffHrExperienceRouteImport.update({
+  id: '/hr/experience',
+  path: '/hr/experience',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffHrIdCardsRoute = StaffHrIdCardsRouteImport.update({
   id: '/hr/id-cards',
   path: '/hr/id-cards',
@@ -634,6 +652,36 @@ const StaffHrIdCardsRoute = StaffHrIdCardsRouteImport.update({
 const StaffHrLateWarningRoute = StaffHrLateWarningRouteImport.update({
   id: '/hr/late-warning',
   path: '/hr/late-warning',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrLettersRoute = StaffHrLettersRouteImport.update({
+  id: '/hr/letters',
+  path: '/hr/letters',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrNocRoute = StaffHrNocRouteImport.update({
+  id: '/hr/noc',
+  path: '/hr/noc',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrResignCbRoute = StaffHrResignCbRouteImport.update({
+  id: '/hr/resign-cb',
+  path: '/hr/resign-cb',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrResignClearanceRoute = StaffHrResignClearanceRouteImport.update({
+  id: '/hr/resign-clearance',
+  path: '/hr/resign-clearance',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrResignManagementRoute = StaffHrResignManagementRouteImport.update({
+  id: '/hr/resign-management',
+  path: '/hr/resign-management',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrResignRequestRoute = StaffHrResignRequestRouteImport.update({
+  id: '/hr/resign-request',
+  path: '/hr/resign-request',
   getParentRoute: () => StaffRoute,
 } as any)
 const StaffHrTitlesRoute = StaffHrTitlesRouteImport.update({
@@ -835,8 +883,16 @@ export interface FileRoutesByFullPath {
   '/staff/hr/daily-attendance': typeof StaffHrDailyAttendanceRoute
   '/staff/hr/departments': typeof StaffHrDepartmentsRoute
   '/staff/hr/designations': typeof StaffHrDesignationsRoute
+  '/staff/hr/exit-interview': typeof StaffHrExitInterviewRoute
+  '/staff/hr/experience': typeof StaffHrExperienceRoute
   '/staff/hr/id-cards': typeof StaffHrIdCardsRoute
   '/staff/hr/late-warning': typeof StaffHrLateWarningRoute
+  '/staff/hr/letters': typeof StaffHrLettersRoute
+  '/staff/hr/noc': typeof StaffHrNocRoute
+  '/staff/hr/resign-cb': typeof StaffHrResignCbRoute
+  '/staff/hr/resign-clearance': typeof StaffHrResignClearanceRoute
+  '/staff/hr/resign-management': typeof StaffHrResignManagementRoute
+  '/staff/hr/resign-request': typeof StaffHrResignRequestRoute
   '/staff/hr/titles': typeof StaffHrTitlesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
@@ -950,8 +1006,16 @@ export interface FileRoutesByTo {
   '/staff/hr/daily-attendance': typeof StaffHrDailyAttendanceRoute
   '/staff/hr/departments': typeof StaffHrDepartmentsRoute
   '/staff/hr/designations': typeof StaffHrDesignationsRoute
+  '/staff/hr/exit-interview': typeof StaffHrExitInterviewRoute
+  '/staff/hr/experience': typeof StaffHrExperienceRoute
   '/staff/hr/id-cards': typeof StaffHrIdCardsRoute
   '/staff/hr/late-warning': typeof StaffHrLateWarningRoute
+  '/staff/hr/letters': typeof StaffHrLettersRoute
+  '/staff/hr/noc': typeof StaffHrNocRoute
+  '/staff/hr/resign-cb': typeof StaffHrResignCbRoute
+  '/staff/hr/resign-clearance': typeof StaffHrResignClearanceRoute
+  '/staff/hr/resign-management': typeof StaffHrResignManagementRoute
+  '/staff/hr/resign-request': typeof StaffHrResignRequestRoute
   '/staff/hr/titles': typeof StaffHrTitlesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
@@ -1068,8 +1132,16 @@ export interface FileRoutesById {
   '/staff/hr/daily-attendance': typeof StaffHrDailyAttendanceRoute
   '/staff/hr/departments': typeof StaffHrDepartmentsRoute
   '/staff/hr/designations': typeof StaffHrDesignationsRoute
+  '/staff/hr/exit-interview': typeof StaffHrExitInterviewRoute
+  '/staff/hr/experience': typeof StaffHrExperienceRoute
   '/staff/hr/id-cards': typeof StaffHrIdCardsRoute
   '/staff/hr/late-warning': typeof StaffHrLateWarningRoute
+  '/staff/hr/letters': typeof StaffHrLettersRoute
+  '/staff/hr/noc': typeof StaffHrNocRoute
+  '/staff/hr/resign-cb': typeof StaffHrResignCbRoute
+  '/staff/hr/resign-clearance': typeof StaffHrResignClearanceRoute
+  '/staff/hr/resign-management': typeof StaffHrResignManagementRoute
+  '/staff/hr/resign-request': typeof StaffHrResignRequestRoute
   '/staff/hr/titles': typeof StaffHrTitlesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
@@ -1187,8 +1259,16 @@ export interface FileRouteTypes {
     | '/staff/hr/daily-attendance'
     | '/staff/hr/departments'
     | '/staff/hr/designations'
+    | '/staff/hr/exit-interview'
+    | '/staff/hr/experience'
     | '/staff/hr/id-cards'
     | '/staff/hr/late-warning'
+    | '/staff/hr/letters'
+    | '/staff/hr/noc'
+    | '/staff/hr/resign-cb'
+    | '/staff/hr/resign-clearance'
+    | '/staff/hr/resign-management'
+    | '/staff/hr/resign-request'
     | '/staff/hr/titles'
     | '/staff/m/$section'
     | '/staff/student/$id'
@@ -1302,8 +1382,16 @@ export interface FileRouteTypes {
     | '/staff/hr/daily-attendance'
     | '/staff/hr/departments'
     | '/staff/hr/designations'
+    | '/staff/hr/exit-interview'
+    | '/staff/hr/experience'
     | '/staff/hr/id-cards'
     | '/staff/hr/late-warning'
+    | '/staff/hr/letters'
+    | '/staff/hr/noc'
+    | '/staff/hr/resign-cb'
+    | '/staff/hr/resign-clearance'
+    | '/staff/hr/resign-management'
+    | '/staff/hr/resign-request'
     | '/staff/hr/titles'
     | '/staff/m/$section'
     | '/staff/student/$id'
@@ -1419,8 +1507,16 @@ export interface FileRouteTypes {
     | '/staff/hr/daily-attendance'
     | '/staff/hr/departments'
     | '/staff/hr/designations'
+    | '/staff/hr/exit-interview'
+    | '/staff/hr/experience'
     | '/staff/hr/id-cards'
     | '/staff/hr/late-warning'
+    | '/staff/hr/letters'
+    | '/staff/hr/noc'
+    | '/staff/hr/resign-cb'
+    | '/staff/hr/resign-clearance'
+    | '/staff/hr/resign-management'
+    | '/staff/hr/resign-request'
     | '/staff/hr/titles'
     | '/staff/m/$section'
     | '/staff/student/$id'
@@ -2102,6 +2198,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffHrDesignationsRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/hr/exit-interview': {
+      id: '/staff/hr/exit-interview'
+      path: '/hr/exit-interview'
+      fullPath: '/staff/hr/exit-interview'
+      preLoaderRoute: typeof StaffHrExitInterviewRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/experience': {
+      id: '/staff/hr/experience'
+      path: '/hr/experience'
+      fullPath: '/staff/hr/experience'
+      preLoaderRoute: typeof StaffHrExperienceRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/hr/id-cards': {
       id: '/staff/hr/id-cards'
       path: '/hr/id-cards'
@@ -2114,6 +2224,48 @@ declare module '@tanstack/react-router' {
       path: '/hr/late-warning'
       fullPath: '/staff/hr/late-warning'
       preLoaderRoute: typeof StaffHrLateWarningRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/letters': {
+      id: '/staff/hr/letters'
+      path: '/hr/letters'
+      fullPath: '/staff/hr/letters'
+      preLoaderRoute: typeof StaffHrLettersRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/noc': {
+      id: '/staff/hr/noc'
+      path: '/hr/noc'
+      fullPath: '/staff/hr/noc'
+      preLoaderRoute: typeof StaffHrNocRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/resign-cb': {
+      id: '/staff/hr/resign-cb'
+      path: '/hr/resign-cb'
+      fullPath: '/staff/hr/resign-cb'
+      preLoaderRoute: typeof StaffHrResignCbRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/resign-clearance': {
+      id: '/staff/hr/resign-clearance'
+      path: '/hr/resign-clearance'
+      fullPath: '/staff/hr/resign-clearance'
+      preLoaderRoute: typeof StaffHrResignClearanceRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/resign-management': {
+      id: '/staff/hr/resign-management'
+      path: '/hr/resign-management'
+      fullPath: '/staff/hr/resign-management'
+      preLoaderRoute: typeof StaffHrResignManagementRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/resign-request': {
+      id: '/staff/hr/resign-request'
+      path: '/hr/resign-request'
+      fullPath: '/staff/hr/resign-request'
+      preLoaderRoute: typeof StaffHrResignRequestRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/hr/titles': {
@@ -2363,8 +2515,16 @@ interface StaffRouteChildren {
   StaffHrDailyAttendanceRoute: typeof StaffHrDailyAttendanceRoute
   StaffHrDepartmentsRoute: typeof StaffHrDepartmentsRoute
   StaffHrDesignationsRoute: typeof StaffHrDesignationsRoute
+  StaffHrExitInterviewRoute: typeof StaffHrExitInterviewRoute
+  StaffHrExperienceRoute: typeof StaffHrExperienceRoute
   StaffHrIdCardsRoute: typeof StaffHrIdCardsRoute
   StaffHrLateWarningRoute: typeof StaffHrLateWarningRoute
+  StaffHrLettersRoute: typeof StaffHrLettersRoute
+  StaffHrNocRoute: typeof StaffHrNocRoute
+  StaffHrResignCbRoute: typeof StaffHrResignCbRoute
+  StaffHrResignClearanceRoute: typeof StaffHrResignClearanceRoute
+  StaffHrResignManagementRoute: typeof StaffHrResignManagementRoute
+  StaffHrResignRequestRoute: typeof StaffHrResignRequestRoute
   StaffHrTitlesRoute: typeof StaffHrTitlesRoute
   StaffMSectionRoute: typeof StaffMSectionRoute
   StaffStudentIdRoute: typeof StaffStudentIdRoute
@@ -2477,8 +2637,16 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffHrDailyAttendanceRoute: StaffHrDailyAttendanceRoute,
   StaffHrDepartmentsRoute: StaffHrDepartmentsRoute,
   StaffHrDesignationsRoute: StaffHrDesignationsRoute,
+  StaffHrExitInterviewRoute: StaffHrExitInterviewRoute,
+  StaffHrExperienceRoute: StaffHrExperienceRoute,
   StaffHrIdCardsRoute: StaffHrIdCardsRoute,
   StaffHrLateWarningRoute: StaffHrLateWarningRoute,
+  StaffHrLettersRoute: StaffHrLettersRoute,
+  StaffHrNocRoute: StaffHrNocRoute,
+  StaffHrResignCbRoute: StaffHrResignCbRoute,
+  StaffHrResignClearanceRoute: StaffHrResignClearanceRoute,
+  StaffHrResignManagementRoute: StaffHrResignManagementRoute,
+  StaffHrResignRequestRoute: StaffHrResignRequestRoute,
   StaffHrTitlesRoute: StaffHrTitlesRoute,
   StaffMSectionRoute: StaffMSectionRoute,
   StaffStudentIdRoute: StaffStudentIdRoute,
