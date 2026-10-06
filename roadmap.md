@@ -19,4 +19,4 @@
 - [x] Academics: Class & Subject, Department Hub, Academic (19 pages)
 - [x] Academics remaining: Hifz SPR, Arabic SPR, ECA & Club, Library (19 pages)
 - [ ] Next: HR & Payroll, Finance & Accounts, Front Office, Store & Inventory, System Settings
-- [ ] Login page: premium SaaS split-screen redesign (v1 direction), mobile-app-like UI
+- [x] Login page: premium SaaS split-screen redesign (v1 direction), mobile-app-like UI
