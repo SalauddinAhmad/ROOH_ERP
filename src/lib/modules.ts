@@ -23,8 +23,8 @@ export const SECTIONS = [
     id: "front-office", label: "Front Office", icon: ClipboardList,
     summary: "Visitors, complaints, post, contacts and school events.",
     menus: [
-      { name: "Front Office", pages: p("Employee Contact", "Complain Box", "Postal Dispatch", "Postal Receive", "Visitors Book", "Event News") },
-      { name: "Events Record", pages: p("Events List", "Create Events") },
+      { name: "Front Office", pages: [{ name: "Employee Contact", built: "/staff/front/contacts" }, { name: "Complain Box", built: "/staff/front/complaints" }, { name: "Postal Dispatch", built: "/staff/front/postal-dispatch" }, { name: "Postal Receive", built: "/staff/front/postal-receive" }, { name: "Visitors Book", built: "/staff/front/visitors" }, { name: "Event News", built: "/staff/front/event-news" }] },
+      { name: "Events Record", pages: [{ name: "Events List", built: "/staff/front/events" }, { name: "Create Events", built: "/staff/front/create-event" }] },
     ],
   },
   {
