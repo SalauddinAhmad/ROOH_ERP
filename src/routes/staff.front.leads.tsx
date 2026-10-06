@@ -216,7 +216,7 @@ function LeadPanel({ lead: l, by, staffName, onEdit, onClose }: { lead: Lead; by
 
         <Card title={`Timeline · ${l.activities.length}`}>
           <ol className="relative space-y-4 border-l pl-5">
-            {l.activities.map((a) => (
+            {[...l.activities].sort((x, y) => y.at.localeCompare(x.at)).map((a) => (
               <li key={a.id} className="relative">
                 <span className="absolute -left-[27px] top-1 size-3 rounded-full bg-brand ring-4 ring-background" />
                 <p className="text-sm font-semibold">{a.kind}{a.outcome && <span className="font-normal text-muted-foreground"> · {a.outcome}</span>}</p>
