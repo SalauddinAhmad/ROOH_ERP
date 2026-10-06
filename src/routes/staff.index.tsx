@@ -3,6 +3,7 @@ import { Briefcase, Building2, CalendarDays, ChevronRight, ListChecks, Target, U
 import { Card, HeroCard, ProgressBar, StatCard } from "@/components/app/ui";
 import { useEmployeeCtx } from "@/components/app/context";
 import { useChecklist } from "@/components/app/useChecklist";
+import { AdminDashboard } from "@/components/app/AdminDashboard";
 import { kpiRating, kpiTotal } from "@/lib/staff-data";
 import { fmtDate } from "@/lib/portal-data";
 
@@ -12,6 +13,11 @@ export const Route = createFileRoute("/staff/")({
 });
 
 function StaffHome() {
+  const e = useEmployeeCtx();
+  return e.role === "super_admin" ? <AdminDashboard /> : <PersonalHome />;
+}
+
+function PersonalHome() {
   const e = useEmployeeCtx();
   const { pct, doneCount } = useChecklist(e);
   const kpi = kpiTotal(e);
