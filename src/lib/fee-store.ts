@@ -23,7 +23,12 @@ export interface Discount { id: string; studentId: string; typeName: string; app
 interface State {
   feeTypes: FeeType[]; feeInfos: FeeInfo[]; facilities: Facility[]; members: FacilityMember[];
   invoices: Invoice[]; payments: Payment[]; discountTypes: DiscountType[]; discounts: Discount[]; receiptSeq: number;
+  settings: FeeSettings;
 }
+export const SMS_PROVIDERS = ["Not connected", "Greenweb SMS", "BulkSMSBD", "MiMSMS", "Onnorokom SMS", "Other (custom API)"] as const;
+/** Admin settings. The SMS API key is never kept here — it lives on the school's server as SMS_API_KEY. */
+export interface FeeSettings { graceDays: number; smsProvider: string; smsSenderId: string; smsApiUrl: string; dueTemplate: string }
+export const DEFAULT_FEE_SETTINGS: FeeSettings = { graceDays: 5, smsProvider: "Not connected", smsSenderId: "ROOH", smsApiUrl: "", dueTemplate: "Dear Guardian, {name} ({id}) has ৳{due} fees due for {months}. Please pay to avoid account lock. - ROOH School" };
 
 const KEY = "rooh-fee-store-v1";
 const iso = (d = new Date()) => d.toISOString().slice(0, 10);
@@ -61,7 +66,7 @@ const seed = (): State => {
     invoices, payments,
     discountTypes: ["Employee Discount", "Siblings Discount", "Special Discount", "Tuition Fee Waiver", "School Supplies"].map((n, i) => ({ id: `DT-${i + 1}`, name: n })),
     discounts: studs[1] ? [{ id: "DS-1", studentId: studs[1].id, typeName: "Siblings Discount", applicableFor: "Tuition Fee", mode: "%", value: 10, status: "Approved", createdOn: iso() }] : [],
-    receiptSeq: seq,
+    receiptSeq: seq, settings: DEFAULT_FEE_SETTINGS,
   };
 };
 
@@ -107,6 +112,17 @@ export function studentDues(studentId: string, s: State = load()) {
   const lastPay = s.payments.filter((p) => p.studentId === studentId && p.status !== "Rejected").sort((a, b) => b.date.localeCompare(a.date))[0];
   return { rows, open, due: open.reduce((a, r) => a + r.due, 0), months: [...new Set(open.map((r) => r.inv.month))], lastPay };
 }
+/** Guardian-app view of a student's forwarded fees (same maths as staff pages). */
+export function portalFeeItems(studentId: string, s: State = load()) {
+  const today = iso();
+  return s.invoices.filter((i) => i.studentId === studentId).map((inv) => {
+    const b = balanceOf(inv, s);
+    const pay = s.payments.filter((p) => p.status !== "Rejected" && p.lines.some((l) => l.invoiceId === inv.id)).sort((a, z) => z.date.localeCompare(a.date))[0];
+    const status = b.due === 0 ? ("paid" as const) : inv.dueDate > today && inv.month > thisMonth() ? ("upcoming" as const) : ("due" as const);
+    return { id: inv.id, month: monthLabel(inv.month), type: inv.typeName + (b.discount ? " (after discount)" : ""), amount: b.due === 0 ? b.net : b.due, dueDate: inv.dueDate, status, paidOn: pay?.date, receiptNo: pay ? pay.receiptNo + (pay.status === "Pending" ? " (awaiting approval)" : "") : undefined };
+  });
+}
+export const smsText = (t: string, v: Record<string, string>) => t.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? "");
 export const monthLabel = (m: string) => { const [y, mo] = m.split("-").map(Number); return new Date(y!, mo! - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "numeric" }); };
 
 // ---------- Actions ----------
@@ -179,5 +195,6 @@ export const fees = {
     return add.length;
   },
   decideDiscount(id: string, status: "Approved" | "Rejected") { set((s) => ({ ...s, discounts: s.discounts.map((d) => (d.id === id ? { ...d, status } : d)) })); },
+  saveSettings(patch: Partial<FeeSettings>) { set((s) => ({ ...s, settings: { ...s.settings, ...patch } })); },
   removeDiscount(id: string) { set((s) => ({ ...s, discounts: s.discounts.filter((d) => d.id !== id) })); },
 };

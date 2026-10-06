@@ -33,6 +33,8 @@ export interface Student {
   classTeacher: string;
   attendance: { present: number; absent: number; late: number };
   fees: FeeItem[];
+  /** Admin-set lock grace days (from Fees settings). */
+  graceDays?: number;
 }
 
 /** Admin setting: days after due date before the account is locked. */
@@ -154,7 +156,7 @@ export function feeSummary(s: Student) {
   const overdue = due.filter((f) => new Date(f.dueDate) < now);
   const lockLimit = (f: FeeItem) => {
     const d = new Date(f.dueDate);
-    d.setDate(d.getDate() + SCHOOL_SETTINGS.feeLockGraceDays);
+    d.setDate(d.getDate() + (s.graceDays ?? SCHOOL_SETTINGS.feeLockGraceDays));
     return d;
   };
   const locked = due.some((f) => lockLimit(f) < now);
