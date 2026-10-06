@@ -139,12 +139,34 @@ export function AdminDashboard() {
         </div>
       </HeroCard>
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex flex-wrap gap-1 rounded-full border bg-card p-1">
+          {PERIODS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setPeriod(p.id)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${period === p.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-primary"}`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        {period === "custom" && (
+          <div className="flex flex-wrap items-end gap-2">
+            <DateField label="From" value={customFrom} onChange={setCustomFrom} className="w-40" />
+            <DateField label="To" value={customTo} onChange={setCustomTo} className="w-40" />
+          </div>
+        )}
+        <p className="text-xs font-medium text-muted-foreground">Showing: <span className="font-semibold text-primary">{range.label}</span></p>
+      </div>
+
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <StatCard icon={GraduationCap} label="Students" value={String(activeStudents.length)} sub={`${applicants.length} applicants`} />
         <StatCard icon={Users} label="Staff" value={String(employees.length)} sub="Active employees" />
-        <StatCard icon={Coins} label="Collected (month)" value={tk(collectedMonth)} sub={monthLabel(thisMonth())} tone="success" />
+        <StatCard icon={Coins} label="Collected" value={tk(collected)} sub={range.label} tone="success" />
         <StatCard icon={Wallet} label="Fees due" value={tk(dues)} sub="All students" tone={dues > 0 ? "brand" : "default"} />
-        <StatCard icon={Megaphone} label="Leads" value={String(ls.total)} sub={`${ls.fresh} new · ${ls.conversion}% admitted`} />
+        <StatCard icon={Megaphone} label="Leads" value={String(ls.total)} sub={`${newLeads} new in range · ${ls.conversion}% admitted`} />
         <StatCard icon={CalendarOff} label="Pending leave" value={String(pendingLeave.length)} sub="Waiting for decision" tone={pendingLeave.length ? "brand" : "success"} />
       </section>
 
