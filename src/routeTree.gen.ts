@@ -121,6 +121,7 @@ import { Route as StaffFrontContactsRouteImport } from './routes/staff.front.con
 import { Route as StaffFrontCreateEventRouteImport } from './routes/staff.front.create-event'
 import { Route as StaffFrontEventNewsRouteImport } from './routes/staff.front.event-news'
 import { Route as StaffFrontEventsRouteImport } from './routes/staff.front.events'
+import { Route as StaffFrontLeadsRouteImport } from './routes/staff.front.leads'
 import { Route as StaffFrontPostalDispatchRouteImport } from './routes/staff.front.postal-dispatch'
 import { Route as StaffFrontPostalReceiveRouteImport } from './routes/staff.front.postal-receive'
 import { Route as StaffFrontVisitorsRouteImport } from './routes/staff.front.visitors'
@@ -820,6 +821,11 @@ const StaffFrontEventsRoute = StaffFrontEventsRouteImport.update({
   path: '/front/events',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffFrontLeadsRoute = StaffFrontLeadsRouteImport.update({
+  id: '/front/leads',
+  path: '/front/leads',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffFrontPostalDispatchRoute =
   StaffFrontPostalDispatchRouteImport.update({
     id: '/front/postal-dispatch',
@@ -1408,6 +1414,7 @@ export interface FileRoutesByFullPath {
   '/staff/front/create-event': typeof StaffFrontCreateEventRoute
   '/staff/front/event-news': typeof StaffFrontEventNewsRoute
   '/staff/front/events': typeof StaffFrontEventsRoute
+  '/staff/front/leads': typeof StaffFrontLeadsRoute
   '/staff/front/postal-dispatch': typeof StaffFrontPostalDispatchRoute
   '/staff/front/postal-receive': typeof StaffFrontPostalReceiveRoute
   '/staff/front/visitors': typeof StaffFrontVisitorsRoute
@@ -1613,6 +1620,7 @@ export interface FileRoutesByTo {
   '/staff/front/create-event': typeof StaffFrontCreateEventRoute
   '/staff/front/event-news': typeof StaffFrontEventNewsRoute
   '/staff/front/events': typeof StaffFrontEventsRoute
+  '/staff/front/leads': typeof StaffFrontLeadsRoute
   '/staff/front/postal-dispatch': typeof StaffFrontPostalDispatchRoute
   '/staff/front/postal-receive': typeof StaffFrontPostalReceiveRoute
   '/staff/front/visitors': typeof StaffFrontVisitorsRoute
@@ -1821,6 +1829,7 @@ export interface FileRoutesById {
   '/staff/front/create-event': typeof StaffFrontCreateEventRoute
   '/staff/front/event-news': typeof StaffFrontEventNewsRoute
   '/staff/front/events': typeof StaffFrontEventsRoute
+  '/staff/front/leads': typeof StaffFrontLeadsRoute
   '/staff/front/postal-dispatch': typeof StaffFrontPostalDispatchRoute
   '/staff/front/postal-receive': typeof StaffFrontPostalReceiveRoute
   '/staff/front/visitors': typeof StaffFrontVisitorsRoute
@@ -2030,6 +2039,7 @@ export interface FileRouteTypes {
     | '/staff/front/create-event'
     | '/staff/front/event-news'
     | '/staff/front/events'
+    | '/staff/front/leads'
     | '/staff/front/postal-dispatch'
     | '/staff/front/postal-receive'
     | '/staff/front/visitors'
@@ -2235,6 +2245,7 @@ export interface FileRouteTypes {
     | '/staff/front/create-event'
     | '/staff/front/event-news'
     | '/staff/front/events'
+    | '/staff/front/leads'
     | '/staff/front/postal-dispatch'
     | '/staff/front/postal-receive'
     | '/staff/front/visitors'
@@ -2442,6 +2453,7 @@ export interface FileRouteTypes {
     | '/staff/front/create-event'
     | '/staff/front/event-news'
     | '/staff/front/events'
+    | '/staff/front/leads'
     | '/staff/front/postal-dispatch'
     | '/staff/front/postal-receive'
     | '/staff/front/visitors'
@@ -3329,6 +3341,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffFrontEventsRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/front/leads': {
+      id: '/staff/front/leads'
+      path: '/front/leads'
+      fullPath: '/staff/front/leads'
+      preLoaderRoute: typeof StaffFrontLeadsRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/front/postal-dispatch': {
       id: '/staff/front/postal-dispatch'
       path: '/front/postal-dispatch'
@@ -4106,6 +4125,7 @@ interface StaffRouteChildren {
   StaffFrontCreateEventRoute: typeof StaffFrontCreateEventRoute
   StaffFrontEventNewsRoute: typeof StaffFrontEventNewsRoute
   StaffFrontEventsRoute: typeof StaffFrontEventsRoute
+  StaffFrontLeadsRoute: typeof StaffFrontLeadsRoute
   StaffFrontPostalDispatchRoute: typeof StaffFrontPostalDispatchRoute
   StaffFrontPostalReceiveRoute: typeof StaffFrontPostalReceiveRoute
   StaffFrontVisitorsRoute: typeof StaffFrontVisitorsRoute
@@ -4310,6 +4330,7 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffFrontCreateEventRoute: StaffFrontCreateEventRoute,
   StaffFrontEventNewsRoute: StaffFrontEventNewsRoute,
   StaffFrontEventsRoute: StaffFrontEventsRoute,
+  StaffFrontLeadsRoute: StaffFrontLeadsRoute,
   StaffFrontPostalDispatchRoute: StaffFrontPostalDispatchRoute,
   StaffFrontPostalReceiveRoute: StaffFrontPostalReceiveRoute,
   StaffFrontVisitorsRoute: StaffFrontVisitorsRoute,
