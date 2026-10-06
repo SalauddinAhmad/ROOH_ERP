@@ -36,7 +36,7 @@ export function CrudPage<T extends { id: string }>(c: CrudConfig<T>) {
   const [q, setQ] = useState("");
   const [fv, setFv] = useState("All");
   const [view, setView] = useState<T | null>(null);
-  const editing = typeof draft.id === "string";
+  const editing = typeof draft["id"] === "string";
 
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -85,7 +85,7 @@ export function CrudPage<T extends { id: string }>(c: CrudConfig<T>) {
                         {c.rowActions?.(r)}
                         <button onClick={() => setView(r)} className="rounded-full p-2 hover:bg-muted" aria-label="View"><Eye className="size-4" /></button>
                         <button onClick={() => { setDraft({ ...r }); setSure(false); }} className="rounded-full p-2 hover:bg-muted" aria-label="Edit"><Pencil className="size-4" /></button>
-                        <button onClick={() => { if (confirm(`Delete this ${c.noun.toLowerCase()}?`)) { c.remove(r.id); if (draft.id === r.id) reset(); report(null, `${c.noun} deleted`); } }} className="rounded-full p-2 text-destructive hover:bg-destructive/10" aria-label="Delete"><Trash2 className="size-4" /></button>
+                        <button onClick={() => { if (confirm(`Delete this ${c.noun.toLowerCase()}?`)) { c.remove(r.id); if (draft["id"] === r.id) reset(); report(null, `${c.noun} deleted`); } }} className="rounded-full p-2 text-destructive hover:bg-destructive/10" aria-label="Delete"><Trash2 className="size-4" /></button>
                       </td>
                     </tr>
                   ))}

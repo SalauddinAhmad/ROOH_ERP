@@ -116,6 +116,14 @@ import { Route as StaffFinanceStudentIncomeRouteImport } from './routes/staff.fi
 import { Route as StaffFinanceSummaryRouteImport } from './routes/staff.finance.summary'
 import { Route as StaffFinanceTransactionsRouteImport } from './routes/staff.finance.transactions'
 import { Route as StaffFinanceTransferRouteImport } from './routes/staff.finance.transfer'
+import { Route as StaffFrontComplaintsRouteImport } from './routes/staff.front.complaints'
+import { Route as StaffFrontContactsRouteImport } from './routes/staff.front.contacts'
+import { Route as StaffFrontCreateEventRouteImport } from './routes/staff.front.create-event'
+import { Route as StaffFrontEventNewsRouteImport } from './routes/staff.front.event-news'
+import { Route as StaffFrontEventsRouteImport } from './routes/staff.front.events'
+import { Route as StaffFrontPostalDispatchRouteImport } from './routes/staff.front.postal-dispatch'
+import { Route as StaffFrontPostalReceiveRouteImport } from './routes/staff.front.postal-receive'
+import { Route as StaffFrontVisitorsRouteImport } from './routes/staff.front.visitors'
 import { Route as StaffHrAdjustmentsRouteImport } from './routes/staff.hr.adjustments'
 import { Route as StaffHrAitRouteImport } from './routes/staff.hr.ait'
 import { Route as StaffHrAitReportRouteImport } from './routes/staff.hr.ait-report'
@@ -787,6 +795,47 @@ const StaffFinanceTransferRoute = StaffFinanceTransferRouteImport.update({
   path: '/finance/transfer',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffFrontComplaintsRoute = StaffFrontComplaintsRouteImport.update({
+  id: '/front/complaints',
+  path: '/front/complaints',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFrontContactsRoute = StaffFrontContactsRouteImport.update({
+  id: '/front/contacts',
+  path: '/front/contacts',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFrontCreateEventRoute = StaffFrontCreateEventRouteImport.update({
+  id: '/front/create-event',
+  path: '/front/create-event',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFrontEventNewsRoute = StaffFrontEventNewsRouteImport.update({
+  id: '/front/event-news',
+  path: '/front/event-news',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFrontEventsRoute = StaffFrontEventsRouteImport.update({
+  id: '/front/events',
+  path: '/front/events',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFrontPostalDispatchRoute =
+  StaffFrontPostalDispatchRouteImport.update({
+    id: '/front/postal-dispatch',
+    path: '/front/postal-dispatch',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffFrontPostalReceiveRoute = StaffFrontPostalReceiveRouteImport.update({
+  id: '/front/postal-receive',
+  path: '/front/postal-receive',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFrontVisitorsRoute = StaffFrontVisitorsRouteImport.update({
+  id: '/front/visitors',
+  path: '/front/visitors',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffHrAdjustmentsRoute = StaffHrAdjustmentsRouteImport.update({
   id: '/hr/adjustments',
   path: '/hr/adjustments',
@@ -1354,6 +1403,14 @@ export interface FileRoutesByFullPath {
   '/staff/finance/summary': typeof StaffFinanceSummaryRoute
   '/staff/finance/transactions': typeof StaffFinanceTransactionsRoute
   '/staff/finance/transfer': typeof StaffFinanceTransferRoute
+  '/staff/front/complaints': typeof StaffFrontComplaintsRoute
+  '/staff/front/contacts': typeof StaffFrontContactsRoute
+  '/staff/front/create-event': typeof StaffFrontCreateEventRoute
+  '/staff/front/event-news': typeof StaffFrontEventNewsRoute
+  '/staff/front/events': typeof StaffFrontEventsRoute
+  '/staff/front/postal-dispatch': typeof StaffFrontPostalDispatchRoute
+  '/staff/front/postal-receive': typeof StaffFrontPostalReceiveRoute
+  '/staff/front/visitors': typeof StaffFrontVisitorsRoute
   '/staff/hr/adjustments': typeof StaffHrAdjustmentsRoute
   '/staff/hr/ait': typeof StaffHrAitRoute
   '/staff/hr/ait-report': typeof StaffHrAitReportRoute
@@ -1551,6 +1608,14 @@ export interface FileRoutesByTo {
   '/staff/finance/summary': typeof StaffFinanceSummaryRoute
   '/staff/finance/transactions': typeof StaffFinanceTransactionsRoute
   '/staff/finance/transfer': typeof StaffFinanceTransferRoute
+  '/staff/front/complaints': typeof StaffFrontComplaintsRoute
+  '/staff/front/contacts': typeof StaffFrontContactsRoute
+  '/staff/front/create-event': typeof StaffFrontCreateEventRoute
+  '/staff/front/event-news': typeof StaffFrontEventNewsRoute
+  '/staff/front/events': typeof StaffFrontEventsRoute
+  '/staff/front/postal-dispatch': typeof StaffFrontPostalDispatchRoute
+  '/staff/front/postal-receive': typeof StaffFrontPostalReceiveRoute
+  '/staff/front/visitors': typeof StaffFrontVisitorsRoute
   '/staff/hr/adjustments': typeof StaffHrAdjustmentsRoute
   '/staff/hr/ait': typeof StaffHrAitRoute
   '/staff/hr/ait-report': typeof StaffHrAitReportRoute
@@ -1751,6 +1816,14 @@ export interface FileRoutesById {
   '/staff/finance/summary': typeof StaffFinanceSummaryRoute
   '/staff/finance/transactions': typeof StaffFinanceTransactionsRoute
   '/staff/finance/transfer': typeof StaffFinanceTransferRoute
+  '/staff/front/complaints': typeof StaffFrontComplaintsRoute
+  '/staff/front/contacts': typeof StaffFrontContactsRoute
+  '/staff/front/create-event': typeof StaffFrontCreateEventRoute
+  '/staff/front/event-news': typeof StaffFrontEventNewsRoute
+  '/staff/front/events': typeof StaffFrontEventsRoute
+  '/staff/front/postal-dispatch': typeof StaffFrontPostalDispatchRoute
+  '/staff/front/postal-receive': typeof StaffFrontPostalReceiveRoute
+  '/staff/front/visitors': typeof StaffFrontVisitorsRoute
   '/staff/hr/adjustments': typeof StaffHrAdjustmentsRoute
   '/staff/hr/ait': typeof StaffHrAitRoute
   '/staff/hr/ait-report': typeof StaffHrAitReportRoute
@@ -1952,6 +2025,14 @@ export interface FileRouteTypes {
     | '/staff/finance/summary'
     | '/staff/finance/transactions'
     | '/staff/finance/transfer'
+    | '/staff/front/complaints'
+    | '/staff/front/contacts'
+    | '/staff/front/create-event'
+    | '/staff/front/event-news'
+    | '/staff/front/events'
+    | '/staff/front/postal-dispatch'
+    | '/staff/front/postal-receive'
+    | '/staff/front/visitors'
     | '/staff/hr/adjustments'
     | '/staff/hr/ait'
     | '/staff/hr/ait-report'
@@ -2149,6 +2230,14 @@ export interface FileRouteTypes {
     | '/staff/finance/summary'
     | '/staff/finance/transactions'
     | '/staff/finance/transfer'
+    | '/staff/front/complaints'
+    | '/staff/front/contacts'
+    | '/staff/front/create-event'
+    | '/staff/front/event-news'
+    | '/staff/front/events'
+    | '/staff/front/postal-dispatch'
+    | '/staff/front/postal-receive'
+    | '/staff/front/visitors'
     | '/staff/hr/adjustments'
     | '/staff/hr/ait'
     | '/staff/hr/ait-report'
@@ -2348,6 +2437,14 @@ export interface FileRouteTypes {
     | '/staff/finance/summary'
     | '/staff/finance/transactions'
     | '/staff/finance/transfer'
+    | '/staff/front/complaints'
+    | '/staff/front/contacts'
+    | '/staff/front/create-event'
+    | '/staff/front/event-news'
+    | '/staff/front/events'
+    | '/staff/front/postal-dispatch'
+    | '/staff/front/postal-receive'
+    | '/staff/front/visitors'
     | '/staff/hr/adjustments'
     | '/staff/hr/ait'
     | '/staff/hr/ait-report'
@@ -3197,6 +3294,62 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffFinanceTransferRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/front/complaints': {
+      id: '/staff/front/complaints'
+      path: '/front/complaints'
+      fullPath: '/staff/front/complaints'
+      preLoaderRoute: typeof StaffFrontComplaintsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/front/contacts': {
+      id: '/staff/front/contacts'
+      path: '/front/contacts'
+      fullPath: '/staff/front/contacts'
+      preLoaderRoute: typeof StaffFrontContactsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/front/create-event': {
+      id: '/staff/front/create-event'
+      path: '/front/create-event'
+      fullPath: '/staff/front/create-event'
+      preLoaderRoute: typeof StaffFrontCreateEventRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/front/event-news': {
+      id: '/staff/front/event-news'
+      path: '/front/event-news'
+      fullPath: '/staff/front/event-news'
+      preLoaderRoute: typeof StaffFrontEventNewsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/front/events': {
+      id: '/staff/front/events'
+      path: '/front/events'
+      fullPath: '/staff/front/events'
+      preLoaderRoute: typeof StaffFrontEventsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/front/postal-dispatch': {
+      id: '/staff/front/postal-dispatch'
+      path: '/front/postal-dispatch'
+      fullPath: '/staff/front/postal-dispatch'
+      preLoaderRoute: typeof StaffFrontPostalDispatchRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/front/postal-receive': {
+      id: '/staff/front/postal-receive'
+      path: '/front/postal-receive'
+      fullPath: '/staff/front/postal-receive'
+      preLoaderRoute: typeof StaffFrontPostalReceiveRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/front/visitors': {
+      id: '/staff/front/visitors'
+      path: '/front/visitors'
+      fullPath: '/staff/front/visitors'
+      preLoaderRoute: typeof StaffFrontVisitorsRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/hr/adjustments': {
       id: '/staff/hr/adjustments'
       path: '/hr/adjustments'
@@ -3948,6 +4101,14 @@ interface StaffRouteChildren {
   StaffFinanceSummaryRoute: typeof StaffFinanceSummaryRoute
   StaffFinanceTransactionsRoute: typeof StaffFinanceTransactionsRoute
   StaffFinanceTransferRoute: typeof StaffFinanceTransferRoute
+  StaffFrontComplaintsRoute: typeof StaffFrontComplaintsRoute
+  StaffFrontContactsRoute: typeof StaffFrontContactsRoute
+  StaffFrontCreateEventRoute: typeof StaffFrontCreateEventRoute
+  StaffFrontEventNewsRoute: typeof StaffFrontEventNewsRoute
+  StaffFrontEventsRoute: typeof StaffFrontEventsRoute
+  StaffFrontPostalDispatchRoute: typeof StaffFrontPostalDispatchRoute
+  StaffFrontPostalReceiveRoute: typeof StaffFrontPostalReceiveRoute
+  StaffFrontVisitorsRoute: typeof StaffFrontVisitorsRoute
   StaffHrAdjustmentsRoute: typeof StaffHrAdjustmentsRoute
   StaffHrAitRoute: typeof StaffHrAitRoute
   StaffHrAitReportRoute: typeof StaffHrAitReportRoute
@@ -4144,6 +4305,14 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffFinanceSummaryRoute: StaffFinanceSummaryRoute,
   StaffFinanceTransactionsRoute: StaffFinanceTransactionsRoute,
   StaffFinanceTransferRoute: StaffFinanceTransferRoute,
+  StaffFrontComplaintsRoute: StaffFrontComplaintsRoute,
+  StaffFrontContactsRoute: StaffFrontContactsRoute,
+  StaffFrontCreateEventRoute: StaffFrontCreateEventRoute,
+  StaffFrontEventNewsRoute: StaffFrontEventNewsRoute,
+  StaffFrontEventsRoute: StaffFrontEventsRoute,
+  StaffFrontPostalDispatchRoute: StaffFrontPostalDispatchRoute,
+  StaffFrontPostalReceiveRoute: StaffFrontPostalReceiveRoute,
+  StaffFrontVisitorsRoute: StaffFrontVisitorsRoute,
   StaffHrAdjustmentsRoute: StaffHrAdjustmentsRoute,
   StaffHrAitRoute: StaffHrAitRoute,
   StaffHrAitReportRoute: StaffHrAitReportRoute,
