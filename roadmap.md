@@ -7,7 +7,8 @@
 - [ ] 2b. Real SMS sending (blocked: school SMS provider + server key)
 - [x] 3. Academics
 - [x] 4. Exams & Results (13 pages + Grading Settings, report cards on student record)
-- [ ] 5. HR & Payroll (remaining pages)
+- [x] 5. HR & Payroll: HRIS, Letters, Payroll + Payslip (29 pages)
+- [ ] 5b. HR: Evaluation (6), Recruitment (4), Daily Task (2)
 - [ ] 6. Finance & Accounts
 - [ ] 7. Front Office
 - [ ] 8. Store & Operations
