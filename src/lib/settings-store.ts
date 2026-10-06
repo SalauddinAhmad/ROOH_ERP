@@ -66,6 +66,7 @@ export const settings = {
   saveSchool(x: Omit<School, "id"> & { id?: string }): R {
     const name = x.name.trim();
     if (!name) return "Enter the school name";
+    if (x.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email.trim())) return "Enter a valid email";
     const s = load();
     if (s.schools.some((o) => o.name.toLowerCase() === name.toLowerCase() && o.id !== x.id)) return "This school already exists";
     const rec = { ...x, name, id: x.id ?? uid("SC") } as School;
@@ -76,12 +77,20 @@ export const settings = {
     if (load().schools.length <= 1) return "At least one school is required";
     set((s) => ({ ...s, schools: s.schools.filter((o) => o.id !== id) })); return null;
   },
-  addSession(start: string, end: string): R {
+  saveSession(start: string, end: string, id?: string): R {
     if (!start || !end || end <= start) return "End date must be after start date";
-    const name = `${start.slice(0, 4)}-${end.slice(0, 4) === start.slice(0, 4) ? Number(start.slice(0, 4)) + 1 : end.slice(0, 4)}`;
-    if (load().sessions.some((o) => o.name === name)) return "This session already exists";
-    set((s) => ({ ...s, sessions: [...s.sessions, { id: uid("S"), name, start, end }].sort((a, b) => a.start.localeCompare(b.start)) }));
+    const y = Number(start.slice(0, 4)), ey = Number(end.slice(0, 4));
+    const name = `${y}-${ey > y ? ey : y + 1}`;
+    const s = load();
+    if (s.sessions.some((o) => o.name === name && o.id !== id)) return "This session already exists";
+    if (s.sessions.some((o) => o.id !== id && start <= o.end && o.start <= end)) return "Dates overlap another session";
+    const rec = { id: id ?? uid("S"), name, start, end };
+    set((st) => ({ ...st, sessions: (id ? st.sessions.map((o) => (o.id === id ? rec : o)) : [...st.sessions, rec]).sort((x, z) => x.start.localeCompare(z.start)) }));
     return null;
+  },
+  removeSession(id: string): R {
+    if (load().activeSession === id) return "The active session cannot be removed";
+    set((s) => ({ ...s, sessions: s.sessions.filter((o) => o.id !== id) })); return null;
   },
   setActive(id: string) { set((s) => ({ ...s, activeSession: id })); },
   saveUser(u: Omit<UserLogin, "createdOn">, password: string, isNew: boolean): R {
@@ -90,6 +99,7 @@ export const settings = {
     const s = load();
     if (s.users.some((o) => o.username === username && o.empId !== u.empId)) return "Username already taken";
     if (isNew && s.users.some((o) => o.empId === u.empId)) return "This employee already has a login";
+    if (!isNew && !s.users.some((o) => o.empId === u.empId)) return "Login not found";
     if (isNew && password.length < 8) return "Password must be at least 8 characters";
     // Demo only: the password is never stored in the browser; the real server must hash it.
     const rec: UserLogin = { ...u, username, createdOn: isNew ? new Date().toISOString().slice(0, 10) : s.users.find((o) => o.empId === u.empId)!.createdOn };
@@ -97,25 +107,33 @@ export const settings = {
     return null;
   },
   toggleUser(empId: string) { set((s) => ({ ...s, users: s.users.map((o) => (o.empId === empId ? { ...o, active: !o.active } : o)) })); },
-  removeUser(empId: string) { set((s) => ({ ...s, users: s.users.filter((o) => o.empId !== empId) })); },
-  savePrefix(type: IdPrefix["type"], prefix: string): R {
+  removeUser(empId: string): R {
+    if (empId === "EMP-000") return "The Managing Director login cannot be removed"; set((s) => ({ ...s, users: s.users.filter((o) => o.empId !== empId) })); return null; },
+  savePrefix(type: IdPrefix["type"], prefix: string, id?: string): R {
     const p = prefix.trim().toUpperCase();
     if (!/^[A-Z0-9-]{2,15}$/.test(p)) return "Prefix: 2–15 letters, numbers or -";
-    const session = activeSessionName();
-    if (load().prefixes.some((o) => o.type === type && o.session === session)) return `${type} prefix already set for ${session}`;
-    set((s) => ({ ...s, prefixes: [...s.prefixes, { id: uid("P"), type, prefix: p, session }] }));
+    const s = load();
+    const session = id ? s.prefixes.find((o) => o.id === id)?.session ?? activeSessionName(s) : activeSessionName(s);
+    if (s.prefixes.some((o) => o.type === type && o.session === session && o.id !== id)) return `${type} prefix already set for ${session}`;
+    const rec = { id: id ?? uid("P"), type, prefix: p, session };
+    set((st) => ({ ...st, prefixes: id ? st.prefixes.map((o) => (o.id === id ? rec : o)) : [...st.prefixes, rec] }));
     return null;
   },
   removePrefix(id: string) { set((s) => ({ ...s, prefixes: s.prefixes.filter((o) => o.id !== id) })); },
-  savePeriod(name: string, start: string, end: string): R {
+  savePeriod(name: string, start: string, end: string, id?: string): R {
     const n = name.trim();
     if (!n) return "Enter the period name";
-    if (!start || !end || toMin(end) <= toMin(start)) return "End time must be after start time";
-    const session = activeSessionName();
-    const clash = load().periods.find((o) => o.session === session && toMin(start) < toMin(o.end) && toMin(o.start) < toMin(end) && o.name.toLowerCase() === n.toLowerCase());
-    if (clash) return "A period with this name already exists";
-    set((s) => ({ ...s, periods: [...s.periods, { id: uid("AP"), name: n, start, end, session }] }));
+    if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || toMin(end) <= toMin(start)) return "End time must be after start time";
+    const s = load();
+    const session = id ? s.periods.find((o) => o.id === id)?.session ?? activeSessionName(s) : activeSessionName(s);
+    if (s.periods.some((o) => o.session === session && o.id !== id && o.name.toLowerCase() === n.toLowerCase())) return "A period with this name already exists";
+    const rec = { id: id ?? uid("AP"), name: n, start, end, session };
+    set((st) => ({ ...st, periods: id ? st.periods.map((o) => (o.id === id ? rec : o)) : [...st.periods, rec] }));
     return null;
   },
   removePeriod(id: string) { set((s) => ({ ...s, periods: s.periods.filter((o) => o.id !== id) })); },
 };
+
+/** Test helper: reset to demo data. */
+export function __resetSettings() { state = null; if (typeof localStorage !== "undefined") localStorage.removeItem(KEY); }
+export const getSettings = () => load();
