@@ -48,75 +48,103 @@ function LoginPage() {
     }
   };
 
+  const features: [typeof ShieldCheck, string][] = [
+    [ShieldCheck, "Private, separate login for every student and employee"],
+    [Smartphone, "Works like an app on your phone"],
+    [Wallet, "Clear fee status, due dates and receipts"],
+  ];
+
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-2">
-      <aside className="relative hidden overflow-hidden bg-hero p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between">
-        <Brand light className="h-14" />
-        <div className="max-w-md">
-          <h1 className="text-4xl font-bold leading-tight">One place for the whole school day.</h1>
-          <p className="mt-4 text-primary-foreground/75">Students and guardians follow progress and fees. Staff manage daily tasks, forms and performance.</p>
-          <div className="mt-10 grid gap-4">
-            {[
-              [ShieldCheck, "Private, separate login for every student and employee"],
-              [Smartphone, "Works like an app on your phone"],
-              [Wallet, "Clear fee status, due dates and receipts"],
-            ].map(([Icon, t], i) => {
-              const I = Icon as typeof ShieldCheck;
-              return (
-                <div key={i} className="flex items-center gap-3">
-                  <span className="grid size-10 place-items-center rounded-xl bg-primary-foreground/10"><I className="size-5 text-brand" /></span>
-                  <span className="text-sm">{t as string}</span>
-                </div>
-              );
-            })}
+    <div className="flex min-h-screen w-full flex-col bg-background lg:flex-row">
+      {/* Brand panel — full half on desktop, compact app-style hero on mobile */}
+      <aside className="relative overflow-hidden bg-hero px-6 pt-10 pb-8 text-primary-foreground sm:px-10 lg:flex lg:w-1/2 lg:flex-col lg:justify-between lg:p-16 xl:p-24">
+        <div className="pointer-events-none absolute -bottom-24 -left-24 size-96 rounded-full bg-primary-foreground/5 blur-3xl" />
+        <div className="pointer-events-none absolute -top-16 -right-16 size-72 rounded-full bg-brand/15 blur-3xl" />
+
+        <div className="relative z-10">
+          <Brand light className="h-11 lg:h-14" />
+          <div className="mt-8 max-w-md lg:mt-24">
+            <h1 className="font-display text-3xl font-bold leading-[1.1] tracking-tight sm:text-4xl lg:text-5xl xl:text-6xl">
+              One place for the whole school day.
+            </h1>
+            <p className="mt-4 hidden text-lg leading-relaxed text-cream/80 sm:block lg:mt-6 lg:mb-10">
+              Students and guardians follow progress and fees. Staff manage daily tasks, forms and performance.
+            </p>
+            <ul className="mt-8 hidden space-y-6 lg:block">
+              {features.map(([I, t], i) => (
+                <li key={i} className="flex items-start gap-4">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-cream/20 bg-primary-foreground/5">
+                    <I className="size-3.5 text-brand" strokeWidth={2.5} />
+                  </span>
+                  <span className="text-base text-primary-foreground/90">{t}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
-        <p className="text-xs text-primary-foreground/50">Knowledge · Character · Future</p>
-        <div className="pointer-events-none absolute -right-24 -bottom-24 size-96 rounded-full bg-brand/20 blur-3xl" />
+
+        <p className="relative z-10 mt-8 text-xs font-medium uppercase tracking-[0.2em] text-primary-foreground/40 lg:mt-12">
+          Knowledge · Character · Future
+        </p>
       </aside>
 
-      <main className="flex min-h-screen flex-col px-6 pt-12 pb-8 sm:px-10 lg:justify-center lg:px-20">
-        <div className="lg:hidden"><Brand className="h-12" /></div>
-        <div className="mx-auto mt-10 w-full max-w-sm lg:mt-0">
-          <h2 className="text-2xl font-bold text-primary">Welcome back</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Sign in with the ID given by the school.</p>
+      {/* Form panel — app-like card on mobile, airy surface on desktop */}
+      <main className="flex flex-1 items-start justify-center px-5 py-8 sm:px-10 lg:items-center lg:p-16 xl:p-24">
+        <div className="w-full max-w-sm rounded-3xl border border-border bg-card p-6 shadow-soft sm:p-8 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+          <div className="mb-8">
+            <h2 className="font-display text-2xl font-bold text-primary sm:text-3xl">Welcome back</h2>
+            <p className="mt-2 text-sm text-primary/60">Sign in with the ID given by the school.</p>
+          </div>
 
-          <div className="mt-6 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-primary/5 p-1">
             {([["student", "Student", GraduationCap], ["staff", "Staff", BriefcaseBusiness]] as const).map(([r, l, I]) => (
-              <button key={r} type="button" onClick={() => { setRole(r); setErr(""); }} className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition ${role === r ? "bg-card text-primary shadow-soft" : "text-muted-foreground"}`}>
+              <button key={r} type="button" onClick={() => { setRole(r); setErr(""); }} className={`flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-all ${role === r ? "bg-card text-primary shadow-sm" : "text-primary/50 hover:text-primary"}`}>
                 <I className="size-4" /> {l}
               </button>
             ))}
           </div>
 
-          <form onSubmit={submit} className="mt-6 space-y-5">
-            <div className="space-y-2">
-              <Label htmlFor="sid">{role === "student" ? "Student ID" : "Employee ID"}</Label>
+          <form onSubmit={submit} className="mt-6 space-y-4">
+            <div>
+              <Label htmlFor="sid" className="mb-1.5 block text-sm font-medium text-primary">{role === "student" ? "Student ID" : "Employee ID"}</Label>
               <div className="relative">
-                <User className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input id="sid" value={id} onChange={(e) => setId(e.target.value)} placeholder={role === "student" ? "RIS-2026-001" : "EMP-001"} className="h-12 rounded-xl pl-10" autoComplete="username" />
+                <User className="absolute top-1/2 left-4 size-4 -translate-y-1/2 text-primary/40" />
+                <Input id="sid" value={id} onChange={(e) => setId(e.target.value)} placeholder={role === "student" ? "RIS-2026-001" : "EMP-001"} autoComplete="username" className="h-12 rounded-xl border-primary/10 pl-11 text-primary transition-all placeholder:text-primary/30 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/20" />
               </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="pw">Password</Label>
+            <div>
+              <Label htmlFor="pw" className="mb-1.5 block text-sm font-medium text-primary">Password</Label>
               <div className="relative">
-                <Lock className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input id="pw" type={show ? "text" : "password"} value={pw} onChange={(e) => setPw(e.target.value)} placeholder="••••••" className="h-12 rounded-xl pr-11 pl-10" autoComplete="current-password" />
-                <button type="button" onClick={() => setShow(!show)} className="absolute top-1/2 right-3 -translate-y-1/2 p-1 text-muted-foreground" aria-label="Show password">
+                <Lock className="absolute top-1/2 left-4 size-4 -translate-y-1/2 text-primary/40" />
+                <Input id="pw" type={show ? "text" : "password"} value={pw} onChange={(e) => setPw(e.target.value)} placeholder="••••••" autoComplete="current-password" className="h-12 rounded-xl border-primary/10 pr-11 pl-11 text-primary transition-all placeholder:text-primary/30 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/20" />
+                <button type="button" onClick={() => setShow(!show)} className="absolute top-1/2 right-4 -translate-y-1/2 text-primary/40 hover:text-primary" aria-label="Show password">
                   {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
               </div>
             </div>
             {err && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{err}</p>}
-            <Button type="submit" className="h-12 w-full rounded-xl bg-brand text-base font-semibold text-brand-foreground hover:bg-brand/90">Sign in</Button>
+            <Button type="submit" className="h-12 w-full rounded-xl bg-brand text-sm font-bold text-brand-foreground shadow-lg shadow-brand/20 transition-all hover:bg-brand/90 hover:shadow-xl active:scale-[0.98]">Sign in</Button>
           </form>
-          <div className="mt-8 rounded-xl border border-dashed bg-card p-4 text-xs text-muted-foreground">
-            <p className="font-semibold text-foreground">Demo accounts (password 123456)</p>
-            {role === "student" ? (
-              <><p className="mt-1">RIS-2026-001 — fees due soon (popup)</p><p>RIS-2026-002 — fees overdue (account locked)</p></>
-            ) : (
-              <><p className="mt-1">EMP-000 — Managing Director (Super Admin)</p><p>EMP-002 — HR & Admin Manager</p><p>EMP-001 — Class Teacher</p><p>EMP-014 — Accounts Officer</p></>
-            )}
+
+          <div className="mt-10 overflow-hidden rounded-2xl border border-cream bg-cream/30">
+            <div className="bg-cream/50 px-4 py-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-primary/70">Demo accounts (password 123456)</h4>
+            </div>
+            <div className="space-y-2 p-4 text-xs leading-relaxed text-primary/80">
+              {role === "student" ? (
+                <>
+                  <div className="flex justify-between"><span className="font-medium">RIS-2026-001</span><span className="text-brand">fees due soon (popup)</span></div>
+                  <div className="flex justify-between"><span className="font-medium">RIS-2026-002</span><span className="text-destructive/80">fees overdue (account locked)</span></div>
+                </>
+              ) : (
+                <>
+                  <div className="flex justify-between"><span className="font-medium">EMP-000</span><span>Managing Director</span></div>
+                  <div className="flex justify-between"><span className="font-medium">EMP-002</span><span>HR & Admin Manager</span></div>
+                  <div className="flex justify-between"><span className="font-medium">EMP-001</span><span>Class Teacher</span></div>
+                  <div className="flex justify-between"><span className="font-medium">EMP-014</span><span>Accounts Officer</span></div>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </main>
