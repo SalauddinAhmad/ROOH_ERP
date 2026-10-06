@@ -82,7 +82,7 @@ const seed = (): State => ({
   leaves: [
     { id: "L1", empId: "EMP-001", type: "Annual", from: daysAgo(40), to: daysAgo(38), days: 3, reason: "Family visit to Sylhet", contact: "+880 1711-100001", status: "Approved", appliedOn: daysAgo(45), decidedBy: "Sharmin Sultana" },
     { id: "L2", empId: "EMP-001", type: "Short", from: daysAgo(12), to: daysAgo(12), days: 1, reason: "Doctor's appointment", contact: "+880 1711-100001", status: "Approved", appliedOn: daysAgo(13), decidedBy: "Sharmin Sultana" },
-    { id: "L3", empId: "EMP-014", type: "Special", from: daysAgo(-3), to: daysAgo(-2), days: 2, reason: "Sister's wedding", contact: "+880 1711-100014", status: "Pending", appliedOn: daysAgo(1) },
+    { id: "L3", empId: "EMP-014", type: "Special", from: daysAgo(-2), to: daysAgo(-3), days: 2, reason: "Sister's wedding", contact: "+880 1711-100014", status: "Pending", appliedOn: daysAgo(1) },
   ],
   checkins: {},
   classAttendance: {},

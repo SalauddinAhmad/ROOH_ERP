@@ -21,3 +21,9 @@
 2. Student/guardian app, fee popup & lock
 3. Admin dashboard, then modules one by one
 4. Mobile app build + server deployment guide
+
+## Roles & access
+- Super Admin (MD/Owner; can be more than one): full access to everything, edits role permissions.
+- HR / Admin: adds staff, assigns duties/checklists, approves leave — only the permissions Super Admin grants.
+- Teacher / Staff: own dashboard — job description, daily checklist, attendance (in/out), leave balance & apply, KPI, documents; teachers also manage their class (attendance, homework).
+- Leave types (from old ERP): Annual, Special, Short, Early — yearly allowance set per employee.
