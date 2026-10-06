@@ -24,7 +24,6 @@ function Ait() {
   };
   const F = ({ label, value, on }: { label: string; value: number; on: (n: number) => void }) => <label className="space-y-1 text-xs font-semibold text-muted-foreground">{label}<input inputMode="numeric" value={value} onChange={(e) => on(num(e.target.value))} className={inputCls} /></label>;
   return (
-    <div className="space-y-5">
       <HRPage title="AIT Management" subtitle="Advance income tax rule and other payroll rules used for every payslip.">
         <Card title="Tax & payroll rules">
           <div className="grid gap-3 sm:grid-cols-3">
@@ -38,8 +37,7 @@ function Ait() {
           <p className="mt-3 text-xs text-muted-foreground">Example: gross ৳60,000 (male) → monthly AIT {taka(aitOf(60000, "Male", { ...s, ait: a }))}. The school's accountant should confirm these rates each tax year.</p>
           <button type="button" onClick={save} className="mt-4 h-11 rounded-xl bg-brand px-5 text-sm font-semibold text-brand-foreground">Save changes</button>
         </Card>
+        <ProfileTable embedded title="Employee gender for tax limit" subtitle="" cols={[{ key: "gender", label: "Gender", kind: ["Male", "Female"] as const }]} />
       </HRPage>
-      <ProfileTable title="Employee gender for tax limit" subtitle="Female employees have a higher tax-free limit." cols={[{ key: "gender", label: "Gender", kind: ["Male", "Female"] as const }]} />
-    </div>
   );
 }

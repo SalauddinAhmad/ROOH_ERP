@@ -9,14 +9,15 @@ import { payroll, profileOf, usePayroll, type PayProfile } from "@/lib/payroll-s
 
 export interface ProfileCol { key: keyof PayProfile; label: string; kind: "money" | "text" | "pct" | readonly string[] }
 
-export function ProfileTable({ title, subtitle, cols }: { title: string; subtitle: string; cols: ProfileCol[] }) {
+export function ProfileTable({ title, subtitle, cols, embedded }: { title: string; subtitle: string; cols: ProfileCol[]; embedded?: boolean }) {
   const f = useStaffFilter();
-  return (
-    <HRPage title={title} subtitle={subtitle}>
+  const body = (
+    <>
       <Card>{f.ui}</Card>
-      <Card><div className="space-y-2">{f.list.map((e) => <Row key={e.id} e={e} cols={cols} />)}{!f.list.length && <p className="py-6 text-center text-sm text-muted-foreground">No employee matches.</p>}</div></Card>
-    </HRPage>
+      <Card title={embedded ? title : undefined}><div className="space-y-2">{f.list.map((e) => <Row key={e.id} e={e} cols={cols} />)}{!f.list.length && <p className="py-6 text-center text-sm text-muted-foreground">No employee matches.</p>}</div></Card>
+    </>
   );
+  return embedded ? body : <HRPage title={title} subtitle={subtitle}>{body}</HRPage>;
 }
 
 function Row({ e, cols }: { e: Employee; cols: ProfileCol[] }) {
