@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
 import { StudentsPage } from "@/components/app/ModulePage";
 import { DataTable, FilterSelect, GhostBtn, SearchBar, SubmitBtn, matches, parseForm, useCampusName } from "@/components/app/forms";
-import { StudentFields, studentSchema, toRecord } from "@/components/app/StudentForm";
+import { ProfileView } from "@/components/app/AdmissionExtras";
+import { StudentFields, readProfile, studentSchema, toRecord } from "@/components/app/StudentForm";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CLASSES, SECTIONS_LIST, fullName, students, useStudents, type StudentRec } from "@/lib/student-store";
 import { fmtDate } from "@/lib/portal-data";
@@ -44,7 +45,8 @@ function StudentListPage() {
     if (!open) return;
     const d = parseForm(studentSchema, e.currentTarget);
     if (!d) return;
-    const rec = toRecord({ ...d, id: open.id }, open);
+    const profile = readProfile(e.currentTarget, d.hand); if (typeof profile === "string") return void toast.error(profile);
+    const rec = toRecord({ ...d, id: open.id }, { ...open, profile });
     students.updateStudent(rec);
     setOpen(rec); setEdit(false);
     toast.success("Student updated");
@@ -75,6 +77,7 @@ function StudentListPage() {
                         <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="font-medium break-words">{val}</dd></div>
                       ))}
                     </dl>
+                    <ProfileView e={open.profile?.extra} flags={open.profile} current={open.profile?.currentSchool} previous={open.profile?.previousSchools ?? []} placeOfBirth={open.profile?.placeOfBirth} passport={open.profile?.passport} />
                     <button type="button" onClick={() => setEdit(true)} className="h-12 w-full rounded-xl bg-brand px-6 text-sm font-semibold text-brand-foreground sm:w-auto">Edit</button>
                   </>
                 )}

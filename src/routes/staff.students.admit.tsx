@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Card } from "@/components/app/ui";
 import { StudentsPage } from "@/components/app/ModulePage";
 import { ConfirmBox, SubmitBtn, confirmSchema, parseForm, readFile } from "@/components/app/forms";
-import { StudentFields, studentSchema, toRecord } from "@/components/app/StudentForm";
+import { StudentFields, readProfile, studentSchema, toRecord } from "@/components/app/StudentForm";
 import { getHR } from "@/lib/hr-store";
 import { CURRENT_SESSION, getStudents, nextStudentId, students, useStudents, type StudentRec } from "@/lib/student-store";
 
@@ -44,8 +44,9 @@ function AdmitPage() {
     const d = parseForm(schema, form);
     if (!d) return;
     const photo = readFile(form, "photo", ["image"]); if (photo === false) return;
+    const profile = readProfile(form, d.hand); if (typeof profile === "string") return void toast.error(profile);
     const { confirm: _c, ...rest } = d;
-    const err = students.admit(toRecord(rest, { photo, fromForm: applicant?.formNo }));
+    const err = students.admit(toRecord(rest, { photo, fromForm: applicant?.formNo, profile }));
     if (err) return void toast.error(err);
     toast.success(`${d.firstName} admitted as ${d.id}`);
     if (applicant) navigate({ to: "/staff/students/list" }); else setKey((k) => k + 1);
@@ -79,7 +80,7 @@ function AdmitPage() {
   };
 
   const defaults = applicant
-    ? { id: nextStudentId(), campus: `${applicant.branchId}|${applicant.buildingId}`, session: applicant.session, className: applicant.test?.approvedClass ?? applicant.classFor, firstName: applicant.firstName, lastName: applicant.lastName, dob: applicant.dob, gender: applicant.gender, nationality: applicant.nationality, religion: applicant.religion, birthCert: applicant.birthCert, fatherName: applicant.fatherName, fatherPhone: applicant.fatherPhone, motherName: applicant.motherName, motherPhone: applicant.motherPhone, address: applicant.address }
+    ? { id: nextStudentId(), campus: `${applicant.branchId}|${applicant.buildingId}`, session: applicant.session, className: applicant.test?.approvedClass ?? applicant.classFor, firstName: applicant.firstName, lastName: applicant.lastName, dob: applicant.dob, gender: applicant.gender, nationality: applicant.nationality, religion: applicant.religion, birthCert: applicant.birthCert, fatherName: applicant.fatherName, fatherPhone: applicant.fatherPhone, motherName: applicant.motherName, motherPhone: applicant.motherPhone, address: applicant.address, ...(applicant.extra?.hand === "Left Hand" || applicant.extra?.hand === "Right Hand" ? { hand: applicant.extra.hand } : {}), profile: { placeOfBirth: applicant.placeOfBirth, passport: applicant.passport, currentSchool: applicant.currentSchool, previousSchools: applicant.previousSchools ?? (applicant.previousSchool ? [applicant.previousSchool] : []), extra: applicant.extra, specialNeeds: applicant.specialNeeds, medicalCondition: applicant.medicalCondition, siblingInSchool: applicant.siblingInSchool } }
     : { id: nextStudentId() };
 
   return (

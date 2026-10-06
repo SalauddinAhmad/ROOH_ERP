@@ -4,6 +4,8 @@ import { Brand } from "@/components/app/Brand";
 import { Card, Pill } from "@/components/app/ui";
 import { StudentsPage } from "@/components/app/ModulePage";
 import { DataTable, FilterSelect, GhostBtn, PrintBtn, SearchBar, matches, useCampusName } from "@/components/app/forms";
+import { ProfileView } from "@/components/app/AdmissionExtras";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CLASSES, SESSIONS, ageOf, fullName, useStudents, statusTone, type Applicant } from "@/lib/student-store";
 import { fmtDate } from "@/lib/portal-data";
 
@@ -18,6 +20,7 @@ function ApplicantsPage() {
   const campus = useCampusName();
   const [q, setQ] = useState(""), [session, setSession] = useState(""), [cls, setCls] = useState(""), [status, setStatus] = useState("");
   const [cards, setCards] = useState<Applicant[] | null>(null);
+  const [view, setView] = useState<Applicant | null>(null);
   const rows = all.filter((a) => (!session || a.session === session) && (!cls || a.classFor === cls) && (!status || a.status === status) && matches(q, a.formNo, fullName(a), a.fatherPhone));
 
   if (cards) {
@@ -60,9 +63,27 @@ function ApplicantsPage() {
           { label: "Father Contact", cell: (r) => r.fatherPhone },
           { label: "Submission", cell: (r) => fmtDate(r.submittedOn) },
           { label: "Eligibility", cell: (r) => <Pill tone={statusTone(r.status)}>{r.status}</Pill> },
-          { label: "", cell: (r) => <GhostBtn onClick={() => setCards([r])}>Admit card</GhostBtn> },
+          { label: "", cell: (r) => <div className="flex gap-2"><GhostBtn onClick={() => setView(r)}>View</GhostBtn><GhostBtn onClick={() => setCards([r])}>Admit card</GhostBtn></div> },
         ]} />
       </Card>
+      <Sheet open={!!view} onOpenChange={(o) => !o && setView(null)}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
+          {view && (
+            <>
+              <SheetHeader><SheetTitle className="text-primary">{fullName(view)}</SheetTitle></SheetHeader>
+              <div className="space-y-5 px-4 pb-8">
+                <div className="flex flex-wrap gap-2"><Pill tone="info">{view.formNo}</Pill><Pill>{view.classFor}</Pill><Pill tone={statusTone(view.status)}>{view.status}</Pill><Pill tone="brand">{campus(view.branchId, view.buildingId)}</Pill></div>
+                <dl className="grid grid-cols-2 gap-3 text-sm">
+                  {([["Session", view.session], ["Submitted", fmtDate(view.submittedOn)], ["Date of birth", `${fmtDate(view.dob)} (${ageOf(view.dob)} yrs)`], ["Gender", view.gender], ["Religion", view.religion], ["Nationality", view.nationality], ["Birth certificate", view.birthCert || "—"], ["Father", `${view.fatherName} · ${view.fatherPhone}`], ["Mother", `${view.motherName} · ${view.motherPhone}`], ["Address", view.address], ["Photo", view.photo?.name ?? "—"], ["Test", view.test ? `${fmtDate(view.test.date)} · approved for ${view.test.approvedClass || "—"}` : "Not taken"]] as const).map(([k, val]) => (
+                    <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="font-medium break-words">{val}</dd></div>
+                  ))}
+                </dl>
+                <ProfileView e={view.extra} flags={view} current={view.currentSchool} previous={view.previousSchools ?? (view.previousSchool ? [view.previousSchool] : [])} placeOfBirth={view.placeOfBirth} passport={view.passport} />
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </StudentsPage>
   );
 }
