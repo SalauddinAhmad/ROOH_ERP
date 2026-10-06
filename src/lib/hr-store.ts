@@ -91,7 +91,7 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
 
 const seed = (): State => ({
-  branches: [{ id: "BR-1", name: "Main Campus", address: "Dhaka, Bangladesh", buildings: [{ id: "BL-1", name: "Main Building" }] }],
+  branches: [{ id: "BR-1", name: "Main Campus", address: "House 35, Road 05, Sector 13, Uttara, Dhaka", buildings: [{ id: "BL-1", name: "Main Building" }] }],
   employees: SEED_EMPLOYEES,
   rolePerms: DEFAULT_ROLE_PERMS,
   leaves: [

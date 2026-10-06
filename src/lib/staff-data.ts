@@ -49,7 +49,7 @@ export const SEED_EMPLOYEES: Employee[] = [
     workingHours: "09:00-17:00",
     leaveQuota: { Annual: 14, Special: 5, Short: 6, Early: 6 },
     password: "123456",
-    name: "Mahbubur Rahman",
+    name: "Munaem Billah",
     designation: "Managing Director",
     department: "School Administration",
     reportsTo: "Board of Directors",
