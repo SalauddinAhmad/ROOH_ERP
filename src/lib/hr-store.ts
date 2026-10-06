@@ -114,12 +114,11 @@ function set(fn: (s: State) => State) {
   listeners.forEach((l) => l());
 }
 const SERVER_STATE = seed();
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export function useHR<T>(select: (s: State) => T): T {
-  return useSyncExternalStore(
-    (l) => { listeners.add(l); return () => listeners.delete(l); },
-    () => select(load()),
-    () => select(SERVER_STATE),
-  );
+  // Subscribe to the whole (immutable) state, then select — keeps snapshots stable.
+  const s = useSyncExternalStore(subscribe, load, () => SERVER_STATE);
+  return select(s);
 }
 export const getHR = () => load();
 
