@@ -1,40 +1,191 @@
 import { Link } from "@tanstack/react-router";
-import { Building2, CalendarOff, ChevronRight, LayoutGrid, Users } from "lucide-react";
+import {
+  AlertTriangle, ArrowRight, Building2, CalendarDays, CalendarOff, ChevronRight,
+  ClipboardCheck, Coins, GraduationCap, LayoutGrid, Megaphone, PhoneCall, Plus,
+  Receipt, UserPlus, Users, Wallet,
+} from "lucide-react";
 import { Card, HeroCard, IconTile, Pill, StatCard } from "./ui";
 import { useEmployeeCtx } from "./context";
 import { useHR } from "@/lib/hr-store";
 import { SECTIONS, pageCount } from "@/lib/modules";
 import { fmtDate } from "@/lib/portal-data";
+import { useStudents } from "@/lib/student-store";
+import { useFees, balanceOf, thisMonth, monthLabel } from "@/lib/fee-store";
+import { useFinance } from "@/lib/finance-store";
+import { useLeads, stats as leadStats, STAGES } from "@/lib/lead-store";
+import { useFront } from "@/lib/front-store";
 
-/** Super Admin home: whole-school overview and every section of the ERP. */
+const tk = (n: number) => `৳${Math.round(n).toLocaleString("en-IN")}`;
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** Super Admin home: live whole-school overview, money, pipeline and every section. */
 export function AdminDashboard() {
   const e = useEmployeeCtx();
   const employees = useHR((s) => s.employees);
   const leaves = useHR((s) => s.leaves);
   const branches = useHR((s) => s.branches);
-  const pending = leaves.filter((l) => l.status === "Pending");
-  const buildings = branches.reduce((a, b) => a + b.buildings.length, 0);
-  const totalPages = SECTIONS.reduce((a, s) => a + pageCount(s), 0);
+  const students = useStudents((s) => s.students);
+  const applicants = useStudents((s) => s.applicants);
+  const feeState = useFees((s) => s);
+  const finance = useFinance((s) => s);
+  const leadList = useLeads((s) => s.leads);
+  const front = useFront((s) => s);
+
+  const now = today();
+  const activeStudents = students.filter((s) => s.status === "Active");
+  const pendingLeave = leaves.filter((l) => l.status === "Pending");
+
+  // Money
+  const collectedToday = feeState.payments.filter((p) => p.status === "Approved" && p.date === now).reduce((a, p) => a + p.total, 0);
+  const collectedMonth = feeState.payments.filter((p) => p.status === "Approved" && p.date.startsWith(thisMonth())).reduce((a, p) => a + p.total, 0);
+  const dues = feeState.invoices.reduce((a, inv) => a + Math.max(0, balanceOf(inv, feeState)), 0);
+  const pendingFeePayments = feeState.payments.filter((p) => p.status === "Pending").length;
+  const pendingFinance = finance.incomes.filter((i) => i.status === "Pending").length + finance.expenses.filter((x) => x.status === "Pending").length;
+
+  // 6-month collection trend
+  const months: { key: string; label: string; total: number }[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(); d.setMonth(d.getMonth() - i);
+    const key = d.toISOString().slice(0, 7);
+    months.push({ key, label: monthLabel(key), total: feeState.payments.filter((p) => p.status === "Approved" && p.date.startsWith(key)).reduce((a, p) => a + p.total, 0) });
+  }
+  const maxMonth = Math.max(1, ...months.map((m) => m.total));
+
+  // Leads & admissions
+  const ls = leadStats(leadList, now);
+  const pipeline = STAGES.filter((s) => s !== "Lost").map((s) => ({ stage: s, count: leadList.filter((l) => l.stage === s).length }));
+  const maxPipe = Math.max(1, ...pipeline.map((p) => p.count));
+  const pendingApplicants = applicants.filter((a) => a.status === "Pending").length;
+
+  // Front office
+  const openComplaints = front.complaints.filter((c) => c.status === "Open").length;
+  const upcoming = front.events.filter((ev) => ev.date >= now).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
+
+  const attention: { label: string; count: number; to: string }[] = [
+    { label: "Fee payments awaiting approval", count: pendingFeePayments, to: "/staff/fees/collection-approval" },
+    { label: "Income / expense awaiting approval", count: pendingFinance, to: "/staff/finance/income-approve" },
+    { label: "Leave requests to decide", count: pendingLeave.length, to: "/staff/leave-requests" },
+    { label: "Lead follow-ups due today or earlier", count: ls.due, to: "/staff/front/leads" },
+    { label: "Open complaints", count: openComplaints, to: "/staff/front/complain" },
+    { label: "Admission applications pending", count: pendingApplicants, to: "/staff/admissions/applicant-list" },
+  ].filter((a) => a.count > 0);
+
+  const quick = [
+    { label: "Collect fee", to: "/staff/fees/collection", icon: Receipt },
+    { label: "New student", to: "/staff/admissions/student-admission", icon: UserPlus },
+    { label: "Add lead", to: "/staff/front/leads", icon: PhoneCall },
+    { label: "Add expense", to: "/staff/finance/expense", icon: Wallet },
+  ];
 
   return (
     <div className="space-y-5">
       <HeroCard>
-        <p className="text-sm text-primary-foreground/70">Today, {fmtDate(new Date().toISOString())}</p>
-        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Welcome, {e.name.split(" ")[0]}</h1>
-        <p className="mt-1 text-sm text-primary-foreground/70">{e.designation} · Full access to every branch and section</p>
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-sm text-primary-foreground/70">Today, {fmtDate(new Date().toISOString())}</p>
+            <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Welcome, {e.name.split(" ")[0]}</h1>
+            <p className="mt-1 text-sm text-primary-foreground/70">{e.designation} · Full access to every branch and section</p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-right sm:flex sm:gap-6">
+            <div><p className="text-[11px] uppercase tracking-wide text-primary-foreground/60">Collected today</p><p className="text-lg font-bold">{tk(collectedToday)}</p></div>
+            <div><p className="text-[11px] uppercase tracking-wide text-primary-foreground/60">This month</p><p className="text-lg font-bold">{tk(collectedMonth)}</p></div>
+            <div><p className="text-[11px] uppercase tracking-wide text-primary-foreground/60">Total dues</p><p className="text-lg font-bold">{tk(dues)}</p></div>
+          </div>
+        </div>
+        <div className="mt-5 flex flex-wrap items-center gap-2">
           {branches.map((b) => (
             <span key={b.id} className="rounded-full bg-primary-foreground/10 px-3 py-1 text-xs font-semibold">{b.name} · {b.buildings.length} building</span>
+          ))}
+          <span className="mx-1 hidden h-4 w-px bg-primary-foreground/20 sm:block" />
+          {quick.map((q) => (
+            <Link key={q.label} to={q.to} className="inline-flex items-center gap-1.5 rounded-full bg-primary-foreground/15 px-3 py-1.5 text-xs font-semibold transition hover:bg-primary-foreground/25">
+              <q.icon className="size-3.5" /> {q.label}
+            </Link>
           ))}
         </div>
       </HeroCard>
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <StatCard icon={GraduationCap} label="Students" value={String(activeStudents.length)} sub={`${applicants.length} applicants`} />
         <StatCard icon={Users} label="Staff" value={String(employees.length)} sub="Active employees" />
-        <StatCard icon={CalendarOff} label="Leave requests" value={String(pending.length)} sub="Waiting for decision" tone={pending.length ? "brand" : "success"} />
-        <StatCard icon={Building2} label="Branches" value={String(branches.length)} sub={`${buildings} building`} />
-        <StatCard icon={LayoutGrid} label="Sections" value={String(SECTIONS.length)} sub={`${totalPages} pages from old ERP`} />
+        <StatCard icon={Coins} label="Collected (month)" value={tk(collectedMonth)} sub={monthLabel(thisMonth())} tone="success" />
+        <StatCard icon={Wallet} label="Fees due" value={tk(dues)} sub="All students" tone={dues > 0 ? "brand" : "default"} />
+        <StatCard icon={Megaphone} label="Leads" value={String(ls.total)} sub={`${ls.fresh} new · ${ls.conversion}% admitted`} />
+        <StatCard icon={CalendarOff} label="Pending leave" value={String(pendingLeave.length)} sub="Waiting for decision" tone={pendingLeave.length ? "brand" : "success"} />
       </section>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card title="Fee collection — last 6 months" link="/staff/fees/collection-report" className="lg:col-span-2">
+          <div className="flex h-44 items-end gap-3 pt-2">
+            {months.map((m) => (
+              <div key={m.key} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
+                <p className="text-[11px] font-semibold text-primary">{m.total ? tk(m.total) : "—"}</p>
+                <div className="flex h-28 w-full items-end rounded-lg bg-muted/60">
+                  <div className="w-full rounded-lg bg-gradient-to-t from-primary to-brand transition-all" style={{ height: `${Math.max(m.total ? 6 : 2, (m.total / maxMonth) * 100)}%` }} />
+                </div>
+                <p className="truncate text-[11px] text-muted-foreground">{m.label}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card title="Admission pipeline" link="/staff/front/leads">
+          <ul className="space-y-2.5 pt-1">
+            {pipeline.map((p) => (
+              <li key={p.stage}>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <span className="font-medium">{p.stage}</span>
+                  <span className="font-semibold text-primary">{p.count}</span>
+                </div>
+                <div className="h-2 rounded-full bg-muted/60">
+                  <div className={`h-2 rounded-full ${p.stage === "Admitted" ? "bg-emerald-500" : "bg-brand"}`} style={{ width: `${(p.count / maxPipe) * 100}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">{ls.due} follow-up{ls.due === 1 ? "" : "s"} due · {ls.conversion}% conversion</p>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card title="Needs your attention" className="lg:col-span-2">
+          {attention.length === 0 ? (
+            <div className="flex items-center gap-3 py-6 text-sm text-muted-foreground">
+              <ClipboardCheck className="size-5 text-emerald-500" /> Everything is up to date — nothing waiting on you.
+            </div>
+          ) : (
+            <ul className="divide-y">
+              {attention.map((a) => (
+                <li key={a.label}>
+                  <Link to={a.to} className="flex items-center gap-3 py-3 text-sm transition hover:text-primary">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand/10 text-sm font-bold text-brand">{a.count}</span>
+                    <span className="min-w-0 flex-1 truncate">{a.label}</span>
+                    <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card title="Upcoming events" link="/staff/front/events-list">
+          {upcoming.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">No event scheduled</p>
+          ) : (
+            <ul className="divide-y">
+              {upcoming.map((ev) => (
+                <li key={ev.id} className="flex items-center gap-3 py-2.5">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><CalendarDays className="size-4" /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{ev.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">{fmtDate(ev.date)} · {ev.venue}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
 
       <Card title="All sections">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -51,20 +202,46 @@ export function AdminDashboard() {
         </div>
       </Card>
 
-      <Card title="Pending leave" link="/staff/leave-requests">
-        {pending.length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">Nothing waiting</p>
-        ) : (
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card title="Pending leave" link="/staff/leave-requests">
+          {pendingLeave.length === 0 ? (
+            <p className="py-3 text-center text-sm text-muted-foreground">Nothing waiting</p>
+          ) : (
+            <ul className="divide-y">
+              {pendingLeave.slice(0, 4).map((l) => (
+                <li key={l.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <span className="min-w-0 truncate">{employees.find((x) => x.id === l.empId)?.name ?? l.empId} · {l.type}, {l.days}d</span>
+                  <Pill tone="brand">Pending</Pill>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card title="Branches" link="/staff/branches">
           <ul className="divide-y">
-            {pending.slice(0, 5).map((l) => (
-              <li key={l.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-                <span className="min-w-0 truncate">{employees.find((x) => x.id === l.empId)?.name ?? l.empId} · {l.type}, {l.days} day</span>
-                <Pill tone="brand">Pending</Pill>
+            {branches.map((b) => (
+              <li key={b.id} className="flex items-center gap-3 py-2.5 text-sm">
+                <Building2 className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate">{b.name}</span>
+                <span className="text-xs text-muted-foreground">{b.buildings.length} building</span>
               </li>
             ))}
           </ul>
-        )}
-      </Card>
+        </Card>
+        <Card title="Coverage">
+          <div className="flex items-center gap-3 py-2">
+            <IconTile icon={LayoutGrid} tone="brand" />
+            <div>
+              <p className="text-lg font-bold text-primary">{SECTIONS.length} sections · {SECTIONS.reduce((a, s) => a + pageCount(s), 0)} pages</p>
+              <p className="text-xs text-muted-foreground">Rebuilt from the old ERP, keyed by Student ID</p>
+            </div>
+          </div>
+          <div className="mt-2 flex items-center gap-2 rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground">
+            <AlertTriangle className="size-4 shrink-0 text-brand" />
+            Demo data lives in this browser only until the school server is connected.
+          </div>
+        </Card>
+      </div>
     </div>
   );
 }
