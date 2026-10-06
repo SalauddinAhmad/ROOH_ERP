@@ -93,14 +93,20 @@ export function termResult(term: string, studentId: string, cls: string, sec: st
     const ct = taskPct("Class Test", term, cls, sec, subject, studentId);
     const cw = taskPct("Class Work", term, cls, sec, subject, studentId);
     const hw = taskPct("Home Work", term, cls, sec, subject, studentId);
-    const total = Math.round((((exam ?? 0) * w.exam) + ((ct ?? 0) * w.ct) + ((cw ?? 0) * w.cw) + ((hw ?? 0) * w.hw)) / 100 * 10) / 10;
+    // Parts with no marks yet are left out and the rest re-weighted, so missing coursework never counts as zero.
+    const parts: [number | null, number][] = [[exam, w.exam], [ct, w.ct], [cw, w.cw], [hw, w.hw]];
+    const used = parts.filter(([v, wt]) => v !== null && wt > 0);
+    const wsum = used.reduce((a, [, wt]) => a + wt, 0);
+    const total = wsum ? Math.round((used.reduce((a, [v, wt]) => a + v! * wt, 0) / wsum) * 10) / 10 : 0;
     const g = gradeOf(total, s);
-    return { subject, exam, ct, cw, hw, total, grade: g.grade, point: g.point, complete: exam !== null };
+    const complete = exam !== null;
+    return { subject, exam, ct, cw, hw, total, grade: complete ? g.grade : "—", point: complete ? g.point : 0, complete };
   });
-  const failed = rows.some((r) => r.point === 0);
-  const gpa = rows.length && !failed ? Math.round((rows.reduce((a, r) => a + r.point, 0) / rows.length) * 100) / 100 : 0;
-  const avg = rows.length ? Math.round((rows.reduce((a, r) => a + r.total, 0) / rows.length) * 10) / 10 : 0;
-  return { rows, gpa, avg, failed, grade: failed ? "F" : gradeOf(avg, s).grade, complete: rows.every((r) => r.complete) };
+  const failed = rows.some((r) => r.complete && r.point === 0);
+  const done = rows.filter((r) => r.complete);
+  const gpa = done.length && !failed ? Math.round((done.reduce((a, r) => a + r.point, 0) / done.length) * 100) / 100 : 0;
+  const avg = done.length ? Math.round((done.reduce((a, r) => a + r.total, 0) / done.length) * 10) / 10 : 0;
+  return { rows, gpa, avg, failed, grade: !done.length ? "—" : failed ? "F" : gradeOf(avg, s).grade, complete: rows.every((r) => r.complete) };
 }
 
 /** Can sit the exam: eligibility approved, or a valid temporary pass on that date. */

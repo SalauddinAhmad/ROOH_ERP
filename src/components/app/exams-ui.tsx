@@ -108,7 +108,7 @@ export function ReportCard({ student, term }: { student: StudentRec; term: strin
             {r.rows.map((x) => (
               <tr key={x.subject} className="border-b last:border-0">
                 <td className="py-2 font-semibold text-primary">{x.subject}</td><td>{fmt(x.exam)}</td><td>{fmt(x.ct)}</td><td>{fmt(x.cw)}</td><td>{fmt(x.hw)}</td>
-                <td className="font-semibold">{x.total}</td><td><Pill tone={x.point === 0 ? "danger" : "brand"}>{x.grade}</Pill></td><td>{x.point}</td>
+                <td className="font-semibold">{x.complete ? x.total : "—"}</td><td>{x.complete ? <Pill tone={x.point === 0 ? "danger" : "brand"}>{x.grade}</Pill> : "—"}</td><td>{x.complete ? x.point : "—"}</td>
               </tr>
             ))}
             {!r.rows.length && <tr><td colSpan={8} className="py-6 text-center text-muted-foreground">No exam subjects set for this class.</td></tr>}
