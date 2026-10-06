@@ -118,6 +118,11 @@ function load(): State {
   try {
     const raw = localStorage.getItem(KEY);
     state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
+    // Migrate the old placeholder branch address to the school's real location.
+    const addr = seed().branches[0].address;
+    if (state!.branches.some((b) => b.id === "BR-1" && b.address !== addr)) {
+      state = { ...state!, branches: state!.branches.map((b) => (b.id === "BR-1" ? { ...b, address: addr } : b)) };
+    }
   } catch {
     state = seed();
   }
