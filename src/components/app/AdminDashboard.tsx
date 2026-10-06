@@ -13,7 +13,7 @@ import { useHR } from "@/lib/hr-store";
 import { SECTIONS, pageCount } from "@/lib/modules";
 import { fmtDate } from "@/lib/portal-data";
 import { useStudents } from "@/lib/student-store";
-import { useFees, balanceOf, thisMonth, monthLabel } from "@/lib/fee-store";
+import { useFees, balanceOf, monthLabel } from "@/lib/fee-store";
 import { useFinance } from "@/lib/finance-store";
 import { useLeads, stats as leadStats, STAGES } from "@/lib/lead-store";
 import { useFront } from "@/lib/front-store";
@@ -171,7 +171,7 @@ export function AdminDashboard() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card title="Fee collection — last 6 months" link="/staff/fees/collected" className="lg:col-span-2">
+        <Card title={`Fee collection — ${range.label}`} link="/staff/fees/collected" className="lg:col-span-2">
           <div className="flex h-44 items-end gap-3 pt-2">
             {months.map((m) => (
               <div key={m.key} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
