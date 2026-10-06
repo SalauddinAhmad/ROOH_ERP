@@ -38,7 +38,7 @@ export function AdminDashboard() {
   // Money
   const collectedToday = feeState.payments.filter((p) => p.status === "Approved" && p.date === now).reduce((a, p) => a + p.total, 0);
   const collectedMonth = feeState.payments.filter((p) => p.status === "Approved" && p.date.startsWith(thisMonth())).reduce((a, p) => a + p.total, 0);
-  const dues = feeState.invoices.reduce((a, inv) => a + Math.max(0, balanceOf(inv, feeState)), 0);
+  const dues = feeState.invoices.reduce((a, inv) => a + Math.max(0, balanceOf(inv, feeState).due), 0);
   const pendingFeePayments = feeState.payments.filter((p) => p.status === "Pending").length;
   const pendingFinance = finance.incomes.filter((i) => i.status === "Pending").length + finance.expenses.filter((x) => x.status === "Pending").length;
 
@@ -62,19 +62,19 @@ export function AdminDashboard() {
   const upcoming = front.events.filter((ev) => ev.date >= now).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
 
   const attention: { label: string; count: number; to: string }[] = [
-    { label: "Fee payments awaiting approval", count: pendingFeePayments, to: "/staff/fees/collection-approval" },
-    { label: "Income / expense awaiting approval", count: pendingFinance, to: "/staff/finance/income-approve" },
+    { label: "Fee payments awaiting approval", count: pendingFeePayments, to: "/staff/fees/approval" },
+    { label: "Income / expense awaiting approval", count: pendingFinance, to: "/staff/finance/approve-income" },
     { label: "Leave requests to decide", count: pendingLeave.length, to: "/staff/leave-requests" },
     { label: "Lead follow-ups due today or earlier", count: ls.due, to: "/staff/front/leads" },
-    { label: "Open complaints", count: openComplaints, to: "/staff/front/complain" },
+    { label: "Open complaints", count: openComplaints, to: "/staff/front/complaints" },
     { label: "Admission applications pending", count: pendingApplicants, to: "/staff/admissions/applicant-list" },
   ].filter((a) => a.count > 0);
 
   const quick = [
-    { label: "Collect fee", to: "/staff/fees/collection", icon: Receipt },
+    { label: "Collect fee", to: "/staff/fees/collect", icon: Receipt },
     { label: "New student", to: "/staff/admissions/student-admission", icon: UserPlus },
     { label: "Add lead", to: "/staff/front/leads", icon: PhoneCall },
-    { label: "Add expense", to: "/staff/finance/expense", icon: Wallet },
+    { label: "Add expense", to: "/staff/finance/add-expense", icon: Wallet },
   ];
 
   return (
@@ -115,7 +115,7 @@ export function AdminDashboard() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card title="Fee collection — last 6 months" link="/staff/fees/collection-report" className="lg:col-span-2">
+        <Card title="Fee collection — last 6 months" link="/staff/fees/collected" className="lg:col-span-2">
           <div className="flex h-44 items-end gap-3 pt-2">
             {months.map((m) => (
               <div key={m.key} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
