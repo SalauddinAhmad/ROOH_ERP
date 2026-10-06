@@ -47,9 +47,9 @@ function Performance() {
       <Card title="Daily checklist — last 10 working days">
         <div className="flex h-40 items-end gap-2">
           {e.history.map((v, i) => (
-            <div key={i} className="flex flex-1 flex-col items-center gap-1">
+            <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
               <span className="text-[10px] text-muted-foreground">{v}%</span>
-              <div className={`w-full rounded-t-lg ${v === 100 ? "bg-primary" : v >= 75 ? "bg-brand" : "bg-destructive/60"}`} style={{ height: `${v}%` }} />
+              <div className={`w-full rounded-t-lg ${v === 100 ? "bg-primary" : v >= 75 ? "bg-brand" : "bg-destructive/60"}`} style={{ height: `${v * 0.85}%` }} />
             </div>
           ))}
         </div>
