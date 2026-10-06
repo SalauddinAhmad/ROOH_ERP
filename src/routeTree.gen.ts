@@ -31,9 +31,15 @@ import { Route as StaffMSectionRouteImport } from './routes/staff.m.$section'
 import { Route as StaffStudentsAdmissionFormRouteImport } from './routes/staff.students.admission-form'
 import { Route as StaffStudentsAdmissionTestRouteImport } from './routes/staff.students.admission-test'
 import { Route as StaffStudentsAdmitRouteImport } from './routes/staff.students.admit'
+import { Route as StaffStudentsAlumniRouteImport } from './routes/staff.students.alumni'
 import { Route as StaffStudentsApplicantsRouteImport } from './routes/staff.students.applicants'
 import { Route as StaffStudentsEligibleRouteImport } from './routes/staff.students.eligible'
+import { Route as StaffStudentsExitRouteImport } from './routes/staff.students.exit'
+import { Route as StaffStudentsHousesRouteImport } from './routes/staff.students.houses'
+import { Route as StaffStudentsIncidentsRouteImport } from './routes/staff.students.incidents'
+import { Route as StaffStudentsListRouteImport } from './routes/staff.students.list'
 import { Route as StaffStudentsPendingRouteImport } from './routes/staff.students.pending'
+import { Route as StaffStudentsSiblingsRouteImport } from './routes/staff.students.siblings'
 import { Route as StaffStudentsSoldFormRouteImport } from './routes/staff.students.sold-form'
 
 const IndexRoute = IndexRouteImport.update({
@@ -148,6 +154,11 @@ const StaffStudentsAdmitRoute = StaffStudentsAdmitRouteImport.update({
   path: '/students/admit',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffStudentsAlumniRoute = StaffStudentsAlumniRouteImport.update({
+  id: '/students/alumni',
+  path: '/students/alumni',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffStudentsApplicantsRoute = StaffStudentsApplicantsRouteImport.update({
   id: '/students/applicants',
   path: '/students/applicants',
@@ -158,9 +169,34 @@ const StaffStudentsEligibleRoute = StaffStudentsEligibleRouteImport.update({
   path: '/students/eligible',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffStudentsExitRoute = StaffStudentsExitRouteImport.update({
+  id: '/students/exit',
+  path: '/students/exit',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffStudentsHousesRoute = StaffStudentsHousesRouteImport.update({
+  id: '/students/houses',
+  path: '/students/houses',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffStudentsIncidentsRoute = StaffStudentsIncidentsRouteImport.update({
+  id: '/students/incidents',
+  path: '/students/incidents',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffStudentsListRoute = StaffStudentsListRouteImport.update({
+  id: '/students/list',
+  path: '/students/list',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffStudentsPendingRoute = StaffStudentsPendingRouteImport.update({
   id: '/students/pending',
   path: '/students/pending',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffStudentsSiblingsRoute = StaffStudentsSiblingsRouteImport.update({
+  id: '/students/siblings',
+  path: '/students/siblings',
   getParentRoute: () => StaffRoute,
 } as any)
 const StaffStudentsSoldFormRoute = StaffStudentsSoldFormRouteImport.update({
@@ -192,9 +228,15 @@ export interface FileRoutesByFullPath {
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
   '/staff/students/admit': typeof StaffStudentsAdmitRoute
+  '/staff/students/alumni': typeof StaffStudentsAlumniRoute
   '/staff/students/applicants': typeof StaffStudentsApplicantsRoute
   '/staff/students/eligible': typeof StaffStudentsEligibleRoute
+  '/staff/students/exit': typeof StaffStudentsExitRoute
+  '/staff/students/houses': typeof StaffStudentsHousesRoute
+  '/staff/students/incidents': typeof StaffStudentsIncidentsRoute
+  '/staff/students/list': typeof StaffStudentsListRoute
   '/staff/students/pending': typeof StaffStudentsPendingRoute
+  '/staff/students/siblings': typeof StaffStudentsSiblingsRoute
   '/staff/students/sold-form': typeof StaffStudentsSoldFormRoute
 }
 export interface FileRoutesByTo {
@@ -218,9 +260,15 @@ export interface FileRoutesByTo {
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
   '/staff/students/admit': typeof StaffStudentsAdmitRoute
+  '/staff/students/alumni': typeof StaffStudentsAlumniRoute
   '/staff/students/applicants': typeof StaffStudentsApplicantsRoute
   '/staff/students/eligible': typeof StaffStudentsEligibleRoute
+  '/staff/students/exit': typeof StaffStudentsExitRoute
+  '/staff/students/houses': typeof StaffStudentsHousesRoute
+  '/staff/students/incidents': typeof StaffStudentsIncidentsRoute
+  '/staff/students/list': typeof StaffStudentsListRoute
   '/staff/students/pending': typeof StaffStudentsPendingRoute
+  '/staff/students/siblings': typeof StaffStudentsSiblingsRoute
   '/staff/students/sold-form': typeof StaffStudentsSoldFormRoute
 }
 export interface FileRoutesById {
@@ -247,9 +295,15 @@ export interface FileRoutesById {
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
   '/staff/students/admit': typeof StaffStudentsAdmitRoute
+  '/staff/students/alumni': typeof StaffStudentsAlumniRoute
   '/staff/students/applicants': typeof StaffStudentsApplicantsRoute
   '/staff/students/eligible': typeof StaffStudentsEligibleRoute
+  '/staff/students/exit': typeof StaffStudentsExitRoute
+  '/staff/students/houses': typeof StaffStudentsHousesRoute
+  '/staff/students/incidents': typeof StaffStudentsIncidentsRoute
+  '/staff/students/list': typeof StaffStudentsListRoute
   '/staff/students/pending': typeof StaffStudentsPendingRoute
+  '/staff/students/siblings': typeof StaffStudentsSiblingsRoute
   '/staff/students/sold-form': typeof StaffStudentsSoldFormRoute
 }
 export interface FileRouteTypes {
@@ -277,9 +331,15 @@ export interface FileRouteTypes {
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
     | '/staff/students/admit'
+    | '/staff/students/alumni'
     | '/staff/students/applicants'
     | '/staff/students/eligible'
+    | '/staff/students/exit'
+    | '/staff/students/houses'
+    | '/staff/students/incidents'
+    | '/staff/students/list'
     | '/staff/students/pending'
+    | '/staff/students/siblings'
     | '/staff/students/sold-form'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -303,9 +363,15 @@ export interface FileRouteTypes {
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
     | '/staff/students/admit'
+    | '/staff/students/alumni'
     | '/staff/students/applicants'
     | '/staff/students/eligible'
+    | '/staff/students/exit'
+    | '/staff/students/houses'
+    | '/staff/students/incidents'
+    | '/staff/students/list'
     | '/staff/students/pending'
+    | '/staff/students/siblings'
     | '/staff/students/sold-form'
   id:
     | '__root__'
@@ -331,9 +397,15 @@ export interface FileRouteTypes {
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
     | '/staff/students/admit'
+    | '/staff/students/alumni'
     | '/staff/students/applicants'
     | '/staff/students/eligible'
+    | '/staff/students/exit'
+    | '/staff/students/houses'
+    | '/staff/students/incidents'
+    | '/staff/students/list'
     | '/staff/students/pending'
+    | '/staff/students/siblings'
     | '/staff/students/sold-form'
   fileRoutesById: FileRoutesById
 }
@@ -499,6 +571,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffStudentsAdmitRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/students/alumni': {
+      id: '/staff/students/alumni'
+      path: '/students/alumni'
+      fullPath: '/staff/students/alumni'
+      preLoaderRoute: typeof StaffStudentsAlumniRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/students/applicants': {
       id: '/staff/students/applicants'
       path: '/students/applicants'
@@ -513,11 +592,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffStudentsEligibleRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/students/exit': {
+      id: '/staff/students/exit'
+      path: '/students/exit'
+      fullPath: '/staff/students/exit'
+      preLoaderRoute: typeof StaffStudentsExitRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/students/houses': {
+      id: '/staff/students/houses'
+      path: '/students/houses'
+      fullPath: '/staff/students/houses'
+      preLoaderRoute: typeof StaffStudentsHousesRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/students/incidents': {
+      id: '/staff/students/incidents'
+      path: '/students/incidents'
+      fullPath: '/staff/students/incidents'
+      preLoaderRoute: typeof StaffStudentsIncidentsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/students/list': {
+      id: '/staff/students/list'
+      path: '/students/list'
+      fullPath: '/staff/students/list'
+      preLoaderRoute: typeof StaffStudentsListRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/students/pending': {
       id: '/staff/students/pending'
       path: '/students/pending'
       fullPath: '/staff/students/pending'
       preLoaderRoute: typeof StaffStudentsPendingRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/students/siblings': {
+      id: '/staff/students/siblings'
+      path: '/students/siblings'
+      fullPath: '/staff/students/siblings'
+      preLoaderRoute: typeof StaffStudentsSiblingsRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/students/sold-form': {
@@ -563,9 +677,15 @@ interface StaffRouteChildren {
   StaffStudentsAdmissionFormRoute: typeof StaffStudentsAdmissionFormRoute
   StaffStudentsAdmissionTestRoute: typeof StaffStudentsAdmissionTestRoute
   StaffStudentsAdmitRoute: typeof StaffStudentsAdmitRoute
+  StaffStudentsAlumniRoute: typeof StaffStudentsAlumniRoute
   StaffStudentsApplicantsRoute: typeof StaffStudentsApplicantsRoute
   StaffStudentsEligibleRoute: typeof StaffStudentsEligibleRoute
+  StaffStudentsExitRoute: typeof StaffStudentsExitRoute
+  StaffStudentsHousesRoute: typeof StaffStudentsHousesRoute
+  StaffStudentsIncidentsRoute: typeof StaffStudentsIncidentsRoute
+  StaffStudentsListRoute: typeof StaffStudentsListRoute
   StaffStudentsPendingRoute: typeof StaffStudentsPendingRoute
+  StaffStudentsSiblingsRoute: typeof StaffStudentsSiblingsRoute
   StaffStudentsSoldFormRoute: typeof StaffStudentsSoldFormRoute
 }
 
@@ -585,9 +705,15 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffStudentsAdmissionFormRoute: StaffStudentsAdmissionFormRoute,
   StaffStudentsAdmissionTestRoute: StaffStudentsAdmissionTestRoute,
   StaffStudentsAdmitRoute: StaffStudentsAdmitRoute,
+  StaffStudentsAlumniRoute: StaffStudentsAlumniRoute,
   StaffStudentsApplicantsRoute: StaffStudentsApplicantsRoute,
   StaffStudentsEligibleRoute: StaffStudentsEligibleRoute,
+  StaffStudentsExitRoute: StaffStudentsExitRoute,
+  StaffStudentsHousesRoute: StaffStudentsHousesRoute,
+  StaffStudentsIncidentsRoute: StaffStudentsIncidentsRoute,
+  StaffStudentsListRoute: StaffStudentsListRoute,
   StaffStudentsPendingRoute: StaffStudentsPendingRoute,
+  StaffStudentsSiblingsRoute: StaffStudentsSiblingsRoute,
   StaffStudentsSoldFormRoute: StaffStudentsSoldFormRoute,
 }
 

@@ -14,8 +14,7 @@ export const Route = createFileRoute("/staff/students/list")({
   component: StudentListPage,
 });
 
-/** Used by Student Details (active) and Alumni Student. */
-export function StudentTable({ rows, onOpen }: { rows: StudentRec[]; onOpen: (s: StudentRec) => void }) {
+function StudentTable({ rows, onOpen }: { rows: StudentRec[]; onOpen: (s: StudentRec) => void }) {
   return (
     <DataTable rowKey={(r) => r.id} rows={rows} cols={[
       { label: "Student ID", cell: (r) => r.id },
@@ -76,7 +75,7 @@ function StudentListPage() {
                         <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="font-medium break-words">{val}</dd></div>
                       ))}
                     </dl>
-                    <SubmitBtn><span onClick={() => setEdit(true)}>Edit</span></SubmitBtn>
+                    <button type="button" onClick={() => setEdit(true)} className="h-12 w-full rounded-xl bg-brand px-6 text-sm font-semibold text-brand-foreground sm:w-auto">Edit</button>
                   </>
                 )}
               </div>
