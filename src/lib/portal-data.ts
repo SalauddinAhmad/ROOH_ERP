@@ -9,8 +9,8 @@ export interface FeeItem {
   amount: number;
   dueDate: string; // ISO
   status: FeeStatus;
-  paidOn?: string;
-  receiptNo?: string;
+  paidOn?: string | undefined;
+  receiptNo?: string | undefined;
 }
 export interface Student {
   id: string;
