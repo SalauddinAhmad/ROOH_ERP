@@ -187,7 +187,7 @@ function LeadPanel({ lead: l, by, staffName, onEdit, onClose }: { lead: Lead; by
         </div>
 
         <dl className="grid grid-cols-2 gap-3 text-sm">
-          {[["Source", l.source], ["Campaign", l.campaign], ["Child", l.child], ["Class wanted", l.classWanted], ["Area", l.area], ["Assigned to", staffName(l.assignedTo)], ["Next follow-up", l.nextFollowUp], ["Applicant ID", l.applicantId], ["Student ID", l.studentId], ["Lost reason", l.lostReason]].filter(([, v]) => v).map(([k, v]) => (
+          {[["Source", l.source], ["Campaign", l.campaign], ["Child", l.child], ["Class wanted", l.classWanted], ["Area", l.area], ["Assigned to", staffName(l.assignedTo)], ["Next follow-up", l.nextFollowUp], ["Admission Form No", l.applicantId], ["Student ID", l.studentId], ["Lost reason", l.lostReason]].filter(([, v]) => v).map(([k, v]) => (
             <div key={k}><dt className="text-xs font-semibold text-muted-foreground">{k}</dt><dd className="break-words">{v}</dd></div>
           ))}
         </dl>

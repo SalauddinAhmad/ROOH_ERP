@@ -29,7 +29,7 @@ describe("lead lifecycle", () => {
     ok(leads.log(l.id, "Call", "Answered", "Wants KG", "EMP-001", "2026-10-10"));
     expect(getLeads().leads.find((x) => x.id === l.id)!.stage).toBe("Contacted");
     expect(leads.move(l.id, "Lost", "E")).toMatch(/reason/);
-    expect(leads.move(l.id, "Applied", "E", { applicantId: "nope" })).toMatch(/Applicant ID/);
+    expect(leads.move(l.id, "Applied", "E", { applicantId: "nope" })).toMatch(/Form No/);
     expect(leads.move(l.id, "Admitted", "E", { studentId: "RIS-9999-999" })).toMatch(/Student ID/);
     const sid = getStudents().students[0]!.id;
     ok(leads.move(l.id, "Admitted", "E", { studentId: sid }));

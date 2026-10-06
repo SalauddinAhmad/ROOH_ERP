@@ -113,7 +113,7 @@ export const leads = {
     applicantId = applicantId.trim(); studentId = studentId.trim().toUpperCase();
     const st = getStudents();
     if (stage === "Lost" && !opts.lostReason?.trim()) return "Give the reason this lead was lost";
-    if (stage === "Applied" && !st.applicants.some((a) => a.id === applicantId)) return "Enter a valid Applicant ID from Admissions";
+    if (stage === "Applied" && !st.applicants.some((a) => a.formNo === applicantId)) return "Enter a valid admission Form No from Admissions";
     if (stage === "Admitted" && !st.students.some((s) => s.id === studentId)) return "Enter the Student ID given at admission";
     patch(id, (o) => ({ ...o, stage, applicantId, studentId, lostReason: stage === "Lost" ? opts.lostReason!.trim().slice(0, 300) : "", activities: [act("Stage", `${o.stage} → ${stage}${stage === "Lost" ? ` · ${opts.lostReason!.trim()}` : ""}${stage === "Admitted" ? ` · Student ID ${studentId}` : ""}`, by), ...o.activities] }));
     return null;

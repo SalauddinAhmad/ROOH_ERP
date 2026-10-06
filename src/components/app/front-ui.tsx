@@ -23,7 +23,7 @@ export interface CrudConfig<T extends { id: string }> {
   search: (r: T) => string; save: (draft: Record<string, unknown>, by: string) => string | null; remove: (id: string) => void;
   stats?: { label: string; value: string; tone?: "brand" | "success" | "danger" }[];
   filter?: { label: string; options: readonly string[]; get: (r: T) => string };
-  rowActions?: (r: T) => ReactNode; formOnly?: boolean;
+  rowActions?: (r: T) => ReactNode; formOnly?: boolean | undefined;
 }
 
 const fileSize = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`);
