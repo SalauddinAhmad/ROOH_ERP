@@ -58,3 +58,9 @@ export function StudentFields({ d = {}, idLocked = false, withPhoto = false }: {
     </div>
   );
 }
+
+/** Select one active (or alumni) student. */
+export function StudentSelect({ name = "studentId", label = "Student", alumni = false, defaultValue }: { name?: string; label?: string; alumni?: boolean; defaultValue?: string }) {
+  const list = useStudents((s) => s.students.filter((x) => (alumni ? true : x.status === "Active")));
+  return <SelectField label={label} name={name} required defaultValue={defaultValue} placeholder="Select student" options={list.map((x) => ({ value: x.id, label: `${x.id} · ${x.firstName} ${x.lastName} · ${x.className}-${x.section}` }))} />;
+}

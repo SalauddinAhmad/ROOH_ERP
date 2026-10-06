@@ -2,7 +2,6 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Upload } from "lucide-react";
 import { toast } from "sonner";
-import { z } from "zod";
 import { Card } from "@/components/app/ui";
 import { StudentsPage } from "@/components/app/ModulePage";
 import { ConfirmBox, SubmitBtn, confirmSchema, parseForm, readFile } from "@/components/app/forms";
@@ -108,5 +107,3 @@ function AdmitPage() {
     </StudentsPage>
   );
 }
-
-export type _Unused = z.infer<typeof schema>;

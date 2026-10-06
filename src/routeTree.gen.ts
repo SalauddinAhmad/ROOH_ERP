@@ -30,7 +30,9 @@ import { Route as StaffTeamRouteImport } from './routes/staff.team'
 import { Route as StaffMSectionRouteImport } from './routes/staff.m.$section'
 import { Route as StaffStudentsAdmissionFormRouteImport } from './routes/staff.students.admission-form'
 import { Route as StaffStudentsAdmissionTestRouteImport } from './routes/staff.students.admission-test'
+import { Route as StaffStudentsAdmitRouteImport } from './routes/staff.students.admit'
 import { Route as StaffStudentsApplicantsRouteImport } from './routes/staff.students.applicants'
+import { Route as StaffStudentsEligibleRouteImport } from './routes/staff.students.eligible'
 import { Route as StaffStudentsSoldFormRouteImport } from './routes/staff.students.sold-form'
 
 const IndexRoute = IndexRouteImport.update({
@@ -140,9 +142,19 @@ const StaffStudentsAdmissionTestRoute =
     path: '/students/admission-test',
     getParentRoute: () => StaffRoute,
   } as any)
+const StaffStudentsAdmitRoute = StaffStudentsAdmitRouteImport.update({
+  id: '/students/admit',
+  path: '/students/admit',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffStudentsApplicantsRoute = StaffStudentsApplicantsRouteImport.update({
   id: '/students/applicants',
   path: '/students/applicants',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffStudentsEligibleRoute = StaffStudentsEligibleRouteImport.update({
+  id: '/students/eligible',
+  path: '/students/eligible',
   getParentRoute: () => StaffRoute,
 } as any)
 const StaffStudentsSoldFormRoute = StaffStudentsSoldFormRouteImport.update({
@@ -173,7 +185,9 @@ export interface FileRoutesByFullPath {
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
+  '/staff/students/admit': typeof StaffStudentsAdmitRoute
   '/staff/students/applicants': typeof StaffStudentsApplicantsRoute
+  '/staff/students/eligible': typeof StaffStudentsEligibleRoute
   '/staff/students/sold-form': typeof StaffStudentsSoldFormRoute
 }
 export interface FileRoutesByTo {
@@ -196,7 +210,9 @@ export interface FileRoutesByTo {
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
+  '/staff/students/admit': typeof StaffStudentsAdmitRoute
   '/staff/students/applicants': typeof StaffStudentsApplicantsRoute
+  '/staff/students/eligible': typeof StaffStudentsEligibleRoute
   '/staff/students/sold-form': typeof StaffStudentsSoldFormRoute
 }
 export interface FileRoutesById {
@@ -222,7 +238,9 @@ export interface FileRoutesById {
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
   '/staff/students/admission-test': typeof StaffStudentsAdmissionTestRoute
+  '/staff/students/admit': typeof StaffStudentsAdmitRoute
   '/staff/students/applicants': typeof StaffStudentsApplicantsRoute
+  '/staff/students/eligible': typeof StaffStudentsEligibleRoute
   '/staff/students/sold-form': typeof StaffStudentsSoldFormRoute
 }
 export interface FileRouteTypes {
@@ -249,7 +267,9 @@ export interface FileRouteTypes {
     | '/staff/m/$section'
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
+    | '/staff/students/admit'
     | '/staff/students/applicants'
+    | '/staff/students/eligible'
     | '/staff/students/sold-form'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -272,7 +292,9 @@ export interface FileRouteTypes {
     | '/staff/m/$section'
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
+    | '/staff/students/admit'
     | '/staff/students/applicants'
+    | '/staff/students/eligible'
     | '/staff/students/sold-form'
   id:
     | '__root__'
@@ -297,7 +319,9 @@ export interface FileRouteTypes {
     | '/staff/m/$section'
     | '/staff/students/admission-form'
     | '/staff/students/admission-test'
+    | '/staff/students/admit'
     | '/staff/students/applicants'
+    | '/staff/students/eligible'
     | '/staff/students/sold-form'
   fileRoutesById: FileRoutesById
 }
@@ -456,11 +480,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffStudentsAdmissionTestRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/students/admit': {
+      id: '/staff/students/admit'
+      path: '/students/admit'
+      fullPath: '/staff/students/admit'
+      preLoaderRoute: typeof StaffStudentsAdmitRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/students/applicants': {
       id: '/staff/students/applicants'
       path: '/students/applicants'
       fullPath: '/staff/students/applicants'
       preLoaderRoute: typeof StaffStudentsApplicantsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/students/eligible': {
+      id: '/staff/students/eligible'
+      path: '/students/eligible'
+      fullPath: '/staff/students/eligible'
+      preLoaderRoute: typeof StaffStudentsEligibleRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/students/sold-form': {
@@ -505,7 +543,9 @@ interface StaffRouteChildren {
   StaffMSectionRoute: typeof StaffMSectionRoute
   StaffStudentsAdmissionFormRoute: typeof StaffStudentsAdmissionFormRoute
   StaffStudentsAdmissionTestRoute: typeof StaffStudentsAdmissionTestRoute
+  StaffStudentsAdmitRoute: typeof StaffStudentsAdmitRoute
   StaffStudentsApplicantsRoute: typeof StaffStudentsApplicantsRoute
+  StaffStudentsEligibleRoute: typeof StaffStudentsEligibleRoute
   StaffStudentsSoldFormRoute: typeof StaffStudentsSoldFormRoute
 }
 
@@ -524,7 +564,9 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffMSectionRoute: StaffMSectionRoute,
   StaffStudentsAdmissionFormRoute: StaffStudentsAdmissionFormRoute,
   StaffStudentsAdmissionTestRoute: StaffStudentsAdmissionTestRoute,
+  StaffStudentsAdmitRoute: StaffStudentsAdmitRoute,
   StaffStudentsApplicantsRoute: StaffStudentsApplicantsRoute,
+  StaffStudentsEligibleRoute: StaffStudentsEligibleRoute,
   StaffStudentsSoldFormRoute: StaffStudentsSoldFormRoute,
 }
 
