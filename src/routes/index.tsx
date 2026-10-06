@@ -197,35 +197,29 @@ function LoginPage() {
         </p>
       </aside>
 
-      {/* Mobile app screen — teal hero + light sheet (two-tone, not one flat color) */}
-      <section className="relative z-10 flex min-h-screen flex-col lg:hidden">
-        <div className="relative bg-hero px-6 pt-14 pb-28 text-primary-foreground">
-          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-            <div className="absolute -top-20 -right-24 size-72 rounded-full bg-brand/25 blur-3xl" />
-            <div className="absolute -bottom-24 -left-20 size-80 rounded-full bg-primary-foreground/8 blur-3xl" />
-            <div className="absolute top-1/2 -right-10 size-56 rounded-full bg-cream/10 blur-3xl" />
-          </div>
-          <div className="relative flex flex-col items-center text-center">
-            <div className="rounded-2xl bg-cream px-6 py-4 shadow-2xl shadow-black/25">
-              <Brand className="h-12" />
-            </div>
-            <h1 className="font-display mt-7 text-4xl font-bold tracking-tight">Sign In</h1>
-            <p className="mt-2 text-sm leading-relaxed text-primary-foreground/65">
-              Sign in with the ID given by the school.
-            </p>
-          </div>
+      {/* Mobile app screen — light, clean, glass card over soft brand glows */}
+      <section className="relative z-10 flex min-h-screen flex-col overflow-hidden bg-background lg:hidden">
+        <div className="pointer-events-none absolute inset-0" aria-hidden>
+          <div className="absolute -top-32 left-1/2 h-80 w-[140%] -translate-x-1/2 rounded-b-[50%] bg-cream" />
+          <div className="absolute top-40 -right-20 size-64 rounded-full bg-brand/30 blur-3xl" />
+          <div className="absolute top-72 -left-24 size-72 rounded-full bg-primary/20 blur-3xl" />
         </div>
 
-        <div className="relative -mt-16 flex-1 rounded-t-[2.25rem] bg-background px-6 pt-9 pb-safe shadow-[0_-12px_40px_-12px_rgba(0,20,25,0.45)]">
-          <div className="mx-auto w-full max-w-sm">
-            {renderToggle("light")}
-            <div className="mt-7">{renderFields("light")}</div>
-            <div className="mt-7">{renderDemo("light")}</div>
-            <p className="mt-10 pb-4 text-center text-[0.65rem] font-medium uppercase tracking-[0.25em] text-primary/35">
-              Knowledge · Character · Future
-            </p>
-          </div>
+        <div className="relative flex flex-col items-center px-6 pt-16 text-center">
+          <div className="flex w-full justify-center"><Brand className="h-16" /></div>
+          <h1 className="font-display mt-10 text-3xl font-bold tracking-tight text-primary">Welcome back</h1>
+          <p className="mt-1.5 text-sm text-primary/60">Sign in with the ID given by the school.</p>
         </div>
+
+        <div className="relative mx-5 mt-8 rounded-[2rem] border border-card/70 bg-card/55 p-5 shadow-[0_20px_50px_-20px_rgba(0,57,60,0.35)] backdrop-blur-2xl">
+          {renderToggle("light")}
+          <div className="mt-6">{renderFields("light")}</div>
+        </div>
+
+        <div className="relative mx-5 mt-5">{renderDemo("light")}</div>
+        <p className="relative mt-auto py-6 text-center text-[0.65rem] font-medium uppercase tracking-[0.25em] text-primary/35">
+          Knowledge · Character · Future
+        </p>
       </section>
 
       {/* Form panel — desktop only */}
