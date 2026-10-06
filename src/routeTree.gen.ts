@@ -97,6 +97,14 @@ import { Route as StaffFeesQuickRouteImport } from './routes/staff.fees.quick'
 import { Route as StaffFeesReceiptRouteImport } from './routes/staff.fees.receipt'
 import { Route as StaffFeesSettingsRouteImport } from './routes/staff.fees.settings'
 import { Route as StaffFeesTypesRouteImport } from './routes/staff.fees.types'
+import { Route as StaffHrAttendanceRouteImport } from './routes/staff.hr.attendance'
+import { Route as StaffHrAttendanceReportRouteImport } from './routes/staff.hr.attendance-report'
+import { Route as StaffHrDailyAttendanceRouteImport } from './routes/staff.hr.daily-attendance'
+import { Route as StaffHrDepartmentsRouteImport } from './routes/staff.hr.departments'
+import { Route as StaffHrDesignationsRouteImport } from './routes/staff.hr.designations'
+import { Route as StaffHrIdCardsRouteImport } from './routes/staff.hr.id-cards'
+import { Route as StaffHrLateWarningRouteImport } from './routes/staff.hr.late-warning'
+import { Route as StaffHrTitlesRouteImport } from './routes/staff.hr.titles'
 import { Route as StaffMSectionRouteImport } from './routes/staff.m.$section'
 import { Route as StaffStudentIdRouteImport } from './routes/staff.student.$id'
 import { Route as StaffStudentsAdmissionFormRouteImport } from './routes/staff.students.admission-form'
@@ -593,6 +601,46 @@ const StaffFeesTypesRoute = StaffFeesTypesRouteImport.update({
   path: '/fees/types',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffHrAttendanceRoute = StaffHrAttendanceRouteImport.update({
+  id: '/hr/attendance',
+  path: '/hr/attendance',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrAttendanceReportRoute = StaffHrAttendanceReportRouteImport.update({
+  id: '/hr/attendance-report',
+  path: '/hr/attendance-report',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrDailyAttendanceRoute = StaffHrDailyAttendanceRouteImport.update({
+  id: '/hr/daily-attendance',
+  path: '/hr/daily-attendance',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrDepartmentsRoute = StaffHrDepartmentsRouteImport.update({
+  id: '/hr/departments',
+  path: '/hr/departments',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrDesignationsRoute = StaffHrDesignationsRouteImport.update({
+  id: '/hr/designations',
+  path: '/hr/designations',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrIdCardsRoute = StaffHrIdCardsRouteImport.update({
+  id: '/hr/id-cards',
+  path: '/hr/id-cards',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrLateWarningRoute = StaffHrLateWarningRouteImport.update({
+  id: '/hr/late-warning',
+  path: '/hr/late-warning',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrTitlesRoute = StaffHrTitlesRouteImport.update({
+  id: '/hr/titles',
+  path: '/hr/titles',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffMSectionRoute = StaffMSectionRouteImport.update({
   id: '/m/$section',
   path: '/m/$section',
@@ -782,6 +830,14 @@ export interface FileRoutesByFullPath {
   '/staff/fees/receipt': typeof StaffFeesReceiptRoute
   '/staff/fees/settings': typeof StaffFeesSettingsRoute
   '/staff/fees/types': typeof StaffFeesTypesRoute
+  '/staff/hr/attendance': typeof StaffHrAttendanceRoute
+  '/staff/hr/attendance-report': typeof StaffHrAttendanceReportRoute
+  '/staff/hr/daily-attendance': typeof StaffHrDailyAttendanceRoute
+  '/staff/hr/departments': typeof StaffHrDepartmentsRoute
+  '/staff/hr/designations': typeof StaffHrDesignationsRoute
+  '/staff/hr/id-cards': typeof StaffHrIdCardsRoute
+  '/staff/hr/late-warning': typeof StaffHrLateWarningRoute
+  '/staff/hr/titles': typeof StaffHrTitlesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
@@ -889,6 +945,14 @@ export interface FileRoutesByTo {
   '/staff/fees/receipt': typeof StaffFeesReceiptRoute
   '/staff/fees/settings': typeof StaffFeesSettingsRoute
   '/staff/fees/types': typeof StaffFeesTypesRoute
+  '/staff/hr/attendance': typeof StaffHrAttendanceRoute
+  '/staff/hr/attendance-report': typeof StaffHrAttendanceReportRoute
+  '/staff/hr/daily-attendance': typeof StaffHrDailyAttendanceRoute
+  '/staff/hr/departments': typeof StaffHrDepartmentsRoute
+  '/staff/hr/designations': typeof StaffHrDesignationsRoute
+  '/staff/hr/id-cards': typeof StaffHrIdCardsRoute
+  '/staff/hr/late-warning': typeof StaffHrLateWarningRoute
+  '/staff/hr/titles': typeof StaffHrTitlesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
@@ -999,6 +1063,14 @@ export interface FileRoutesById {
   '/staff/fees/receipt': typeof StaffFeesReceiptRoute
   '/staff/fees/settings': typeof StaffFeesSettingsRoute
   '/staff/fees/types': typeof StaffFeesTypesRoute
+  '/staff/hr/attendance': typeof StaffHrAttendanceRoute
+  '/staff/hr/attendance-report': typeof StaffHrAttendanceReportRoute
+  '/staff/hr/daily-attendance': typeof StaffHrDailyAttendanceRoute
+  '/staff/hr/departments': typeof StaffHrDepartmentsRoute
+  '/staff/hr/designations': typeof StaffHrDesignationsRoute
+  '/staff/hr/id-cards': typeof StaffHrIdCardsRoute
+  '/staff/hr/late-warning': typeof StaffHrLateWarningRoute
+  '/staff/hr/titles': typeof StaffHrTitlesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
   '/staff/students/admission-form': typeof StaffStudentsAdmissionFormRoute
@@ -1110,6 +1182,14 @@ export interface FileRouteTypes {
     | '/staff/fees/receipt'
     | '/staff/fees/settings'
     | '/staff/fees/types'
+    | '/staff/hr/attendance'
+    | '/staff/hr/attendance-report'
+    | '/staff/hr/daily-attendance'
+    | '/staff/hr/departments'
+    | '/staff/hr/designations'
+    | '/staff/hr/id-cards'
+    | '/staff/hr/late-warning'
+    | '/staff/hr/titles'
     | '/staff/m/$section'
     | '/staff/student/$id'
     | '/staff/students/admission-form'
@@ -1217,6 +1297,14 @@ export interface FileRouteTypes {
     | '/staff/fees/receipt'
     | '/staff/fees/settings'
     | '/staff/fees/types'
+    | '/staff/hr/attendance'
+    | '/staff/hr/attendance-report'
+    | '/staff/hr/daily-attendance'
+    | '/staff/hr/departments'
+    | '/staff/hr/designations'
+    | '/staff/hr/id-cards'
+    | '/staff/hr/late-warning'
+    | '/staff/hr/titles'
     | '/staff/m/$section'
     | '/staff/student/$id'
     | '/staff/students/admission-form'
@@ -1326,6 +1414,14 @@ export interface FileRouteTypes {
     | '/staff/fees/receipt'
     | '/staff/fees/settings'
     | '/staff/fees/types'
+    | '/staff/hr/attendance'
+    | '/staff/hr/attendance-report'
+    | '/staff/hr/daily-attendance'
+    | '/staff/hr/departments'
+    | '/staff/hr/designations'
+    | '/staff/hr/id-cards'
+    | '/staff/hr/late-warning'
+    | '/staff/hr/titles'
     | '/staff/m/$section'
     | '/staff/student/$id'
     | '/staff/students/admission-form'
@@ -1971,6 +2067,62 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffFeesTypesRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/hr/attendance': {
+      id: '/staff/hr/attendance'
+      path: '/hr/attendance'
+      fullPath: '/staff/hr/attendance'
+      preLoaderRoute: typeof StaffHrAttendanceRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/attendance-report': {
+      id: '/staff/hr/attendance-report'
+      path: '/hr/attendance-report'
+      fullPath: '/staff/hr/attendance-report'
+      preLoaderRoute: typeof StaffHrAttendanceReportRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/daily-attendance': {
+      id: '/staff/hr/daily-attendance'
+      path: '/hr/daily-attendance'
+      fullPath: '/staff/hr/daily-attendance'
+      preLoaderRoute: typeof StaffHrDailyAttendanceRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/departments': {
+      id: '/staff/hr/departments'
+      path: '/hr/departments'
+      fullPath: '/staff/hr/departments'
+      preLoaderRoute: typeof StaffHrDepartmentsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/designations': {
+      id: '/staff/hr/designations'
+      path: '/hr/designations'
+      fullPath: '/staff/hr/designations'
+      preLoaderRoute: typeof StaffHrDesignationsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/id-cards': {
+      id: '/staff/hr/id-cards'
+      path: '/hr/id-cards'
+      fullPath: '/staff/hr/id-cards'
+      preLoaderRoute: typeof StaffHrIdCardsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/late-warning': {
+      id: '/staff/hr/late-warning'
+      path: '/hr/late-warning'
+      fullPath: '/staff/hr/late-warning'
+      preLoaderRoute: typeof StaffHrLateWarningRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/titles': {
+      id: '/staff/hr/titles'
+      path: '/hr/titles'
+      fullPath: '/staff/hr/titles'
+      preLoaderRoute: typeof StaffHrTitlesRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/m/$section': {
       id: '/staff/m/$section'
       path: '/m/$section'
@@ -2206,6 +2358,14 @@ interface StaffRouteChildren {
   StaffFeesReceiptRoute: typeof StaffFeesReceiptRoute
   StaffFeesSettingsRoute: typeof StaffFeesSettingsRoute
   StaffFeesTypesRoute: typeof StaffFeesTypesRoute
+  StaffHrAttendanceRoute: typeof StaffHrAttendanceRoute
+  StaffHrAttendanceReportRoute: typeof StaffHrAttendanceReportRoute
+  StaffHrDailyAttendanceRoute: typeof StaffHrDailyAttendanceRoute
+  StaffHrDepartmentsRoute: typeof StaffHrDepartmentsRoute
+  StaffHrDesignationsRoute: typeof StaffHrDesignationsRoute
+  StaffHrIdCardsRoute: typeof StaffHrIdCardsRoute
+  StaffHrLateWarningRoute: typeof StaffHrLateWarningRoute
+  StaffHrTitlesRoute: typeof StaffHrTitlesRoute
   StaffMSectionRoute: typeof StaffMSectionRoute
   StaffStudentIdRoute: typeof StaffStudentIdRoute
   StaffStudentsAdmissionFormRoute: typeof StaffStudentsAdmissionFormRoute
@@ -2312,6 +2472,14 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffFeesReceiptRoute: StaffFeesReceiptRoute,
   StaffFeesSettingsRoute: StaffFeesSettingsRoute,
   StaffFeesTypesRoute: StaffFeesTypesRoute,
+  StaffHrAttendanceRoute: StaffHrAttendanceRoute,
+  StaffHrAttendanceReportRoute: StaffHrAttendanceReportRoute,
+  StaffHrDailyAttendanceRoute: StaffHrDailyAttendanceRoute,
+  StaffHrDepartmentsRoute: StaffHrDepartmentsRoute,
+  StaffHrDesignationsRoute: StaffHrDesignationsRoute,
+  StaffHrIdCardsRoute: StaffHrIdCardsRoute,
+  StaffHrLateWarningRoute: StaffHrLateWarningRoute,
+  StaffHrTitlesRoute: StaffHrTitlesRoute,
   StaffMSectionRoute: StaffMSectionRoute,
   StaffStudentIdRoute: StaffStudentIdRoute,
   StaffStudentsAdmissionFormRoute: StaffStudentsAdmissionFormRoute,
