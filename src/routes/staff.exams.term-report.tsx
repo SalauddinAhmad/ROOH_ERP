@@ -1,0 +1,53 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { Card, Pill } from "@/components/app/ui";
+import { ExamsPage, ReportCard, useExamSubjects, useTermClass } from "@/components/app/exams-ui";
+import { PickFirst, useClassStudents } from "@/components/app/academics-ui";
+import { DataTable, PrintBtn } from "@/components/app/forms";
+import { StudentIdLink } from "@/components/app/StudentId";
+import { fullName } from "@/lib/student-store";
+import { useAcademics } from "@/lib/academic-store";
+import { exams, rKey, termResult, useExams } from "@/lib/exam-store";
+
+export const Route = createFileRoute("/staff/exams/term-report")({
+  head: () => ({ meta: [{ title: "Term Report — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
+  component: TermReport,
+});
+
+function TermReport() {
+  const f = useTermClass();
+  const students = useClassStudents(f.cls, f.sec);
+  const subs = useExamSubjects(f.cls);
+  const ex = useExams((s) => s);
+  useAcademics((s) => s.tasks);
+  const key = rKey(f.term, f.cls, f.sec);
+  const published = Boolean(ex.published[key]);
+  const ranked = students.map((s) => ({ s, r: termResult(f.term, s.id, f.cls, f.sec, subs, ex) })).sort((a, b) => b.r.gpa - a.r.gpa || b.r.avg - a.r.avg);
+  const toggle = () => {
+    if (!published && ranked.some((x) => !x.r.complete)) return void toast.error("Some term exam marks are missing — complete Make Term Result first");
+    exams.publish(key, !published); toast.success(published ? "Result unpublished" : "Result published to guardians");
+  };
+  return (
+    <ExamsPage title="Term Report" subtitle="Class result sheet, report cards and publishing.">
+      {f.ui}
+      {!f.ready ? <PickFirst /> : (
+        <>
+          <Card title={`${f.term} · ${f.cls} - ${f.sec}`} action={<div className="flex gap-2 print:hidden"><PrintBtn label="Print Report" /><button type="button" onClick={toggle} className={`h-11 rounded-xl px-5 text-sm font-semibold ${published ? "border text-primary" : "bg-primary text-primary-foreground"}`}>{published ? "Unpublish" : "Publish"}</button></div>}>
+            <div className="print:hidden">
+              <DataTable rowKey={(x) => x.s.id} rows={ranked} empty="No active students" cols={[
+                { label: "Position", cell: (x) => (x.r.failed ? "—" : String(ranked.filter((y) => !y.r.failed).indexOf(x) + 1)) },
+                { label: "Student ID", cell: (x) => <StudentIdLink id={x.s.id} /> },
+                { label: "Name", cell: (x) => fullName(x.s), primary: true },
+                { label: "Average", cell: (x) => `${x.r.avg}%` },
+                { label: "GPA", cell: (x) => x.r.gpa.toFixed(2) },
+                { label: "Grade", cell: (x) => <Pill tone={x.r.failed ? "danger" : "brand"}>{x.r.grade}</Pill> },
+                { label: "Marks", cell: (x) => <Pill tone={x.r.complete ? "success" : "neutral"}>{x.r.complete ? "Complete" : "Pending"}</Pill> },
+              ]} />
+            </div>
+          </Card>
+          <div className="space-y-4">{ranked.map((x) => <ReportCard key={x.s.id} student={x.s} term={f.term} />)}</div>
+        </>
+      )}
+    </ExamsPage>
+  );
+}
