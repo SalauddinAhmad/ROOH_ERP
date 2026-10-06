@@ -52,9 +52,9 @@ function seed(): State {
   return {
     seq: 100,
     evaluations: [
-      { id: "EV-0001", kind: "teacher-hod", targetId: "21104", byId: "EMP-000", month: m, createdOn: daysAgo(3), shareDate: daysAgo(-7), comment: "Strong classroom presence.", approval: "Approved",
+      { id: "EV-0001", kind: "teacher-hod", targetId: "EMP-001", byId: "EMP-000", month: m, createdOn: daysAgo(3), shareDate: daysAgo(-7), comment: "Strong classroom presence.", approval: "Approved",
         lines: EVAL_KINDS["teacher-hod"].criteria.map((c, i) => ({ criterion: c, rating: (i % 3 === 0 ? "Excellent" : "Good") as Rating, comment: "" })) },
-      { id: "EV-0002", kind: "admin-hr", targetId: "EMP-000", byId: "MD-001", month: m, createdOn: daysAgo(1), shareDate: daysAgo(-10), comment: "", approval: "Pending",
+      { id: "EV-0002", kind: "admin-hr", targetId: "EMP-002", byId: "EMP-000", month: m, createdOn: daysAgo(1), shareDate: daysAgo(-10), comment: "", approval: "Pending",
         lines: EVAL_KINDS["admin-hr"].criteria.map((c) => ({ criterion: c, rating: "Good" as Rating, comment: "" })) },
     ],
     feedback: [],
@@ -63,12 +63,12 @@ function seed(): State {
       { id: "RR-0002", requester: "HR Admin", designation: "HR Executive", type: "Support Staff", department: "School Administration", count: 1, deadline: daysAgo(-30), status: "Pending", createdOn: daysAgo(2) },
     ],
     applicants: [
-      { id: "AP-0001", name: "Nusrat Jahan", applyFor: "English Teacher", type: "Teacher", department: "Academic Department", date: daysAgo(5), careOf: "Website", addedBy: "EMP-000", status: "Call for Interview", feedback: "Good CV, 3 yrs experience", evaluatorId: "21104" },
+      { id: "AP-0001", name: "Nusrat Jahan", applyFor: "English Teacher", type: "Teacher", department: "Academic Department", date: daysAgo(5), careOf: "Website", addedBy: "EMP-000", status: "Call for Interview", feedback: "Good CV, 3 yrs experience", evaluatorId: "EMP-001" },
       { id: "AP-0002", name: "Md. Rakibul Hasan", applyFor: "Office Assistant", type: "Staff", department: "School Administration", date: daysAgo(4), careOf: "Referral", addedBy: "EMP-000", status: "Pending", feedback: "", evaluatorId: "" },
     ],
     tasks: [
-      { id: "TK-0001", empId: "21104", assignedBy: "EMP-000", date: t, due: t, task: "Submit Grade 1 lesson plans for next week", remark: "", priority: "High", status: "In progress", doneNote: "" },
-      { id: "TK-0002", empId: "21117", assignedBy: "EMP-000", date: daysAgo(1), due: t, task: "Update classwork diary for KG", remark: "", priority: "Normal", status: "To do", doneNote: "" },
+      { id: "TK-0001", empId: "EMP-001", assignedBy: "EMP-000", date: t, due: t, task: "Submit Grade 1 lesson plans for next week", remark: "", priority: "High", status: "In progress", doneNote: "" },
+      { id: "TK-0002", empId: "EMP-001", assignedBy: "EMP-000", date: daysAgo(1), due: t, task: "Update classwork diary for KG", remark: "", priority: "Normal", status: "To do", doneNote: "" },
     ],
   };
 }
