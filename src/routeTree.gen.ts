@@ -27,6 +27,18 @@ import { Route as StaffLeaveRequestsRouteImport } from './routes/staff.leave-req
 import { Route as StaffPerformanceRouteImport } from './routes/staff.performance'
 import { Route as StaffRolesRouteImport } from './routes/staff.roles'
 import { Route as StaffTeamRouteImport } from './routes/staff.team'
+import { Route as StaffAcademicsAttendanceRouteImport } from './routes/staff.academics.attendance'
+import { Route as StaffAcademicsClassRoutineRouteImport } from './routes/staff.academics.class-routine'
+import { Route as StaffAcademicsClassSectionsRouteImport } from './routes/staff.academics.class-sections'
+import { Route as StaffAcademicsClassStaffRouteImport } from './routes/staff.academics.class-staff'
+import { Route as StaffAcademicsClassTestRouteImport } from './routes/staff.academics.class-test'
+import { Route as StaffAcademicsClassworkRouteImport } from './routes/staff.academics.classwork'
+import { Route as StaffAcademicsHomeworkRouteImport } from './routes/staff.academics.homework'
+import { Route as StaffAcademicsLessonPlansRouteImport } from './routes/staff.academics.lesson-plans'
+import { Route as StaffAcademicsMeetingsRouteImport } from './routes/staff.academics.meetings'
+import { Route as StaffAcademicsSubjectsRouteImport } from './routes/staff.academics.subjects'
+import { Route as StaffAcademicsTeacherRoutineRouteImport } from './routes/staff.academics.teacher-routine'
+import { Route as StaffAcademicsTermProjectRouteImport } from './routes/staff.academics.term-project'
 import { Route as StaffFeesApprovalRouteImport } from './routes/staff.fees.approval'
 import { Route as StaffFeesCollectRouteImport } from './routes/staff.fees.collect'
 import { Route as StaffFeesCollectedRouteImport } from './routes/staff.fees.collected'
@@ -154,6 +166,73 @@ const StaffTeamRoute = StaffTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffAcademicsAttendanceRoute =
+  StaffAcademicsAttendanceRouteImport.update({
+    id: '/academics/attendance',
+    path: '/academics/attendance',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsClassRoutineRoute =
+  StaffAcademicsClassRoutineRouteImport.update({
+    id: '/academics/class-routine',
+    path: '/academics/class-routine',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsClassSectionsRoute =
+  StaffAcademicsClassSectionsRouteImport.update({
+    id: '/academics/class-sections',
+    path: '/academics/class-sections',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsClassStaffRoute =
+  StaffAcademicsClassStaffRouteImport.update({
+    id: '/academics/class-staff',
+    path: '/academics/class-staff',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsClassTestRoute = StaffAcademicsClassTestRouteImport.update({
+  id: '/academics/class-test',
+  path: '/academics/class-test',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffAcademicsClassworkRoute = StaffAcademicsClassworkRouteImport.update({
+  id: '/academics/classwork',
+  path: '/academics/classwork',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffAcademicsHomeworkRoute = StaffAcademicsHomeworkRouteImport.update({
+  id: '/academics/homework',
+  path: '/academics/homework',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffAcademicsLessonPlansRoute =
+  StaffAcademicsLessonPlansRouteImport.update({
+    id: '/academics/lesson-plans',
+    path: '/academics/lesson-plans',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsMeetingsRoute = StaffAcademicsMeetingsRouteImport.update({
+  id: '/academics/meetings',
+  path: '/academics/meetings',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffAcademicsSubjectsRoute = StaffAcademicsSubjectsRouteImport.update({
+  id: '/academics/subjects',
+  path: '/academics/subjects',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffAcademicsTeacherRoutineRoute =
+  StaffAcademicsTeacherRoutineRouteImport.update({
+    id: '/academics/teacher-routine',
+    path: '/academics/teacher-routine',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffAcademicsTermProjectRoute =
+  StaffAcademicsTermProjectRouteImport.update({
+    id: '/academics/term-project',
+    path: '/academics/term-project',
+    getParentRoute: () => StaffRoute,
+  } as any)
 const StaffFeesApprovalRoute = StaffFeesApprovalRouteImport.update({
   id: '/fees/approval',
   path: '/fees/approval',
@@ -358,6 +437,18 @@ export interface FileRoutesByFullPath {
   '/staff/team': typeof StaffTeamRoute
   '/portal/': typeof PortalIndexRoute
   '/staff/': typeof StaffIndexRoute
+  '/staff/academics/attendance': typeof StaffAcademicsAttendanceRoute
+  '/staff/academics/class-routine': typeof StaffAcademicsClassRoutineRoute
+  '/staff/academics/class-sections': typeof StaffAcademicsClassSectionsRoute
+  '/staff/academics/class-staff': typeof StaffAcademicsClassStaffRoute
+  '/staff/academics/class-test': typeof StaffAcademicsClassTestRoute
+  '/staff/academics/classwork': typeof StaffAcademicsClassworkRoute
+  '/staff/academics/homework': typeof StaffAcademicsHomeworkRoute
+  '/staff/academics/lesson-plans': typeof StaffAcademicsLessonPlansRoute
+  '/staff/academics/meetings': typeof StaffAcademicsMeetingsRoute
+  '/staff/academics/subjects': typeof StaffAcademicsSubjectsRoute
+  '/staff/academics/teacher-routine': typeof StaffAcademicsTeacherRoutineRoute
+  '/staff/academics/term-project': typeof StaffAcademicsTermProjectRoute
   '/staff/fees/approval': typeof StaffFeesApprovalRoute
   '/staff/fees/collect': typeof StaffFeesCollectRoute
   '/staff/fees/collected': typeof StaffFeesCollectedRoute
@@ -412,6 +503,18 @@ export interface FileRoutesByTo {
   '/staff/team': typeof StaffTeamRoute
   '/portal': typeof PortalIndexRoute
   '/staff': typeof StaffIndexRoute
+  '/staff/academics/attendance': typeof StaffAcademicsAttendanceRoute
+  '/staff/academics/class-routine': typeof StaffAcademicsClassRoutineRoute
+  '/staff/academics/class-sections': typeof StaffAcademicsClassSectionsRoute
+  '/staff/academics/class-staff': typeof StaffAcademicsClassStaffRoute
+  '/staff/academics/class-test': typeof StaffAcademicsClassTestRoute
+  '/staff/academics/classwork': typeof StaffAcademicsClassworkRoute
+  '/staff/academics/homework': typeof StaffAcademicsHomeworkRoute
+  '/staff/academics/lesson-plans': typeof StaffAcademicsLessonPlansRoute
+  '/staff/academics/meetings': typeof StaffAcademicsMeetingsRoute
+  '/staff/academics/subjects': typeof StaffAcademicsSubjectsRoute
+  '/staff/academics/teacher-routine': typeof StaffAcademicsTeacherRoutineRoute
+  '/staff/academics/term-project': typeof StaffAcademicsTermProjectRoute
   '/staff/fees/approval': typeof StaffFeesApprovalRoute
   '/staff/fees/collect': typeof StaffFeesCollectRoute
   '/staff/fees/collected': typeof StaffFeesCollectedRoute
@@ -469,6 +572,18 @@ export interface FileRoutesById {
   '/staff/team': typeof StaffTeamRoute
   '/portal/': typeof PortalIndexRoute
   '/staff/': typeof StaffIndexRoute
+  '/staff/academics/attendance': typeof StaffAcademicsAttendanceRoute
+  '/staff/academics/class-routine': typeof StaffAcademicsClassRoutineRoute
+  '/staff/academics/class-sections': typeof StaffAcademicsClassSectionsRoute
+  '/staff/academics/class-staff': typeof StaffAcademicsClassStaffRoute
+  '/staff/academics/class-test': typeof StaffAcademicsClassTestRoute
+  '/staff/academics/classwork': typeof StaffAcademicsClassworkRoute
+  '/staff/academics/homework': typeof StaffAcademicsHomeworkRoute
+  '/staff/academics/lesson-plans': typeof StaffAcademicsLessonPlansRoute
+  '/staff/academics/meetings': typeof StaffAcademicsMeetingsRoute
+  '/staff/academics/subjects': typeof StaffAcademicsSubjectsRoute
+  '/staff/academics/teacher-routine': typeof StaffAcademicsTeacherRoutineRoute
+  '/staff/academics/term-project': typeof StaffAcademicsTermProjectRoute
   '/staff/fees/approval': typeof StaffFeesApprovalRoute
   '/staff/fees/collect': typeof StaffFeesCollectRoute
   '/staff/fees/collected': typeof StaffFeesCollectedRoute
@@ -527,6 +642,18 @@ export interface FileRouteTypes {
     | '/staff/team'
     | '/portal/'
     | '/staff/'
+    | '/staff/academics/attendance'
+    | '/staff/academics/class-routine'
+    | '/staff/academics/class-sections'
+    | '/staff/academics/class-staff'
+    | '/staff/academics/class-test'
+    | '/staff/academics/classwork'
+    | '/staff/academics/homework'
+    | '/staff/academics/lesson-plans'
+    | '/staff/academics/meetings'
+    | '/staff/academics/subjects'
+    | '/staff/academics/teacher-routine'
+    | '/staff/academics/term-project'
     | '/staff/fees/approval'
     | '/staff/fees/collect'
     | '/staff/fees/collected'
@@ -581,6 +708,18 @@ export interface FileRouteTypes {
     | '/staff/team'
     | '/portal'
     | '/staff'
+    | '/staff/academics/attendance'
+    | '/staff/academics/class-routine'
+    | '/staff/academics/class-sections'
+    | '/staff/academics/class-staff'
+    | '/staff/academics/class-test'
+    | '/staff/academics/classwork'
+    | '/staff/academics/homework'
+    | '/staff/academics/lesson-plans'
+    | '/staff/academics/meetings'
+    | '/staff/academics/subjects'
+    | '/staff/academics/teacher-routine'
+    | '/staff/academics/term-project'
     | '/staff/fees/approval'
     | '/staff/fees/collect'
     | '/staff/fees/collected'
@@ -637,6 +776,18 @@ export interface FileRouteTypes {
     | '/staff/team'
     | '/portal/'
     | '/staff/'
+    | '/staff/academics/attendance'
+    | '/staff/academics/class-routine'
+    | '/staff/academics/class-sections'
+    | '/staff/academics/class-staff'
+    | '/staff/academics/class-test'
+    | '/staff/academics/classwork'
+    | '/staff/academics/homework'
+    | '/staff/academics/lesson-plans'
+    | '/staff/academics/meetings'
+    | '/staff/academics/subjects'
+    | '/staff/academics/teacher-routine'
+    | '/staff/academics/term-project'
     | '/staff/fees/approval'
     | '/staff/fees/collect'
     | '/staff/fees/collected'
@@ -807,6 +958,90 @@ declare module '@tanstack/react-router' {
       path: '/team'
       fullPath: '/staff/team'
       preLoaderRoute: typeof StaffTeamRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/attendance': {
+      id: '/staff/academics/attendance'
+      path: '/academics/attendance'
+      fullPath: '/staff/academics/attendance'
+      preLoaderRoute: typeof StaffAcademicsAttendanceRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/class-routine': {
+      id: '/staff/academics/class-routine'
+      path: '/academics/class-routine'
+      fullPath: '/staff/academics/class-routine'
+      preLoaderRoute: typeof StaffAcademicsClassRoutineRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/class-sections': {
+      id: '/staff/academics/class-sections'
+      path: '/academics/class-sections'
+      fullPath: '/staff/academics/class-sections'
+      preLoaderRoute: typeof StaffAcademicsClassSectionsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/class-staff': {
+      id: '/staff/academics/class-staff'
+      path: '/academics/class-staff'
+      fullPath: '/staff/academics/class-staff'
+      preLoaderRoute: typeof StaffAcademicsClassStaffRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/class-test': {
+      id: '/staff/academics/class-test'
+      path: '/academics/class-test'
+      fullPath: '/staff/academics/class-test'
+      preLoaderRoute: typeof StaffAcademicsClassTestRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/classwork': {
+      id: '/staff/academics/classwork'
+      path: '/academics/classwork'
+      fullPath: '/staff/academics/classwork'
+      preLoaderRoute: typeof StaffAcademicsClassworkRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/homework': {
+      id: '/staff/academics/homework'
+      path: '/academics/homework'
+      fullPath: '/staff/academics/homework'
+      preLoaderRoute: typeof StaffAcademicsHomeworkRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/lesson-plans': {
+      id: '/staff/academics/lesson-plans'
+      path: '/academics/lesson-plans'
+      fullPath: '/staff/academics/lesson-plans'
+      preLoaderRoute: typeof StaffAcademicsLessonPlansRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/meetings': {
+      id: '/staff/academics/meetings'
+      path: '/academics/meetings'
+      fullPath: '/staff/academics/meetings'
+      preLoaderRoute: typeof StaffAcademicsMeetingsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/subjects': {
+      id: '/staff/academics/subjects'
+      path: '/academics/subjects'
+      fullPath: '/staff/academics/subjects'
+      preLoaderRoute: typeof StaffAcademicsSubjectsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/teacher-routine': {
+      id: '/staff/academics/teacher-routine'
+      path: '/academics/teacher-routine'
+      fullPath: '/staff/academics/teacher-routine'
+      preLoaderRoute: typeof StaffAcademicsTeacherRoutineRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/term-project': {
+      id: '/staff/academics/term-project'
+      path: '/academics/term-project'
+      fullPath: '/staff/academics/term-project'
+      preLoaderRoute: typeof StaffAcademicsTermProjectRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/fees/approval': {
@@ -1093,6 +1328,18 @@ interface StaffRouteChildren {
   StaffRolesRoute: typeof StaffRolesRoute
   StaffTeamRoute: typeof StaffTeamRoute
   StaffIndexRoute: typeof StaffIndexRoute
+  StaffAcademicsAttendanceRoute: typeof StaffAcademicsAttendanceRoute
+  StaffAcademicsClassRoutineRoute: typeof StaffAcademicsClassRoutineRoute
+  StaffAcademicsClassSectionsRoute: typeof StaffAcademicsClassSectionsRoute
+  StaffAcademicsClassStaffRoute: typeof StaffAcademicsClassStaffRoute
+  StaffAcademicsClassTestRoute: typeof StaffAcademicsClassTestRoute
+  StaffAcademicsClassworkRoute: typeof StaffAcademicsClassworkRoute
+  StaffAcademicsHomeworkRoute: typeof StaffAcademicsHomeworkRoute
+  StaffAcademicsLessonPlansRoute: typeof StaffAcademicsLessonPlansRoute
+  StaffAcademicsMeetingsRoute: typeof StaffAcademicsMeetingsRoute
+  StaffAcademicsSubjectsRoute: typeof StaffAcademicsSubjectsRoute
+  StaffAcademicsTeacherRoutineRoute: typeof StaffAcademicsTeacherRoutineRoute
+  StaffAcademicsTermProjectRoute: typeof StaffAcademicsTermProjectRoute
   StaffFeesApprovalRoute: typeof StaffFeesApprovalRoute
   StaffFeesCollectRoute: typeof StaffFeesCollectRoute
   StaffFeesCollectedRoute: typeof StaffFeesCollectedRoute
@@ -1143,6 +1390,18 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffRolesRoute: StaffRolesRoute,
   StaffTeamRoute: StaffTeamRoute,
   StaffIndexRoute: StaffIndexRoute,
+  StaffAcademicsAttendanceRoute: StaffAcademicsAttendanceRoute,
+  StaffAcademicsClassRoutineRoute: StaffAcademicsClassRoutineRoute,
+  StaffAcademicsClassSectionsRoute: StaffAcademicsClassSectionsRoute,
+  StaffAcademicsClassStaffRoute: StaffAcademicsClassStaffRoute,
+  StaffAcademicsClassTestRoute: StaffAcademicsClassTestRoute,
+  StaffAcademicsClassworkRoute: StaffAcademicsClassworkRoute,
+  StaffAcademicsHomeworkRoute: StaffAcademicsHomeworkRoute,
+  StaffAcademicsLessonPlansRoute: StaffAcademicsLessonPlansRoute,
+  StaffAcademicsMeetingsRoute: StaffAcademicsMeetingsRoute,
+  StaffAcademicsSubjectsRoute: StaffAcademicsSubjectsRoute,
+  StaffAcademicsTeacherRoutineRoute: StaffAcademicsTeacherRoutineRoute,
+  StaffAcademicsTermProjectRoute: StaffAcademicsTermProjectRoute,
   StaffFeesApprovalRoute: StaffFeesApprovalRoute,
   StaffFeesCollectRoute: StaffFeesCollectRoute,
   StaffFeesCollectedRoute: StaffFeesCollectedRoute,
