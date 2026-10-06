@@ -52,7 +52,7 @@ function FeeSettingsPage() {
               <textarea name="dueTemplate" value={tpl} onChange={(e) => setTpl(e.target.value)} rows={3} maxLength={320} className={inputCls + " mt-1.5 h-auto py-3"} />
             </label>
             <p className="text-xs text-muted-foreground">Use {"{name}"}, {"{id}"}, {"{due}"}, {"{months}"}. {tpl.length}/320 characters.</p>
-            <KV label="Preview" value={preview} />
+            <KV items={[["Preview", preview]]} />
           </div>
         </Card>
         <div className="lg:col-span-2"><SubmitBtn>Save settings</SubmitBtn></div>
