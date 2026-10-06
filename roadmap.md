@@ -26,3 +26,4 @@
 - [x] Settings: School, Session, User Settings, User Id Prefix, Employee Attendance Period (from old ERP)
 - [x] Front Office: all 8 pages from old ERP
 - [x] Front Office: Lead Management (import Facebook/other leads, calls/messages timeline, pipeline to admission)
+- [x] Dashboard redesign: live KPIs, money summary, 6-month fee chart, lead pipeline, attention list, events, quick actions
