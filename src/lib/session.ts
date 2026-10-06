@@ -1,7 +1,8 @@
 // Demo session stored in the browser. Replace with the school API's token login.
 import { useEffect, useState } from "react";
 import { getStudent, type Student } from "./portal-data";
-import { getEmployee, type Employee } from "./staff-data";
+import type { Employee } from "./staff-data";
+import { useHR } from "./hr-store";
 
 const KEY = "rooh-portal-student";
 const STAFF_KEY = "rooh-staff-employee";
@@ -28,12 +29,11 @@ export function useStudent(): Student | null | undefined {
 }
 
 export function useEmployee(): Employee | null | undefined {
-  const [e, setE] = useState<Employee | null | undefined>(undefined);
-  useEffect(() => {
-    const id = localStorage.getItem(STAFF_KEY);
-    setE(id ? getEmployee(id) : null);
-  }, []);
-  return e;
+  const [id, setId] = useState<string | null | undefined>(undefined);
+  useEffect(() => setId(localStorage.getItem(STAFF_KEY)), []);
+  // Subscribe to the store so edits made by HR/Admin show up immediately.
+  const emp = useHR((s) => (id ? s.employees.find((e) => e.id === id) ?? null : null));
+  return id === undefined ? undefined : emp;
 }
 
 // ---- Daily checklist submissions (demo: kept in this browser) ----

@@ -1,7 +1,8 @@
-import { Link } from "@tanstack/react-router";
-import { LogOut } from "lucide-react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { LogOut, Menu } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Brand } from "./Brand";
 
 export interface NavItem {
@@ -9,11 +10,16 @@ export interface NavItem {
   label: string;
   icon: LucideIcon;
   exact?: boolean;
+  /** Optional group heading shown in the sidebar (e.g. "Administration"). */
+  group?: string;
 }
+
+const MOBILE_TABS = 4;
 
 /**
  * The one app frame used by every area (student portal, staff, admin):
- * dark brand sidebar on desktop, sticky header, bottom tab bar on phones.
+ * dark brand sidebar on desktop, sticky header, bottom tab bar on phones
+ * (first 4 items + "More" sheet when there are more).
  */
 export function AppShell({
   nav,
@@ -28,16 +34,29 @@ export function AppShell({
   onLogout: () => void;
   children: ReactNode;
 }) {
+  const [more, setMore] = useState(false);
+  const path = useRouterState({ select: (s) => s.location.pathname });
   const initials = user.name.split(" ").map((p) => p[0]).slice(0, 2).join("");
+  const overflow = nav.length > MOBILE_TABS + 1;
+  const tabs = overflow ? nav.slice(0, MOBILE_TABS) : nav;
+  const rest = overflow ? nav.slice(MOBILE_TABS) : [];
+  const restActive = rest.some((n) => path.startsWith(n.to));
+  const groups = [...new Set(nav.map((n) => n.group ?? ""))];
+
   return (
     <div className="min-h-screen lg:flex">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-sidebar p-5 text-sidebar-foreground lg:flex">
-        <Brand light />
-        <nav className="mt-10 space-y-1">
-          {nav.map((n) => (
-            <Link key={n.to} to={n.to} activeOptions={{ exact: !!n.exact }} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition hover:bg-sidebar-accent" activeProps={{ className: "bg-sidebar-accent text-sidebar-accent-foreground" }}>
-              <n.icon className="size-4" /> {n.label}
-            </Link>
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto bg-sidebar p-5 text-sidebar-foreground lg:flex">
+        <Brand light className="h-10" />
+        <nav className="mt-8 space-y-5">
+          {groups.map((g) => (
+            <div key={g} className="space-y-1">
+              {g && <p className="px-3 pb-1 text-[10px] font-semibold tracking-[0.15em] text-sidebar-foreground/50 uppercase">{g}</p>}
+              {nav.filter((n) => (n.group ?? "") === g).map((n) => (
+                <Link key={n.to} to={n.to} activeOptions={{ exact: !!n.exact }} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition hover:bg-sidebar-accent" activeProps={{ className: "bg-sidebar-accent text-sidebar-accent-foreground" }}>
+                  <n.icon className="size-4" /> {n.label}
+                </Link>
+              ))}
+            </div>
           ))}
         </nav>
         <button onClick={onLogout} className="mt-auto flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-sidebar-accent"><LogOut className="size-4" /> Sign out</button>
@@ -45,11 +64,11 @@ export function AppShell({
 
       <div className="min-w-0 flex-1 pb-24 lg:pb-0">
         <header className="sticky top-0 z-20 flex items-center justify-between border-b bg-background/85 px-4 py-3 backdrop-blur sm:px-8">
-          <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-full bg-brand-soft font-bold text-accent-foreground">{initials}</div>
-            <div className="leading-tight">
-              <p className="font-semibold text-primary">{user.name}</p>
-              <p className="text-xs text-muted-foreground">{user.subtitle}</p>
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft font-bold text-accent-foreground">{initials}</div>
+            <div className="min-w-0 leading-tight">
+              <p className="truncate font-semibold text-primary">{user.name}</p>
+              <p className="truncate text-xs text-muted-foreground">{user.subtitle}</p>
             </div>
           </div>
           <div className="flex items-center gap-1">
@@ -60,18 +79,41 @@ export function AppShell({
         <main className="mx-auto max-w-6xl px-4 py-5 sm:px-8 sm:py-8">{children}</main>
       </div>
 
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 grid border-t bg-card/95 pt-2 backdrop-blur lg:hidden" style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}>
-        {nav.map((n) => (
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 grid border-t bg-card/95 pt-2 backdrop-blur lg:hidden" style={{ gridTemplateColumns: `repeat(${tabs.length + (overflow ? 1 : 0)}, minmax(0, 1fr))` }}>
+        {tabs.map((n) => (
           <Link key={n.to} to={n.to} activeOptions={{ exact: !!n.exact }} className="flex flex-col items-center gap-1 py-1 text-[11px] font-medium text-muted-foreground" activeProps={{ className: "text-primary" }}>
-            {({ isActive }) => (
-              <>
-                <span className={`grid h-8 w-14 place-items-center rounded-full transition ${isActive ? "bg-brand-soft" : ""}`}><n.icon className={`size-5 ${isActive ? "text-brand" : ""}`} /></span>
-                {n.label}
-              </>
-            )}
+            {({ isActive }) => <TabInner icon={n.icon} label={n.label} active={isActive} />}
           </Link>
         ))}
+        {overflow && (
+          <button onClick={() => setMore(true)} className={`flex flex-col items-center gap-1 py-1 text-[11px] font-medium ${restActive ? "text-primary" : "text-muted-foreground"}`}>
+            <TabInner icon={Menu} label="More" active={restActive} />
+          </button>
+        )}
       </nav>
+
+      <Sheet open={more} onOpenChange={setMore}>
+        <SheetContent side="bottom" className="rounded-t-3xl pb-8">
+          <SheetHeader><SheetTitle className="text-primary">More</SheetTitle></SheetHeader>
+          <div className="grid grid-cols-3 gap-3 px-4">
+            {rest.map((n) => (
+              <Link key={n.to} to={n.to} onClick={() => setMore(false)} className="flex flex-col items-center gap-2 rounded-2xl border bg-card p-4 text-center text-xs font-medium" activeProps={{ className: "border-brand text-primary" }}>
+                <span className="grid size-10 place-items-center rounded-xl bg-brand-soft"><n.icon className="size-5 text-brand" /></span>
+                {n.label}
+              </Link>
+            ))}
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
+  );
+}
+
+function TabInner({ icon: Icon, label, active }: { icon: LucideIcon; label: string; active: boolean }) {
+  return (
+    <>
+      <span className={`grid h-8 w-14 place-items-center rounded-full transition ${active ? "bg-brand-soft" : ""}`}><Icon className={`size-5 ${active ? "text-brand" : ""}`} /></span>
+      {label}
+    </>
   );
 }

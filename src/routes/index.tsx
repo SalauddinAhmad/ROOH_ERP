@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { findStudent } from "@/lib/portal-data";
-import { findEmployee } from "@/lib/staff-data";
+import { findEmployee } from "@/lib/hr-store";
 import { saveSession, saveStaffSession } from "@/lib/session";
 import { Brand } from "@/components/app/Brand";
 
@@ -115,7 +115,7 @@ function LoginPage() {
             {role === "student" ? (
               <><p className="mt-1">RIS-2026-001 — fees due soon (popup)</p><p>RIS-2026-002 — fees overdue (account locked)</p></>
             ) : (
-              <><p className="mt-1">EMP-001 — Class Teacher</p><p>EMP-014 — Accounts Officer</p></>
+              <><p className="mt-1">EMP-000 — Managing Director (Super Admin)</p><p>EMP-002 — HR & Admin Manager</p><p>EMP-001 — Class Teacher</p><p>EMP-014 — Accounts Officer</p></>
             )}
           </div>
         </div>

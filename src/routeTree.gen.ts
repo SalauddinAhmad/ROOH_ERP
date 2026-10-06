@@ -17,9 +17,15 @@ import { Route as PortalAcademicsRouteImport } from './routes/portal.academics'
 import { Route as PortalFeesRouteImport } from './routes/portal.fees'
 import { Route as PortalProfileRouteImport } from './routes/portal.profile'
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
+import { Route as StaffAttendanceRouteImport } from './routes/staff.attendance'
 import { Route as StaffChecklistRouteImport } from './routes/staff.checklist'
+import { Route as StaffClassRouteImport } from './routes/staff.class'
 import { Route as StaffDocumentsRouteImport } from './routes/staff.documents'
+import { Route as StaffLeaveRouteImport } from './routes/staff.leave'
+import { Route as StaffLeaveRequestsRouteImport } from './routes/staff.leave-requests'
 import { Route as StaffPerformanceRouteImport } from './routes/staff.performance'
+import { Route as StaffRolesRouteImport } from './routes/staff.roles'
+import { Route as StaffTeamRouteImport } from './routes/staff.team'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -61,9 +67,19 @@ const StaffIndexRoute = StaffIndexRouteImport.update({
   path: '/',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffAttendanceRoute = StaffAttendanceRouteImport.update({
+  id: '/attendance',
+  path: '/attendance',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffChecklistRoute = StaffChecklistRouteImport.update({
   id: '/checklist',
   path: '/checklist',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffClassRoute = StaffClassRouteImport.update({
+  id: '/class',
+  path: '/class',
   getParentRoute: () => StaffRoute,
 } as any)
 const StaffDocumentsRoute = StaffDocumentsRouteImport.update({
@@ -71,9 +87,29 @@ const StaffDocumentsRoute = StaffDocumentsRouteImport.update({
   path: '/documents',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffLeaveRoute = StaffLeaveRouteImport.update({
+  id: '/leave',
+  path: '/leave',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffLeaveRequestsRoute = StaffLeaveRequestsRouteImport.update({
+  id: '/leave-requests',
+  path: '/leave-requests',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffPerformanceRoute = StaffPerformanceRouteImport.update({
   id: '/performance',
   path: '/performance',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffRolesRoute = StaffRolesRouteImport.update({
+  id: '/roles',
+  path: '/roles',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffTeamRoute = StaffTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
   getParentRoute: () => StaffRoute,
 } as any)
 
@@ -84,9 +120,15 @@ export interface FileRoutesByFullPath {
   '/portal/academics': typeof PortalAcademicsRoute
   '/portal/fees': typeof PortalFeesRoute
   '/portal/profile': typeof PortalProfileRoute
+  '/staff/attendance': typeof StaffAttendanceRoute
   '/staff/checklist': typeof StaffChecklistRoute
+  '/staff/class': typeof StaffClassRoute
   '/staff/documents': typeof StaffDocumentsRoute
+  '/staff/leave': typeof StaffLeaveRoute
+  '/staff/leave-requests': typeof StaffLeaveRequestsRoute
   '/staff/performance': typeof StaffPerformanceRoute
+  '/staff/roles': typeof StaffRolesRoute
+  '/staff/team': typeof StaffTeamRoute
   '/portal/': typeof PortalIndexRoute
   '/staff/': typeof StaffIndexRoute
 }
@@ -95,9 +137,15 @@ export interface FileRoutesByTo {
   '/portal/academics': typeof PortalAcademicsRoute
   '/portal/fees': typeof PortalFeesRoute
   '/portal/profile': typeof PortalProfileRoute
+  '/staff/attendance': typeof StaffAttendanceRoute
   '/staff/checklist': typeof StaffChecklistRoute
+  '/staff/class': typeof StaffClassRoute
   '/staff/documents': typeof StaffDocumentsRoute
+  '/staff/leave': typeof StaffLeaveRoute
+  '/staff/leave-requests': typeof StaffLeaveRequestsRoute
   '/staff/performance': typeof StaffPerformanceRoute
+  '/staff/roles': typeof StaffRolesRoute
+  '/staff/team': typeof StaffTeamRoute
   '/portal': typeof PortalIndexRoute
   '/staff': typeof StaffIndexRoute
 }
@@ -109,9 +157,15 @@ export interface FileRoutesById {
   '/portal/academics': typeof PortalAcademicsRoute
   '/portal/fees': typeof PortalFeesRoute
   '/portal/profile': typeof PortalProfileRoute
+  '/staff/attendance': typeof StaffAttendanceRoute
   '/staff/checklist': typeof StaffChecklistRoute
+  '/staff/class': typeof StaffClassRoute
   '/staff/documents': typeof StaffDocumentsRoute
+  '/staff/leave': typeof StaffLeaveRoute
+  '/staff/leave-requests': typeof StaffLeaveRequestsRoute
   '/staff/performance': typeof StaffPerformanceRoute
+  '/staff/roles': typeof StaffRolesRoute
+  '/staff/team': typeof StaffTeamRoute
   '/portal/': typeof PortalIndexRoute
   '/staff/': typeof StaffIndexRoute
 }
@@ -124,9 +178,15 @@ export interface FileRouteTypes {
     | '/portal/academics'
     | '/portal/fees'
     | '/portal/profile'
+    | '/staff/attendance'
     | '/staff/checklist'
+    | '/staff/class'
     | '/staff/documents'
+    | '/staff/leave'
+    | '/staff/leave-requests'
     | '/staff/performance'
+    | '/staff/roles'
+    | '/staff/team'
     | '/portal/'
     | '/staff/'
   fileRoutesByTo: FileRoutesByTo
@@ -135,9 +195,15 @@ export interface FileRouteTypes {
     | '/portal/academics'
     | '/portal/fees'
     | '/portal/profile'
+    | '/staff/attendance'
     | '/staff/checklist'
+    | '/staff/class'
     | '/staff/documents'
+    | '/staff/leave'
+    | '/staff/leave-requests'
     | '/staff/performance'
+    | '/staff/roles'
+    | '/staff/team'
     | '/portal'
     | '/staff'
   id:
@@ -148,9 +214,15 @@ export interface FileRouteTypes {
     | '/portal/academics'
     | '/portal/fees'
     | '/portal/profile'
+    | '/staff/attendance'
     | '/staff/checklist'
+    | '/staff/class'
     | '/staff/documents'
+    | '/staff/leave'
+    | '/staff/leave-requests'
     | '/staff/performance'
+    | '/staff/roles'
+    | '/staff/team'
     | '/portal/'
     | '/staff/'
   fileRoutesById: FileRoutesById
@@ -219,11 +291,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffIndexRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/attendance': {
+      id: '/staff/attendance'
+      path: '/attendance'
+      fullPath: '/staff/attendance'
+      preLoaderRoute: typeof StaffAttendanceRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/checklist': {
       id: '/staff/checklist'
       path: '/checklist'
       fullPath: '/staff/checklist'
       preLoaderRoute: typeof StaffChecklistRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/class': {
+      id: '/staff/class'
+      path: '/class'
+      fullPath: '/staff/class'
+      preLoaderRoute: typeof StaffClassRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/documents': {
@@ -233,11 +319,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffDocumentsRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/leave': {
+      id: '/staff/leave'
+      path: '/leave'
+      fullPath: '/staff/leave'
+      preLoaderRoute: typeof StaffLeaveRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/leave-requests': {
+      id: '/staff/leave-requests'
+      path: '/leave-requests'
+      fullPath: '/staff/leave-requests'
+      preLoaderRoute: typeof StaffLeaveRequestsRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/performance': {
       id: '/staff/performance'
       path: '/performance'
       fullPath: '/staff/performance'
       preLoaderRoute: typeof StaffPerformanceRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/roles': {
+      id: '/staff/roles'
+      path: '/roles'
+      fullPath: '/staff/roles'
+      preLoaderRoute: typeof StaffRolesRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/team': {
+      id: '/staff/team'
+      path: '/team'
+      fullPath: '/staff/team'
+      preLoaderRoute: typeof StaffTeamRouteImport
       parentRoute: typeof StaffRoute
     }
   }
@@ -261,16 +375,28 @@ const PortalRouteWithChildren =
   PortalRoute._addFileChildren(PortalRouteChildren)
 
 interface StaffRouteChildren {
+  StaffAttendanceRoute: typeof StaffAttendanceRoute
   StaffChecklistRoute: typeof StaffChecklistRoute
+  StaffClassRoute: typeof StaffClassRoute
   StaffDocumentsRoute: typeof StaffDocumentsRoute
+  StaffLeaveRoute: typeof StaffLeaveRoute
+  StaffLeaveRequestsRoute: typeof StaffLeaveRequestsRoute
   StaffPerformanceRoute: typeof StaffPerformanceRoute
+  StaffRolesRoute: typeof StaffRolesRoute
+  StaffTeamRoute: typeof StaffTeamRoute
   StaffIndexRoute: typeof StaffIndexRoute
 }
 
 const StaffRouteChildren: StaffRouteChildren = {
+  StaffAttendanceRoute: StaffAttendanceRoute,
   StaffChecklistRoute: StaffChecklistRoute,
+  StaffClassRoute: StaffClassRoute,
   StaffDocumentsRoute: StaffDocumentsRoute,
+  StaffLeaveRoute: StaffLeaveRoute,
+  StaffLeaveRequestsRoute: StaffLeaveRequestsRoute,
   StaffPerformanceRoute: StaffPerformanceRoute,
+  StaffRolesRoute: StaffRolesRoute,
+  StaffTeamRoute: StaffTeamRoute,
   StaffIndexRoute: StaffIndexRoute,
 }
 

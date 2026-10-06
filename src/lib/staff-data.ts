@@ -13,8 +13,18 @@ export interface Kpi {
   weight: number; // % of total score
   score: number; // 0–100 this month
 }
+export type Role = "super_admin" | "hr_admin" | "teacher" | "staff";
+export type LeaveType = "Annual" | "Special" | "Short" | "Early";
 export interface Employee {
   id: string;
+  role: Role;
+  employeeType: "Academic" | "Admin" | "Support Staff";
+  phone: string;
+  email: string;
+  /** Office hours, e.g. "08:00-16:00" — used to calculate late arrival. */
+  workingHours: string;
+  leaveQuota: Record<LeaveType, number>;
+  assignedClass?: string | undefined;
   password: string;
   name: string;
   designation: string;
@@ -29,9 +39,56 @@ export interface Employee {
   history: number[];
 }
 
-export const EMPLOYEES: Employee[] = [
+export const SEED_EMPLOYEES: Employee[] = [
+  {
+    id: "EMP-000",
+    role: "super_admin",
+    employeeType: "Admin",
+    phone: "+880 1711-100000",
+    email: "md@roohschool.edu.bd",
+    workingHours: "09:00-17:00",
+    leaveQuota: { Annual: 14, Special: 5, Short: 6, Early: 6 },
+    password: "123456",
+    name: "Mahbubur Rahman",
+    designation: "Managing Director",
+    department: "School Administration",
+    reportsTo: "Board of Directors",
+    joined: "2020-01-01",
+    jobSummary: "Owns the school's direction and has full control over every module, setting and permission.",
+    responsibilities: ["Approve school policies and budgets", "Grant and revoke access for HR/Admin and staff", "Review overall academic and financial performance"],
+    checklist: [{ id: "s1", title: "Review today's pending approvals", proof: "check" }, { id: "s2", title: "Note key decisions of the day", proof: "note" }],
+    kpis: [{ id: "k1", name: "Enrollment growth", target: "+10% yearly", weight: 50, score: 85 }, { id: "k2", name: "Fee collection rate", target: "≥ 95%", weight: 50, score: 90 }],
+    history: [100, 100, 100, 50, 100, 100, 100, 100, 50, 100],
+  },
+  {
+    id: "EMP-002",
+    role: "hr_admin",
+    employeeType: "Admin",
+    phone: "+880 1711-100002",
+    email: "hr@roohschool.edu.bd",
+    workingHours: "09:00-17:00",
+    leaveQuota: { Annual: 14, Special: 5, Short: 6, Early: 6 },
+    password: "123456",
+    name: "Sharmin Sultana",
+    designation: "HR & Admin Manager",
+    department: "Human Resources & Administration",
+    reportsTo: "Managing Director",
+    joined: "2021-03-10",
+    jobSummary: "Manages staff records, onboarding, duties, attendance and leave across the school.",
+    responsibilities: ["Add new staff and keep records up to date", "Assign duties and daily checklists", "Approve or reject leave requests", "Monitor attendance and late arrivals", "Prepare monthly HR reports"],
+    checklist: [{ id: "h1", title: "Check today's staff attendance & late list", proof: "check" }, { id: "h2", title: "Process pending leave requests", proof: "check" }, { id: "h3", title: "Upload signed HR documents", proof: "file" }],
+    kpis: [{ id: "k1", name: "Leave requests handled within 24h", target: "100%", weight: 40, score: 95 }, { id: "k2", name: "Staff records complete", target: "100%", weight: 30, score: 88 }, { id: "k3", name: "Daily checklist completion", target: "≥ 95%", weight: 30, score: 92 }],
+    history: [100, 100, 67, 100, 100, 100, 100, 67, 100, 100],
+  },
   {
     id: "EMP-001",
+    role: "teacher",
+    employeeType: "Academic",
+    phone: "+880 1711-100001",
+    email: "farzana@roohschool.edu.bd",
+    workingHours: "08:00-16:00",
+    leaveQuota: { Annual: 14, Special: 5, Short: 6, Early: 6 },
+    assignedClass: "Grade 4-A",
     password: "123456",
     name: "Farzana Akter",
     designation: "Class Teacher — Grade 4",
@@ -65,6 +122,12 @@ export const EMPLOYEES: Employee[] = [
   },
   {
     id: "EMP-014",
+    role: "staff",
+    employeeType: "Admin",
+    phone: "+880 1711-100014",
+    email: "rafiqul@roohschool.edu.bd",
+    workingHours: "09:00-17:00",
+    leaveQuota: { Annual: 14, Special: 5, Short: 6, Early: 6 },
     password: "123456",
     name: "Rafiqul Islam",
     designation: "Accounts Officer",
@@ -121,12 +184,6 @@ export const DOCUMENTS: SchoolDocument[] = [
 /** Direct-download link for a Google Drive file. */
 export const driveDownloadUrl = (id: string) => `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
 
-export function findEmployee(id: string, password: string) {
-  return EMPLOYEES.find((e) => e.id.toLowerCase() === id.trim().toLowerCase() && e.password === password) ?? null;
-}
-export function getEmployee(id: string) {
-  return EMPLOYEES.find((e) => e.id === id) ?? null;
-}
 
 /** Weighted KPI score out of 100. */
 export const kpiTotal = (e: Employee) => Math.round(e.kpis.reduce((a, k) => a + (k.score * k.weight) / 100, 0));
