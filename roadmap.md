@@ -27,3 +27,4 @@
 - [x] Front Office: all 8 pages from old ERP
 - [x] Front Office: Lead Management (import Facebook/other leads, calls/messages timeline, pipeline to admission)
 - [x] Dashboard redesign: live KPIs, money summary, 6-month fee chart, lead pipeline, attention list, events, quick actions
+- [x] Dashboard: period selector (Today / This month / This session / Custom range) filtering cards, money summary and fee chart

@@ -1,22 +1,47 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle, ArrowRight, Building2, CalendarDays, CalendarOff, ChevronRight,
   ClipboardCheck, Coins, GraduationCap, LayoutGrid, Megaphone, PhoneCall, Plus,
   Receipt, UserPlus, Users, Wallet,
 } from "lucide-react";
+import { DateField } from "./DateField";
+import { CURRENT_SESSION } from "@/lib/student-store";
 import { Card, HeroCard, IconTile, Pill, StatCard } from "./ui";
 import { useEmployeeCtx } from "./context";
 import { useHR } from "@/lib/hr-store";
 import { SECTIONS, pageCount } from "@/lib/modules";
 import { fmtDate } from "@/lib/portal-data";
 import { useStudents } from "@/lib/student-store";
-import { useFees, balanceOf, thisMonth, monthLabel } from "@/lib/fee-store";
+import { useFees, balanceOf, monthLabel } from "@/lib/fee-store";
 import { useFinance } from "@/lib/finance-store";
 import { useLeads, stats as leadStats, STAGES } from "@/lib/lead-store";
 import { useFront } from "@/lib/front-store";
 
 const tk = (n: number) => `৳${Math.round(n).toLocaleString("en-IN")}`;
 const today = () => new Date().toISOString().slice(0, 10);
+
+type Period = "today" | "month" | "session" | "custom";
+const PERIODS: { id: Period; label: string }[] = [
+  { id: "today", label: "Today" },
+  { id: "month", label: "This month" },
+  { id: "session", label: "This session" },
+  { id: "custom", label: "Custom" },
+];
+/** Session "2026-2027" runs with the calendar year of its first part (Jan–Dec 2026). */
+function rangeOf(period: Period, from: string, to: string): { from: string; to: string; label: string } {
+  const now = today();
+  if (period === "today") return { from: now, to: now, label: "Today" };
+  if (period === "month") return { from: now.slice(0, 7) + "-01", to: now, label: monthLabel(now.slice(0, 7)) };
+  if (period === "session") {
+    const y = CURRENT_SESSION.slice(0, 4);
+    return { from: `${y}-01-01`, to: now, label: `Session ${CURRENT_SESSION}` };
+  }
+  const f = from && to && from > to ? to : from;
+  const t = from && to && from > to ? from : to;
+  return { from: f || now, to: t || now, label: f && t ? `${fmtDate(f)} – ${fmtDate(t)}` : "Custom range" };
+}
+const inRange = (date: string, from: string, to: string) => date >= from && date <= to;
 
 /** Super Admin home: live whole-school overview, money, pipeline and every section. */
 export function AdminDashboard() {
@@ -32,27 +57,36 @@ export function AdminDashboard() {
   const front = useFront((s) => s);
 
   const now = today();
+  const [period, setPeriod] = useState<Period>("month");
+  const [customFrom, setCustomFrom] = useState(now.slice(0, 7) + "-01");
+  const [customTo, setCustomTo] = useState(now);
+  const range = rangeOf(period, customFrom, customTo);
   const activeStudents = students.filter((s) => s.status === "Active");
   const pendingLeave = leaves.filter((l) => l.status === "Pending");
 
-  // Money
+  // Money (filtered by the chosen range)
   const collectedToday = feeState.payments.filter((p) => p.status === "Approved" && p.date === now).reduce((a, p) => a + p.total, 0);
-  const collectedMonth = feeState.payments.filter((p) => p.status === "Approved" && p.date.startsWith(thisMonth())).reduce((a, p) => a + p.total, 0);
+  const collected = feeState.payments.filter((p) => p.status === "Approved" && inRange(p.date, range.from, range.to)).reduce((a, p) => a + p.total, 0);
   const dues = feeState.invoices.reduce((a, inv) => a + Math.max(0, balanceOf(inv, feeState).due), 0);
   const pendingFeePayments = feeState.payments.filter((p) => p.status === "Pending").length;
   const pendingFinance = finance.incomes.filter((i) => i.status === "Pending").length + finance.expenses.filter((x) => x.status === "Pending").length;
 
-  // 6-month collection trend
+  // Collection trend: one bar per month inside the chosen range
   const months: { key: string; label: string; total: number }[] = [];
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(); d.setMonth(d.getMonth() - i);
-    const key = d.toISOString().slice(0, 7);
-    months.push({ key, label: monthLabel(key), total: feeState.payments.filter((p) => p.status === "Approved" && p.date.startsWith(key)).reduce((a, p) => a + p.total, 0) });
+  {
+    const d = new Date(range.from + "T00:00:00"); d.setDate(1);
+    const end = range.to.slice(0, 7);
+    while (d.toISOString().slice(0, 7) <= end && months.length < 24) {
+      const key = d.toISOString().slice(0, 7);
+      months.push({ key, label: monthLabel(key), total: feeState.payments.filter((p) => p.status === "Approved" && p.date.startsWith(key) && inRange(p.date, range.from, range.to)).reduce((a, p) => a + p.total, 0) });
+      d.setMonth(d.getMonth() + 1);
+    }
   }
   const maxMonth = Math.max(1, ...months.map((m) => m.total));
 
-  // Leads & admissions
+  // Leads & admissions (new leads counted inside the range)
   const ls = leadStats(leadList, now);
+  const newLeads = leadList.filter((l) => inRange(l.createdAt.slice(0, 10), range.from, range.to)).length;
   const pipeline = STAGES.filter((s) => s !== "Lost").map((s) => ({ stage: s, count: leadList.filter((l) => l.stage === s).length }));
   const maxPipe = Math.max(1, ...pipeline.map((p) => p.count));
   const pendingApplicants = applicants.filter((a) => a.status === "Pending").length;
@@ -88,7 +122,7 @@ export function AdminDashboard() {
           </div>
           <div className="grid grid-cols-2 gap-2 text-right sm:flex sm:gap-6">
             <div><p className="text-[11px] uppercase tracking-wide text-primary-foreground/60">Collected today</p><p className="text-lg font-bold">{tk(collectedToday)}</p></div>
-            <div><p className="text-[11px] uppercase tracking-wide text-primary-foreground/60">This month</p><p className="text-lg font-bold">{tk(collectedMonth)}</p></div>
+            <div><p className="text-[11px] uppercase tracking-wide text-primary-foreground/60">{range.label}</p><p className="text-lg font-bold">{tk(collected)}</p></div>
             <div><p className="text-[11px] uppercase tracking-wide text-primary-foreground/60">Total dues</p><p className="text-lg font-bold">{tk(dues)}</p></div>
           </div>
         </div>
@@ -105,17 +139,39 @@ export function AdminDashboard() {
         </div>
       </HeroCard>
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex flex-wrap gap-1 rounded-full border bg-card p-1">
+          {PERIODS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setPeriod(p.id)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${period === p.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-primary"}`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        {period === "custom" && (
+          <div className="flex flex-wrap items-end gap-2">
+            <DateField label="From" value={customFrom} onChange={setCustomFrom} className="w-40" />
+            <DateField label="To" value={customTo} onChange={setCustomTo} className="w-40" />
+          </div>
+        )}
+        <p className="text-xs font-medium text-muted-foreground">Showing: <span className="font-semibold text-primary">{range.label}</span></p>
+      </div>
+
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <StatCard icon={GraduationCap} label="Students" value={String(activeStudents.length)} sub={`${applicants.length} applicants`} />
         <StatCard icon={Users} label="Staff" value={String(employees.length)} sub="Active employees" />
-        <StatCard icon={Coins} label="Collected (month)" value={tk(collectedMonth)} sub={monthLabel(thisMonth())} tone="success" />
+        <StatCard icon={Coins} label="Collected" value={tk(collected)} sub={range.label} tone="success" />
         <StatCard icon={Wallet} label="Fees due" value={tk(dues)} sub="All students" tone={dues > 0 ? "brand" : "default"} />
-        <StatCard icon={Megaphone} label="Leads" value={String(ls.total)} sub={`${ls.fresh} new · ${ls.conversion}% admitted`} />
+        <StatCard icon={Megaphone} label="Leads" value={String(ls.total)} sub={`${newLeads} new in range · ${ls.conversion}% admitted`} />
         <StatCard icon={CalendarOff} label="Pending leave" value={String(pendingLeave.length)} sub="Waiting for decision" tone={pendingLeave.length ? "brand" : "success"} />
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card title="Fee collection — last 6 months" link="/staff/fees/collected" className="lg:col-span-2">
+        <Card title={`Fee collection — ${range.label}`} link="/staff/fees/collected" className="lg:col-span-2">
           <div className="flex h-44 items-end gap-3 pt-2">
             {months.map((m) => (
               <div key={m.key} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
