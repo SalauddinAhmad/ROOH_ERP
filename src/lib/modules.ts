@@ -40,9 +40,9 @@ export const SECTIONS = [
     id: "academics", label: "Academics", icon: BookOpen,
     summary: "Classes, routines, daily teaching, Hifz & Arabic, clubs and library.",
     menus: [
-      { name: "Class & Subject", pages: p("Class Teacher & Co-Ordinator", "Class & Section", "Class & Subject") },
-      { name: "Department Hub", pages: p("Weekly Meeting", "Lesson Plan", "Class Routine", "Teacher Routine") },
-      { name: "Academic", pages: p("Student Attendance", "Student Attendance Device", "Home Work", "Class Work", "Class Test", "Term Project", "Group Project", "Special & Extra Class", "Extra Class List", "Diary", "Weekly Lesson Schedule", "Substitute Teacher") },
+      { name: "Class & Subject", pages: [{ name: "Class Teacher & Co-Ordinator", built: "/staff/academics/class-staff" }, { name: "Class & Section", built: "/staff/academics/class-sections" }, { name: "Class & Subject", built: "/staff/academics/subjects" }] },
+      { name: "Department Hub", pages: [{ name: "Weekly Meeting", built: "/staff/academics/meetings" }, { name: "Lesson Plan", built: "/staff/academics/lesson-plans" }, { name: "Class Routine", built: "/staff/academics/class-routine" }, { name: "Teacher Routine", built: "/staff/academics/teacher-routine" }] },
+      { name: "Academic", pages: [{ name: "Student Attendance", built: "/staff/academics/attendance" }, { name: "Student Attendance Device", built: "/staff/academics/attendance-device" }, { name: "Home Work", built: "/staff/academics/homework" }, { name: "Class Work", built: "/staff/academics/classwork" }, { name: "Class Test", built: "/staff/academics/class-test" }, { name: "Term Project", built: "/staff/academics/term-project" }, { name: "Group Project", built: "/staff/academics/group-project" }, { name: "Special & Extra Class", built: "/staff/academics/extra-class" }, { name: "Extra Class List", built: "/staff/academics/extra-class-list" }, { name: "Diary", built: "/staff/academics/diary" }, { name: "Weekly Lesson Schedule", built: "/staff/academics/weekly-schedule" }, { name: "Substitute Teacher", built: "/staff/academics/substitute" }] },
       { name: "Hifz SPR", pages: p("Halaqa Assign", "Halaqa Students", "Hifz Term Target", "Hifz Month Target", "Hifz Daily Progress", "Hifz Progress Report") },
       { name: "Arabic SPR", pages: p("Halaqa Assign", "Halaqa Students", "Arabic Term Target", "Arabic Month Target", "Arabic Daily Progress", "Arabic Progress Report") },
       { name: "ECA & Club", pages: p("ECA Enrollment", "ECA Members") },

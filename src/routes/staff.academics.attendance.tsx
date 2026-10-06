@@ -14,7 +14,7 @@ export const Route = createFileRoute("/staff/academics/attendance")({
   component: AttendancePage,
 });
 
-const STYLE: Record<Mark, string> = { P: "bg-success text-success-foreground", L: "bg-brand text-brand-foreground", A: "bg-destructive text-destructive-foreground" };
+const STYLE: Record<Mark, string> = { P: "bg-success text-background", L: "bg-brand text-brand-foreground", A: "bg-destructive text-destructive-foreground" };
 const LABEL: Record<Mark, string> = { P: "Present", L: "Late", A: "Absent" };
 
 function AttendancePage() {
@@ -37,7 +37,7 @@ function AttendancePage() {
   return (
     <AcademicsPage title="Student Attendance" subtitle="Tap a student to mark present, late or absent.">
       <Card><div className="space-y-2">
-        <div className="grid gap-2 sm:grid-cols-3"><FilterSelect value={term} onChange={setTerm} options={TERMS} placeholder="Select term" /><DateField label="" name="date" defaultValue={date} onChange={setDate} /></div>
+        <div className="grid gap-2 sm:grid-cols-3"><FilterSelect value={term} onChange={setTerm} options={TERMS} placeholder="Select term" /><DateField label="" value={date} onChange={setDate} /></div>
         {pick.ui}
       </div></Card>
       {!pick.ready ? <PickFirst /> : (
