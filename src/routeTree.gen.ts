@@ -105,9 +105,16 @@ import { Route as StaffHrAttendanceRouteImport } from './routes/staff.hr.attenda
 import { Route as StaffHrAttendanceReportRouteImport } from './routes/staff.hr.attendance-report'
 import { Route as StaffHrBankAccountsRouteImport } from './routes/staff.hr.bank-accounts'
 import { Route as StaffHrBankSalaryRouteImport } from './routes/staff.hr.bank-salary'
+import { Route as StaffHrCvBankRouteImport } from './routes/staff.hr.cv-bank'
 import { Route as StaffHrDailyAttendanceRouteImport } from './routes/staff.hr.daily-attendance'
 import { Route as StaffHrDepartmentsRouteImport } from './routes/staff.hr.departments'
 import { Route as StaffHrDesignationsRouteImport } from './routes/staff.hr.designations'
+import { Route as StaffHrEvalAdminHrRouteImport } from './routes/staff.hr.eval-admin-hr'
+import { Route as StaffHrEvalCoordTeacherRouteImport } from './routes/staff.hr.eval-coord-teacher'
+import { Route as StaffHrEvalHodTeacherRouteImport } from './routes/staff.hr.eval-hod-teacher'
+import { Route as StaffHrEvalTeacherCoordRouteImport } from './routes/staff.hr.eval-teacher-coord'
+import { Route as StaffHrEvalTeacherHodRouteImport } from './routes/staff.hr.eval-teacher-hod'
+import { Route as StaffHrEvalTeacherStudentRouteImport } from './routes/staff.hr.eval-teacher-student'
 import { Route as StaffHrExitInterviewRouteImport } from './routes/staff.hr.exit-interview'
 import { Route as StaffHrExperienceRouteImport } from './routes/staff.hr.experience'
 import { Route as StaffHrIdCardsRouteImport } from './routes/staff.hr.id-cards'
@@ -117,6 +124,9 @@ import { Route as StaffHrNocRouteImport } from './routes/staff.hr.noc'
 import { Route as StaffHrOvertimeRouteImport } from './routes/staff.hr.overtime'
 import { Route as StaffHrOvertimePayrollRouteImport } from './routes/staff.hr.overtime-payroll'
 import { Route as StaffHrPayslipRouteImport } from './routes/staff.hr.payslip'
+import { Route as StaffHrRecruitApplicantsRouteImport } from './routes/staff.hr.recruit-applicants'
+import { Route as StaffHrRecruitEvaluationRouteImport } from './routes/staff.hr.recruit-evaluation'
+import { Route as StaffHrRecruitRequestsRouteImport } from './routes/staff.hr.recruit-requests'
 import { Route as StaffHrResignCbRouteImport } from './routes/staff.hr.resign-cb'
 import { Route as StaffHrResignClearanceRouteImport } from './routes/staff.hr.resign-clearance'
 import { Route as StaffHrResignManagementRouteImport } from './routes/staff.hr.resign-management'
@@ -125,6 +135,9 @@ import { Route as StaffHrSalaryComparisonRouteImport } from './routes/staff.hr.s
 import { Route as StaffHrSalaryGenerateRouteImport } from './routes/staff.hr.salary-generate'
 import { Route as StaffHrSalaryManagementRouteImport } from './routes/staff.hr.salary-management'
 import { Route as StaffHrSalaryReportRouteImport } from './routes/staff.hr.salary-report'
+import { Route as StaffHrTaskAddRouteImport } from './routes/staff.hr.task-add'
+import { Route as StaffHrTaskManagementRouteImport } from './routes/staff.hr.task-management'
+import { Route as StaffHrTaskViewRouteImport } from './routes/staff.hr.task-view'
 import { Route as StaffHrTitlesRouteImport } from './routes/staff.hr.titles'
 import { Route as StaffMSectionRouteImport } from './routes/staff.m.$section'
 import { Route as StaffStudentIdRouteImport } from './routes/staff.student.$id'
@@ -662,6 +675,11 @@ const StaffHrBankSalaryRoute = StaffHrBankSalaryRouteImport.update({
   path: '/hr/bank-salary',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffHrCvBankRoute = StaffHrCvBankRouteImport.update({
+  id: '/hr/cv-bank',
+  path: '/hr/cv-bank',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffHrDailyAttendanceRoute = StaffHrDailyAttendanceRouteImport.update({
   id: '/hr/daily-attendance',
   path: '/hr/daily-attendance',
@@ -677,6 +695,37 @@ const StaffHrDesignationsRoute = StaffHrDesignationsRouteImport.update({
   path: '/hr/designations',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffHrEvalAdminHrRoute = StaffHrEvalAdminHrRouteImport.update({
+  id: '/hr/eval-admin-hr',
+  path: '/hr/eval-admin-hr',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrEvalCoordTeacherRoute = StaffHrEvalCoordTeacherRouteImport.update({
+  id: '/hr/eval-coord-teacher',
+  path: '/hr/eval-coord-teacher',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrEvalHodTeacherRoute = StaffHrEvalHodTeacherRouteImport.update({
+  id: '/hr/eval-hod-teacher',
+  path: '/hr/eval-hod-teacher',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrEvalTeacherCoordRoute = StaffHrEvalTeacherCoordRouteImport.update({
+  id: '/hr/eval-teacher-coord',
+  path: '/hr/eval-teacher-coord',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrEvalTeacherHodRoute = StaffHrEvalTeacherHodRouteImport.update({
+  id: '/hr/eval-teacher-hod',
+  path: '/hr/eval-teacher-hod',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrEvalTeacherStudentRoute =
+  StaffHrEvalTeacherStudentRouteImport.update({
+    id: '/hr/eval-teacher-student',
+    path: '/hr/eval-teacher-student',
+    getParentRoute: () => StaffRoute,
+  } as any)
 const StaffHrExitInterviewRoute = StaffHrExitInterviewRouteImport.update({
   id: '/hr/exit-interview',
   path: '/hr/exit-interview',
@@ -722,6 +771,23 @@ const StaffHrPayslipRoute = StaffHrPayslipRouteImport.update({
   path: '/hr/payslip',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffHrRecruitApplicantsRoute =
+  StaffHrRecruitApplicantsRouteImport.update({
+    id: '/hr/recruit-applicants',
+    path: '/hr/recruit-applicants',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffHrRecruitEvaluationRoute =
+  StaffHrRecruitEvaluationRouteImport.update({
+    id: '/hr/recruit-evaluation',
+    path: '/hr/recruit-evaluation',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffHrRecruitRequestsRoute = StaffHrRecruitRequestsRouteImport.update({
+  id: '/hr/recruit-requests',
+  path: '/hr/recruit-requests',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffHrResignCbRoute = StaffHrResignCbRouteImport.update({
   id: '/hr/resign-cb',
   path: '/hr/resign-cb',
@@ -760,6 +826,21 @@ const StaffHrSalaryManagementRoute = StaffHrSalaryManagementRouteImport.update({
 const StaffHrSalaryReportRoute = StaffHrSalaryReportRouteImport.update({
   id: '/hr/salary-report',
   path: '/hr/salary-report',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrTaskAddRoute = StaffHrTaskAddRouteImport.update({
+  id: '/hr/task-add',
+  path: '/hr/task-add',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrTaskManagementRoute = StaffHrTaskManagementRouteImport.update({
+  id: '/hr/task-management',
+  path: '/hr/task-management',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffHrTaskViewRoute = StaffHrTaskViewRouteImport.update({
+  id: '/hr/task-view',
+  path: '/hr/task-view',
   getParentRoute: () => StaffRoute,
 } as any)
 const StaffHrTitlesRoute = StaffHrTitlesRouteImport.update({
@@ -964,9 +1045,16 @@ export interface FileRoutesByFullPath {
   '/staff/hr/attendance-report': typeof StaffHrAttendanceReportRoute
   '/staff/hr/bank-accounts': typeof StaffHrBankAccountsRoute
   '/staff/hr/bank-salary': typeof StaffHrBankSalaryRoute
+  '/staff/hr/cv-bank': typeof StaffHrCvBankRoute
   '/staff/hr/daily-attendance': typeof StaffHrDailyAttendanceRoute
   '/staff/hr/departments': typeof StaffHrDepartmentsRoute
   '/staff/hr/designations': typeof StaffHrDesignationsRoute
+  '/staff/hr/eval-admin-hr': typeof StaffHrEvalAdminHrRoute
+  '/staff/hr/eval-coord-teacher': typeof StaffHrEvalCoordTeacherRoute
+  '/staff/hr/eval-hod-teacher': typeof StaffHrEvalHodTeacherRoute
+  '/staff/hr/eval-teacher-coord': typeof StaffHrEvalTeacherCoordRoute
+  '/staff/hr/eval-teacher-hod': typeof StaffHrEvalTeacherHodRoute
+  '/staff/hr/eval-teacher-student': typeof StaffHrEvalTeacherStudentRoute
   '/staff/hr/exit-interview': typeof StaffHrExitInterviewRoute
   '/staff/hr/experience': typeof StaffHrExperienceRoute
   '/staff/hr/id-cards': typeof StaffHrIdCardsRoute
@@ -976,6 +1064,9 @@ export interface FileRoutesByFullPath {
   '/staff/hr/overtime': typeof StaffHrOvertimeRoute
   '/staff/hr/overtime-payroll': typeof StaffHrOvertimePayrollRoute
   '/staff/hr/payslip': typeof StaffHrPayslipRoute
+  '/staff/hr/recruit-applicants': typeof StaffHrRecruitApplicantsRoute
+  '/staff/hr/recruit-evaluation': typeof StaffHrRecruitEvaluationRoute
+  '/staff/hr/recruit-requests': typeof StaffHrRecruitRequestsRoute
   '/staff/hr/resign-cb': typeof StaffHrResignCbRoute
   '/staff/hr/resign-clearance': typeof StaffHrResignClearanceRoute
   '/staff/hr/resign-management': typeof StaffHrResignManagementRoute
@@ -984,6 +1075,9 @@ export interface FileRoutesByFullPath {
   '/staff/hr/salary-generate': typeof StaffHrSalaryGenerateRoute
   '/staff/hr/salary-management': typeof StaffHrSalaryManagementRoute
   '/staff/hr/salary-report': typeof StaffHrSalaryReportRoute
+  '/staff/hr/task-add': typeof StaffHrTaskAddRoute
+  '/staff/hr/task-management': typeof StaffHrTaskManagementRoute
+  '/staff/hr/task-view': typeof StaffHrTaskViewRoute
   '/staff/hr/titles': typeof StaffHrTitlesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
@@ -1100,9 +1194,16 @@ export interface FileRoutesByTo {
   '/staff/hr/attendance-report': typeof StaffHrAttendanceReportRoute
   '/staff/hr/bank-accounts': typeof StaffHrBankAccountsRoute
   '/staff/hr/bank-salary': typeof StaffHrBankSalaryRoute
+  '/staff/hr/cv-bank': typeof StaffHrCvBankRoute
   '/staff/hr/daily-attendance': typeof StaffHrDailyAttendanceRoute
   '/staff/hr/departments': typeof StaffHrDepartmentsRoute
   '/staff/hr/designations': typeof StaffHrDesignationsRoute
+  '/staff/hr/eval-admin-hr': typeof StaffHrEvalAdminHrRoute
+  '/staff/hr/eval-coord-teacher': typeof StaffHrEvalCoordTeacherRoute
+  '/staff/hr/eval-hod-teacher': typeof StaffHrEvalHodTeacherRoute
+  '/staff/hr/eval-teacher-coord': typeof StaffHrEvalTeacherCoordRoute
+  '/staff/hr/eval-teacher-hod': typeof StaffHrEvalTeacherHodRoute
+  '/staff/hr/eval-teacher-student': typeof StaffHrEvalTeacherStudentRoute
   '/staff/hr/exit-interview': typeof StaffHrExitInterviewRoute
   '/staff/hr/experience': typeof StaffHrExperienceRoute
   '/staff/hr/id-cards': typeof StaffHrIdCardsRoute
@@ -1112,6 +1213,9 @@ export interface FileRoutesByTo {
   '/staff/hr/overtime': typeof StaffHrOvertimeRoute
   '/staff/hr/overtime-payroll': typeof StaffHrOvertimePayrollRoute
   '/staff/hr/payslip': typeof StaffHrPayslipRoute
+  '/staff/hr/recruit-applicants': typeof StaffHrRecruitApplicantsRoute
+  '/staff/hr/recruit-evaluation': typeof StaffHrRecruitEvaluationRoute
+  '/staff/hr/recruit-requests': typeof StaffHrRecruitRequestsRoute
   '/staff/hr/resign-cb': typeof StaffHrResignCbRoute
   '/staff/hr/resign-clearance': typeof StaffHrResignClearanceRoute
   '/staff/hr/resign-management': typeof StaffHrResignManagementRoute
@@ -1120,6 +1224,9 @@ export interface FileRoutesByTo {
   '/staff/hr/salary-generate': typeof StaffHrSalaryGenerateRoute
   '/staff/hr/salary-management': typeof StaffHrSalaryManagementRoute
   '/staff/hr/salary-report': typeof StaffHrSalaryReportRoute
+  '/staff/hr/task-add': typeof StaffHrTaskAddRoute
+  '/staff/hr/task-management': typeof StaffHrTaskManagementRoute
+  '/staff/hr/task-view': typeof StaffHrTaskViewRoute
   '/staff/hr/titles': typeof StaffHrTitlesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
@@ -1239,9 +1346,16 @@ export interface FileRoutesById {
   '/staff/hr/attendance-report': typeof StaffHrAttendanceReportRoute
   '/staff/hr/bank-accounts': typeof StaffHrBankAccountsRoute
   '/staff/hr/bank-salary': typeof StaffHrBankSalaryRoute
+  '/staff/hr/cv-bank': typeof StaffHrCvBankRoute
   '/staff/hr/daily-attendance': typeof StaffHrDailyAttendanceRoute
   '/staff/hr/departments': typeof StaffHrDepartmentsRoute
   '/staff/hr/designations': typeof StaffHrDesignationsRoute
+  '/staff/hr/eval-admin-hr': typeof StaffHrEvalAdminHrRoute
+  '/staff/hr/eval-coord-teacher': typeof StaffHrEvalCoordTeacherRoute
+  '/staff/hr/eval-hod-teacher': typeof StaffHrEvalHodTeacherRoute
+  '/staff/hr/eval-teacher-coord': typeof StaffHrEvalTeacherCoordRoute
+  '/staff/hr/eval-teacher-hod': typeof StaffHrEvalTeacherHodRoute
+  '/staff/hr/eval-teacher-student': typeof StaffHrEvalTeacherStudentRoute
   '/staff/hr/exit-interview': typeof StaffHrExitInterviewRoute
   '/staff/hr/experience': typeof StaffHrExperienceRoute
   '/staff/hr/id-cards': typeof StaffHrIdCardsRoute
@@ -1251,6 +1365,9 @@ export interface FileRoutesById {
   '/staff/hr/overtime': typeof StaffHrOvertimeRoute
   '/staff/hr/overtime-payroll': typeof StaffHrOvertimePayrollRoute
   '/staff/hr/payslip': typeof StaffHrPayslipRoute
+  '/staff/hr/recruit-applicants': typeof StaffHrRecruitApplicantsRoute
+  '/staff/hr/recruit-evaluation': typeof StaffHrRecruitEvaluationRoute
+  '/staff/hr/recruit-requests': typeof StaffHrRecruitRequestsRoute
   '/staff/hr/resign-cb': typeof StaffHrResignCbRoute
   '/staff/hr/resign-clearance': typeof StaffHrResignClearanceRoute
   '/staff/hr/resign-management': typeof StaffHrResignManagementRoute
@@ -1259,6 +1376,9 @@ export interface FileRoutesById {
   '/staff/hr/salary-generate': typeof StaffHrSalaryGenerateRoute
   '/staff/hr/salary-management': typeof StaffHrSalaryManagementRoute
   '/staff/hr/salary-report': typeof StaffHrSalaryReportRoute
+  '/staff/hr/task-add': typeof StaffHrTaskAddRoute
+  '/staff/hr/task-management': typeof StaffHrTaskManagementRoute
+  '/staff/hr/task-view': typeof StaffHrTaskViewRoute
   '/staff/hr/titles': typeof StaffHrTitlesRoute
   '/staff/m/$section': typeof StaffMSectionRoute
   '/staff/student/$id': typeof StaffStudentIdRoute
@@ -1379,9 +1499,16 @@ export interface FileRouteTypes {
     | '/staff/hr/attendance-report'
     | '/staff/hr/bank-accounts'
     | '/staff/hr/bank-salary'
+    | '/staff/hr/cv-bank'
     | '/staff/hr/daily-attendance'
     | '/staff/hr/departments'
     | '/staff/hr/designations'
+    | '/staff/hr/eval-admin-hr'
+    | '/staff/hr/eval-coord-teacher'
+    | '/staff/hr/eval-hod-teacher'
+    | '/staff/hr/eval-teacher-coord'
+    | '/staff/hr/eval-teacher-hod'
+    | '/staff/hr/eval-teacher-student'
     | '/staff/hr/exit-interview'
     | '/staff/hr/experience'
     | '/staff/hr/id-cards'
@@ -1391,6 +1518,9 @@ export interface FileRouteTypes {
     | '/staff/hr/overtime'
     | '/staff/hr/overtime-payroll'
     | '/staff/hr/payslip'
+    | '/staff/hr/recruit-applicants'
+    | '/staff/hr/recruit-evaluation'
+    | '/staff/hr/recruit-requests'
     | '/staff/hr/resign-cb'
     | '/staff/hr/resign-clearance'
     | '/staff/hr/resign-management'
@@ -1399,6 +1529,9 @@ export interface FileRouteTypes {
     | '/staff/hr/salary-generate'
     | '/staff/hr/salary-management'
     | '/staff/hr/salary-report'
+    | '/staff/hr/task-add'
+    | '/staff/hr/task-management'
+    | '/staff/hr/task-view'
     | '/staff/hr/titles'
     | '/staff/m/$section'
     | '/staff/student/$id'
@@ -1515,9 +1648,16 @@ export interface FileRouteTypes {
     | '/staff/hr/attendance-report'
     | '/staff/hr/bank-accounts'
     | '/staff/hr/bank-salary'
+    | '/staff/hr/cv-bank'
     | '/staff/hr/daily-attendance'
     | '/staff/hr/departments'
     | '/staff/hr/designations'
+    | '/staff/hr/eval-admin-hr'
+    | '/staff/hr/eval-coord-teacher'
+    | '/staff/hr/eval-hod-teacher'
+    | '/staff/hr/eval-teacher-coord'
+    | '/staff/hr/eval-teacher-hod'
+    | '/staff/hr/eval-teacher-student'
     | '/staff/hr/exit-interview'
     | '/staff/hr/experience'
     | '/staff/hr/id-cards'
@@ -1527,6 +1667,9 @@ export interface FileRouteTypes {
     | '/staff/hr/overtime'
     | '/staff/hr/overtime-payroll'
     | '/staff/hr/payslip'
+    | '/staff/hr/recruit-applicants'
+    | '/staff/hr/recruit-evaluation'
+    | '/staff/hr/recruit-requests'
     | '/staff/hr/resign-cb'
     | '/staff/hr/resign-clearance'
     | '/staff/hr/resign-management'
@@ -1535,6 +1678,9 @@ export interface FileRouteTypes {
     | '/staff/hr/salary-generate'
     | '/staff/hr/salary-management'
     | '/staff/hr/salary-report'
+    | '/staff/hr/task-add'
+    | '/staff/hr/task-management'
+    | '/staff/hr/task-view'
     | '/staff/hr/titles'
     | '/staff/m/$section'
     | '/staff/student/$id'
@@ -1653,9 +1799,16 @@ export interface FileRouteTypes {
     | '/staff/hr/attendance-report'
     | '/staff/hr/bank-accounts'
     | '/staff/hr/bank-salary'
+    | '/staff/hr/cv-bank'
     | '/staff/hr/daily-attendance'
     | '/staff/hr/departments'
     | '/staff/hr/designations'
+    | '/staff/hr/eval-admin-hr'
+    | '/staff/hr/eval-coord-teacher'
+    | '/staff/hr/eval-hod-teacher'
+    | '/staff/hr/eval-teacher-coord'
+    | '/staff/hr/eval-teacher-hod'
+    | '/staff/hr/eval-teacher-student'
     | '/staff/hr/exit-interview'
     | '/staff/hr/experience'
     | '/staff/hr/id-cards'
@@ -1665,6 +1818,9 @@ export interface FileRouteTypes {
     | '/staff/hr/overtime'
     | '/staff/hr/overtime-payroll'
     | '/staff/hr/payslip'
+    | '/staff/hr/recruit-applicants'
+    | '/staff/hr/recruit-evaluation'
+    | '/staff/hr/recruit-requests'
     | '/staff/hr/resign-cb'
     | '/staff/hr/resign-clearance'
     | '/staff/hr/resign-management'
@@ -1673,6 +1829,9 @@ export interface FileRouteTypes {
     | '/staff/hr/salary-generate'
     | '/staff/hr/salary-management'
     | '/staff/hr/salary-report'
+    | '/staff/hr/task-add'
+    | '/staff/hr/task-management'
+    | '/staff/hr/task-view'
     | '/staff/hr/titles'
     | '/staff/m/$section'
     | '/staff/student/$id'
@@ -2375,6 +2534,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffHrBankSalaryRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/hr/cv-bank': {
+      id: '/staff/hr/cv-bank'
+      path: '/hr/cv-bank'
+      fullPath: '/staff/hr/cv-bank'
+      preLoaderRoute: typeof StaffHrCvBankRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/hr/daily-attendance': {
       id: '/staff/hr/daily-attendance'
       path: '/hr/daily-attendance'
@@ -2394,6 +2560,48 @@ declare module '@tanstack/react-router' {
       path: '/hr/designations'
       fullPath: '/staff/hr/designations'
       preLoaderRoute: typeof StaffHrDesignationsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/eval-admin-hr': {
+      id: '/staff/hr/eval-admin-hr'
+      path: '/hr/eval-admin-hr'
+      fullPath: '/staff/hr/eval-admin-hr'
+      preLoaderRoute: typeof StaffHrEvalAdminHrRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/eval-coord-teacher': {
+      id: '/staff/hr/eval-coord-teacher'
+      path: '/hr/eval-coord-teacher'
+      fullPath: '/staff/hr/eval-coord-teacher'
+      preLoaderRoute: typeof StaffHrEvalCoordTeacherRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/eval-hod-teacher': {
+      id: '/staff/hr/eval-hod-teacher'
+      path: '/hr/eval-hod-teacher'
+      fullPath: '/staff/hr/eval-hod-teacher'
+      preLoaderRoute: typeof StaffHrEvalHodTeacherRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/eval-teacher-coord': {
+      id: '/staff/hr/eval-teacher-coord'
+      path: '/hr/eval-teacher-coord'
+      fullPath: '/staff/hr/eval-teacher-coord'
+      preLoaderRoute: typeof StaffHrEvalTeacherCoordRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/eval-teacher-hod': {
+      id: '/staff/hr/eval-teacher-hod'
+      path: '/hr/eval-teacher-hod'
+      fullPath: '/staff/hr/eval-teacher-hod'
+      preLoaderRoute: typeof StaffHrEvalTeacherHodRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/eval-teacher-student': {
+      id: '/staff/hr/eval-teacher-student'
+      path: '/hr/eval-teacher-student'
+      fullPath: '/staff/hr/eval-teacher-student'
+      preLoaderRoute: typeof StaffHrEvalTeacherStudentRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/hr/exit-interview': {
@@ -2459,6 +2667,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffHrPayslipRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/hr/recruit-applicants': {
+      id: '/staff/hr/recruit-applicants'
+      path: '/hr/recruit-applicants'
+      fullPath: '/staff/hr/recruit-applicants'
+      preLoaderRoute: typeof StaffHrRecruitApplicantsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/recruit-evaluation': {
+      id: '/staff/hr/recruit-evaluation'
+      path: '/hr/recruit-evaluation'
+      fullPath: '/staff/hr/recruit-evaluation'
+      preLoaderRoute: typeof StaffHrRecruitEvaluationRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/recruit-requests': {
+      id: '/staff/hr/recruit-requests'
+      path: '/hr/recruit-requests'
+      fullPath: '/staff/hr/recruit-requests'
+      preLoaderRoute: typeof StaffHrRecruitRequestsRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/hr/resign-cb': {
       id: '/staff/hr/resign-cb'
       path: '/hr/resign-cb'
@@ -2513,6 +2742,27 @@ declare module '@tanstack/react-router' {
       path: '/hr/salary-report'
       fullPath: '/staff/hr/salary-report'
       preLoaderRoute: typeof StaffHrSalaryReportRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/task-add': {
+      id: '/staff/hr/task-add'
+      path: '/hr/task-add'
+      fullPath: '/staff/hr/task-add'
+      preLoaderRoute: typeof StaffHrTaskAddRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/task-management': {
+      id: '/staff/hr/task-management'
+      path: '/hr/task-management'
+      fullPath: '/staff/hr/task-management'
+      preLoaderRoute: typeof StaffHrTaskManagementRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/hr/task-view': {
+      id: '/staff/hr/task-view'
+      path: '/hr/task-view'
+      fullPath: '/staff/hr/task-view'
+      preLoaderRoute: typeof StaffHrTaskViewRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/hr/titles': {
@@ -2765,9 +3015,16 @@ interface StaffRouteChildren {
   StaffHrAttendanceReportRoute: typeof StaffHrAttendanceReportRoute
   StaffHrBankAccountsRoute: typeof StaffHrBankAccountsRoute
   StaffHrBankSalaryRoute: typeof StaffHrBankSalaryRoute
+  StaffHrCvBankRoute: typeof StaffHrCvBankRoute
   StaffHrDailyAttendanceRoute: typeof StaffHrDailyAttendanceRoute
   StaffHrDepartmentsRoute: typeof StaffHrDepartmentsRoute
   StaffHrDesignationsRoute: typeof StaffHrDesignationsRoute
+  StaffHrEvalAdminHrRoute: typeof StaffHrEvalAdminHrRoute
+  StaffHrEvalCoordTeacherRoute: typeof StaffHrEvalCoordTeacherRoute
+  StaffHrEvalHodTeacherRoute: typeof StaffHrEvalHodTeacherRoute
+  StaffHrEvalTeacherCoordRoute: typeof StaffHrEvalTeacherCoordRoute
+  StaffHrEvalTeacherHodRoute: typeof StaffHrEvalTeacherHodRoute
+  StaffHrEvalTeacherStudentRoute: typeof StaffHrEvalTeacherStudentRoute
   StaffHrExitInterviewRoute: typeof StaffHrExitInterviewRoute
   StaffHrExperienceRoute: typeof StaffHrExperienceRoute
   StaffHrIdCardsRoute: typeof StaffHrIdCardsRoute
@@ -2777,6 +3034,9 @@ interface StaffRouteChildren {
   StaffHrOvertimeRoute: typeof StaffHrOvertimeRoute
   StaffHrOvertimePayrollRoute: typeof StaffHrOvertimePayrollRoute
   StaffHrPayslipRoute: typeof StaffHrPayslipRoute
+  StaffHrRecruitApplicantsRoute: typeof StaffHrRecruitApplicantsRoute
+  StaffHrRecruitEvaluationRoute: typeof StaffHrRecruitEvaluationRoute
+  StaffHrRecruitRequestsRoute: typeof StaffHrRecruitRequestsRoute
   StaffHrResignCbRoute: typeof StaffHrResignCbRoute
   StaffHrResignClearanceRoute: typeof StaffHrResignClearanceRoute
   StaffHrResignManagementRoute: typeof StaffHrResignManagementRoute
@@ -2785,6 +3045,9 @@ interface StaffRouteChildren {
   StaffHrSalaryGenerateRoute: typeof StaffHrSalaryGenerateRoute
   StaffHrSalaryManagementRoute: typeof StaffHrSalaryManagementRoute
   StaffHrSalaryReportRoute: typeof StaffHrSalaryReportRoute
+  StaffHrTaskAddRoute: typeof StaffHrTaskAddRoute
+  StaffHrTaskManagementRoute: typeof StaffHrTaskManagementRoute
+  StaffHrTaskViewRoute: typeof StaffHrTaskViewRoute
   StaffHrTitlesRoute: typeof StaffHrTitlesRoute
   StaffMSectionRoute: typeof StaffMSectionRoute
   StaffStudentIdRoute: typeof StaffStudentIdRoute
@@ -2900,9 +3163,16 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffHrAttendanceReportRoute: StaffHrAttendanceReportRoute,
   StaffHrBankAccountsRoute: StaffHrBankAccountsRoute,
   StaffHrBankSalaryRoute: StaffHrBankSalaryRoute,
+  StaffHrCvBankRoute: StaffHrCvBankRoute,
   StaffHrDailyAttendanceRoute: StaffHrDailyAttendanceRoute,
   StaffHrDepartmentsRoute: StaffHrDepartmentsRoute,
   StaffHrDesignationsRoute: StaffHrDesignationsRoute,
+  StaffHrEvalAdminHrRoute: StaffHrEvalAdminHrRoute,
+  StaffHrEvalCoordTeacherRoute: StaffHrEvalCoordTeacherRoute,
+  StaffHrEvalHodTeacherRoute: StaffHrEvalHodTeacherRoute,
+  StaffHrEvalTeacherCoordRoute: StaffHrEvalTeacherCoordRoute,
+  StaffHrEvalTeacherHodRoute: StaffHrEvalTeacherHodRoute,
+  StaffHrEvalTeacherStudentRoute: StaffHrEvalTeacherStudentRoute,
   StaffHrExitInterviewRoute: StaffHrExitInterviewRoute,
   StaffHrExperienceRoute: StaffHrExperienceRoute,
   StaffHrIdCardsRoute: StaffHrIdCardsRoute,
@@ -2912,6 +3182,9 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffHrOvertimeRoute: StaffHrOvertimeRoute,
   StaffHrOvertimePayrollRoute: StaffHrOvertimePayrollRoute,
   StaffHrPayslipRoute: StaffHrPayslipRoute,
+  StaffHrRecruitApplicantsRoute: StaffHrRecruitApplicantsRoute,
+  StaffHrRecruitEvaluationRoute: StaffHrRecruitEvaluationRoute,
+  StaffHrRecruitRequestsRoute: StaffHrRecruitRequestsRoute,
   StaffHrResignCbRoute: StaffHrResignCbRoute,
   StaffHrResignClearanceRoute: StaffHrResignClearanceRoute,
   StaffHrResignManagementRoute: StaffHrResignManagementRoute,
@@ -2920,6 +3193,9 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffHrSalaryGenerateRoute: StaffHrSalaryGenerateRoute,
   StaffHrSalaryManagementRoute: StaffHrSalaryManagementRoute,
   StaffHrSalaryReportRoute: StaffHrSalaryReportRoute,
+  StaffHrTaskAddRoute: StaffHrTaskAddRoute,
+  StaffHrTaskManagementRoute: StaffHrTaskManagementRoute,
+  StaffHrTaskViewRoute: StaffHrTaskViewRoute,
   StaffHrTitlesRoute: StaffHrTitlesRoute,
   StaffMSectionRoute: StaffMSectionRoute,
   StaffStudentIdRoute: StaffStudentIdRoute,
