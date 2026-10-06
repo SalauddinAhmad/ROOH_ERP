@@ -52,7 +52,7 @@ function Page() {
                 <td className="pr-3"><button onClick={() => settings.toggleUser(u.empId)}>{u.active ? <Pill tone="success">Active</Pill> : <Pill tone="danger">Disabled</Pill>}</button></td>
                 <td className="whitespace-nowrap text-right">
                   <button onClick={() => { setEdit(u.empId); setUsername(u.username); setRole(u.role); setPw(""); }} className="rounded-full p-2 hover:bg-muted" aria-label="Edit"><Pencil className="size-4" /></button>
-                  {u.empId !== "EMP-000" && <button onClick={() => confirm(`Delete login for ${u.empId}?`) && (settings.removeUser(u.empId), report(null, "Login removed"))} className="rounded-full p-2 text-destructive hover:bg-destructive/10" aria-label="Delete"><Trash2 className="size-4" /></button>}
+                  {u.empId !== "EMP-000" && <button onClick={() => confirm(`Delete login for ${u.empId}?`) && report(settings.removeUser(u.empId), "Login removed")} className="rounded-full p-2 text-destructive hover:bg-destructive/10" aria-label="Delete"><Trash2 className="size-4" /></button>}
                 </td>
               </tr>
             ))}
