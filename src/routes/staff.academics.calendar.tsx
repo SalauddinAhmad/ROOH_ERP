@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { Card } from "@/components/app/ui";
 import { AcademicsPage } from "@/components/app/academics-ui";
 import { useEmployeeCtx } from "@/components/app/context";
@@ -35,6 +35,7 @@ function CalendarPage() {
   const [from, setFrom] = useState(""), [to, setTo] = useState("");
   const shown = filter ? items.filter((i) => i.kind === filter) : items;
   const yearList = shown.filter((i) => i.from.slice(0, 4) <= String(year) && i.to.slice(0, 4) >= String(year));
+  const dayMonth = Number(day.slice(5, 7)) - 1, dayYear = Number(day.slice(0, 4));
 
   const openForm = (e: CalEntry | null, presetDay?: string) => {
     setEdit(e);
@@ -61,7 +62,6 @@ function CalendarPage() {
             <button type="button" onClick={() => setYear(year - 1)} aria-label="Previous year" className="grid size-9 place-items-center rounded-full border hover:bg-muted"><ChevronLeft className="size-4" /></button>
             <h2 className="w-16 text-center text-xl font-bold text-primary">{year}</h2>
             <button type="button" onClick={() => setYear(year + 1)} aria-label="Next year" className="grid size-9 place-items-center rounded-full border hover:bg-muted"><ChevronRight className="size-4" /></button>
-            {month !== null && <GhostBtn onClick={() => setMonth(null)}>Show full year</GhostBtn>}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {(["", ...CAL_KINDS] as const).map((k) => (
@@ -70,6 +70,13 @@ function CalendarPage() {
             <button type="button" onClick={() => openForm(null)} className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-brand px-3 text-xs font-semibold text-white shadow-sm transition hover:opacity-90"><Plus className="size-3.5" />Add entry</button>
           </div>
         </div>
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t pt-3">
+          <button type="button" onClick={() => setMonth(null)} aria-pressed={month === null} className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${month === null ? "bg-brand text-white shadow-sm" : "border text-muted-foreground hover:bg-muted"}`}><CalendarRange className="size-3.5" />Full year</button>
+          <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+          {MONTHS.map((m, i) => (
+            <button key={m} type="button" onClick={() => setMonth(i)} aria-pressed={month === i} title={`${m} ${year}`} className={`h-8 w-11 rounded-full text-xs font-semibold transition ${month === i ? "bg-brand text-white shadow-sm" : "border text-muted-foreground hover:bg-muted"}`}>{m.slice(0, 3)}</button>
+          ))}
+        </div>
         <div className="mt-3"><Legend /></div>
       </Card>
 
@@ -77,12 +84,15 @@ function CalendarPage() {
         <div className="lg:col-span-2">
           {month === null ? (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {MONTHS.map((m, i) => (
-                <div key={m} className="rounded-3xl border bg-card p-4 shadow-soft">
-                  <button type="button" onClick={() => setMonth(i)} className="mb-2 text-sm font-semibold text-primary hover:text-brand hover:underline">{m}</button>
-                  <MonthGrid compact year={year} month={i} items={shown} selected={day} onSelect={setDay} />
-                </div>
-              ))}
+              {MONTHS.map((m, i) => {
+                const active = dayMonth === i && dayYear === year;
+                return (
+                  <div key={m} className={`rounded-3xl border bg-card p-4 shadow-soft transition ${active ? "border-brand/60 ring-2 ring-brand/20" : ""}`}>
+                    <button type="button" onClick={() => setMonth(i)} className={`mb-2 inline-flex items-center gap-1.5 text-sm font-semibold hover:text-brand hover:underline ${active ? "text-brand" : "text-primary"}`}>{m}{active && <span className="rounded-full bg-brand/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-brand">Selected day</span>}</button>
+                    <MonthGrid compact year={year} month={i} items={shown} selected={day} onSelect={setDay} />
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <Card title={`${MONTHS[month]} ${year}`} action={<div className="flex gap-1"><GhostBtn onClick={() => setMonth((month + 11) % 12)}>‹ Prev</GhostBtn><GhostBtn onClick={() => setMonth((month + 1) % 12)}>Next ›</GhostBtn></div>}>
@@ -111,7 +121,7 @@ function CalendarPage() {
                   <td className="pr-3 font-medium text-primary">{x.title}</td>
                   <td className="pr-3 text-muted-foreground">{x.audience}</td>
                   <td className="pr-3 text-xs text-muted-foreground">{x.source}</td>
-                  <td>{x.source === "Calendar" ? <div className="flex gap-1"><button type="button" aria-label="Edit" onClick={() => openForm(x)} className="grid size-8 place-items-center rounded-lg hover:bg-muted"><Pencil className="size-4" /></button><button type="button" aria-label="Delete" onClick={() => remove(x)} className="grid size-8 place-items-center rounded-lg text-destructive hover:bg-destructive/10"><Trash2 className="size-4" /></button></div> : <span className="text-xs text-muted-foreground">Edit in {x.source}</span>}</td>
+                  <td>{x.source === "Calendar" ? <div className="flex gap-1"><button type="button" aria-label="Edit" onClick={() => openForm(x)} className="grid size-8 place-items-center rounded-lg hover:bg-muted"><Pencil className="size-4" /></button><button type="button" aria-label="Delete" onClick={() => remove(x)} className="grid size-8 place-items-center rounded-lg text-destructive hover:bg-destructive/10"><Trash2 className="size-4" /></button></div> : <span className="text-xs text-muted-foreground">—</span>}</td>
                 </tr>
               ))}
             </tbody>
