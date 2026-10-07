@@ -61,7 +61,7 @@ export function Receipt({ p, onBack }: { p: Payment; onBack?: () => void }) {
   return (
     <div className="space-y-4">
       <div className="flex justify-end gap-2 print:hidden">{onBack && <GhostBtn onClick={onBack}>Back</GhostBtn>}<GhostBtn onClick={pdf}>Download PDF</GhostBtn><PrintBtn label="Print Receipt" /></div>
-      <div data-no-pad className="mx-auto max-w-2xl space-y-4 print:max-w-none print:space-y-0">
+      <div data-no-pad data-no-export className="mx-auto max-w-2xl space-y-4 print:max-w-none print:space-y-0">
         {copy("Student Copy")}
         <div className="border-t border-dashed text-center text-[10px] text-muted-foreground print:my-3">✂ cut here</div>
         {copy("Office Copy")}
