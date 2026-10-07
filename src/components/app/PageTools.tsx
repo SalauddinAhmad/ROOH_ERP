@@ -1,7 +1,8 @@
 // Old-ERP parity: every list page had Search + Print/PDF/Excel. This toolbar adds them
 // to every page that shows a table, reading the rendered tables so all modules share one rule.
 import { useEffect, useRef, useState } from "react";
-import { Copy, FileSpreadsheet, FileText, Printer, Search } from "lucide-react";
+import { Copy, FileSpreadsheet, FileText, Printer, Search, Share2 } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { downloadPadPdf, printPad } from "@/lib/print-pad";
 import { useEmployee } from "@/lib/session";
@@ -79,19 +80,33 @@ export function PageTools({ title }: { title: string }) {
     try { await navigator.clipboard.writeText(padTables().map((rows) => rows.map((r) => r.join("\t")).join("\n")).join("\n\n")); toast.success("Table copied"); }
     catch { toast.error("Copy is blocked by the browser"); }
   };
-  const btn = "inline-flex h-9 items-center gap-1.5 rounded-xl border bg-card px-3 text-xs font-semibold text-primary transition hover:bg-muted";
+  const btn = "inline-flex h-10 items-center gap-1.5 rounded-xl border bg-card px-3 text-xs font-semibold text-primary transition hover:bg-muted";
+  const pdf = () => void downloadPadPdf(doc()).catch(() => toast.error("Could not create the PDF"));
+  const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-primary hover:bg-muted";
   return (
-    <div ref={ref} className="flex flex-wrap items-center gap-2 print:hidden">
-      {!ownSearch && <label className="relative">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+    <div ref={ref} className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-wrap print:hidden">
+      {!ownSearch && <label className="relative min-w-0 flex-1 sm:flex-none">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search table…" aria-label="Search table"
-          className="h-9 w-44 rounded-xl border bg-card pl-8 pr-3 text-xs outline-none focus:ring-2 focus:ring-brand/40" data-page-search />
+          className="h-10 w-full rounded-xl border bg-card pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-brand/40 sm:w-44 sm:text-xs" data-page-search />
       </label>}
-      <button type="button" className={btn} onClick={() => printPad(doc())} title="Print on the school pad"><Printer className="size-3.5" />Print</button>
-      <button type="button" className={btn} onClick={() => void downloadPadPdf(doc()).catch(() => toast.error("Could not create the PDF"))} title="Download PDF on the school pad"><FileText className="size-3.5" />PDF</button>
-      <button type="button" className={btn} onClick={excel}><FileSpreadsheet className="size-3.5" />Excel</button>
-      <button type="button" className={btn} onClick={csv}>CSV</button>
-      <button type="button" className={btn} onClick={() => void copy()}><Copy className="size-3.5" />Copy</button>
+      <div className="hidden flex-wrap items-center gap-2 sm:flex">
+        <button type="button" className={btn} onClick={() => printPad(doc())} title="Print on the school pad"><Printer className="size-3.5" />Print</button>
+        <button type="button" className={btn} onClick={pdf} title="Download PDF on the school pad"><FileText className="size-3.5" />PDF</button>
+        <button type="button" className={btn} onClick={excel}><FileSpreadsheet className="size-3.5" />Excel</button>
+        <button type="button" className={btn} onClick={csv}>CSV</button>
+        <button type="button" className={btn} onClick={() => void copy()}><Copy className="size-3.5" />Copy</button>
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-soft sm:hidden"><Share2 className="size-4" />Export</DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-48 rounded-2xl p-1.5">
+          <DropdownMenuItem className={item} onSelect={() => printPad(doc())}><Printer className="size-4" />Print</DropdownMenuItem>
+          <DropdownMenuItem className={item} onSelect={pdf}><FileText className="size-4" />PDF</DropdownMenuItem>
+          <DropdownMenuItem className={item} onSelect={excel}><FileSpreadsheet className="size-4" />Excel</DropdownMenuItem>
+          <DropdownMenuItem className={item} onSelect={csv}><FileSpreadsheet className="size-4" />CSV</DropdownMenuItem>
+          <DropdownMenuItem className={item} onSelect={() => void copy()}><Copy className="size-4" />Copy</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

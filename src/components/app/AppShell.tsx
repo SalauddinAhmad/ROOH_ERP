@@ -91,35 +91,35 @@ export function AppShell({
         </SheetContent>
       </Sheet>
 
-      <div className="min-w-0 flex-1 pb-24 lg:pb-0">
-        <header className="print:hidden sticky top-0 z-20 flex items-center justify-between border-b bg-background/85 px-4 py-3 backdrop-blur sm:px-8">
+      <div className="min-w-0 flex-1 pb-28 lg:pb-0">
+        <header className="print:hidden sticky top-0 z-20 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b bg-background/80 px-4 py-2.5 backdrop-blur-xl sm:flex sm:justify-between sm:px-8 sm:py-3">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft font-bold text-accent-foreground">{initials}</div>
+            <div className="grid size-10 shrink-0 place-items-center rounded-2xl bg-hero font-bold text-primary-foreground shadow-soft">{initials}</div>
             <div className="min-w-0 leading-tight">
-              <p className="truncate font-semibold text-primary">{user.name}</p>
-              <p className="truncate text-xs text-muted-foreground">{user.subtitle}</p>
+              <p className="truncate text-[15px] font-semibold text-primary">{user.name}</p>
+              <p className="truncate text-[11px] text-muted-foreground"><span className="sm:hidden">{user.subtitle.split(" · ")[0]}</span><span className="hidden sm:inline">{user.subtitle}</span></p>
             </div>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1.5">
             {actions}
-            <button onClick={onLogout} className="rounded-full p-2.5 hover:bg-muted lg:hidden" aria-label="Sign out"><LogOut className="size-5 text-primary" /></button>
+            <button onClick={onLogout} className="grid size-10 place-items-center rounded-full border bg-card lg:hidden" aria-label="Sign out"><LogOut className="size-4 text-primary" /></button>
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-5 sm:px-8 sm:py-8"><PrintLetterhead />{children}</main>
       </div>
 
-      <nav className="print:hidden pb-safe fixed inset-x-0 bottom-0 z-30 grid border-t bg-card/95 pt-2 backdrop-blur lg:hidden" style={{ gridTemplateColumns: `repeat(${tabs.length + (overflow ? 1 : 0)}, minmax(0, 1fr))` }}>
+      <nav className="print:hidden fixed inset-x-3 bottom-3 z-30 grid rounded-[1.75rem] border bg-card/90 p-1.5 shadow-soft backdrop-blur-xl lg:hidden" style={{ gridTemplateColumns: `repeat(${tabs.length + (overflow ? 1 : 0)}, minmax(0, 1fr))`, marginBottom: "env(safe-area-inset-bottom)" }}>
         {tabs.map((n) => sectionId(n.to) ? (
-          <Button key={n.to} variant="ghost" onClick={() => openSection(n.to)} className={`h-auto flex-col gap-1 rounded-none py-1 text-[11px] text-muted-foreground ${path.startsWith(n.to) || currentSection?.id === sectionId(n.to) ? "text-primary" : ""}`}>
+          <button key={n.to} type="button" onClick={() => openSection(n.to)} aria-label={n.label} className="min-w-0">
             <TabInner icon={n.icon} label={n.label} active={path.startsWith(n.to) || currentSection?.id === sectionId(n.to)} />
-          </Button>
+          </button>
         ) : (
-          <Link key={n.to} to={n.to} activeOptions={{ exact: !!n.exact }} className="flex flex-col items-center gap-1 py-1 text-[11px] font-medium text-muted-foreground" activeProps={{ className: "text-primary" }}>
+          <Link key={n.to} to={n.to} activeOptions={{ exact: !!n.exact }} aria-label={n.label} className="min-w-0">
             {({ isActive }) => <TabInner icon={n.icon} label={n.label} active={isActive} />}
           </Link>
         ))}
         {overflow && (
-          <button onClick={() => setMore(true)} className={`flex flex-col items-center gap-1 py-1 text-[11px] font-medium ${restActive ? "text-primary" : "text-muted-foreground"}`}>
+          <button type="button" onClick={() => setMore(true)} aria-label="More sections" className="min-w-0">
             <TabInner icon={Menu} label="More" active={restActive} />
           </button>
         )}
@@ -127,7 +127,7 @@ export function AppShell({
 
       <Sheet open={more} onOpenChange={setMore}>
         <SheetContent side="bottom" className="rounded-t-3xl pb-8">
-          <SheetHeader><SheetTitle className="text-primary">More</SheetTitle></SheetHeader>
+          <SheetHeader><SheetTitle className="text-primary">All sections</SheetTitle></SheetHeader>
           <div className="grid grid-cols-3 gap-3 px-4">
             {rest.map((n) => (
               sectionId(n.to) ? (
@@ -147,11 +147,17 @@ export function AppShell({
   );
 }
 
+/** Phone tab labels must fit one line: "Admissions & Students" → "Students". */
+const shortLabel = (label: string) => {
+  const map: Record<string, string> = { "Front Office": "Front", "Admissions & Students": "Students", "Exams & Results": "Exams", "Finance & Accounts": "Finance", "Store & Operations": "Store", "HR & Payroll": "HR" };
+  return map[label] ?? (label.includes(" & ") ? label.split(" & ").pop()! : label);
+};
+
 function TabInner({ icon: Icon, label, active }: { icon: LucideIcon; label: string; active: boolean }) {
   return (
-    <>
-      <span className={`grid h-8 w-14 place-items-center rounded-full transition ${active ? "bg-brand-soft" : ""}`}><Icon className={`size-5 ${active ? "text-brand" : ""}`} /></span>
-      {label}
-    </>
+    <span className={`flex flex-col items-center gap-0.5 rounded-[1.25rem] px-1 py-1.5 text-[10.5px] font-semibold transition ${active ? "bg-primary text-primary-foreground shadow-soft" : "text-muted-foreground"}`}>
+      <Icon className={`size-5 ${active ? "text-brand" : ""}`} />
+      <span className="block w-full truncate text-center">{shortLabel(label)}</span>
+    </span>
   );
 }

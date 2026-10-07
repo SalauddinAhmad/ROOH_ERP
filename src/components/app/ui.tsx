@@ -7,15 +7,15 @@ import { SECTIONS } from "@/lib/modules";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+export function PageHeader({ title, subtitle, action, back }: { title: string; subtitle?: string; action?: ReactNode; back?: { section: string; label: string } }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <BackLink />
-        <h1 className="text-2xl font-bold text-primary">{title}</h1>
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+      <div className="min-w-0">
+        <BackLink back={back} />
+        <h1 className="text-[1.6rem] leading-tight font-bold tracking-tight text-primary sm:text-2xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <PageTools title={title} />
         {action}
       </div>
@@ -25,7 +25,7 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
 
 export function Card({ title, link, action, className = "", children }: { title?: string; link?: string; action?: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <section className={`rounded-3xl border bg-card p-5 shadow-soft ${className}`}>
+    <section className={`min-w-0 rounded-3xl border bg-card p-4 shadow-soft sm:p-5 ${className}`}>
       {(title || link || action) && (
         <div className="mb-3 flex items-center justify-between gap-3">
           {title && <h2 className="font-semibold text-primary">{title}</h2>}
@@ -91,15 +91,16 @@ export function ProgressBar({ value, tone = "brand" }: { value: number; tone?: "
   );
 }
 
-/** Back link for staff pages: a section page goes to the dashboard, a menu page to its section. */
-function BackLink() {
+/** The single back link for staff pages: a section page goes to the dashboard, a menu page to its section. */
+function BackLink({ back }: { back?: { section: string; label: string } | undefined }) {
   const path = useRouterState({ select: (s) => s.location.pathname.replace(/\/+$/, "") });
   if (!path.startsWith("/staff/")) return null;
-  const section = path.startsWith("/staff/m/") ? undefined : SECTIONS.find((s) => s.menus.some((m) => m.pages.some((p) => "built" in p && p.built === path)));
-  const cls = "mb-2 inline-flex items-center gap-1 rounded-full py-1 pr-3 text-sm font-medium text-muted-foreground transition hover:text-brand print:hidden";
+  const found = path.startsWith("/staff/m/") ? undefined : SECTIONS.find((s) => s.menus.some((m) => m.pages.some((p) => "built" in p && p.built === path)));
+  const section = back ? { id: back.section, label: back.label } : found;
+  const cls = "mb-2 inline-flex items-center gap-1 rounded-full border bg-card py-1 pr-3 pl-1.5 text-xs font-semibold text-muted-foreground shadow-soft transition hover:text-brand print:hidden";
   return section ? (
-    <Link to="/staff/m/$section" params={{ section: section.id }} className={cls}><ChevronLeft className="size-4" /> {section.label}</Link>
+    <Link to="/staff/m/$section" params={{ section: section.id }} className={cls}><ChevronLeft className="size-4 text-brand" /> {section.label}</Link>
   ) : (
-    <Link to="/staff" className={cls}><ChevronLeft className="size-4" /> Dashboard</Link>
+    <Link to="/staff" className={cls}><ChevronLeft className="size-4 text-brand" /> Dashboard</Link>
   );
 }
