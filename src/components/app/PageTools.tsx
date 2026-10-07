@@ -60,7 +60,7 @@ export function PageTools({ title }: { title: string }) {
   }, [q, hasTable]);
 
   if (!hasTable) return <div ref={ref} className="hidden" />;
-  const all = () => tablesOf(root()).map(rowsOf);
+  const all = () => tablesOf(root()).map((t) => rowsOf(t));
   const stamp = new Date().toISOString().slice(0, 10);
 
   const csv = () => download(`${slug(title)}-${stamp}.csv`, "text/csv;charset=utf-8",
