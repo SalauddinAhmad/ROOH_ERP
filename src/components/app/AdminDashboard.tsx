@@ -9,7 +9,8 @@ import { DateField } from "./DateField";
 import { CURRENT_SESSION } from "@/lib/student-store";
 import { Card, HeroCard, IconTile, Pill, StatCard } from "./ui";
 import { useEmployeeCtx } from "./context";
-import { useHR } from "@/lib/hr-store";
+import { attendanceLog, useHR } from "@/lib/hr-store";
+import { dayOf, useAcademics } from "@/lib/academic-store";
 import { SECTIONS, pageCount } from "@/lib/modules";
 import { fmtDate } from "@/lib/portal-data";
 import { useStudents } from "@/lib/student-store";
@@ -44,6 +45,43 @@ function rangeOf(period: Period, from: string, to: string): { from: string; to: 
   return { from: f || now, to: t || now, label: f && t ? `${fmtDate(f)} – ${fmtDate(t)}` : "Custom range" };
 }
 const inRange = (date: string, from: string, to: string) => date >= from && date <= to;
+
+/** Small percent ring used on the dashboard. */
+function Ring({ pct, label, sub }: { pct: number; label: string; sub: string }) {
+  const C = 2 * Math.PI * 34;
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <div className="relative size-24">
+        <svg viewBox="0 0 80 80" className="size-24 -rotate-90">
+          <circle cx="40" cy="40" r="34" className="stroke-muted" strokeWidth="8" fill="none" />
+          <circle cx="40" cy="40" r="34" className="stroke-brand" strokeWidth="8" fill="none" strokeLinecap="round" strokeDasharray={`${(pct / 100) * C} ${C}`} />
+        </svg>
+        <span className="absolute inset-0 grid place-items-center text-lg font-bold text-primary">{pct}%</span>
+      </div>
+      <p className="text-sm font-semibold">{label}</p>
+      <p className="text-xs text-muted-foreground">{sub}</p>
+    </div>
+  );
+}
+
+/** Clean three-segment donut for the money split. */
+function Donut({ segments }: { segments: { value: number; cls: string }[] }) {
+  const total = Math.max(1, segments.reduce((a, s) => a + s.value, 0));
+  const C = 2 * Math.PI * 34;
+  let done = 0;
+  return (
+    <svg viewBox="0 0 80 80" className="size-36 shrink-0 -rotate-90">
+      <circle cx="40" cy="40" r="34" className="stroke-muted" strokeWidth="10" fill="none" />
+      {segments.map((s, i) => {
+        const frac = s.value / total;
+        const offset = -done * C;
+        done += frac;
+        if (s.value <= 0) return null;
+        return <circle key={i} cx="40" cy="40" r="34" className={s.cls} strokeWidth="10" fill="none" strokeDasharray={`${Math.max(frac * C, 0.5)} ${C}`} strokeDashoffset={offset} />;
+      })}
+    </svg>
+  );
+}
 
 /** Super Admin home: live whole-school overview, money, pipeline and every section. */
 export function AdminDashboard() {
