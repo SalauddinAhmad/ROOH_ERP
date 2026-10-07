@@ -1,7 +1,10 @@
 // Old-ERP parity: every list page had Search + Print/PDF/Excel. This toolbar adds them
 // to every page that shows a table, reading the rendered tables so all modules share one rule.
 import { useEffect, useRef, useState } from "react";
-import { FileSpreadsheet, FileText, Printer, Search } from "lucide-react";
+import { Copy, FileSpreadsheet, FileText, Printer, Search } from "lucide-react";
+import { toast } from "sonner";
+import { downloadPadPdf, printPad } from "@/lib/print-pad";
+import { useEmployee } from "@/lib/session";
 
 const cellText = (c: Element) => (c.textContent ?? "").replace(/\s+/g, " ").trim();
 /** Neutralise spreadsheet formula injection. */
@@ -29,6 +32,7 @@ export function PageTools({ title }: { title: string }) {
   const [hasTable, setHasTable] = useState(false);
   const [ownSearch, setOwnSearch] = useState(false);
   const [q, setQ] = useState("");
+  const me = useEmployee();
   const root = () => ref.current?.closest("main") ?? document.querySelector("main");
 
   useEffect(() => {
@@ -63,6 +67,16 @@ export function PageTools({ title }: { title: string }) {
     `<html><head><meta charset="utf-8"></head><body><h3>${esc(title)}</h3>${all().map((rows) =>
       `<table border="1">${rows.map((r, i) => `<tr>${r.map((v) => (i ? `<td>${esc(v)}</td>` : `<th>${esc(v)}</th>`)).join("")}</tr>`).join("")}</table><br/>`).join("")}</body></html>`);
 
+  /** Selected rows (checkbox in first cell) win; otherwise every visible row. */
+  const padTables = () => tablesOf(root()).map((t) => {
+    const rows = rowsOf(t); const picked = Array.from(t.tBodies).flatMap((b) => Array.from(b.rows)).filter((r) => r.style.display !== "none" && r.querySelector("input[type=checkbox]:checked"));
+    return picked.length ? [rows[0] ?? [], ...picked.map((r) => Array.from(r.cells).map((c) => cellText(c)))] : rows;
+  }).map((rows) => rows.map((r) => r.map((v) => v.replace(/^'/, ""))));
+  const doc = () => ({ title, subtitle: q.trim() ? `Filtered by “${q.trim()}”` : undefined, tables: padTables(), printedBy: me ? `${me.name} (${me.id})` : undefined });
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(padTables().map((rows) => rows.map((r) => r.join("\t")).join("\n")).join("\n\n")); toast.success("Table copied"); }
+    catch { toast.error("Copy is blocked by the browser"); }
+  };
   const btn = "inline-flex h-9 items-center gap-1.5 rounded-xl border bg-card px-3 text-xs font-semibold text-primary transition hover:bg-muted";
   return (
     <div ref={ref} className="flex flex-wrap items-center gap-2 print:hidden">
@@ -71,10 +85,11 @@ export function PageTools({ title }: { title: string }) {
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search table…" aria-label="Search table"
           className="h-9 w-44 rounded-xl border bg-card pl-8 pr-3 text-xs outline-none focus:ring-2 focus:ring-brand/40" data-page-search />
       </label>}
-      <button type="button" className={btn} onClick={() => window.print()} title="Print or save as PDF"><Printer className="size-3.5" />Print</button>
-      <button type="button" className={btn} onClick={() => window.print()} title="Choose “Save as PDF” in the print window"><FileText className="size-3.5" />PDF</button>
+      <button type="button" className={btn} onClick={() => printPad(doc())} title="Print on the school pad"><Printer className="size-3.5" />Print</button>
+      <button type="button" className={btn} onClick={() => void downloadPadPdf(doc()).catch(() => toast.error("Could not create the PDF"))} title="Download PDF on the school pad"><FileText className="size-3.5" />PDF</button>
       <button type="button" className={btn} onClick={excel}><FileSpreadsheet className="size-3.5" />Excel</button>
       <button type="button" className={btn} onClick={csv}>CSV</button>
+      <button type="button" className={btn} onClick={() => void copy()}><Copy className="size-3.5" />Copy</button>
     </div>
   );
 }
