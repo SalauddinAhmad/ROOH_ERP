@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  AlertTriangle, ArrowRight, Building2, CalendarDays, CalendarOff, ChevronRight,
+  AlertTriangle, ArrowRight, Building2, CalendarDays, CalendarOff,
   ClipboardCheck, Coins, GraduationCap, LayoutGrid, Megaphone, PhoneCall, Plus,
   Receipt, UserPlus, Users, Wallet,
 } from "lucide-react";
