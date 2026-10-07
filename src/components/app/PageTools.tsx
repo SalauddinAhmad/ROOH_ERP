@@ -14,10 +14,12 @@ const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 function tablesOf(root: Element | null): HTMLTableElement[] {
   return root ? Array.from(root.querySelectorAll("table")).filter((t) => !t.closest("[data-no-export]")) : [];
 }
-function rowsOf(t: HTMLTableElement): string[][] {
-  return Array.from(t.rows)
-    .filter((r) => r.style.display !== "none")
-    .map((r) => Array.from(r.cells).filter((c) => !/^actions?$/i.test(cellText(t.rows[0]?.cells[c.cellIndex] ?? c))).map((c) => safe(cellText(c))));
+/** Columns without a heading (buttons, checkboxes) or named Action(s) never go to paper or files. */
+const keepCell = (t: HTMLTableElement) => (c: HTMLTableCellElement) => { const h = cellText(t.rows[0]?.cells[c.cellIndex] ?? c); return h !== "" && !/^(actions?|select)$/i.test(h); };
+function rowsOf(t: HTMLTableElement, only?: HTMLTableRowElement[]): string[][] {
+  const head = t.rows[0] ? [t.rows[0]] : [];
+  const body = only ?? Array.from(t.rows).slice(1).filter((r) => r.style.display !== "none");
+  return [...head, ...body].map((r) => Array.from(r.cells).filter(keepCell(t)).map((c) => safe(cellText(c))));
 }
 function download(name: string, type: string, body: string) {
   const url = URL.createObjectURL(new Blob(["\ufeff" + body], { type }));
@@ -69,8 +71,8 @@ export function PageTools({ title }: { title: string }) {
 
   /** Selected rows (checkbox in first cell) win; otherwise every visible row. */
   const padTables = () => tablesOf(root()).map((t) => {
-    const rows = rowsOf(t); const picked = Array.from(t.tBodies).flatMap((b) => Array.from(b.rows)).filter((r) => r.style.display !== "none" && r.querySelector("input[type=checkbox]:checked"));
-    return picked.length ? [rows[0] ?? [], ...picked.map((r) => Array.from(r.cells).map((c) => cellText(c)))] : rows;
+    const picked = Array.from(t.tBodies).flatMap((b) => Array.from(b.rows)).filter((r) => r.style.display !== "none" && r.querySelector("input[type=checkbox]:checked"));
+    return rowsOf(t, picked.length ? picked : undefined);
   }).map((rows) => rows.map((r) => r.map((v) => v.replace(/^'/, ""))));
   const doc = () => ({ title, subtitle: q.trim() ? `Filtered by “${q.trim()}”` : undefined, tables: padTables(), printedBy: me ? `${me.name} (${me.id})` : undefined });
   const copy = async () => {
