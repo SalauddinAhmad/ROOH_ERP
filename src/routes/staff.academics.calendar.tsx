@@ -16,7 +16,7 @@ import { fmtDate } from "@/lib/portal-data";
 const search = z.object({ year: z.number().int().min(2000).max(2100).optional(), month: z.number().int().min(0).max(11).optional() });
 
 export const Route = createFileRoute("/staff/academics/calendar")({
-  validateSearch: (s) => search.parse({ year: Number(s["year"]) || undefined, month: s["month"] === undefined || s["month"] === "" ? undefined : Number(s["month"]), full: s["full"] === "1" ? "1" : undefined }),
+  validateSearch: (s) => search.parse({ year: Number(s["year"]) || undefined, month: s["month"] === undefined || s["month"] === "" ? undefined : Number(s["month"]) }),
   head: () => ({ meta: [{ title: "Academic Calendar — ROOH ERP" }, { name: "description", content: "Full-year school calendar of holidays, exams, events, tours and meetings." }, { name: "robots", content: "noindex" }] }),
   component: CalendarPage,
 });
@@ -26,7 +26,12 @@ function CalendarPage() {
   const q = Route.useSearch();
   const items = useCalendarItems();
   const [year, setYear] = useState(q.year ?? new Date().getFullYear());
-  const [month, setMonth] = useState<number | null>(q.full ? null : q.month ?? new Date().getMonth());
+  const [month, setMonth] = useState<number | null>(() => {
+    if (q.month !== undefined) return q.month;
+    try { if (sessionStorage.getItem("rooh-cal-view") === "full") return null; } catch { /* ignore */ }
+    return new Date().getMonth();
+  });
+  const setView = (m: number | null) => { setMonth(m); try { if (m === null) sessionStorage.setItem("rooh-cal-view", "full"); else sessionStorage.removeItem("rooh-cal-view"); } catch { /* ignore */ } };
   const [day, setDay] = useState(iso(new Date()));
   const [filter, setFilter] = useState<CalKind | "">("");
   const [open, setOpen] = useState(false);
