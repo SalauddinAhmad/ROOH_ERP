@@ -180,3 +180,9 @@
 @media print {
   main:has([data-no-pad]) .print-letterhead { display: none !important; }
 }
+
+/* Phone: filter dropdowns sit two per row instead of filling the screen one by one. */
+@media (max-width: 639px) {
+  main .grid:has(> select:nth-of-type(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  main select { min-height: 2.5rem; font-size: 0.8125rem; }
+}

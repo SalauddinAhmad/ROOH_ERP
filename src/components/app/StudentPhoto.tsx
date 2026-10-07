@@ -43,7 +43,7 @@ export function StudentPhoto({ student }: { student: StudentRec }) {
   };
   return <div className="relative shrink-0">
     <div className="flex size-28 flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-brand bg-primary-foreground/10">
-      {photo && !failed ? <img src={photo} alt={`${student.id} — ${student.firstName} ${student.lastName}`} className="h-full w-full object-cover" onError={() => setFailed(true)} /> : <><UserRound className="size-12 text-primary-foreground/50" /><span className="mt-2 text-[10px] text-primary-foreground/70">Photo not added</span></>}
+      {photo && !failed ? <img src={photo} alt={`${student.id} — ${student.firstName} ${student.lastName}`} className="h-full w-full object-cover" onError={() => setFailed(true)} /> : <><UserRound className="size-12 text-primary-foreground/50" /><span className="mt-2 px-2 text-center text-[10px] leading-tight text-primary-foreground/70">No photo</span></>}
     </div>
     <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Student photo" className="hidden" onChange={(e) => void changePhoto(e.target.files?.[0])} />
     <Button type="button" variant="secondary" size="icon" disabled={busy} aria-label={busy ? "Saving photo" : "Change student photo"} title="Change student photo" onClick={() => input.current?.click()} className="absolute -right-2 -bottom-2 size-11 rounded-full border-4 border-primary bg-brand text-brand-foreground hover:bg-brand/90 print:hidden"><Camera /></Button>
