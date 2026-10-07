@@ -80,7 +80,14 @@ const listeners = new Set<() => void>();
 function load(): State {
   if (state) return state;
   if (typeof window === "undefined") return seed();
-  try { const raw = localStorage.getItem(KEY); state = raw ? { ...seed(), ...(JSON.parse(raw) as Partial<State>) } : seed(); }
+  try {
+    const raw = localStorage.getItem(KEY); state = raw ? { ...seed(), ...(JSON.parse(raw) as Partial<State>) } : seed();
+    // Migrate: older saves have no per-provider SMS profiles; seed the active one from the flat fields.
+    const st = state.settings;
+    if (!st.smsProfiles || typeof st.smsProfiles !== "object") st.smsProfiles = {};
+    if (st.smsProvider !== "Not connected" && !st.smsProfiles[st.smsProvider] && (st.smsApiUrl || st.smsSenderId !== "ROOH"))
+      st.smsProfiles[st.smsProvider] = { senderId: st.smsSenderId, apiUrl: st.smsApiUrl, username: "" };
+  }
   catch { state = seed(); }
   return state;
 }
