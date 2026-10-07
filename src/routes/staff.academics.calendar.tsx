@@ -13,10 +13,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { CAL_KINDS, KIND_STYLE, calendar, iso, useCalendarItems, type CalEntry, type CalKind } from "@/lib/calendar-store";
 import { fmtDate } from "@/lib/portal-data";
 
-const search = z.object({ year: z.number().int().min(2000).max(2100).optional(), month: z.number().int().min(0).max(11).optional(), full: z.boolean().optional() });
+const search = z.object({ year: z.number().int().min(2000).max(2100).optional(), month: z.number().int().min(0).max(11).optional(), full: z.string().optional() });
 
 export const Route = createFileRoute("/staff/academics/calendar")({
-  validateSearch: (s) => search.parse({ year: Number(s["year"]) || undefined, month: s["month"] === undefined || s["month"] === "" ? undefined : Number(s["month"]), full: s["full"] === "1" || s["full"] === "true" ? true : undefined }),
+  validateSearch: (s) => search.parse({ year: Number(s["year"]) || undefined, month: s["month"] === undefined || s["month"] === "" ? undefined : Number(s["month"]), full: s["full"] === "1" ? "1" : undefined }),
   head: () => ({ meta: [{ title: "Academic Calendar — ROOH ERP" }, { name: "description", content: "Full-year school calendar of holidays, exams, events, tours and meetings." }, { name: "robots", content: "noindex" }] }),
   component: CalendarPage,
 });
