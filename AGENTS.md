@@ -24,3 +24,4 @@
 
 - Each ERP module's data and rules live in one store under `src/lib/` (see `src/lib/AGENTS.md`). Why: one implementation per rule; the real server must enforce the same checks.
 - Generic Search/Print/PDF/Excel/CSV for every page table comes only from `src/components/app/PageTools.tsx` (auto-mounted by `PageHeader`); exports neutralise formula cells. Why: old-ERP parity in one place.
+- Every print and PDF uses the school pad in `src/lib/print-pad.ts` (`printPad`, `downloadPadPdf`, `amountInWords`); ID cards use `src/components/app/IdCard.tsx`; pages that print their own design add `data-no-pad`. Why: old-ERP parity — paper never copies the screen.

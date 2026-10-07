@@ -100,8 +100,13 @@
   --gradient-hero: linear-gradient(135deg, oklch(0.32 0.055 200), oklch(0.42 0.07 195));
 }
 
+@page { size: A4; margin: 12mm; }
 @media print {
-  aside, nav, header { display: none !important; }
+  html, body { background: #fff !important; }
+  aside, nav, header, [data-sonner-toaster] { display: none !important; }
+  main section, main [class*="shadow"] { box-shadow: none !important; }
+  .print-card { break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-sheet { break-after: page; }
   main { max-width: none !important; padding: 0 !important; }
   main section { box-shadow: none !important; break-inside: avoid; }
   .student-record-header { break-inside: avoid; }
@@ -128,4 +133,8 @@
 }
 @utility pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+@media print {
+  main:has([data-no-pad]) .print-letterhead { display: none !important; }
 }

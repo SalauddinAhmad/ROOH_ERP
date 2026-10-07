@@ -1,3 +1,4 @@
+import { SCHOOL, amountInWords, downloadPadPdf } from "@/lib/print-pad";
 // Shared Fees blocks: page frame, money receipt, collection panel and fee-forward form.
 import { Fragment, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -31,26 +32,39 @@ export function Receipt({ p, onBack }: { p: Payment; onBack?: () => void }) {
   const stu = useStudents((s) => s.students.find((x) => x.id === p.studentId));
   const invoices = useFees((s) => s.invoices);
   const campus = useCampusName();
+  const lines = p.lines.map((l) => { const inv = invoices.find((i) => i.id === l.invoiceId); return { id: l.invoiceId, fee: `${inv?.typeName ?? "Fee"}${inv && inv.kind !== "Regular" ? ` · ${inv.kind}` : ""}`, month: inv ? monthLabel(inv.month) : "—", amount: l.amount }; });
+  const info: [string, string][] = [["Student", stu ? `${fullName(stu)} (${p.studentId})` : p.studentId], ["Class", stu ? `${stu.className}-${stu.section}` : "—"], ["Campus", stu ? campus(stu.branchId, stu.buildingId) : "—"], ["Date", fmtDate(p.date)], ["Payment mode", p.reference ? `${p.mode} · ${p.reference}` : p.mode], ["Collected by", p.collectedBy]];
+  const pdf = () => void downloadPadPdf({ title: `Money Receipt ${p.receiptNo}`, subtitle: info.map(([k, v]) => `${k}: ${v}`).join("  ·  "), signatures: ["Received by", "Accounts", "Guardian"],
+    tables: [[["Fee", "Month", "Amount (BDT)"], ...lines.map((l) => [l.fee, l.month, String(l.amount)]), ["Total paid", "", String(p.total)], ["In words", amountInWords(p.total), ""]]] }, `Money Receipt - ${p.studentId} - ${p.receiptNo}`).catch(() => toast.error("Could not create the PDF"));
+  const copy = (label: string) => (
+    <div key={label} className="print-card overflow-hidden rounded-2xl border bg-card shadow-soft print:rounded-none print:shadow-none">
+      <div className="flex items-center justify-between border-b-2 border-primary px-5 py-3">
+        <div><img src={SCHOOL.logo} alt={SCHOOL.name} className="h-9 w-auto object-contain" /><p className="mt-1 text-[10px] text-muted-foreground">{SCHOOL.address} · {SCHOOL.phone}</p></div>
+        <div className="text-right"><p className="text-[10px] font-semibold tracking-widest text-brand uppercase">{label}</p><p className="font-bold text-primary">Money Receipt</p><p className="font-mono text-xs">{p.receiptNo}</p></div>
+      </div>
+      <div className="space-y-3 p-5">
+        <dl className="grid grid-cols-3 gap-2 text-xs">{info.map(([k, val]) => <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-medium">{val}</dd></div>)}</dl>
+        <table className="w-full border text-xs">
+          <thead><tr className="bg-muted text-left"><th className="border px-2 py-1">Fee</th><th className="border px-2">Month</th><th className="border px-2 text-right">Amount</th></tr></thead>
+          <tbody>{lines.map((l) => <tr key={l.id}><td className="border px-2 py-1">{l.fee}</td><td className="border px-2">{l.month}</td><td className="border px-2 text-right">{taka(l.amount)}</td></tr>)}</tbody>
+          <tfoot><tr className="font-bold text-primary"><td colSpan={2} className="border px-2 py-1">Total paid</td><td className="border px-2 text-right">{taka(p.total)}</td></tr></tfoot>
+        </table>
+        <p className="text-xs"><span className="text-muted-foreground">In words:</span> <b>{amountInWords(p.total)}</b></p>
+        {p.note && <p className="text-xs text-muted-foreground">Note: {p.note}</p>}
+        <div className="flex items-end justify-between gap-4 pt-6 text-[11px]">
+          <Pill tone={approvalTone(p.status)}>{p.status === "Pending" ? "Awaiting approval" : p.status}</Pill>
+          <div className="flex gap-6">{["Received by", "Accounts"].map((x) => <span key={x} className="w-28 border-t border-foreground pt-1 text-center">{x}</span>)}</div>
+        </div>
+      </div>
+    </div>
+  );
   return (
     <div className="space-y-4">
-      <div className="flex justify-end gap-2 print:hidden">{onBack && <GhostBtn onClick={onBack}>Back</GhostBtn>}<PrintBtn label="Print Receipt" /></div>
-      <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border bg-card shadow-soft print:shadow-none">
-        <div className="flex items-center justify-between bg-primary px-6 py-4"><Brand light className="h-9" /><div className="text-right text-primary-foreground"><p className="text-[10px] font-semibold tracking-widest uppercase opacity-70">Money Receipt</p><p className="font-bold">{p.receiptNo}</p></div></div>
-        <div className="space-y-5 p-6">
-          <dl className="grid grid-cols-2 gap-3 text-sm">
-            {[["Student", stu ? `${fullName(stu)} (${p.studentId})` : p.studentId], ["Class", stu ? `${stu.className}-${stu.section}` : "—"], ["Campus", stu ? campus(stu.branchId, stu.buildingId) : "—"], ["Date", fmtDate(p.date)], ["Payment mode", p.reference ? `${p.mode} · ${p.reference}` : p.mode], ["Collected by", p.collectedBy]].map(([k, val]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="font-medium">{val}</dd></div>)}
-          </dl>
-          <table className="w-full text-sm">
-            <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-2">Fee</th><th>Month</th><th className="text-right">Amount</th></tr></thead>
-            <tbody className="divide-y">{p.lines.map((l) => { const inv = invoices.find((i) => i.id === l.invoiceId); return <tr key={l.invoiceId}><td className="py-2">{inv?.typeName ?? "Fee"}{inv?.kind !== "Regular" && inv ? <span className="text-xs text-muted-foreground"> · {inv.kind}</span> : null}</td><td>{inv ? monthLabel(inv.month) : "—"}</td><td className="text-right">{taka(l.amount)}</td></tr>; })}</tbody>
-            <tfoot><tr className="border-t-2 border-primary"><td colSpan={2} className="py-2 font-bold text-primary">Total paid</td><td className="text-right text-lg font-bold text-primary">{taka(p.total)}</td></tr></tfoot>
-          </table>
-          {p.note && <p className="text-sm text-muted-foreground">Note: {p.note}</p>}
-          <div className="flex items-end justify-between pt-8 text-xs">
-            <Pill tone={approvalTone(p.status)}>{p.status === "Pending" ? "Awaiting approval" : p.status}</Pill>
-            <span className="border-t px-6 pt-1 text-muted-foreground">Accounts signature</span>
-          </div>
-        </div>
+      <div className="flex justify-end gap-2 print:hidden">{onBack && <GhostBtn onClick={onBack}>Back</GhostBtn>}<GhostBtn onClick={pdf}>Download PDF</GhostBtn><PrintBtn label="Print Receipt" /></div>
+      <div data-no-pad data-no-export className="mx-auto max-w-2xl space-y-4 print:max-w-none print:space-y-0">
+        {copy("Student Copy")}
+        <div className="border-t border-dashed text-center text-[10px] text-muted-foreground print:my-3">✂ cut here</div>
+        {copy("Office Copy")}
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Brand } from "./Brand";
 
+import { PrintLetterhead } from "./PrintLetterhead";
 export interface NavItem {
   to: string;
   label: string;
@@ -76,7 +77,7 @@ export function AppShell({
             <button onClick={onLogout} className="rounded-full p-2.5 hover:bg-muted lg:hidden" aria-label="Sign out"><LogOut className="size-5 text-primary" /></button>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 py-5 sm:px-8 sm:py-8">{children}</main>
+        <main className="mx-auto max-w-6xl px-4 py-5 sm:px-8 sm:py-8"><PrintLetterhead />{children}</main>
       </div>
 
       <nav className="print:hidden pb-safe fixed inset-x-0 bottom-0 z-30 grid border-t bg-card/95 pt-2 backdrop-blur lg:hidden" style={{ gridTemplateColumns: `repeat(${tabs.length + (overflow ? 1 : 0)}, minmax(0, 1fr))` }}>
