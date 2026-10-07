@@ -93,7 +93,7 @@ function CalendarPage() {
                 const active = dayMonth === i && dayYear === year;
                 return (
                   <div key={m} className={`rounded-3xl border bg-card p-4 shadow-soft transition ${active ? "border-brand/60 ring-2 ring-brand/20" : ""}`}>
-                    <button type="button" onClick={() => setMonth(i)} className={`mb-2 inline-flex items-center gap-1.5 text-sm font-semibold hover:text-brand hover:underline ${active ? "text-brand" : "text-primary"}`}>{m}{active && <span className="rounded-full bg-brand/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-brand">Selected day</span>}</button>
+                    <button type="button" onClick={() => setView(i)} className={`mb-2 inline-flex items-center gap-1.5 text-sm font-semibold hover:text-brand hover:underline ${active ? "text-brand" : "text-primary"}`}>{m}{active && <span className="rounded-full bg-brand/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-brand">Selected day</span>}</button>
                     <MonthGrid compact year={year} month={i} items={shown} selected={day} onSelect={setDay} />
                   </div>
                 );
