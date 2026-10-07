@@ -105,6 +105,44 @@ export function AdminDashboard() {
   const activeStudents = students.filter((s) => s.status === "Active");
   const pendingLeave = leaves.filter((l) => l.status === "Pending");
 
+  // Today's attendance (students from Academics, staff from HR)
+  const acad = useAcademics((s) => s);
+  const checkins = useHR((s) => s.checkins);
+  const dow = dayOf(now);
+  const attToday = Object.entries(acad.attendance).filter(([k]) => k.endsWith(`|${now}`));
+  const marksToday = attToday.flatMap(([, m]) => Object.values(m));
+  const presentToday = marksToday.filter((m) => m !== "A").length;
+  const studentPct = marksToday.length ? Math.round((presentToday / marksToday.length) * 100) : 0;
+  const staffPresent = employees.filter((emp) => {
+    const row = attendanceLog(emp, checkins[emp.id] ?? []).find((r) => r.date <= now);
+    return !!row && row.status !== "Absent" && row.status !== "Leave";
+  }).length;
+  const staffPct = employees.length ? Math.round((staffPresent / employees.length) * 100) : 0;
+
+  // This month's money split for the donut
+  const monthStart = now.slice(0, 7) + "-01";
+  const paidThisMonth = feeState.payments.filter((p) => p.status === "Approved" && p.date >= monthStart && p.date <= now).reduce((a, p) => a + p.total, 0);
+  const pendingAmount = feeState.payments.filter((p) => p.status === "Pending" && p.date >= monthStart && p.date <= now).reduce((a, p) => a + p.total, 0);
+
+  // Today's schedule: how many class-sections sit in each period
+  const nowTime = new Date().toTimeString().slice(0, 5);
+  const classesToday = dow
+    ? Object.values(acad.routine).map((week) => week[dow] ?? []).filter((slots) => slots.some((sl) => sl?.subject))
+    : [];
+  const periodCounts = acad.periods.map((p, pi) => ({ ...p, count: classesToday.filter((slots) => slots[pi]?.subject).length }));
+
+  // Class enrollment
+  const enrollment = [...new Set(activeStudents.map((s) => s.className))]
+    .map((cls) => ({ cls, count: activeStudents.filter((s) => s.className === cls).length }))
+    .sort((a, b) => b.count - a.count);
+  const maxEnroll = Math.max(1, ...enrollment.map((x) => x.count));
+
+  // Recent vouchers (income + expense, newest first)
+  const vouchers = [
+    ...finance.incomes.map((i) => ({ id: i.id, date: i.date, label: `${i.head}${i.studentId ? ` · ${i.studentId}` : ""}`, amount: i.amount, dir: "in" as const, status: i.status })),
+    ...finance.expenses.map((x) => ({ id: x.id, date: x.date, label: `${x.subHead || x.head} · ${x.to}`, amount: x.amount, dir: "out" as const, status: x.status })),
+  ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+
   // Money (filtered by the chosen range)
   const collectedToday = feeState.payments.filter((p) => p.status === "Approved" && p.date === now).reduce((a, p) => a + p.total, 0);
   const collected = feeState.payments.filter((p) => p.status === "Approved" && inRange(p.date, range.from, range.to)).reduce((a, p) => a + p.total, 0);
