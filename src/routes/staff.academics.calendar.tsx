@@ -26,7 +26,7 @@ function CalendarPage() {
   const q = Route.useSearch();
   const items = useCalendarItems();
   const [year, setYear] = useState(q.year ?? new Date().getFullYear());
-  const [month, setMonth] = useState<number | null>(q.month ?? new Date().getMonth());
+  const [month, setMonth] = useState<number | null>(q.full ? null : q.month ?? new Date().getMonth());
   const [day, setDay] = useState(iso(new Date()));
   const [filter, setFilter] = useState<CalKind | "">("");
   const [open, setOpen] = useState(false);
