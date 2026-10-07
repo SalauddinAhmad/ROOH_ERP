@@ -1,7 +1,7 @@
 # Roadmap — build each ERP section in full (from docs/old-erp/scan-report.md)
 
 - [x] Navigation UX: detailed Task Navigator PRD prepared from screenshot, current registry and saved ERP records.
-- [ ] Navigation UX implementation — PRD approved; show three visual previews and wait for user's design choice before implementation.
+- [ ] Navigation UX implementation — PRD approved; user requested additional visual previews before choosing a design.
 
 - [x] Super Admin dashboard, branches & buildings, 9-section menu
 - [x] Student master record: chosen redesign, saved photo, admission/assessment, fees/receipts/facilities, historical attendance, coursework/groups/extra classes/current schedules, SPR targets, clubs/library, incidents/exit/TC (desktop/mobile verified)
