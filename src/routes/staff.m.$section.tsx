@@ -44,7 +44,7 @@ function SectionPage() {
             <span className="grid size-11 place-items-center rounded-xl bg-brand-soft text-brand"><Search className="size-5" /></span>
             <h2 className="mt-4 font-bold text-primary">Fast task access</h2>
             <p className="mt-1 text-sm text-muted-foreground">Search all {pageCount(s)} pages or keep frequent work in Favorites.</p>
-            <Button className="mt-5 w-full bg-brand text-brand-foreground hover:bg-brand/90" onClick={() => document.querySelector<HTMLButtonElement>(`button[aria-label=\"Open ${s.label} tasks\"]`)?.click()}>
+            <Button className="mt-5 w-full bg-brand text-brand-foreground hover:bg-brand/90" onClick={() => window.dispatchEvent(new CustomEvent("rooh:open-task-navigator", { detail: s.id }))}>
               Open Task Navigator <ArrowUpRight />
             </Button>
           </section>

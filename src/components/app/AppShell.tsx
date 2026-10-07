@@ -1,12 +1,12 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronRight, LogOut, Menu } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Brand } from "./Brand";
 import { TaskNavigator } from "./TaskNavigator";
 import { Button } from "@/components/ui/button";
-import { getSection } from "@/lib/modules";
+import { getSection, SECTIONS } from "@/lib/modules";
 
 import { PrintLetterhead } from "./PrintLetterhead";
 export interface NavItem {
@@ -48,6 +48,13 @@ export function AppShell({
   const restActive = rest.some((n) => path.startsWith(n.to));
   const groups = [...new Set(nav.map((n) => n.group ?? ""))];
   const activeTaskSection = taskSection ? getSection(taskSection) : undefined;
+  const currentSection = SECTIONS.find((section) => section.menus.some((menu) => menu.pages.some((page) => page.built === path)));
+
+  useEffect(() => {
+    const open = (event: Event) => setTaskSection((event as CustomEvent<string>).detail);
+    window.addEventListener("rooh:open-task-navigator", open);
+    return () => window.removeEventListener("rooh:open-task-navigator", open);
+  }, []);
 
   const sectionId = (to: string) => to.startsWith("/staff/m/") ? to.slice("/staff/m/".length) : undefined;
   const openSection = (to: string) => {
@@ -64,7 +71,7 @@ export function AppShell({
             <div key={g} className="space-y-1">
               {g && <p className="px-3 pb-1 text-[10px] font-semibold tracking-[0.15em] text-sidebar-foreground/50 uppercase">{g}</p>}
               {nav.filter((n) => (n.group ?? "") === g).map((n) => sectionId(n.to) ? (
-                <Button key={n.to} variant="ghost" aria-label={`Open ${n.label} tasks`} onClick={() => openSection(n.to)} className={`h-auto w-full justify-start rounded-xl px-3 py-2.5 text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground ${path.startsWith(n.to) ? "bg-sidebar-accent text-sidebar-accent-foreground" : ""}`}>
+                <Button key={n.to} variant="ghost" aria-label={`Open ${n.label} tasks`} onClick={() => openSection(n.to)} className={`h-auto w-full justify-start rounded-xl px-3 py-2.5 text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground ${path.startsWith(n.to) || currentSection?.id === sectionId(n.to) ? "bg-sidebar-accent text-sidebar-accent-foreground" : ""}`}>
                   <n.icon className="size-4" /><span className="min-w-0 flex-1 truncate text-left">{n.label}</span><ChevronRight className="size-4 opacity-50" />
                 </Button>
               ) : (
@@ -103,8 +110,8 @@ export function AppShell({
 
       <nav className="print:hidden pb-safe fixed inset-x-0 bottom-0 z-30 grid border-t bg-card/95 pt-2 backdrop-blur lg:hidden" style={{ gridTemplateColumns: `repeat(${tabs.length + (overflow ? 1 : 0)}, minmax(0, 1fr))` }}>
         {tabs.map((n) => sectionId(n.to) ? (
-          <Button key={n.to} variant="ghost" onClick={() => openSection(n.to)} className={`h-auto flex-col gap-1 rounded-none py-1 text-[11px] text-muted-foreground ${path.startsWith(n.to) ? "text-primary" : ""}`}>
-            <TabInner icon={n.icon} label={n.label} active={path.startsWith(n.to)} />
+          <Button key={n.to} variant="ghost" onClick={() => openSection(n.to)} className={`h-auto flex-col gap-1 rounded-none py-1 text-[11px] text-muted-foreground ${path.startsWith(n.to) || currentSection?.id === sectionId(n.to) ? "text-primary" : ""}`}>
+            <TabInner icon={n.icon} label={n.label} active={path.startsWith(n.to) || currentSection?.id === sectionId(n.to)} />
           </Button>
         ) : (
           <Link key={n.to} to={n.to} activeOptions={{ exact: !!n.exact }} className="flex flex-col items-center gap-1 py-1 text-[11px] font-medium text-muted-foreground" activeProps={{ className: "text-primary" }}>
