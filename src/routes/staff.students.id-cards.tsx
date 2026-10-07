@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Brand } from "@/components/app/Brand";
+import { GatePass, IdCardPair, STUDENT_TERMS, validityOf } from "@/components/app/IdCard";
 import { Card } from "@/components/app/ui";
 import { StudentsPage } from "@/components/app/ModulePage";
 import { FilterSelect, PrintBtn, SearchBar, matches, useCampusName } from "@/components/app/forms";
@@ -27,23 +27,14 @@ function IdCardsPage() {
         </SearchBar>
       </Card></div>
       {rows.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No students match</p> : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3">
-          {rows.map((s) => (
-            <div key={s.id} className="break-inside-avoid overflow-hidden rounded-2xl border bg-card shadow-soft">
-              <div className="flex items-center justify-between bg-primary px-4 py-3"><Brand light className="h-7" /><span className="text-[10px] font-bold tracking-widest text-primary-foreground uppercase">{type}</span></div>
-              <div className="flex gap-4 p-4">
-                <div className="grid size-20 shrink-0 place-items-center rounded-xl bg-brand-soft text-xl font-bold text-accent-foreground">{s.firstName[0]}{s.lastName[0]}</div>
-                <dl className="min-w-0 space-y-0.5 text-xs">
-                  <dd className="truncate text-sm font-bold text-primary">{fullName(s)}</dd>
-                  <dd>ID: <b>{s.id}</b></dd>
-                  <dd>Class: {s.className}-{s.section}</dd>
-                  <dd>Session: {s.session}</dd>
-                  <dd className="truncate text-muted-foreground">{campus(s.branchId, s.buildingId)}</dd>
-                  <dd className="text-muted-foreground">Guardian: {s.fatherPhone}</dd>
-                </dl>
-              </div>
-            </div>
-          ))}
+        <div data-no-pad className={type === "Gate Pass Card" ? "grid gap-4 print:block print:space-y-4" : "grid gap-6 lg:grid-cols-2 print:grid-cols-2 print:gap-4"}>
+          {rows.map((s) => {
+            const photo = s.photo?.dataUrl || s.photo?.url;
+            const contact = [s.fatherPhone, s.motherPhone].filter((x) => x && x !== "0").join(", ");
+            return type === "Gate Pass Card"
+              ? <GatePass key={s.id} id={s.id} name={fullName(s)} cls={`${s.className}-${s.section}`} contact={contact} validity={validityOf(s.session)} photo={photo} />
+              : <IdCardPair key={s.id} validity={validityOf(s.session)} terms={STUDENT_TERMS} p={{ id: s.id, name: fullName(s), photo, badge: type, rows: [["Guardian", s.fatherName || s.motherName], ["Class", s.className], ["Section", s.section], ["Session", s.session], ["Campus", campus(s.branchId, s.buildingId)]] }} />;
+          })}
         </div>
       )}
     </StudentsPage>
