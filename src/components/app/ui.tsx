@@ -2,6 +2,7 @@
 // the whole ERP keeps one visual pattern. See docs/design-guide.md.
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
+import { PageTools } from "./PageTools";
 import { SECTIONS } from "@/lib/modules";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
