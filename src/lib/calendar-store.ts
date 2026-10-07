@@ -19,16 +19,52 @@ export interface CalEntry { id: string; kind: CalKind; title: string; from: stri
 export interface CalItem extends CalEntry { source: "Calendar" | "Front Office" | "Weekly Meeting" }
 
 interface State { entries: CalEntry[] }
-const KEY = "rooh-calendar-store-v1";
-const y = new Date().getFullYear();
+const KEY = "rooh-calendar-store-v2";
+// Official ROOH Event Calendar 2026-2027 (school-supplied document), not demo data.
 const seed = (): State => ({
   entries: [
-    { id: "CL-1", kind: "Holiday", title: "Victory Day", from: `${y}-12-16`, to: `${y}-12-16`, audience: "All", note: "School closed", createdBy: "EMP-000" },
-    { id: "CL-2", kind: "Exam", title: "Mid Term Examination", from: `${y}-10-12`, to: `${y}-10-22`, audience: "Grade 1–5", note: "", createdBy: "EMP-000" },
-    { id: "CL-3", kind: "Event", title: "Annual Sports Day", from: `${y}-11-10`, to: `${y}-11-10`, audience: "All students", note: "Assemble at 8 AM", createdBy: "EMP-000" },
-    { id: "CL-4", kind: "Tour", title: "Study Tour — National Museum", from: `${y}-11-24`, to: `${y}-11-24`, audience: "Grade 4–5", note: "", createdBy: "EMP-000" },
-    { id: "CL-5", kind: "Holiday", title: "Winter Vacation", from: `${y}-12-20`, to: `${y}-12-31`, audience: "All", note: "", createdBy: "EMP-000" },
-    { id: "CL-6", kind: "Exam", title: "Final Term Examination", from: `${y}-12-01`, to: `${y}-12-12`, audience: "All classes", note: "", createdBy: "EMP-000" },
+    { id: "AC-01", kind: "Event", title: "Orientation", from: "2026-07-20", to: "2026-07-20", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-02", kind: "Event", title: "New Session Begins", from: "2026-07-21", to: "2026-07-21", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-03", kind: "Event", title: "Fruit Sharing", from: "2026-07-30", to: "2026-07-30", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-04", kind: "Holiday", title: "July Mass Uprising Day", from: "2026-08-05", to: "2026-08-05", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-05", kind: "Event", title: "Reading Day Celebration", from: "2026-08-25", to: "2026-08-25", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-06", kind: "Holiday", title: "Eid-E-Miladunnabi", from: "2026-08-26", to: "2026-08-26", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-07", kind: "Tour", title: "Field Trip (Play to Grade 5)", from: "2026-09-10", to: "2026-09-10", audience: "Play to Grade 5", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-08", kind: "Exam", title: "1st Quarter Assessment", from: "2026-09-19", to: "2026-09-24", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-09", kind: "Event", title: "Seminar on Prophet Mohammad (sm)", from: "2026-09-30", to: "2026-09-30", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-10", kind: "Exam", title: "1st Quarter Progress Report", from: "2026-10-10", to: "2026-10-10", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-11", kind: "Event", title: "Dental Camp", from: "2026-10-15", to: "2026-10-15", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-12", kind: "Holiday", title: "Durga Puja Holiday", from: "2026-10-20", to: "2026-10-21", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-13", kind: "Event", title: "English Olympiad", from: "2026-10-29", to: "2026-10-29", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-14", kind: "Event", title: "Speech Competition", from: "2026-11-12", to: "2026-11-12", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-15", kind: "Event", title: "Hifz Convocation with Sabak", from: "2026-11-28", to: "2026-11-28", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-16", kind: "Event", title: "Aazan & Quiz Competition", from: "2026-12-03", to: "2026-12-03", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-17", kind: "Exam", title: "Half Yearly Assessment", from: "2026-12-10", to: "2026-12-17", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-18", kind: "Holiday", title: "Victory Day", from: "2026-12-16", to: "2026-12-16", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-19", kind: "Holiday", title: "Winter Vacation", from: "2026-12-18", to: "2026-12-31", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-20", kind: "Event", title: "ROOH Office Reopen", from: "2027-01-02", to: "2027-01-02", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-21", kind: "Event", title: "Class Resume", from: "2027-01-03", to: "2027-01-03", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-22", kind: "Event", title: "Pitha Festival", from: "2027-01-14", to: "2027-01-14", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-23", kind: "Event", title: "Annual Sports", from: "2027-01-21", to: "2027-01-21", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-24", kind: "Tour", title: "Study Tour", from: "2027-02-04", to: "2027-02-04", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-25", kind: "Event", title: "Ramadan Seminar", from: "2027-02-18", to: "2027-02-18", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-26", kind: "Holiday", title: "International Mother Language Day", from: "2027-02-21", to: "2027-02-21", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-27", kind: "Event", title: "Bangla Olympiad", from: "2027-02-25", to: "2027-02-25", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-28", kind: "Holiday", title: "Eid-Ul-Fitr Vacation", from: "2027-03-06", to: "2027-03-18", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-29", kind: "Event", title: "ROOH Office Reopen", from: "2027-03-20", to: "2027-03-20", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-30", kind: "Event", title: "Classes Resume", from: "2027-03-21", to: "2027-03-21", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-31", kind: "Event", title: "Grandparents Day", from: "2027-03-31", to: "2027-03-31", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-32", kind: "Exam", title: "3rd Quarter Assessment", from: "2027-04-03", to: "2027-04-08", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-33", kind: "Holiday", title: "Bangla New Year", from: "2027-04-14", to: "2027-04-14", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-34", kind: "Event", title: "Nasheed / Hamd / Naat Competition", from: "2027-04-22", to: "2027-04-22", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-35", kind: "Holiday", title: "May Day", from: "2027-05-01", to: "2027-05-01", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-36", kind: "Event", title: "Tilawat Competition", from: "2027-05-04", to: "2027-05-04", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-37", kind: "Event", title: "Spelling Bee Competition", from: "2027-05-13", to: "2027-05-13", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-38", kind: "Holiday", title: "Eid-Ul-Adha Vacation", from: "2027-05-15", to: "2027-05-25", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-39", kind: "Event", title: "Classes Resume", from: "2027-05-26", to: "2027-05-26", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-40", kind: "Event", title: "STEM Exhibition", from: "2027-06-03", to: "2027-06-03", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-41", kind: "Exam", title: "Final Term Assessment", from: "2027-06-12", to: "2027-06-17", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
+    { id: "AC-42", kind: "Exam", title: "Final Term Report Card", from: "2027-06-30", to: "2027-06-30", audience: "All", note: "Event Calendar 2026-2027", createdBy: "EMP-000" },
   ],
 });
 
