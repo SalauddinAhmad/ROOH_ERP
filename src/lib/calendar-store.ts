@@ -60,7 +60,7 @@ export function validate(e: Omit<CalEntry, "id" | "createdBy">): string | null {
   return null;
 }
 export const calendar = {
-  save(e: Omit<CalEntry, "id" | "createdBy"> & { id?: string }, by: string): string | null {
+  save(e: Omit<CalEntry, "id" | "createdBy"> & { id?: string | undefined }, by: string): string | null {
     const clean = { ...e, title: e.title.trim(), audience: e.audience.trim(), note: e.note.trim() };
     const err = validate(clean); if (err) return err;
     set((s) => {

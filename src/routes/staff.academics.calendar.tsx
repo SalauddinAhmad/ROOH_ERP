@@ -15,7 +15,7 @@ import { fmtDate } from "@/lib/portal-data";
 const search = z.object({ year: z.number().int().min(2000).max(2100).optional(), month: z.number().int().min(0).max(11).optional() });
 
 export const Route = createFileRoute("/staff/academics/calendar")({
-  validateSearch: (s) => search.parse({ year: Number(s.year) || undefined, month: s.month === undefined || s.month === "" ? undefined : Number(s.month) }),
+  validateSearch: (s) => search.parse({ year: Number(s["year"]) || undefined, month: s["month"] === undefined || s["month"] === "" ? undefined : Number(s["month"]) }),
   head: () => ({ meta: [{ title: "Academic Calendar — ROOH ERP" }, { name: "description", content: "Full-year school calendar of holidays, exams, events, tours and meetings." }, { name: "robots", content: "noindex" }] }),
   component: CalendarPage,
 });
@@ -91,7 +91,7 @@ function CalendarPage() {
                 <DateField label="To" value={to} onChange={setTo} min={from} />
               </div>
               <Field label="For (audience)" name="audience" defaultValue={edit?.audience ?? "All"} />
-              <TextArea label="Note" name="note" defaultValue={edit?.note} />
+              <TextArea label="Note" name="note" defaultValue={edit?.note ?? ""} />
               <div className="flex gap-2"><SubmitBtn>{edit ? "Update" : "Add entry"}</SubmitBtn>{edit && <GhostBtn onClick={() => startEdit(null)}>Cancel</GhostBtn>}</div>
             </form>
           </Card>
