@@ -92,7 +92,7 @@ export function ProgressBar({ value, tone = "brand" }: { value: number; tone?: "
 }
 
 /** The single back link for staff pages: a section page goes to the dashboard, a menu page to its section. */
-function BackLink({ back }: { back?: { section: string; label: string } }) {
+function BackLink({ back }: { back?: { section: string; label: string } | undefined }) {
   const path = useRouterState({ select: (s) => s.location.pathname.replace(/\/+$/, "") });
   if (!path.startsWith("/staff/")) return null;
   const found = path.startsWith("/staff/m/") ? undefined : SECTIONS.find((s) => s.menus.some((m) => m.pages.some((p) => "built" in p && p.built === path)));
