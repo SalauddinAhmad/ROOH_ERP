@@ -1,5 +1,7 @@
 # Roadmap — build each ERP section in full (from docs/old-erp/scan-report.md)
 
+- [ ] Navigation UX redesign: prepare detailed PRD first; interface changes await user review of the proposed approach.
+
 - [x] Super Admin dashboard, branches & buildings, 9-section menu
 - [x] Student master record: chosen redesign, saved photo, admission/assessment, fees/receipts/facilities, historical attendance, coursework/groups/extra classes/current schedules, SPR targets, clubs/library, incidents/exit/TC (desktop/mobile verified)
 - [x] 1. Admissions & Students (17 pages, audited vs old ERP, branded calendar, multi-school history)
