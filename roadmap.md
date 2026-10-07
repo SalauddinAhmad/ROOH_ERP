@@ -48,3 +48,6 @@
 - [x] Fee money receipt: Student + Office copy, amount in words, PDF
 - [ ] Admission form sale receipt; Expense/Purchase/Payment vouchers with Received/Prepared/Checked/Approved
 - [ ] Admit cards, certificates (TC, program, experience, NOC), HR letters, payslip on pad with Times New Roman
+
+- [x] Academic Calendar page + dashboard mini calendar
+- [ ] Dashboard widgets inspired by prototype (next)
