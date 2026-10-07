@@ -23,7 +23,7 @@ function writeList(key: string, value: string[]) {
   try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* preferences remain in memory */ }
 }
 
-export function TaskNavigator({ section, onNavigate }: { section: Section; onNavigate: () => void }) {
+export function TaskNavigator({ section, onNavigate, embedded = false }: { section: Section; onNavigate: () => void; embedded?: boolean }) {
   const [query, setQuery] = useState("");
   const [activeMenu, setActiveMenu] = useState<string | null>(section.menus[0]?.name ?? null);
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -64,7 +64,7 @@ export function TaskNavigator({ section, onNavigate }: { section: Section; onNav
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-b px-5 pb-4 pt-1">
-        <SheetTitle className="pr-8 text-xl font-bold text-primary">{section.label}</SheetTitle>
+        {embedded ? <h2 className="text-xl font-bold text-primary">{section.label}</h2> : <SheetTitle className="pr-8 text-xl font-bold text-primary">{section.label}</SheetTitle>}
         <p className="mt-0.5 text-xs text-muted-foreground">{pages.length} pages available</p>
         <label className="relative mt-4 block">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
