@@ -17,6 +17,8 @@ import { useFees, balanceOf, monthLabel } from "@/lib/fee-store";
 import { useFinance } from "@/lib/finance-store";
 import { useLeads, stats as leadStats, STAGES } from "@/lib/lead-store";
 import { useFront } from "@/lib/front-store";
+import { useCalendarItems } from "@/lib/calendar-store";
+import { MiniCalendar } from "./calendar-ui";
 
 const tk = (n: number) => `৳${Math.round(n).toLocaleString("en-IN")}`;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -45,6 +47,7 @@ const inRange = (date: string, from: string, to: string) => date >= from && date
 
 /** Super Admin home: live whole-school overview, money, pipeline and every section. */
 export function AdminDashboard() {
+  const calItems = useCalendarItems();
   const e = useEmployeeCtx();
   const employees = useHR((s) => s.employees);
   const leaves = useHR((s) => s.leaves);
@@ -224,7 +227,11 @@ export function AdminDashboard() {
           )}
         </Card>
 
-        <Card title="Upcoming events" link="/staff/front/events-list">
+        <MiniCalendar items={calItems} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card title="Upcoming events" link="/staff/front/events-list" className="lg:col-span-3">
           {upcoming.length === 0 ? (
             <p className="py-4 text-center text-sm text-muted-foreground">No event scheduled</p>
           ) : (

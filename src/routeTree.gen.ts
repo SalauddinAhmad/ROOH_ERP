@@ -35,6 +35,7 @@ import { Route as StaffAcademicsArabicProgressReportRouteImport } from './routes
 import { Route as StaffAcademicsArabicTermTargetRouteImport } from './routes/staff.academics.arabic-term-target'
 import { Route as StaffAcademicsAttendanceRouteImport } from './routes/staff.academics.attendance'
 import { Route as StaffAcademicsAttendanceDeviceRouteImport } from './routes/staff.academics.attendance-device'
+import { Route as StaffAcademicsCalendarRouteImport } from './routes/staff.academics.calendar'
 import { Route as StaffAcademicsClassRoutineRouteImport } from './routes/staff.academics.class-routine'
 import { Route as StaffAcademicsClassSectionsRouteImport } from './routes/staff.academics.class-sections'
 import { Route as StaffAcademicsClassStaffRouteImport } from './routes/staff.academics.class-staff'
@@ -354,6 +355,11 @@ const StaffAcademicsAttendanceDeviceRoute =
     path: '/academics/attendance-device',
     getParentRoute: () => StaffRoute,
   } as any)
+const StaffAcademicsCalendarRoute = StaffAcademicsCalendarRouteImport.update({
+  id: '/academics/calendar',
+  path: '/academics/calendar',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffAcademicsClassRoutineRoute =
   StaffAcademicsClassRoutineRouteImport.update({
     id: '/academics/class-routine',
@@ -1328,6 +1334,7 @@ export interface FileRoutesByFullPath {
   '/staff/academics/arabic-term-target': typeof StaffAcademicsArabicTermTargetRoute
   '/staff/academics/attendance': typeof StaffAcademicsAttendanceRoute
   '/staff/academics/attendance-device': typeof StaffAcademicsAttendanceDeviceRoute
+  '/staff/academics/calendar': typeof StaffAcademicsCalendarRoute
   '/staff/academics/class-routine': typeof StaffAcademicsClassRoutineRoute
   '/staff/academics/class-sections': typeof StaffAcademicsClassSectionsRoute
   '/staff/academics/class-staff': typeof StaffAcademicsClassStaffRoute
@@ -1534,6 +1541,7 @@ export interface FileRoutesByTo {
   '/staff/academics/arabic-term-target': typeof StaffAcademicsArabicTermTargetRoute
   '/staff/academics/attendance': typeof StaffAcademicsAttendanceRoute
   '/staff/academics/attendance-device': typeof StaffAcademicsAttendanceDeviceRoute
+  '/staff/academics/calendar': typeof StaffAcademicsCalendarRoute
   '/staff/academics/class-routine': typeof StaffAcademicsClassRoutineRoute
   '/staff/academics/class-sections': typeof StaffAcademicsClassSectionsRoute
   '/staff/academics/class-staff': typeof StaffAcademicsClassStaffRoute
@@ -1743,6 +1751,7 @@ export interface FileRoutesById {
   '/staff/academics/arabic-term-target': typeof StaffAcademicsArabicTermTargetRoute
   '/staff/academics/attendance': typeof StaffAcademicsAttendanceRoute
   '/staff/academics/attendance-device': typeof StaffAcademicsAttendanceDeviceRoute
+  '/staff/academics/calendar': typeof StaffAcademicsCalendarRoute
   '/staff/academics/class-routine': typeof StaffAcademicsClassRoutineRoute
   '/staff/academics/class-sections': typeof StaffAcademicsClassSectionsRoute
   '/staff/academics/class-staff': typeof StaffAcademicsClassStaffRoute
@@ -1953,6 +1962,7 @@ export interface FileRouteTypes {
     | '/staff/academics/arabic-term-target'
     | '/staff/academics/attendance'
     | '/staff/academics/attendance-device'
+    | '/staff/academics/calendar'
     | '/staff/academics/class-routine'
     | '/staff/academics/class-sections'
     | '/staff/academics/class-staff'
@@ -2159,6 +2169,7 @@ export interface FileRouteTypes {
     | '/staff/academics/arabic-term-target'
     | '/staff/academics/attendance'
     | '/staff/academics/attendance-device'
+    | '/staff/academics/calendar'
     | '/staff/academics/class-routine'
     | '/staff/academics/class-sections'
     | '/staff/academics/class-staff'
@@ -2367,6 +2378,7 @@ export interface FileRouteTypes {
     | '/staff/academics/arabic-term-target'
     | '/staff/academics/attendance'
     | '/staff/academics/attendance-device'
+    | '/staff/academics/calendar'
     | '/staff/academics/class-routine'
     | '/staff/academics/class-sections'
     | '/staff/academics/class-staff'
@@ -2737,6 +2749,13 @@ declare module '@tanstack/react-router' {
       path: '/academics/attendance-device'
       fullPath: '/staff/academics/attendance-device'
       preLoaderRoute: typeof StaffAcademicsAttendanceDeviceRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/academics/calendar': {
+      id: '/staff/academics/calendar'
+      path: '/academics/calendar'
+      fullPath: '/staff/academics/calendar'
+      preLoaderRoute: typeof StaffAcademicsCalendarRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/academics/class-routine': {
@@ -4039,6 +4058,7 @@ interface StaffRouteChildren {
   StaffAcademicsArabicTermTargetRoute: typeof StaffAcademicsArabicTermTargetRoute
   StaffAcademicsAttendanceRoute: typeof StaffAcademicsAttendanceRoute
   StaffAcademicsAttendanceDeviceRoute: typeof StaffAcademicsAttendanceDeviceRoute
+  StaffAcademicsCalendarRoute: typeof StaffAcademicsCalendarRoute
   StaffAcademicsClassRoutineRoute: typeof StaffAcademicsClassRoutineRoute
   StaffAcademicsClassSectionsRoute: typeof StaffAcademicsClassSectionsRoute
   StaffAcademicsClassStaffRoute: typeof StaffAcademicsClassStaffRoute
@@ -4244,6 +4264,7 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffAcademicsArabicTermTargetRoute: StaffAcademicsArabicTermTargetRoute,
   StaffAcademicsAttendanceRoute: StaffAcademicsAttendanceRoute,
   StaffAcademicsAttendanceDeviceRoute: StaffAcademicsAttendanceDeviceRoute,
+  StaffAcademicsCalendarRoute: StaffAcademicsCalendarRoute,
   StaffAcademicsClassRoutineRoute: StaffAcademicsClassRoutineRoute,
   StaffAcademicsClassSectionsRoute: StaffAcademicsClassSectionsRoute,
   StaffAcademicsClassStaffRoute: StaffAcademicsClassStaffRoute,
