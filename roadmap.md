@@ -35,3 +35,10 @@
 - [ ] Row Edit/Delete on remaining list pages (old view/edit/delete icons) — next, section by section
 - [ ] Student Admission "Import from CSV"; attachment download on Complaints/Admission Test
 - [ ] Live re-check of old ERP for fields the scan missed
+
+## Print & PDF parity (old ERP)
+- [x] School pad for every table Print/PDF (logo, Uttara address, title, A4, footer, signatures), real PDF download, Copy, selected-row print
+- [x] Student/Employee ID cards (front + back, CR80), Gate Pass card
+- [x] Fee money receipt: Student + Office copy, amount in words, PDF
+- [ ] Admission form sale receipt; Expense/Purchase/Payment vouchers with Received/Prepared/Checked/Approved
+- [ ] Admit cards, certificates (TC, program, experience, NOC), HR letters, payslip on pad with Times New Roman
