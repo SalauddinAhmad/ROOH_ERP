@@ -168,6 +168,10 @@
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
+@media (min-width: 64rem) {
+  .task-navigator-sheet { left: 16rem; }
+}
+
 @media print {
   main:has([data-no-pad]) .print-letterhead { display: none !important; }
 }

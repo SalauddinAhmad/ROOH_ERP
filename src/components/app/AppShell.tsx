@@ -86,7 +86,7 @@ export function AppShell({
       </aside>
 
       <Sheet open={Boolean(activeTaskSection)} onOpenChange={(open) => { if (!open) setTaskSection(null); }}>
-        <SheetContent side="left" overlayClassName="lg:left-64" className="left-0 h-full w-[min(92vw,26rem)] p-0 sm:max-w-[26rem] lg:!left-64 [&>button]:right-4 [&>button]:top-5">
+        <SheetContent side="left" overlayClassName="lg:left-64" className="task-navigator-sheet h-full w-[min(92vw,26rem)] p-0 sm:max-w-[26rem] [&>button]:right-4 [&>button]:top-5">
           {activeTaskSection && <TaskNavigator section={activeTaskSection} onNavigate={() => setTaskSection(null)} />}
         </SheetContent>
       </Sheet>
