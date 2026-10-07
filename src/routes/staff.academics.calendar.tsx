@@ -76,7 +76,7 @@ function CalendarPage() {
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t pt-3">
-          <button type="button" onClick={() => setMonth(null)} aria-pressed={month === null} className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${month === null ? "bg-brand text-white shadow-sm" : "border text-muted-foreground hover:bg-muted"}`}><CalendarRange className="size-3.5" />Full year</button>
+          <button type="button" onClick={() => setView(null)} aria-pressed={month === null} className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${month === null ? "bg-brand text-white shadow-sm" : "border text-muted-foreground hover:bg-muted"}`}><CalendarRange className="size-3.5" />Full year</button>
           <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
           {MONTHS.map((m, i) => (
             <button key={m} type="button" onClick={() => setMonth(i)} aria-pressed={month === i} title={`${m} ${year}`} className={`h-8 w-11 rounded-full text-xs font-semibold transition ${month === i ? "bg-brand text-white shadow-sm" : "border text-muted-foreground hover:bg-muted"}`}>{m.slice(0, 3)}</button>
