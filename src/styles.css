@@ -129,7 +129,7 @@
   print-color-adjust: exact;
 }
 .school-letterhead > img { width: 45mm; height: 18mm; object-fit: contain; object-position: left top; flex: 0 0 45mm; }
-.school-letterhead-contact { border-left: .25mm solid var(--pad-rule); padding-left: 7mm; text-align: right; max-width: 114mm; }
+.school-letterhead-contact { border-left: .25mm solid var(--pad-rule); padding-left: 7mm; text-align: right; width: 114mm; flex: 0 1 114mm; }
 .school-letterhead-contact p { margin: 0; letter-spacing: 0; }
 .school-letterhead-phone { font-size: 10pt; line-height: 1.6; color: var(--pad-primary); }
 .school-letterhead-web { font-size: 9pt; line-height: 1.6; }
