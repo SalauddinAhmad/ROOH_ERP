@@ -3,7 +3,7 @@
 - [x] Navigation UX: detailed Task Navigator PRD prepared from screenshot, current registry and saved ERP records.
 - [x] Navigation UX implementation — approved light Task Navigator with search, groups, favorites/recent, desktop drawer and mobile sheet.
 - [x] Navigation UX refinement: wrapping group overview without horizontal scrolling, full labels/counts, uncapped tasks/search; Academic (12), Fees Collection (15), Library navigation and section reset verified.
-- [ ] Replace instructional section workspace with shared usable task selection; verify direct visits and back navigation.
+- [x] Replace instructional section workspace with shared usable task selection; direct Front Office visit, Lead Tracker navigation and back verified without browser errors.
 
 - [x] Super Admin dashboard, branches & buildings, 9-section menu
 - [x] Student master record: chosen redesign, saved photo, admission/assessment, fees/receipts/facilities, historical attendance, coursework/groups/extra classes/current schedules, SPR targets, clubs/library, incidents/exit/TC (desktop/mobile verified)
