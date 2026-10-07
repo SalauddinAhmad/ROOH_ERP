@@ -1,6 +1,8 @@
 // Official ROOH print pad: every printed page and downloaded PDF uses this one letterhead
 // (old-ERP parity: a prepared pad, never a screenshot of the screen).
 import logo from "@/assets/rooh-international-school-logo.png.asset.json";
+import poppins from "@/assets/poppins-regular.ttf.asset.json";
+import appCss from "@/styles.css?url";
 
 export const SCHOOL = {
   name: "ROOH International School",
@@ -12,7 +14,7 @@ export const SCHOOL = {
 
 const ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
 const TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
-const two = (n: number) => (n < 20 ? ONES[n]! : `${TENS[Math.floor(n / 10)]}${n % 10 ? " " + ONES[n % 10] : ""}`);
+const two = (n: number) => (n < 20 ? ONES[n] ?? "" : `${TENS[Math.floor(n / 10)]}${n % 10 ? " " + ONES[n % 10] : ""}`);
 const three = (n: number) => [n >= 100 ? `${ONES[Math.floor(n / 100)]} Hundred` : "", two(n % 100)].filter(Boolean).join(" ");
 /** Bangladeshi system (crore/lakh/thousand), e.g. 125000 → "One Lakh Twenty Five Thousand Taka Only". */
 export function amountInWords(amount: number): string {
@@ -38,11 +40,9 @@ export interface PadDoc { title: string; subtitle?: string | undefined; tables: 
 /** Prints a clean A4 pad (logo, address, title, bordered tables, signatures, footer) in a hidden frame. */
 export function printPad(d: PadDoc) {
   const sig = d.signatures?.length ? `<div class="sig">${d.signatures.map((s) => `<div><span></span>${esc(s)}</div>`).join("")}</div>` : "";
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(d.title)}</title><style>
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(d.title)}</title><link rel="stylesheet" href="${esc(new URL(appCss, location.origin).href)}"><style>
   @page{size:A4;margin:14mm 12mm 16mm}
   *{box-sizing:border-box}body{font-family:"Times New Roman",Times,serif;color:#111;margin:0}
-  .pad{text-align:center;border-bottom:2px solid #00393C;padding-bottom:8px;margin-bottom:10px}
-  .pad img{height:56px;object-fit:contain}.pad p{margin:2px 0;font-size:11px}
   h1{font-size:16px;text-align:center;margin:8px 0 2px;text-transform:uppercase;letter-spacing:.5px}
   .sub{text-align:center;font-size:11px;margin:0 0 10px}
   table{width:100%;border-collapse:collapse;font-size:10.5px;margin-bottom:12px;page-break-inside:auto}
@@ -52,7 +52,7 @@ export function printPad(d: PadDoc) {
   .sig div{flex:1;text-align:center}.sig span{display:block;border-top:1px solid #111;margin-bottom:4px}
   .foot{position:fixed;bottom:0;left:0;right:0;font-size:9px;color:#555;display:flex;justify-content:space-between;border-top:1px solid #ccc;padding-top:3px}
   </style></head><body>
-  <div class="pad"><img src="${esc(new URL(SCHOOL.logo, location.origin).href)}" alt=""><p>${esc(SCHOOL.address)}</p><p>${esc(SCHOOL.phone)} · ${esc(SCHOOL.web)}</p></div>
+   <div class="school-letterhead"><img src="${esc(new URL(SCHOOL.logo, location.origin).href)}" alt="${esc(SCHOOL.name)}"><div class="school-letterhead-contact"><p class="school-letterhead-phone">${esc(SCHOOL.phone)}</p><p class="school-letterhead-web">${esc(SCHOOL.web)}</p><p class="school-letterhead-address">${esc(SCHOOL.address)}</p></div></div>
   <h1>${esc(d.title)}</h1>${d.subtitle ? `<p class="sub">${esc(d.subtitle)}</p>` : ""}
   ${d.tables.map((rows) => `<table><thead><tr>${(rows[0] ?? []).map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.slice(1).map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`).join("")}
   ${sig}<div class="foot"><span>${esc(SCHOOL.name)}</span><span>Printed ${esc(stamp())}${d.printedBy ? " by " + esc(d.printedBy) : ""}</span></div>
@@ -60,30 +60,63 @@ export function printPad(d: PadDoc) {
   const f = Object.assign(document.createElement("iframe"), { title: "print" });
   f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
   document.body.appendChild(f);
-  const doc = f.contentDocument!;
+  const doc = f.contentDocument;
+  if (!doc) { f.remove(); return; }
   doc.open(); doc.write(html); doc.close();
-  const go = () => { f.contentWindow?.focus(); f.contentWindow?.print(); setTimeout(() => f.remove(), 1500); };
-  const img = doc.querySelector("img");
-  if (img && !img.complete) { img.onload = go; img.onerror = go; } else setTimeout(go, 50);
+  f.onload = async () => {
+    await doc.fonts.load('10pt "ROOH Poppins"').catch(() => undefined);
+    await doc.fonts.ready;
+    f.contentWindow?.focus(); f.contentWindow?.print();
+    setTimeout(() => f.remove(), 1500);
+  };
 }
 
 function loadImage(src: string) {
   return new Promise<HTMLImageElement | null>((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
 }
 
+let fontData: Promise<string> | undefined;
+function loadPadFont() {
+  fontData ??= fetch(poppins.url).then(async (response) => {
+    if (!response.ok) throw new Error("Unable to load the print font. Please retry.");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    return btoa(binary);
+  }).catch((error: unknown) => { fontData = undefined; throw error; });
+  return fontData;
+}
+
+function padColor(token: string): [number, number, number] {
+  const hex = getComputedStyle(document.documentElement).getPropertyValue(token).trim().replace("#", "");
+  return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+}
+
 /** Builds a real A4 PDF on the pad and downloads it as "<Title> - <date>.pdf". */
 export async function downloadPadPdf(d: PadDoc, filename?: string) {
-  const [{ jsPDF }, { default: autoTable }, img] = await Promise.all([import("jspdf"), import("jspdf-autotable"), loadImage(SCHOOL.logo)]);
+  const [{ jsPDF }, { default: autoTable }, img, font] = await Promise.all([import("jspdf"), import("jspdf-autotable"), loadImage(SCHOOL.logo), loadPadFont()]);
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
+  pdf.addFileToVFS("Poppins-Regular.ttf", font);
+  pdf.addFont("Poppins-Regular.ttf", "Poppins", "normal");
+  const teal = padColor("--pad-primary"), ink = padColor("--pad-ink"), rule = padColor("--pad-rule");
   const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight();
   const head = () => {
-    let y = 10;
-    if (img) { const h = 14, w = (img.naturalWidth / img.naturalHeight) * h; pdf.addImage(img, "PNG", (W - w) / 2, y, w, h); y += h + 4; }
-    pdf.setFont("times", "normal").setFontSize(9).setTextColor(40);
-    pdf.text(SCHOOL.address, W / 2, y, { align: "center" }); y += 4;
-    pdf.text(`${SCHOOL.phone} · ${SCHOOL.web}`, W / 2, y, { align: "center" }); y += 3;
-    pdf.setDrawColor(0, 57, 60).setLineWidth(0.6).line(12, y, W - 12, y);
-    return y + 6;
+    const x = W - 12, top = 14, left = W - 126;
+    if (img) {
+      const scale = Math.min(45 / img.naturalWidth, 18 / img.naturalHeight);
+      pdf.addImage(img, "PNG", 12, top, img.naturalWidth * scale, img.naturalHeight * scale);
+    }
+    pdf.setFont("Poppins", "normal").setFontSize(10).setTextColor(...teal);
+    pdf.text(SCHOOL.phone, x, top + 3.5, { align: "right" });
+    pdf.setFontSize(9).setTextColor(...ink).text(SCHOOL.web, x, top + 9, { align: "right" });
+    pdf.setDrawColor(...rule).setLineWidth(0.25).line(left + 7, top + 12, x, top + 12);
+    pdf.setFontSize(8);
+    const address = pdf.splitTextToSize(SCHOOL.address, 107) as string[];
+    pdf.text(address, x, top + 17, { align: "right", lineHeightFactor: 1.6 });
+    const bottom = Math.max(top + 18, top + 17 + (address.length - 1) * 4.5);
+    pdf.setDrawColor(...rule).line(left, top, left, bottom);
+    pdf.setDrawColor(...teal).setLineWidth(1.3).line(12, bottom + 6, x, bottom + 6);
+    return bottom + 17;
   };
   let y = head();
   pdf.setFont("times", "bold").setFontSize(13).setTextColor(0).text(d.title.toUpperCase(), W / 2, y, { align: "center" }); y += 5;
@@ -91,7 +124,7 @@ export async function downloadPadPdf(d: PadDoc, filename?: string) {
   for (const rows of d.tables) {
     if (!rows.length) continue;
     autoTable(pdf, {
-      head: [rows[0]!], body: rows.slice(1), startY: y + 2, margin: { left: 12, right: 12, top: 18, bottom: 16 },
+       head: [rows[0] ?? []], body: rows.slice(1), startY: y + 2, margin: { left: 12, right: 12, top: 18, bottom: 16 },
       styles: { font: "times", fontSize: 8.5, cellPadding: 1.6, lineColor: 80, lineWidth: 0.15, textColor: 20 },
       headStyles: { fillColor: [235, 235, 235], textColor: 0, fontStyle: "bold" },
     });

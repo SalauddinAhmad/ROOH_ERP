@@ -56,6 +56,10 @@
 
 /* Brand: teal #00393C, orange #F68949, slate #303E3F, cream #FFE8D2 */
 :root {
+  --pad-primary: #00393C;
+  --pad-ink: #303E3F;
+  --pad-rule: #E8ECEC;
+  --pad-paper: #FFFFFF;
   --record-surface: #F8FAFB;
   --radius: 0.875rem;
   --background: oklch(0.985 0.006 75);
@@ -101,6 +105,35 @@
 }
 
 @page { size: A4; margin: 12mm; }
+@font-face {
+  font-family: "ROOH Poppins";
+  src: url("/__l5e/assets-v1/e74ca678-d063-4c51-b97a-8cae4431f5d8/poppins-regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+.school-letterhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8mm;
+  padding: 4mm 0 6mm;
+  margin-bottom: 5mm;
+  border-bottom: 1.3mm solid var(--pad-primary);
+  background: var(--pad-paper);
+  color: var(--pad-ink);
+  font-family: "ROOH Poppins", sans-serif;
+  letter-spacing: 0;
+  break-inside: avoid;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.school-letterhead > img { width: 45mm; height: 18mm; object-fit: contain; object-position: left top; flex: 0 0 45mm; }
+.school-letterhead-contact { border-left: .25mm solid var(--pad-rule); padding-left: 7mm; text-align: right; max-width: 114mm; }
+.school-letterhead-contact p { margin: 0; letter-spacing: 0; }
+.school-letterhead-phone { font-size: 10pt; line-height: 1.6; color: var(--pad-primary); }
+.school-letterhead-web { font-size: 9pt; line-height: 1.6; }
+.school-letterhead-contact .school-letterhead-address { margin-top: 2mm; padding-top: 2mm; border-top: .25mm solid var(--pad-rule); font-size: 8pt; line-height: 1.6; }
 @media print {
   html, body { background: #fff !important; }
   aside, nav, header, [data-sonner-toaster] { display: none !important; }
