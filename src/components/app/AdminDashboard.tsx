@@ -250,6 +250,90 @@ export function AdminDashboard() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
+        <Card title="Today's attendance" link="/staff/academics/attendance">
+          {dow ? (
+            <>
+              <div className="flex items-center justify-around gap-2 py-3">
+                <Ring pct={studentPct} label="Students" sub={`${presentToday}/${marksToday.length} present`} />
+                <Ring pct={staffPct} label="Staff" sub={`${staffPresent}/${employees.length} present`} />
+              </div>
+              <p className="border-t pt-2.5 text-xs text-muted-foreground">Recorded for {attToday.length} of {acad.sections.length} classes</p>
+            </>
+          ) : (
+            <p className="py-10 text-center text-sm text-muted-foreground">Weekend — no classes today</p>
+          )}
+        </Card>
+
+        <Card title="This month's fees" link="/staff/fees/collected">
+          <div className="flex items-center gap-5 py-2">
+            <Donut segments={[
+              { value: paidThisMonth, cls: "stroke-success" },
+              { value: pendingAmount, cls: "stroke-brand" },
+              { value: dues, cls: "stroke-muted-foreground/30" },
+            ]} />
+            <ul className="min-w-0 flex-1 space-y-2.5 text-sm">
+              <li className="flex items-center gap-2"><span className="size-2.5 shrink-0 rounded-full bg-success" /><span className="min-w-0 flex-1 truncate">Collected</span><span className="font-semibold">{tk(paidThisMonth)}</span></li>
+              <li className="flex items-center gap-2"><span className="size-2.5 shrink-0 rounded-full bg-brand" /><span className="min-w-0 flex-1 truncate">Awaiting approval</span><span className="font-semibold">{tk(pendingAmount)}</span></li>
+              <li className="flex items-center gap-2"><span className="size-2.5 shrink-0 rounded-full bg-muted-foreground/40" /><span className="min-w-0 flex-1 truncate">Outstanding dues</span><span className="font-semibold">{tk(dues)}</span></li>
+            </ul>
+          </div>
+        </Card>
+
+        <Card title="Today's schedule" link="/staff/academics/class-routine">
+          {dow ? (
+            <ul className="space-y-1 pt-1">
+              {periodCounts.map((p) => {
+                const current = nowTime >= p.start && nowTime < p.end;
+                return (
+                  <li key={p.no} className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm ${current ? "bg-brand/10 font-semibold" : ""}`}>
+                    <span className="w-12 shrink-0 text-xs text-muted-foreground">{p.start}</span>
+                    <span className="min-w-0 flex-1 truncate">Period {p.no}{current ? " · now" : ""}</span>
+                    <span className="text-xs text-muted-foreground">{p.count} class{p.count === 1 ? "" : "es"}</span>
+                  </li>
+                );
+              })}
+              {periodCounts.every((p) => p.count === 0) && <li className="py-4 text-center text-sm text-muted-foreground">No classes scheduled today</li>}
+            </ul>
+          ) : (
+            <p className="py-10 text-center text-sm text-muted-foreground">Weekend — no classes today</p>
+          )}
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card title="Class enrollment" link="/staff/admissions/student-admission">
+          <ul className="space-y-2.5 pt-1">
+            {enrollment.slice(0, 8).map((x) => (
+              <li key={x.cls}>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <span className="font-medium">{x.cls}</span>
+                  <span className="font-semibold text-primary">{x.count}</span>
+                </div>
+                <div className="h-2 rounded-full bg-muted/60">
+                  <div className="h-2 rounded-full bg-primary" style={{ width: `${(x.count / maxEnroll) * 100}%` }} />
+                </div>
+              </li>
+            ))}
+            {enrollment.length === 0 && <li className="py-4 text-center text-sm text-muted-foreground">No active students yet</li>}
+          </ul>
+        </Card>
+
+        <Card title="Recent vouchers" link="/staff/finance/transactions" className="lg:col-span-2">
+          <ul className="divide-y">
+            {vouchers.map((v) => (
+              <li key={v.id} className="flex items-center gap-3 py-2.5 text-sm">
+                <span className="min-w-0 flex-1 truncate">{v.label}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{fmtDate(v.date)}</span>
+                <Pill tone={v.status === "Approved" ? "success" : "brand"}>{v.status}</Pill>
+                <span className={`w-24 shrink-0 text-right font-semibold ${v.dir === "in" ? "text-success" : "text-destructive"}`}>{v.dir === "in" ? "+" : "−"}{tk(v.amount)}</span>
+              </li>
+            ))}
+            {vouchers.length === 0 && <li className="py-4 text-center text-sm text-muted-foreground">No transactions yet</li>}
+          </ul>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
         <Card title={`Fee collection — ${range.label}`} link="/staff/fees/collected" className="lg:col-span-2">
           <div className="flex h-44 items-end gap-3 pt-2">
             {months.map((m) => (
