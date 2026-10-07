@@ -64,7 +64,7 @@ export function AppShell({
             <div key={g} className="space-y-1">
               {g && <p className="px-3 pb-1 text-[10px] font-semibold tracking-[0.15em] text-sidebar-foreground/50 uppercase">{g}</p>}
               {nav.filter((n) => (n.group ?? "") === g).map((n) => sectionId(n.to) ? (
-                <Button key={n.to} variant="ghost" onClick={() => openSection(n.to)} className={`h-auto w-full justify-start rounded-xl px-3 py-2.5 text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground ${path.startsWith(n.to) ? "bg-sidebar-accent text-sidebar-accent-foreground" : ""}`}>
+                <Button key={n.to} variant="ghost" aria-label={`Open ${n.label} tasks`} onClick={() => openSection(n.to)} className={`h-auto w-full justify-start rounded-xl px-3 py-2.5 text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground ${path.startsWith(n.to) ? "bg-sidebar-accent text-sidebar-accent-foreground" : ""}`}>
                   <n.icon className="size-4" /><span className="min-w-0 flex-1 truncate text-left">{n.label}</span><ChevronRight className="size-4 opacity-50" />
                 </Button>
               ) : (
@@ -102,7 +102,11 @@ export function AppShell({
       </div>
 
       <nav className="print:hidden pb-safe fixed inset-x-0 bottom-0 z-30 grid border-t bg-card/95 pt-2 backdrop-blur lg:hidden" style={{ gridTemplateColumns: `repeat(${tabs.length + (overflow ? 1 : 0)}, minmax(0, 1fr))` }}>
-        {tabs.map((n) => (
+        {tabs.map((n) => sectionId(n.to) ? (
+          <Button key={n.to} variant="ghost" onClick={() => openSection(n.to)} className={`h-auto flex-col gap-1 rounded-none py-1 text-[11px] text-muted-foreground ${path.startsWith(n.to) ? "text-primary" : ""}`}>
+            <TabInner icon={n.icon} label={n.label} active={path.startsWith(n.to)} />
+          </Button>
+        ) : (
           <Link key={n.to} to={n.to} activeOptions={{ exact: !!n.exact }} className="flex flex-col items-center gap-1 py-1 text-[11px] font-medium text-muted-foreground" activeProps={{ className: "text-primary" }}>
             {({ isActive }) => <TabInner icon={n.icon} label={n.label} active={isActive} />}
           </Link>
