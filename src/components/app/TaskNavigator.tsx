@@ -25,7 +25,7 @@ function writeList(key: string, value: string[]) {
 
 export function TaskNavigator({ section, onNavigate }: { section: Section; onNavigate: () => void }) {
   const [query, setQuery] = useState("");
-  const [activeMenu, setActiveMenu] = useState<string | null>(null);
+  const [activeMenu, setActiveMenu] = useState<string | null>(section.menus[0]?.name ?? null);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [recents, setRecents] = useState<string[]>([]);
 
@@ -36,8 +36,8 @@ export function TaskNavigator({ section, onNavigate }: { section: Section; onNav
 
   useEffect(() => {
     setQuery("");
-    setActiveMenu(null);
-  }, [section.id]);
+    setActiveMenu(section.menus[0]?.name ?? null);
+  }, [section.id, section.menus]);
 
   const pages = useMemo(() => section.menus.flatMap((menu) => menu.pages.map((page) => ({ ...page, menu: menu.name }))).filter((page) => page.built), [section]);
   const normalized = query.trim().toLowerCase();
