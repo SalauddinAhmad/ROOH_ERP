@@ -22,6 +22,11 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-brand: var(--brand);
+  --color-cal-holiday: oklch(0.62 0.2 25);
+  --color-cal-exam: oklch(0.55 0.16 260);
+  --color-cal-event: oklch(0.73 0.15 50);
+  --color-cal-tour: oklch(0.6 0.14 160);
+  --color-cal-meeting: oklch(0.45 0.08 195);
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-soft: var(--brand-soft);
   --color-cream: var(--cream);
