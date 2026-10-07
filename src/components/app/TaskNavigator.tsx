@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Clock3, Search, Star } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { Section } from "@/lib/modules";
 
@@ -73,7 +74,7 @@ export function TaskNavigator({ section, onNavigate }: { section: Section; onNav
               {favoritePages.length ? "Favorites" : "Recent"}
             </div>
             <div className="space-y-1">
-              {shortcuts.map((page) => <TaskRow key={page.built} page={page} favorite={favorites.includes(page.built ?? "")} onFavorite={toggleFavorite} onVisit={visit} />)}
+              {shortcuts.map((page) => <TaskRow key={page.built} page={page} icon={section.icon} favorite={favorites.includes(page.built ?? "")} onFavorite={toggleFavorite} onVisit={visit} />)}
             </div>
           </section>
         )}
@@ -93,7 +94,7 @@ export function TaskNavigator({ section, onNavigate }: { section: Section; onNav
           <span className="text-[10px] text-muted-foreground">{visible.length} shown</span>
         </div>
         <div className="divide-y">
-          {visible.map((page) => <TaskRow key={`${page.menu}-${page.name}`} page={page} favorite={favorites.includes(page.built ?? "")} onFavorite={toggleFavorite} onVisit={visit} />)}
+          {visible.map((page) => <TaskRow key={`${page.menu}-${page.name}`} page={page} icon={section.icon} favorite={favorites.includes(page.built ?? "")} onFavorite={toggleFavorite} onVisit={visit} />)}
           {visible.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">No matching pages found.</p>}
         </div>
       </div>
@@ -105,8 +106,9 @@ export function TaskNavigator({ section, onNavigate }: { section: Section; onNav
   );
 }
 
-function TaskRow({ page, favorite, onFavorite, onVisit }: {
+function TaskRow({ page, icon: Icon, favorite, onFavorite, onVisit }: {
   page: { name: string; menu: string; built?: string };
+  icon: LucideIcon;
   favorite: boolean;
   onFavorite: (path: string) => void;
   onVisit: (path: string) => void;
@@ -115,7 +117,7 @@ function TaskRow({ page, favorite, onFavorite, onVisit }: {
   return (
     <div className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-1">
       <Link to={page.built} onClick={() => onVisit(page.built ?? "")} className="flex min-w-0 items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-brand-soft">
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand"><section.icon className="size-4" /></span>
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand"><Icon className="size-4" /></span>
         <span className="min-w-0"><span className="block truncate text-sm font-semibold text-foreground">{page.name}</span><span className="block truncate text-[10px] text-muted-foreground">{page.menu}</span></span>
       </Link>
       <button type="button" onClick={() => onFavorite(page.built ?? "")} className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-brand" aria-label={favorite ? `Remove ${page.name} from favorites` : `Add ${page.name} to favorites`}>
