@@ -25,10 +25,15 @@ interface State {
   invoices: Invoice[]; payments: Payment[]; discountTypes: DiscountType[]; discounts: Discount[]; receiptSeq: number;
   settings: FeeSettings;
 }
-export const SMS_PROVIDERS = ["Not connected", "Greenweb SMS", "BulkSMSBD", "MiMSMS", "Onnorokom SMS", "Other (custom API)"] as const;
+export const SMS_PROVIDERS = ["Not connected", "Greenweb SMS", "BulkSMSBD", "MiMSMS", "Onnorokom SMS", "SSL Wireless", "Other (custom API)"] as const;
+/** Per-provider connection details, so the school can switch gateways any time without re-typing. */
+export interface SmsProfile { senderId: string; apiUrl: string; username: string }
+export const emptySmsProfile = (): SmsProfile => ({ senderId: "ROOH", apiUrl: "", username: "" });
 /** Admin settings. The SMS API key is never kept here — it lives on the school's server as SMS_API_KEY. */
-export interface FeeSettings { graceDays: number; smsProvider: string; smsSenderId: string; smsApiUrl: string; dueTemplate: string }
-export const DEFAULT_FEE_SETTINGS: FeeSettings = { graceDays: 5, smsProvider: "Not connected", smsSenderId: "ROOH", smsApiUrl: "", dueTemplate: "Dear Guardian, {name} ({id}) has ৳{due} fees due for {months}. Please pay to avoid account lock. - ROOH School" };
+export interface FeeSettings { graceDays: number; smsProvider: string; smsSenderId: string; smsApiUrl: string; dueTemplate: string; smsProfiles: Record<string, SmsProfile> }
+export const DEFAULT_FEE_SETTINGS: FeeSettings = { graceDays: 5, smsProvider: "Not connected", smsSenderId: "ROOH", smsApiUrl: "", dueTemplate: "Dear Guardian, {name} ({id}) has ৳{due} fees due for {months}. Please pay to avoid account lock. - ROOH School", smsProfiles: {} };
+/** Profile for the active provider, falling back to the legacy flat fields. */
+export const activeSmsProfile = (s: FeeSettings): SmsProfile => s.smsProfiles[s.smsProvider] ?? { senderId: s.smsSenderId, apiUrl: s.smsApiUrl, username: "" };
 
 const KEY = "rooh-fee-store-v1";
 const iso = (d = new Date()) => d.toISOString().slice(0, 10);
@@ -75,7 +80,14 @@ const listeners = new Set<() => void>();
 function load(): State {
   if (state) return state;
   if (typeof window === "undefined") return seed();
-  try { const raw = localStorage.getItem(KEY); state = raw ? { ...seed(), ...(JSON.parse(raw) as Partial<State>) } : seed(); }
+  try {
+    const raw = localStorage.getItem(KEY); state = raw ? { ...seed(), ...(JSON.parse(raw) as Partial<State>) } : seed();
+    // Migrate: older saves have no per-provider SMS profiles; seed the active one from the flat fields.
+    const st = state.settings;
+    if (!st.smsProfiles || typeof st.smsProfiles !== "object") st.smsProfiles = {};
+    if (st.smsProvider !== "Not connected" && !st.smsProfiles[st.smsProvider] && (st.smsApiUrl || st.smsSenderId !== "ROOH"))
+      st.smsProfiles[st.smsProvider] = { senderId: st.smsSenderId, apiUrl: st.smsApiUrl, username: "" };
+  }
   catch { state = seed(); }
   return state;
 }
