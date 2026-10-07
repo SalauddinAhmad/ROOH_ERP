@@ -28,3 +28,10 @@
 - [x] Front Office: Lead Management (import Facebook/other leads, calls/messages timeline, pipeline to admission)
 - [x] Dashboard redesign: live KPIs, money summary, 6-month fee chart, lead pipeline, attention list, events, quick actions
 - [x] Dashboard: period selector (Today / This month / This session / Custom range) filtering cards, money summary and fee chart
+
+## Old-ERP parity audit (Oct 7)
+- [x] Every old page has a new page (189/189)
+- [x] Print / PDF / Excel / CSV + table search on every list page (shared PageTools)
+- [ ] Row Edit/Delete on remaining list pages (old view/edit/delete icons) — next, section by section
+- [ ] Student Admission "Import from CSV"; attachment download on Complaints/Admission Test
+- [ ] Live re-check of old ERP for fields the scan missed

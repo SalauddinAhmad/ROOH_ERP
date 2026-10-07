@@ -101,6 +101,9 @@
 }
 
 @media print {
+  aside, nav, header { display: none !important; }
+  main { max-width: none !important; padding: 0 !important; }
+  main section { box-shadow: none !important; break-inside: avoid; }
   .student-record-header { break-inside: avoid; }
   #student-record-content section { break-inside: avoid; box-shadow: none; }
 }

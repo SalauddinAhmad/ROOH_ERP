@@ -23,3 +23,4 @@
 - Student record attendance and explicit student memberships are selected by ID across all classes; class-wide schedules are labelled current-class data. Why: class changes must not hide a student's own history or imply a stored enrolment history that does not exist.
 
 - Each ERP module's data and rules live in one store under `src/lib/` (see `src/lib/AGENTS.md`). Why: one implementation per rule; the real server must enforce the same checks.
+- Generic Search/Print/PDF/Excel/CSV for every page table comes only from `src/components/app/PageTools.tsx` (auto-mounted by `PageHeader`); exports neutralise formula cells. Why: old-ERP parity in one place.

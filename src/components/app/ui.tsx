@@ -2,6 +2,7 @@
 // the whole ERP keeps one visual pattern. See docs/design-guide.md.
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
+import { PageTools } from "./PageTools";
 import { SECTIONS } from "@/lib/modules";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -14,7 +15,10 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
         <h1 className="text-2xl font-bold text-primary">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
-      {action}
+      <div className="flex flex-wrap items-center gap-2">
+        <PageTools title={title} />
+        {action}
+      </div>
     </div>
   );
 }

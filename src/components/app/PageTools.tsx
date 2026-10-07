@@ -1,0 +1,80 @@
+// Old-ERP parity: every list page had Search + Print/PDF/Excel. This toolbar adds them
+// to every page that shows a table, reading the rendered tables so all modules share one rule.
+import { useEffect, useRef, useState } from "react";
+import { FileSpreadsheet, FileText, Printer, Search } from "lucide-react";
+
+const cellText = (c: Element) => (c.textContent ?? "").replace(/\s+/g, " ").trim();
+/** Neutralise spreadsheet formula injection. */
+const safe = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
+const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function tablesOf(root: Element | null): HTMLTableElement[] {
+  return root ? Array.from(root.querySelectorAll("table")).filter((t) => !t.closest("[data-no-export]")) : [];
+}
+function rowsOf(t: HTMLTableElement): string[][] {
+  return Array.from(t.rows)
+    .filter((r) => r.style.display !== "none")
+    .map((r) => Array.from(r.cells).filter((c) => !/^actions?$/i.test(cellText(t.rows[0]?.cells[c.cellIndex] ?? c))).map((c) => safe(cellText(c))));
+}
+function download(name: string, type: string, body: string) {
+  const url = URL.createObjectURL(new Blob(["\ufeff" + body], { type }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "export";
+
+export function PageTools({ title }: { title: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [hasTable, setHasTable] = useState(false);
+  const [ownSearch, setOwnSearch] = useState(false);
+  const [q, setQ] = useState("");
+  const root = () => ref.current?.closest("main") ?? document.querySelector("main");
+
+  useEffect(() => {
+    const r = root();
+    if (!r) return;
+    const check = () => {
+      setHasTable(tablesOf(r).length > 0);
+      setOwnSearch(Array.from(r.querySelectorAll("input[placeholder^='Search']")).some((i) => !i.hasAttribute("data-page-search")));
+    };
+    check();
+    const mo = new MutationObserver(check);
+    mo.observe(r, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const needle = q.trim().toLowerCase();
+    for (const t of tablesOf(root())) {
+      for (const body of Array.from(t.tBodies)) for (const r of Array.from(body.rows)) {
+        r.style.display = !needle || cellText(r).toLowerCase().includes(needle) ? "" : "none";
+      }
+    }
+  }, [q, hasTable]);
+
+  if (!hasTable) return <div ref={ref} className="hidden" />;
+  const all = () => tablesOf(root()).map(rowsOf);
+  const stamp = new Date().toISOString().slice(0, 10);
+
+  const csv = () => download(`${slug(title)}-${stamp}.csv`, "text/csv;charset=utf-8",
+    all().map((rows) => rows.map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(",")).join("\n")).join("\n\n"));
+  const excel = () => download(`${slug(title)}-${stamp}.xls`, "application/vnd.ms-excel",
+    `<html><head><meta charset="utf-8"></head><body><h3>${esc(title)}</h3>${all().map((rows) =>
+      `<table border="1">${rows.map((r, i) => `<tr>${r.map((v) => (i ? `<td>${esc(v)}</td>` : `<th>${esc(v)}</th>`)).join("")}</tr>`).join("")}</table><br/>`).join("")}</body></html>`);
+
+  const btn = "inline-flex h-9 items-center gap-1.5 rounded-xl border bg-card px-3 text-xs font-semibold text-primary transition hover:bg-muted";
+  return (
+    <div ref={ref} className="flex flex-wrap items-center gap-2 print:hidden">
+      {!ownSearch && <label className="relative">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search table…" aria-label="Search table"
+          className="h-9 w-44 rounded-xl border bg-card pl-8 pr-3 text-xs outline-none focus:ring-2 focus:ring-brand/40" data-page-search />
+      </label>}
+      <button type="button" className={btn} onClick={() => window.print()} title="Print or save as PDF"><Printer className="size-3.5" />Print</button>
+      <button type="button" className={btn} onClick={() => window.print()} title="Choose “Save as PDF” in the print window"><FileText className="size-3.5" />PDF</button>
+      <button type="button" className={btn} onClick={excel}><FileSpreadsheet className="size-3.5" />Excel</button>
+      <button type="button" className={btn} onClick={csv}>CSV</button>
+    </div>
+  );
+}
