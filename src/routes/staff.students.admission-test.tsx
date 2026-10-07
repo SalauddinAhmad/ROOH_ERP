@@ -4,6 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Card, Pill } from "@/components/app/ui";
+import { FileChip, readDataUrl, safeDataUrl } from "@/components/app/front-ui";
 import { StudentsPage } from "@/components/app/ModulePage";
 import { ConfirmBox, DataTable, Field, FileField, FormGrid, SearchBar, SelectField, SubmitBtn, TextArea, confirmSchema, inputCls, matches, parseForm, readFile, v } from "@/components/app/forms";
 import { CLASSES, ageOf, fullName, statusTone, students, testTotal, useStudents } from "@/lib/student-store";
@@ -28,7 +29,7 @@ function TestPage() {
   const [q, setQ] = useState("");
   const sel = applicants.find((a) => a.formNo === formNo);
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
     const d = parseForm(schema, form);
@@ -37,7 +38,12 @@ function TestPage() {
     if (!subjects.length || subjects.some((s) => !subjectSchema.safeParse(s).success)) return void toast.error("Check the subject marks — each needs a name, and obtained marks cannot exceed total");
     const img = readFile(form, "sheetImg", ["image"]); if (img === false) return;
     const pdf = readFile(form, "sheetPdf", ["pdf"]); if (pdf === false) return;
-    students.saveTest(d.formNo, { date: d.date, subjects, sheet: pdf ?? img, approvedClass: d.approvedClass, coordComment: d.coordComment, arabicComment: d.arabicComment, supervisorComment: d.supervisorComment }, d.decision === "Eligible");
+    const meta = pdf ?? img;
+    const input = form.elements.namedItem(pdf ? "sheetPdf" : "sheetImg");
+    const file = input instanceof HTMLInputElement ? input.files?.[0] : undefined;
+    const dataUrl = meta && file ? await readDataUrl(file) : undefined;
+    const sheet = meta ? { ...meta, dataUrl: safeDataUrl(dataUrl) ? dataUrl : undefined } : undefined;
+    students.saveTest(d.formNo, { date: d.date, subjects, sheet, approvedClass: d.approvedClass, coordComment: d.coordComment, arabicComment: d.arabicComment, supervisorComment: d.supervisorComment }, d.decision === "Eligible");
     toast.success(`Result saved — ${d.decision}`);
     setFormNo("");
   };
@@ -90,6 +96,7 @@ function TestPage() {
           { label: "Session", cell: (r) => r.session },
           { label: "Obtain Marks", cell: (r) => { const t = testTotal(r.test); return t ? `${t.got}/${t.of}` : "—"; } },
           { label: "Comments", cell: (r) => <span className="line-clamp-1 max-w-48">{r.test?.supervisorComment || r.test?.coordComment || "—"}</span> },
+          { label: "Test Sheet", cell: (r) => r.test?.sheet ? <FileChip f={r.test.sheet} /> : "—" },
           { label: "Status", cell: (r) => <Pill tone={statusTone(r.status)}>{r.status}</Pill> },
         ]} />
       </Card>

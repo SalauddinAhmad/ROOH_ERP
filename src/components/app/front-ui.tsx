@@ -27,7 +27,20 @@ export interface CrudConfig<T extends { id: string }> {
 }
 
 const fileSize = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`);
-export const FileChip = ({ f }: { f?: FileInfo | undefined }) => (f ? <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Paperclip className="size-3.5" />{f.name} · {fileSize(f.size)}</span> : null);
+export const FileChip = ({ f }: { f?: FileInfo | undefined }) => {
+  if (!f) return null;
+  const inner = <><Paperclip className="size-3.5" />{f.name} · {fileSize(f.size)}</>;
+  return safeDataUrl(f.dataUrl)
+    ? <a href={f.dataUrl} download={f.name} className="inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-2 hover:underline" title="Download attachment">{inner}</a>
+    : <span className="inline-flex items-center gap-1 text-xs text-muted-foreground" title="File stored on school server">{inner}</span>;
+};
+/** Only data URLs of non-executable document/image types may become download links. */
+export const safeDataUrl = (u?: string) => !!u && /^data:(image\/(jpeg|png|webp)|application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|text\/plain);base64,/.test(u);
+const MAX_INLINE = 1.5 * 1024 * 1024;
+export const readDataUrl = (file: File) => new Promise<string | undefined>((res) => {
+  if (file.size > MAX_INLINE) return res(undefined);
+  const r = new FileReader(); r.onload = () => res(typeof r.result === "string" ? r.result : undefined); r.onerror = () => res(undefined); r.readAsDataURL(file);
+});
 
 export function CrudPage<T extends { id: string }>(c: CrudConfig<T>) {
   const me = useEmployee();
@@ -141,7 +154,8 @@ function FieldInput<T>({ f, value, onChange }: { f: FieldDef<T>; value: unknown;
               const info = { name: file.name.slice(0, 120), size: file.size, type: file.type };
               const err = checkFile(info);
               if (err) { report(err, ""); e.target.value = ""; return; }
-              onChange(info); // metadata only — the file itself must be uploaded to the school server
+              // Small files are kept inline (demo) so they can be downloaded; the real server must store files privately.
+              void readDataUrl(file).then((dataUrl) => onChange(safeDataUrl(dataUrl) ? { ...info, dataUrl } : info));
             }} />
           {fi && <><FileChip f={fi} /><button type="button" onClick={() => onChange(undefined)} className="rounded-full p-1 hover:bg-muted" aria-label="Remove attachment"><X className="size-3.5" /></button></>}
         </div>,
