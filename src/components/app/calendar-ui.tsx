@@ -91,7 +91,12 @@ export function MiniCalendar({ items }: { items: CalItem[] }) {
       <MonthGrid compact year={ym.y} month={ym.m} items={items} selected={day} onSelect={setDay} />
       <div className="mt-3 border-t pt-3"><Legend /></div>
       <div className="mt-3"><DayList day={day} items={items} /></div>
-      <Link to="/staff/academics/calendar" search={{ year: ym.y }} className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-primary/5 py-2 text-xs font-semibold text-primary hover:bg-primary/10">
+      <Link
+        to="/staff/academics/calendar"
+        search={{ year: ym.y }}
+        onClick={() => { try { sessionStorage.setItem("rooh-cal-view", "full"); } catch { /* ignore */ } }}
+        className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-primary/5 py-2 text-xs font-semibold text-primary hover:bg-primary/10"
+      >
         <CalendarRange className="size-4" /> View full year calendar
       </Link>
     </section>

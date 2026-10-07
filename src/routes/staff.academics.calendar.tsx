@@ -26,7 +26,12 @@ function CalendarPage() {
   const q = Route.useSearch();
   const items = useCalendarItems();
   const [year, setYear] = useState(q.year ?? new Date().getFullYear());
-  const [month, setMonth] = useState<number | null>(q.month ?? null);
+  const [month, setMonth] = useState<number | null>(() => {
+    if (q.month !== undefined) return q.month;
+    try { if (sessionStorage.getItem("rooh-cal-view") === "full") return null; } catch { /* ignore */ }
+    return new Date().getMonth();
+  });
+  const setView = (m: number | null) => { setMonth(m); try { if (m === null) sessionStorage.setItem("rooh-cal-view", "full"); else sessionStorage.removeItem("rooh-cal-view"); } catch { /* ignore */ } };
   const [day, setDay] = useState(iso(new Date()));
   const [filter, setFilter] = useState<CalKind | "">("");
   const [open, setOpen] = useState(false);
@@ -71,10 +76,10 @@ function CalendarPage() {
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t pt-3">
-          <button type="button" onClick={() => setMonth(null)} aria-pressed={month === null} className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${month === null ? "bg-brand text-white shadow-sm" : "border text-muted-foreground hover:bg-muted"}`}><CalendarRange className="size-3.5" />Full year</button>
+          <button type="button" onClick={() => setView(null)} aria-pressed={month === null} className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${month === null ? "bg-brand text-white shadow-sm" : "border text-muted-foreground hover:bg-muted"}`}><CalendarRange className="size-3.5" />Full year</button>
           <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
           {MONTHS.map((m, i) => (
-            <button key={m} type="button" onClick={() => setMonth(i)} aria-pressed={month === i} title={`${m} ${year}`} className={`h-8 w-11 rounded-full text-xs font-semibold transition ${month === i ? "bg-brand text-white shadow-sm" : "border text-muted-foreground hover:bg-muted"}`}>{m.slice(0, 3)}</button>
+            <button key={m} type="button" onClick={() => setView(i)} aria-pressed={month === i} title={`${m} ${year}`} className={`h-8 w-11 rounded-full text-xs font-semibold transition ${month === i ? "bg-brand text-white shadow-sm" : "border text-muted-foreground hover:bg-muted"}`}>{m.slice(0, 3)}</button>
           ))}
         </div>
         <div className="mt-3"><Legend /></div>
@@ -88,7 +93,7 @@ function CalendarPage() {
                 const active = dayMonth === i && dayYear === year;
                 return (
                   <div key={m} className={`rounded-3xl border bg-card p-4 shadow-soft transition ${active ? "border-brand/60 ring-2 ring-brand/20" : ""}`}>
-                    <button type="button" onClick={() => setMonth(i)} className={`mb-2 inline-flex items-center gap-1.5 text-sm font-semibold hover:text-brand hover:underline ${active ? "text-brand" : "text-primary"}`}>{m}{active && <span className="rounded-full bg-brand/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-brand">Selected day</span>}</button>
+                    <button type="button" onClick={() => setView(i)} className={`mb-2 inline-flex items-center gap-1.5 text-sm font-semibold hover:text-brand hover:underline ${active ? "text-brand" : "text-primary"}`}>{m}{active && <span className="rounded-full bg-brand/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-brand">Selected day</span>}</button>
                     <MonthGrid compact year={year} month={i} items={shown} selected={day} onSelect={setDay} />
                   </div>
                 );
