@@ -27,13 +27,17 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(
 export function PageTools({ title }: { title: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [hasTable, setHasTable] = useState(false);
+  const [ownSearch, setOwnSearch] = useState(false);
   const [q, setQ] = useState("");
   const root = () => ref.current?.closest("main") ?? document.querySelector("main");
 
   useEffect(() => {
     const r = root();
     if (!r) return;
-    const check = () => setHasTable(tablesOf(r).length > 0);
+    const check = () => {
+      setHasTable(tablesOf(r).length > 0);
+      setOwnSearch(Array.from(r.querySelectorAll("input[placeholder^='Search']")).some((i) => !i.hasAttribute("data-page-search")));
+    };
     check();
     const mo = new MutationObserver(check);
     mo.observe(r, { childList: true, subtree: true });
@@ -62,11 +66,11 @@ export function PageTools({ title }: { title: string }) {
   const btn = "inline-flex h-9 items-center gap-1.5 rounded-xl border bg-card px-3 text-xs font-semibold text-primary transition hover:bg-muted";
   return (
     <div ref={ref} className="flex flex-wrap items-center gap-2 print:hidden">
-      <label className="relative">
+      {!ownSearch && <label className="relative">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search table…" aria-label="Search table"
-          className="h-9 w-44 rounded-xl border bg-card pl-8 pr-3 text-xs outline-none focus:ring-2 focus:ring-brand/40" />
-      </label>
+          className="h-9 w-44 rounded-xl border bg-card pl-8 pr-3 text-xs outline-none focus:ring-2 focus:ring-brand/40" data-page-search />
+      </label>}
       <button type="button" className={btn} onClick={() => window.print()} title="Print or save as PDF"><Printer className="size-3.5" />Print</button>
       <button type="button" className={btn} onClick={() => window.print()} title="Choose “Save as PDF” in the print window"><FileText className="size-3.5" />PDF</button>
       <button type="button" className={btn} onClick={excel}><FileSpreadsheet className="size-3.5" />Excel</button>
