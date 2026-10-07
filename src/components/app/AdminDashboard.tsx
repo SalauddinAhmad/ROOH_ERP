@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  AlertTriangle, ArrowRight, Building2, CalendarDays, CalendarOff, ChevronRight,
+  AlertTriangle, ArrowRight, Building2, CalendarDays, CalendarOff,
   ClipboardCheck, Coins, GraduationCap, LayoutGrid, Megaphone, PhoneCall, Plus,
   Receipt, UserPlus, Users, Wallet,
 } from "lucide-react";
@@ -409,21 +409,6 @@ export function AdminDashboard() {
           )}
         </Card>
       </div>
-
-      <Card title="All sections">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {SECTIONS.map((s) => (
-            <Link key={s.id} to="/staff/m/$section" params={{ section: s.id }} className="flex items-center gap-3 rounded-2xl border p-4 transition hover:border-brand">
-              <IconTile icon={s.icon} tone="brand" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-primary">{s.label}</p>
-                <p className="truncate text-xs text-muted-foreground">{s.menus.map((m) => m.name).join(" · ")}</p>
-              </div>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-            </Link>
-          ))}
-        </div>
-      </Card>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card title="Pending leave" link="/staff/leave-requests">
