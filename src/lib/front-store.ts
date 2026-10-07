@@ -2,7 +2,7 @@
 // The real server must apply the same validate() rules, store attachments privately and send SMS server-side only.
 import { useSyncExternalStore } from "react";
 
-export interface FileInfo { name: string; size: number; type: string }
+export interface FileInfo { name: string; size: number; type: string; dataUrl?: string | undefined }
 export const COMPLAINT_TYPES = ["Academic Issues", "Administrative Issues", "Infrastructure Issues", "Technical Issues", "Extracurricular Activities"] as const;
 export const COMPLAINT_STATUS = ["Open", "In progress", "Resolved"] as const;
 export const NOTICE_FOR = ["Student", "Academic", "Admin"] as const;
