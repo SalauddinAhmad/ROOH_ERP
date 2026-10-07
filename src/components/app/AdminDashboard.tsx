@@ -348,22 +348,7 @@ export function AdminDashboard() {
           </div>
         </Card>
 
-        <Card title="Admission pipeline" link="/staff/front/leads">
-          <ul className="space-y-2.5 pt-1">
-            {pipeline.map((p) => (
-              <li key={p.stage}>
-                <div className="mb-1 flex items-center justify-between text-xs">
-                  <span className="font-medium">{p.stage}</span>
-                  <span className="font-semibold text-primary">{p.count}</span>
-                </div>
-                <div className="h-2 rounded-full bg-muted/60">
-                  <div className={`h-2 rounded-full ${p.stage === "Admitted" ? "bg-emerald-500" : "bg-brand"}`} style={{ width: `${(p.count / maxPipe) * 100}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">{ls.due} follow-up{ls.due === 1 ? "" : "s"} due · {ls.conversion}% conversion</p>
-        </Card>
+        <MiniCalendar items={calItems} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -387,7 +372,22 @@ export function AdminDashboard() {
           )}
         </Card>
 
-        <MiniCalendar items={calItems} />
+        <Card title="Admission pipeline" link="/staff/front/leads">
+          <ul className="space-y-2.5 pt-1">
+            {pipeline.map((p) => (
+              <li key={p.stage}>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <span className="font-medium">{p.stage}</span>
+                  <span className="font-semibold text-primary">{p.count}</span>
+                </div>
+                <div className="h-2 rounded-full bg-muted/60">
+                  <div className={`h-2 rounded-full ${p.stage === "Admitted" ? "bg-emerald-500" : "bg-brand"}`} style={{ width: `${(p.count / maxPipe) * 100}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">{ls.due} follow-up{ls.due === 1 ? "" : "s"} due · {ls.conversion}% conversion</p>
+        </Card>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
