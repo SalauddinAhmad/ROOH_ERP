@@ -9,7 +9,8 @@ import { DateField } from "./DateField";
 import { CURRENT_SESSION } from "@/lib/student-store";
 import { Card, HeroCard, IconTile, Pill, StatCard } from "./ui";
 import { useEmployeeCtx } from "./context";
-import { useHR } from "@/lib/hr-store";
+import { attendanceLog, useHR } from "@/lib/hr-store";
+import { dayOf, useAcademics } from "@/lib/academic-store";
 import { SECTIONS, pageCount } from "@/lib/modules";
 import { fmtDate } from "@/lib/portal-data";
 import { useStudents } from "@/lib/student-store";
@@ -45,6 +46,43 @@ function rangeOf(period: Period, from: string, to: string): { from: string; to: 
 }
 const inRange = (date: string, from: string, to: string) => date >= from && date <= to;
 
+/** Small percent ring used on the dashboard. */
+function Ring({ pct, label, sub }: { pct: number; label: string; sub: string }) {
+  const C = 2 * Math.PI * 34;
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <div className="relative size-24">
+        <svg viewBox="0 0 80 80" className="size-24 -rotate-90">
+          <circle cx="40" cy="40" r="34" className="stroke-muted" strokeWidth="8" fill="none" />
+          <circle cx="40" cy="40" r="34" className="stroke-brand" strokeWidth="8" fill="none" strokeLinecap="round" strokeDasharray={`${(pct / 100) * C} ${C}`} />
+        </svg>
+        <span className="absolute inset-0 grid place-items-center text-lg font-bold text-primary">{pct}%</span>
+      </div>
+      <p className="text-sm font-semibold">{label}</p>
+      <p className="text-xs text-muted-foreground">{sub}</p>
+    </div>
+  );
+}
+
+/** Clean three-segment donut for the money split. */
+function Donut({ segments }: { segments: { value: number; cls: string }[] }) {
+  const total = Math.max(1, segments.reduce((a, s) => a + s.value, 0));
+  const C = 2 * Math.PI * 34;
+  let done = 0;
+  return (
+    <svg viewBox="0 0 80 80" className="size-36 shrink-0 -rotate-90">
+      <circle cx="40" cy="40" r="34" className="stroke-muted" strokeWidth="10" fill="none" />
+      {segments.map((s, i) => {
+        const frac = s.value / total;
+        const offset = -done * C;
+        done += frac;
+        if (s.value <= 0) return null;
+        return <circle key={i} cx="40" cy="40" r="34" className={s.cls} strokeWidth="10" fill="none" strokeDasharray={`${Math.max(frac * C, 0.5)} ${C}`} strokeDashoffset={offset} />;
+      })}
+    </svg>
+  );
+}
+
 /** Super Admin home: live whole-school overview, money, pipeline and every section. */
 export function AdminDashboard() {
   const calItems = useCalendarItems();
@@ -66,6 +104,44 @@ export function AdminDashboard() {
   const range = rangeOf(period, customFrom, customTo);
   const activeStudents = students.filter((s) => s.status === "Active");
   const pendingLeave = leaves.filter((l) => l.status === "Pending");
+
+  // Today's attendance (students from Academics, staff from HR)
+  const acad = useAcademics((s) => s);
+  const checkins = useHR((s) => s.checkins);
+  const dow = dayOf(now);
+  const attToday = Object.entries(acad.attendance).filter(([k]) => k.endsWith(`|${now}`));
+  const marksToday = attToday.flatMap(([, m]) => Object.values(m));
+  const presentToday = marksToday.filter((m) => m !== "A").length;
+  const studentPct = marksToday.length ? Math.round((presentToday / marksToday.length) * 100) : 0;
+  const staffPresent = employees.filter((emp) => {
+    const row = attendanceLog(emp, checkins[emp.id] ?? []).find((r) => r.date <= now);
+    return !!row && row.status !== "Absent" && row.status !== "Leave";
+  }).length;
+  const staffPct = employees.length ? Math.round((staffPresent / employees.length) * 100) : 0;
+
+  // This month's money split for the donut
+  const monthStart = now.slice(0, 7) + "-01";
+  const paidThisMonth = feeState.payments.filter((p) => p.status === "Approved" && p.date >= monthStart && p.date <= now).reduce((a, p) => a + p.total, 0);
+  const pendingAmount = feeState.payments.filter((p) => p.status === "Pending" && p.date >= monthStart && p.date <= now).reduce((a, p) => a + p.total, 0);
+
+  // Today's schedule: how many class-sections sit in each period
+  const nowTime = new Date().toTimeString().slice(0, 5);
+  const classesToday = dow
+    ? Object.values(acad.routine).map((week) => week[dow] ?? []).filter((slots) => slots.some((sl) => sl?.subject))
+    : [];
+  const periodCounts = acad.periods.map((p, pi) => ({ ...p, count: classesToday.filter((slots) => slots[pi]?.subject).length }));
+
+  // Class enrollment
+  const enrollment = [...new Set(activeStudents.map((s) => s.className))]
+    .map((cls) => ({ cls, count: activeStudents.filter((s) => s.className === cls).length }))
+    .sort((a, b) => b.count - a.count);
+  const maxEnroll = Math.max(1, ...enrollment.map((x) => x.count));
+
+  // Recent vouchers (income + expense, newest first)
+  const vouchers = [
+    ...finance.incomes.map((i) => ({ id: i.id, date: i.date, label: `${i.head}${i.studentId ? ` · ${i.studentId}` : ""}`, amount: i.amount, dir: "in" as const, status: i.status })),
+    ...finance.expenses.map((x) => ({ id: x.id, date: x.date, label: `${x.subHead || x.head} · ${x.to}`, amount: x.amount, dir: "out" as const, status: x.status })),
+  ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
 
   // Money (filtered by the chosen range)
   const collectedToday = feeState.payments.filter((p) => p.status === "Approved" && p.date === now).reduce((a, p) => a + p.total, 0);
@@ -172,6 +248,90 @@ export function AdminDashboard() {
         <StatCard icon={Megaphone} label="Leads" value={String(ls.total)} sub={`${newLeads} new in range · ${ls.conversion}% admitted`} />
         <StatCard icon={CalendarOff} label="Pending leave" value={String(pendingLeave.length)} sub="Waiting for decision" tone={pendingLeave.length ? "brand" : "success"} />
       </section>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card title="Today's attendance" link="/staff/academics/attendance">
+          {dow ? (
+            <>
+              <div className="flex items-center justify-around gap-2 py-3">
+                <Ring pct={studentPct} label="Students" sub={`${presentToday}/${marksToday.length} present`} />
+                <Ring pct={staffPct} label="Staff" sub={`${staffPresent}/${employees.length} present`} />
+              </div>
+              <p className="border-t pt-2.5 text-xs text-muted-foreground">Recorded for {attToday.length} of {acad.sections.length} classes</p>
+            </>
+          ) : (
+            <p className="py-10 text-center text-sm text-muted-foreground">Weekend — no classes today</p>
+          )}
+        </Card>
+
+        <Card title="This month's fees" link="/staff/fees/collected">
+          <div className="flex items-center gap-5 py-2">
+            <Donut segments={[
+              { value: paidThisMonth, cls: "stroke-success" },
+              { value: pendingAmount, cls: "stroke-brand" },
+              { value: dues, cls: "stroke-muted-foreground/30" },
+            ]} />
+            <ul className="min-w-0 flex-1 space-y-2.5 text-sm">
+              <li className="flex items-center gap-2"><span className="size-2.5 shrink-0 rounded-full bg-success" /><span className="min-w-0 flex-1 truncate">Collected</span><span className="font-semibold">{tk(paidThisMonth)}</span></li>
+              <li className="flex items-center gap-2"><span className="size-2.5 shrink-0 rounded-full bg-brand" /><span className="min-w-0 flex-1 truncate">Awaiting approval</span><span className="font-semibold">{tk(pendingAmount)}</span></li>
+              <li className="flex items-center gap-2"><span className="size-2.5 shrink-0 rounded-full bg-muted-foreground/40" /><span className="min-w-0 flex-1 truncate">Outstanding dues</span><span className="font-semibold">{tk(dues)}</span></li>
+            </ul>
+          </div>
+        </Card>
+
+        <Card title="Today's schedule" link="/staff/academics/class-routine">
+          {dow ? (
+            <ul className="space-y-1 pt-1">
+              {periodCounts.map((p) => {
+                const current = nowTime >= p.start && nowTime < p.end;
+                return (
+                  <li key={p.no} className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm ${current ? "bg-brand/10 font-semibold" : ""}`}>
+                    <span className="w-12 shrink-0 text-xs text-muted-foreground">{p.start}</span>
+                    <span className="min-w-0 flex-1 truncate">Period {p.no}{current ? " · now" : ""}</span>
+                    <span className="text-xs text-muted-foreground">{p.count} class{p.count === 1 ? "" : "es"}</span>
+                  </li>
+                );
+              })}
+              {periodCounts.every((p) => p.count === 0) && <li className="py-4 text-center text-sm text-muted-foreground">No classes scheduled today</li>}
+            </ul>
+          ) : (
+            <p className="py-10 text-center text-sm text-muted-foreground">Weekend — no classes today</p>
+          )}
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card title="Class enrollment" link="/staff/admissions/student-admission">
+          <ul className="space-y-2.5 pt-1">
+            {enrollment.slice(0, 8).map((x) => (
+              <li key={x.cls}>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <span className="font-medium">{x.cls}</span>
+                  <span className="font-semibold text-primary">{x.count}</span>
+                </div>
+                <div className="h-2 rounded-full bg-muted/60">
+                  <div className="h-2 rounded-full bg-primary" style={{ width: `${(x.count / maxEnroll) * 100}%` }} />
+                </div>
+              </li>
+            ))}
+            {enrollment.length === 0 && <li className="py-4 text-center text-sm text-muted-foreground">No active students yet</li>}
+          </ul>
+        </Card>
+
+        <Card title="Recent vouchers" link="/staff/finance/transactions" className="lg:col-span-2">
+          <ul className="divide-y">
+            {vouchers.map((v) => (
+              <li key={v.id} className="flex items-center gap-3 py-2.5 text-sm">
+                <span className="min-w-0 flex-1 truncate">{v.label}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{fmtDate(v.date)}</span>
+                <Pill tone={v.status === "Approved" ? "success" : "brand"}>{v.status}</Pill>
+                <span className={`w-24 shrink-0 text-right font-semibold ${v.dir === "in" ? "text-success" : "text-destructive"}`}>{v.dir === "in" ? "+" : "−"}{tk(v.amount)}</span>
+              </li>
+            ))}
+            {vouchers.length === 0 && <li className="py-4 text-center text-sm text-muted-foreground">No transactions yet</li>}
+          </ul>
+        </Card>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title={`Fee collection — ${range.label}`} link="/staff/fees/collected" className="lg:col-span-2">
