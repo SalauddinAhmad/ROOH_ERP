@@ -1,9 +1,12 @@
 // Demo session stored in the browser. Replace with the school API's token login.
-import { useEffect, useState } from "react";
-import { getStudent, type Student } from "./portal-data";
+import { useEffect, useMemo, useState } from "react";
+import type { Student } from "./portal-data";
 import type { Employee } from "./staff-data";
 import { useHR } from "./hr-store";
 import { portalFeeItems, useFees } from "./fee-store";
+import { fullName, useStudents } from "./student-store";
+import { classKey, useAcademics, type Mark } from "./academic-store";
+import { canUsePortal } from "./guardian-store";
 
 const KEY = "rooh-portal-student";
 const STAFF_KEY = "rooh-staff-employee";
@@ -19,18 +22,47 @@ export function clearSession() {
   localStorage.removeItem(STAFF_KEY);
 }
 
-/** Returns undefined while loading (SSR/hydration), null when signed out. */
+/**
+ * The signed-in student, built live from the staff side's records (Student List,
+ * Attendance, Class teacher, Fees). Undefined while loading, null when signed out.
+ */
 export function useStudent(): Student | null | undefined {
-  const [s, setS] = useState<Student | null | undefined>(undefined);
+  const [id, setId] = useState<string | null | undefined>(undefined);
   useEffect(() => {
-    const id = localStorage.getItem(KEY);
-    setS(id ? getStudent(id) : null);
+    const v = localStorage.getItem(KEY);
+    if (v && !canUsePortal(v)) localStorage.removeItem(KEY);
+    setId(v && canUsePortal(v) ? v : null);
   }, []);
-  // Live fees from the Fees section: whatever staff forward/collect shows here instantly.
-  const live = useFees((st) => st);
-  if (!s) return s;
-  const items = portalFeeItems(s.id, live);
-  return { ...s, graceDays: live.settings.graceDays, fees: items.length ? items : s.fees };
+  const all = useStudents((s) => s.students);
+  const attendance = useAcademics((s) => s.attendance);
+  const classStaff = useAcademics((s) => s.staff);
+  const employees = useHR((s) => s.employees);
+  const fees = useFees((st) => st);
+  return useMemo(() => {
+    if (id === undefined) return undefined;
+    const r = id ? all.find((x) => x.id === id) : undefined;
+    if (!r) return null;
+    const mates = all.filter((x) => x.status === "Active" && x.className === r.className && x.section === r.section).sort((a, b) => a.id.localeCompare(b.id));
+    const prefix = `${classKey(r.className, r.section)}|`;
+    const days: { date: string; mark: Mark }[] = Object.entries(attendance)
+      .filter(([k, m]) => k.startsWith(prefix) && m[r.id])
+      .map(([k, m]) => ({ date: k.slice(prefix.length), mark: m[r.id]! }))
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const teacherId = classStaff.find((c) => c.key === classKey(r.className, r.section))?.teacherId;
+    const x = r.profile?.extra;
+    return {
+      id: r.id, name: fullName(r), className: r.className, section: r.section,
+      roll: mates.findIndex((m) => m.id === r.id) + 1, session: r.session, campus: "", house: r.house,
+      dob: r.dob, gender: r.gender, bloodGroup: x?.bloodGroup ?? "",
+      father: r.fatherName, fatherPhone: r.fatherPhone, mother: r.motherName, motherPhone: r.motherPhone, address: r.address,
+      classTeacher: employees.find((e) => e.id === teacherId)?.name ?? "",
+      attendance: { present: days.filter((d) => d.mark === "P").length, absent: days.filter((d) => d.mark === "A").length, late: days.filter((d) => d.mark === "L").length },
+      attendanceDays: days, photo: r.photo,
+      placeOfBirth: r.profile?.placeOfBirth ?? "", nationality: r.nationality, religion: r.religion,
+      guardianName: x?.guardianName ?? "", guardianPhone: x?.guardianPhone ?? "", admittedOn: r.admittedOn,
+      fees: portalFeeItems(r.id, fees), graceDays: fees.settings.graceDays,
+    } satisfies Student;
+  }, [id, all, attendance, classStaff, employees, fees]);
 }
 
 export function useEmployee(): Employee | null | undefined {
