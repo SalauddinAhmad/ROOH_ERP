@@ -18,7 +18,7 @@ function Del() {
   const [sent, setSent] = useState(false);
   const submit = () => {
     const r = reason.trim().slice(0, 500);
-    if (r.length < 5) return toast.error("Please write a short reason");
+    if (r.length < 5) { toast.error("Please write a short reason"); return; }
     setSent(true);
     toast.success("Request sent to the school office");
   };
