@@ -175,6 +175,48 @@
 @utility pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
+@utility shadow-luxe {
+  box-shadow: var(--shadow-luxe);
+}
+@utility shadow-brand-glow {
+  box-shadow: var(--shadow-brand-glow);
+}
+@utility bg-brand-gradient {
+  background-image: var(--gradient-brand);
+}
+/* Login stage: deep teal with a warm glow at the top-left and a soft vignette below. */
+@utility bg-stage {
+  background-color: oklch(0.26 0.045 200);
+  background-image:
+    radial-gradient(70% 45% at 6% 0%, color-mix(in oklab, var(--brand) 45%, transparent), transparent 68%),
+    radial-gradient(55% 40% at 100% 4%, color-mix(in oklab, oklch(0.5 0.09 190) 60%, transparent), transparent 72%),
+    radial-gradient(90% 60% at 50% 108%, oklch(0.16 0.04 200 / 0.85), transparent 70%),
+    var(--gradient-hero);
+}
+@utility login-dots {
+  background-image: radial-gradient(color-mix(in oklab, var(--cream) 60%, transparent) 1px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+@keyframes float-slow {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -18px, 0); }
+}
+@keyframes float-slower {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, 16px, 0); }
+}
+@utility animate-float-slow {
+  animation: float-slow 11s ease-in-out infinite;
+}
+@utility animate-float-slower {
+  animation: float-slower 15s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-float-slower {
+    animation: none;
+  }
+}
 
 @media (min-width: 64rem) {
   .task-navigator-sheet { left: 16rem; }
