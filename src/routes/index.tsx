@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Eye, EyeOff, Lock, User, GraduationCap, BriefcaseBusiness } from "lucide-react";
+import { Eye, EyeOff, Lock, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,12 +24,10 @@ export const Route = createFileRoute("/")({
   component: LoginPage,
 });
 
-type Role = "student" | "staff";
 type Mode = "glass" | "light" | "premium";
 
 function LoginPage() {
   const navigate = useNavigate();
-  const [role, setRole] = useState<Role>("student");
   const [id, setId] = useState("");
   const [pw, setPw] = useState("");
   const [show, setShow] = useState(false);
@@ -41,48 +39,24 @@ function LoginPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    if (role === "student") {
-      setBusy(true);
-      try {
-        if (pending) {
-          const bad = await guardians.verifyCode(pending.studentId, code);
-          if (bad) return setErr(bad);
-          saveSession(pending.studentId);
-          return void navigate({ to: "/portal" });
-        }
-        const r = await guardians.signIn(id, pw);
-        if ("error" in r) return setErr(r.error);
-        setPw("");
-        if (r.needCode) { setErr(""); setPending({ studentId: r.studentId, phone: r.phone }); return; }
-        saveSession(r.studentId);
-        navigate({ to: "/portal" });
-      } finally { setBusy(false); }
-    } else {
-      const emp = findEmployee(id, pw);
-      if (!emp) return setErr("Employee ID or password is incorrect.");
-      saveStaffSession(emp.id);
-      navigate({ to: "/staff" });
-    }
+    setBusy(true);
+    try {
+      if (pending) {
+        const bad = await guardians.verifyCode(pending.studentId, code);
+        if (bad) return setErr(bad);
+        saveSession(pending.studentId);
+        return void navigate({ to: "/portal" });
+      }
+      const emp = findEmployee(id.trim(), pw);
+      if (emp) { saveStaffSession(emp.id); return void navigate({ to: "/staff" }); }
+      const r = await guardians.signIn(id.trim(), pw);
+      if ("error" in r) return setErr(/locked|try again in/i.test(r.error) ? r.error : "ID or password is incorrect.");
+      setPw("");
+      if (r.needCode) { setErr(""); setPending({ studentId: r.studentId, phone: r.phone }); return; }
+      saveSession(r.studentId);
+      navigate({ to: "/portal" });
+    } finally { setBusy(false); }
   };
-
-  const renderToggle = (mode: Mode) => (
-    <div className={`grid grid-cols-2 gap-1 rounded-full p-1 ${mode === "glass" ? "bg-primary-foreground/10 border border-primary-foreground/15 backdrop-blur-md" : mode === "premium" ? "bg-primary/[0.06]" : "bg-primary/5"}`}>
-      {([["student", "Student", GraduationCap], ["staff", "Staff", BriefcaseBusiness]] as const).map(([r, l, I]) => (
-        <button
-          key={r}
-          type="button"
-          onClick={() => { setRole(r); setErr(""); setPending(null); setCode(""); }}
-          className={`flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold transition-all ${mode === "glass"
-            ? `rounded-full ${role === r ? "bg-cream text-primary shadow-lg shadow-black/10" : "text-primary-foreground/60 hover:text-primary-foreground"}`
-            : mode === "premium"
-              ? `rounded-xl ${role === r ? "border border-primary/5 bg-card text-primary shadow-[0_4px_12px_-4px_rgba(0,57,60,0.15)]" : "text-primary/50 hover:text-primary"}`
-              : `rounded-full ${role === r ? "bg-card text-primary shadow-sm" : "text-primary/50 hover:text-primary"}`}`}
-        >
-          <I className="size-4" /> {l}
-        </button>
-      ))}
-    </div>
-  );
 
   const renderFields = (mode: Mode) => (
     <form onSubmit={submit} className="space-y-4">
@@ -97,7 +71,7 @@ function LoginPage() {
       ) : (<>
       <div>
         <Label htmlFor="sid" className={`mb-2 block ${mode === "premium" ? "ml-1 text-[0.68rem] font-bold uppercase tracking-[0.14em] text-primary/45" : `mb-1.5 block text-sm font-medium ${mode === "glass" ? "text-primary-foreground/80" : "text-primary"}`}`}>
-          {role === "student" ? "Student ID" : "Employee ID"}
+          User ID
         </Label>
         <div className="relative">
           <User className={`absolute top-1/2 left-4 size-4 -translate-y-1/2 ${mode === "glass" ? "text-primary-foreground/50" : "text-primary/30"}`} />
@@ -105,7 +79,7 @@ function LoginPage() {
             id="sid"
             value={id}
             onChange={(e) => setId(e.target.value)}
-            placeholder={role === "student" ? "RIS-2026-001" : "EMP-001"}
+            placeholder="Student ID or Employee ID"
             autoComplete="username"
             className={`text-base transition-all ${mode === "glass"
               ? "h-13 rounded-2xl border-primary-foreground/15 bg-primary-foreground/10 pl-11 text-primary-foreground backdrop-blur-md placeholder:text-primary-foreground/35 focus-visible:border-brand focus-visible:bg-primary-foreground/15 focus-visible:ring-4 focus-visible:ring-brand/30"
@@ -167,19 +141,14 @@ function LoginPage() {
         </h4>
       </div>
       <div className={`space-y-2 p-4 text-xs leading-relaxed ${mode === "glass" ? "text-primary-foreground/85" : mode === "premium" ? "px-5 py-4" : "text-primary/80"}`}>
-        {role === "student" ? (
-          <>
+        <>
             <div className="flex justify-between"><span className="font-medium">RIS-2026-001</span><span className="text-brand">sample student</span></div>
             <div className="flex justify-between"><span className="font-medium">RIS-2026-002</span><span className="text-brand">sample student</span></div>
-          </>
-        ) : (
-          <>
             <div className="flex justify-between"><span className="font-medium">EMP-000</span><span>Managing Director</span></div>
             <div className="flex justify-between"><span className="font-medium">EMP-002</span><span>HR &amp; Admin Manager</span></div>
             <div className="flex justify-between"><span className="font-medium">EMP-001</span><span>Class Teacher</span></div>
             <div className="flex justify-between"><span className="font-medium">EMP-014</span><span>Accounts Officer</span></div>
-          </>
-        )}
+        </>
         {mode === "premium" && (
           <p className="mt-3 border-t border-primary/10 pt-3 text-[0.65rem] font-semibold tracking-wider text-primary/40">
             Password: <span className="font-mono">123456</span>
@@ -213,8 +182,7 @@ function LoginPage() {
         </div>
 
         <div className="relative mx-5 mt-8 rounded-[2rem] border border-card/70 bg-card/55 p-5 shadow-[0_20px_50px_-20px_rgba(0,57,60,0.35)] backdrop-blur-2xl">
-          {renderToggle("light")}
-          <div className="mt-6">{renderFields("light")}</div>
+          {renderFields("light")}
         </div>
 
         <div className="relative mx-5 mt-5">{renderDemo("light")}</div>
@@ -236,8 +204,7 @@ function LoginPage() {
               <h1 className="font-display mt-6 text-center text-3xl font-bold tracking-tight">Welcome back</h1>
               <p className="mt-1.5 text-center text-sm text-cream/70">Sign in with the ID given by the school.</p>
 
-              <div className="mt-7">{renderToggle("glass")}</div>
-              <div className="mt-6">{renderFields("glass")}</div>
+              <div className="mt-7">{renderFields("glass")}</div>
               <div className="mt-7">{renderDemo("glass")}</div>
             </div>
           </div>
