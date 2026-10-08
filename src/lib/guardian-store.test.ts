@@ -1,10 +1,12 @@
-// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import { __resetGuardians, canUsePortal, guardians } from "./guardian-store";
-import { forGuardian } from "./calendar-store";
+
+const mem = new Map<string, string>();
+Object.assign(globalThis, { window: globalThis, localStorage: { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) } });
+const { __resetGuardians, canUsePortal, getGuardians, guardians } = await import("./guardian-store");
+const { forGuardian } = await import("./calendar-store");
 
 describe("guardian logins", () => {
-  beforeEach(() => __resetGuardians());
+  beforeEach(() => { mem.clear(); __resetGuardians(); });
   it("signs a sample student in and rejects a wrong password", async () => {
     expect(await guardians.signIn("ris-2026-001", "123456")).toEqual({ studentId: "RIS-2026-001", needCode: false });
     expect(await guardians.signIn("RIS-2026-001", "wrong")).toHaveProperty("error");
@@ -24,8 +26,6 @@ describe("guardian logins", () => {
     expect(guardians.requestDelete("RIS-2026-001", "Moving abroad")).toBeNull();
     expect(guardians.requestDelete("RIS-2026-001", "Moving abroad")).toMatch(/already/);
     expect(canUsePortal("RIS-2026-001")).toBe(true);
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { getGuardians } = require("./guardian-store") as typeof import("./guardian-store");
     guardians.decideDelete(getGuardians().deleteRequests[0]!.id, "Approved", "EMP-000");
     expect(canUsePortal("RIS-2026-001")).toBe(false);
   });
