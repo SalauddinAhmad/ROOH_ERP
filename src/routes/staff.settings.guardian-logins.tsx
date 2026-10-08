@@ -41,8 +41,8 @@ function Page() {
       <PageHeader title="Guardian App Logins" subtitle="Office sets the password at admission; an SMS code confirms the guardian's mobile on first sign-in" />
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard icon={KeyRound} label="Students with login" value={`${logins.filter((l) => l.active).length} / ${studs.length}`} tone="brand" />
-        <StatCard icon={Trash2} label="Delete requests" value={String(pending.length)} tone={pending.length ? "danger" : undefined} />
-        <StatCard icon={MessageSquareText} label="SMS code" value={smsReady() ? "On" : "Waiting for SMS service"} tone={smsReady() ? "success" : undefined} />
+        <StatCard icon={Trash2} label="Delete requests" value={String(pending.length)} tone={pending.length ? "danger" : "default"} />
+        <StatCard icon={MessageSquareText} label="SMS code" value={smsReady() ? "On" : "Waiting for SMS service"} tone={smsReady() ? "success" : "default"} />
       </div>
       {!smsReady() && <p className="rounded-2xl bg-muted p-3 text-sm text-muted-foreground">SMS verification starts automatically once an SMS service is chosen in Fees & SMS Settings. Until then guardians sign in with Student ID and password only.</p>}
       <div className="grid gap-5 lg:grid-cols-3">
