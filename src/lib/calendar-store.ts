@@ -123,3 +123,23 @@ export function useCalendarItems(): CalItem[] {
 
 export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const onDay = (items: CalItem[], day: string) => items.filter((i) => i.from <= day && i.to >= day);
+
+// ---- Who may see an entry in the guardian app ----
+const STAFF_ONLY = /\b(staff|teachers?|employees?|admin|hr|management|department|coordinators?)\b/i;
+const CLASS_ORDER = ["PG", "Nursery", "KG", ...Array.from({ length: 10 }, (_, i) => `Grade ${i + 1}`)];
+const classIdx = (t: string) => {
+  const v = t.trim().toLowerCase().replace(/^play( group)?$/, "pg").replace(/^class /, "grade ");
+  return CLASS_ORDER.findIndex((c) => c.toLowerCase() === v);
+};
+/** Meetings and staff-only entries are hidden; "Play to Grade 5" style ranges or a listed class limit it to those classes. */
+export function forGuardian(item: Pick<CalItem, "kind" | "audience">, className: string): boolean {
+  if (item.kind === "Meeting") return false;
+  const a = item.audience.trim();
+  if (!a || /^(all|everyone|guardians?|parents?|students?)$/i.test(a)) return true;
+  if (STAFF_ONLY.test(a) && !/(student|guardian|parent)/i.test(a)) return false;
+  const me = classIdx(className);
+  const range = a.match(/^(.+?)\s*(?:to|-|–)\s*(.+)$/i);
+  if (range) { const lo = classIdx(range[1]!), hi = classIdx(range[2]!); if (lo >= 0 && hi >= 0) return me >= lo && me <= hi; }
+  const listed = a.split(/[,/&]| and /i).map(classIdx).filter((i) => i >= 0);
+  return listed.length ? listed.includes(me) : true;
+}
