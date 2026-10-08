@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { usePortalStudent } from "@/components/app/context";
 import { Empty, ListCard, PortalPage, dmy } from "@/components/app/portal-ui";
-import { useCalendarItems } from "@/lib/calendar-store";
+import { forGuardian, useCalendarItems } from "@/lib/calendar-store";
 import { useExams } from "@/lib/exam-store";
 
 export const Route = createFileRoute("/portal/exams")({
@@ -11,7 +11,7 @@ export const Route = createFileRoute("/portal/exams")({
 
 function Exams() {
   const s = usePortalStudent();
-  const dates = useCalendarItems().filter((i) => i.kind === "Exam").sort((a, b) => a.from.localeCompare(b.from));
+  const dates = useCalendarItems().filter((i) => i.kind === "Exam" && forGuardian(i, s.className)).sort((a, b) => a.from.localeCompare(b.from));
   const sched = useExams((x) => x.schedules.filter((e) => e.className === s.className));
   return (
     <PortalPage title="Exam Schedule" subtitle={s.className}>
