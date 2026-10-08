@@ -4,7 +4,7 @@ import { Eye, EyeOff, Lock, User, GraduationCap, BriefcaseBusiness } from "lucid
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { findStudent } from "@/lib/portal-data";
+import { guardians } from "@/lib/guardian-store";
 import { findEmployee } from "@/lib/hr-store";
 import { saveSession, saveStaffSession } from "@/lib/session";
 import { Brand } from "@/components/app/Brand";
@@ -34,14 +34,29 @@ function LoginPage() {
   const [pw, setPw] = useState("");
   const [show, setShow] = useState(false);
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<{ studentId: string; phone: string } | null>(null);
+  const [code, setCode] = useState("");
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     if (role === "student") {
-      const s = findStudent(id, pw);
-      if (!s) return setErr("Student ID or password is incorrect.");
-      saveSession(s.id);
-      navigate({ to: "/portal" });
+      setBusy(true);
+      try {
+        if (pending) {
+          const bad = await guardians.verifyCode(pending.studentId, code);
+          if (bad) return setErr(bad);
+          saveSession(pending.studentId);
+          return void navigate({ to: "/portal" });
+        }
+        const r = await guardians.signIn(id, pw);
+        if ("error" in r) return setErr(r.error);
+        setPw("");
+        if (r.needCode) { setErr(""); setPending({ studentId: r.studentId, phone: r.phone }); return; }
+        saveSession(r.studentId);
+        navigate({ to: "/portal" });
+      } finally { setBusy(false); }
     } else {
       const emp = findEmployee(id, pw);
       if (!emp) return setErr("Employee ID or password is incorrect.");
@@ -71,6 +86,15 @@ function LoginPage() {
 
   const renderFields = (mode: Mode) => (
     <form onSubmit={submit} className="space-y-4">
+      {pending ? (
+        <div>
+          <Label htmlFor="otp" className={`mb-1.5 block text-sm font-medium ${mode === "glass" ? "text-primary-foreground/80" : "text-primary"}`}>SMS code</Label>
+          <p className={`mb-2 text-xs ${mode === "glass" ? "text-primary-foreground/60" : "text-primary/50"}`}>We sent a 6-digit code to the guardian mobile {pending.phone}.</p>
+          <Input id="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="000000"
+            className={`h-13 rounded-2xl text-center text-lg tracking-[0.5em] ${mode === "glass" ? "border-primary-foreground/15 bg-primary-foreground/10 text-primary-foreground" : "text-primary"}`} />
+          <button type="button" onClick={() => { setPending(null); setCode(""); setErr(""); }} className={`mt-2 text-xs font-semibold ${mode === "glass" ? "text-primary-foreground/70" : "text-brand"}`}>Use a different Student ID</button>
+        </div>
+      ) : (<>
       <div>
         <Label htmlFor="sid" className={`mb-2 block ${mode === "premium" ? "ml-1 text-[0.68rem] font-bold uppercase tracking-[0.14em] text-primary/45" : `mb-1.5 block text-sm font-medium ${mode === "glass" ? "text-primary-foreground/80" : "text-primary"}`}`}>
           {role === "student" ? "Student ID" : "Employee ID"}
@@ -115,6 +139,7 @@ function LoginPage() {
           </button>
         </div>
       </div>
+      </>)}
       {err && (
         <p className={`rounded-xl px-3 py-2 text-sm ${mode === "glass" ? "bg-destructive/25 text-primary-foreground" : "bg-destructive/10 text-destructive"}`}>
           {err}
@@ -127,8 +152,9 @@ function LoginPage() {
           : mode === "premium"
             ? "mt-2 h-14 rounded-2xl shadow-[0_14px_28px_-10px] shadow-brand/50 hover:-translate-y-0.5 hover:shadow-[0_18px_32px_-10px] hover:shadow-brand/60"
             : "h-13 w-full rounded-xl text-sm shadow-xl shadow-brand/30 hover:bg-brand/90 hover:shadow-2xl hover:shadow-brand/40"}`}
+        disabled={busy}
       >
-        Sign in
+        {pending ? "Verify & sign in" : "Sign in"}
       </Button>
     </form>
   );
@@ -143,8 +169,8 @@ function LoginPage() {
       <div className={`space-y-2 p-4 text-xs leading-relaxed ${mode === "glass" ? "text-primary-foreground/85" : mode === "premium" ? "px-5 py-4" : "text-primary/80"}`}>
         {role === "student" ? (
           <>
-            <div className="flex justify-between"><span className="font-medium">RIS-2026-001</span><span className="text-brand">fees due soon (popup)</span></div>
-            <div className="flex justify-between"><span className="font-medium">RIS-2026-002</span><span className={mode === "glass" ? "text-red-300" : "text-destructive/80"}>fees overdue (account locked)</span></div>
+            <div className="flex justify-between"><span className="font-medium">RIS-2026-001</span><span className="text-brand">sample student</span></div>
+            <div className="flex justify-between"><span className="font-medium">RIS-2026-002</span><span className="text-brand">sample student</span></div>
           </>
         ) : (
           <>
