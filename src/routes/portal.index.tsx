@@ -3,7 +3,7 @@ import { CalendarCheck, NotebookPen, PencilRuler, BookMarked, ClipboardList, Clo
 import { usePortalStudent } from "@/components/app/context";
 import { Empty, dmy } from "@/components/app/portal-ui";
 import { feeSummary, fmtDate, taka } from "@/lib/portal-data";
-import { useCalendarItems, iso } from "@/lib/calendar-store";
+import { forGuardian, useCalendarItems, iso } from "@/lib/calendar-store";
 import { useAcademics } from "@/lib/academic-store";
 
 export const Route = createFileRoute("/portal/")({
@@ -39,7 +39,7 @@ function PortalHome() {
   const s = usePortalStudent();
   const fs = feeSummary(s);
   const today = iso(new Date());
-  const items = useCalendarItems();
+  const items = useCalendarItems().filter((i) => forGuardian(i, s.className));
   const lessons = useAcademics((a) => a.lessons.filter((l) => l.className === s.className && l.status === "Approved").slice(0, 3));
   const events = items.filter((i) => i.kind !== "Exam" && i.to >= today).sort((a, b) => a.from.localeCompare(b.from)).slice(0, 6);
   const exams = items.filter((i) => i.kind === "Exam" && i.to >= today).sort((a, b) => a.from.localeCompare(b.from)).slice(0, 3);

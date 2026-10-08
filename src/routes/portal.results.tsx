@@ -1,33 +1,48 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { usePortalStudent } from "@/components/app/context";
-import { PortalPage } from "@/components/app/portal-ui";
+import { Empty, PortalPage } from "@/components/app/portal-ui";
 import { Card } from "@/components/app/ui";
-import { RESULTS } from "@/lib/portal-data";
+import { TERMS, useAcademics } from "@/lib/academic-store";
+import { getExams, rKey, termResult, useExams } from "@/lib/exam-store";
 
 export const Route = createFileRoute("/portal/results")({
-  head: () => ({ meta: [{ title: "Results — ROOH Student Portal" }, { name: "description", content: "Term results by subject." }] }),
+  head: () => ({ meta: [{ title: "Results — ROOH Student Portal" }, { name: "description", content: "Published term results by subject." }] }),
   component: Results,
 });
 
-const grade = (n: number) => (n >= 80 ? "A+" : n >= 70 ? "A" : n >= 60 ? "A-" : n >= 50 ? "B" : n >= 40 ? "C" : "F");
-
 function Results() {
   const s = usePortalStudent();
-  const avg = Math.round(RESULTS.reduce((a, r) => a + r.final, 0) / RESULTS.length);
+  const published = useExams((x) => x.published);
+  useExams((x) => x.examMarks); // re-render when marks change
+  useAcademics((a) => a.tasks);
+  const subjects = useAcademics((a) => a.subjects.filter((x) => x.className === s.className && x.approved && x.examEligible).map((x) => x.name));
+  // Only terms the school has published for this class & section are shown.
+  const terms = TERMS.filter((t) => published[rKey(t, s.className, s.section)]);
   return (
-    <PortalPage title="Results" subtitle={`Session ${s.session}`}>
-      <Card><p className="text-sm text-muted-foreground">Final Term average</p><p className="text-4xl font-bold text-primary">{avg}% <span className="text-xl text-brand">{grade(avg)}</span></p></Card>
-      <Card title="Subjects">
-        <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-4 text-sm">
-          {["Subject", "Mid", "Final", "Grade"].map((h) => <span key={h} className="pb-2 text-xs font-semibold text-muted-foreground">{h}</span>)}
-          {RESULTS.map((r) => [
-            <span key={r.subject + "s"} className="border-t py-2.5 font-medium">{r.subject}</span>,
-            <span key={r.subject + "m"} className="border-t py-2.5 text-right">{r.mid}</span>,
-            <span key={r.subject + "f"} className="border-t py-2.5 text-right">{r.final}</span>,
-            <span key={r.subject + "g"} className="border-t py-2.5 text-right font-bold text-primary">{grade(r.final)}</span>,
-          ])}
-        </div>
-      </Card>
+    <PortalPage title="Results" subtitle={`${s.className} · Section ${s.section} · Session ${s.session}`}>
+      {!terms.length && <Empty text="Results will appear here once the school publishes them" />}
+      {terms.map((t) => {
+        const r = termResult(t, s.id, s.className, s.section, subjects, getExams());
+        return (
+          <div key={t} className="space-y-3">
+            <Card>
+              <p className="text-sm text-muted-foreground">{t}</p>
+              <p className="text-4xl font-bold text-primary">{r.avg}% <span className="text-xl text-brand">{r.grade}</span></p>
+              <p className="mt-1 text-sm text-muted-foreground">GPA {r.gpa.toFixed(2)}{r.failed ? " · needs improvement in a subject" : ""}</p>
+            </Card>
+            <Card title="Subjects">
+              <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 text-sm">
+                {["Subject", "Total", "Grade"].map((h) => <span key={h} className="pb-2 text-xs font-semibold text-muted-foreground">{h}</span>)}
+                {r.rows.map((x) => [
+                  <span key={x.subject + "s"} className="border-t py-2.5 font-medium">{x.subject}</span>,
+                  <span key={x.subject + "t"} className="border-t py-2.5 text-right">{x.complete ? x.total : "—"}</span>,
+                  <span key={x.subject + "g"} className="border-t py-2.5 text-right font-bold text-primary">{x.grade}</span>,
+                ])}
+              </div>
+            </Card>
+          </div>
+        );
+      })}
     </PortalPage>
   );
 }

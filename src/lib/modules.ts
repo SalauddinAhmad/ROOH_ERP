@@ -104,7 +104,7 @@ export const SECTIONS = [
     id: "settings", label: "Settings", icon: Settings,
     summary: "School profile, branches & buildings, sessions, grading, roles and users.",
     menus: [
-      { name: "Settings", pages: [{ name: "School", built: "/staff/settings/school" }, { name: "Grading Settings", built: "/staff/exams/grading" }, { name: "Role", built: "/staff/roles" }, { name: "Session Settings", built: "/staff/settings/session" }, { name: "Branches & Buildings", built: "/staff/branches" }, { name: "User Settings", built: "/staff/settings/users" }, { name: "User Id Prefix", built: "/staff/settings/id-prefix" }, { name: "Employee Attendance Period", built: "/staff/settings/attendance-period" }] },
+      { name: "Settings", pages: [{ name: "School", built: "/staff/settings/school" }, { name: "Grading Settings", built: "/staff/exams/grading" }, { name: "Role", built: "/staff/roles" }, { name: "Session Settings", built: "/staff/settings/session" }, { name: "Branches & Buildings", built: "/staff/branches" }, { name: "User Settings", built: "/staff/settings/users" }, { name: "Guardian App Logins", built: "/staff/settings/guardian-logins" }, { name: "User Id Prefix", built: "/staff/settings/id-prefix" }, { name: "Employee Attendance Period", built: "/staff/settings/attendance-period" }] },
     ],
   },
 ] as const satisfies readonly Section[];

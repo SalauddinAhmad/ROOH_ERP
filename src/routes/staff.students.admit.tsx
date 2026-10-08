@@ -7,6 +7,7 @@ import { StudentsPage } from "@/components/app/ModulePage";
 import { ConfirmBox, SubmitBtn, confirmSchema, parseForm, readFile } from "@/components/app/forms";
 import { StudentFields, readProfile, studentSchema, toRecord } from "@/components/app/StudentForm";
 import { getHR } from "@/lib/hr-store";
+import { MIN_PASSWORD, guardians } from "@/lib/guardian-store";
 import { CURRENT_SESSION, getStudents, nextStudentId, students, useStudents, type StudentRec } from "@/lib/student-store";
 
 export const Route = createFileRoute("/staff/students/admit")({
@@ -47,10 +48,13 @@ function AdmitPage() {
     if (!d) return;
     const photo = readFile(form, "photo", ["image"]); if (photo === false) return;
     const profile = readProfile(form, d.hand); if (typeof profile === "string") return void toast.error(profile);
+    const gpw = String(new FormData(form).get("guardianPassword") ?? "");
+    if (gpw && gpw.length < MIN_PASSWORD) return void toast.error(`Guardian app password must be at least ${MIN_PASSWORD} characters`);
     const { confirm: _c, ...rest } = d;
     const err = students.admit(toRecord(rest, { photo, fromForm: applicant?.formNo, profile }));
     if (err) return void toast.error(err);
     toast.success(`${d.firstName} admitted as ${d.id}`);
+    if (gpw) void guardians.setPassword(d.id, gpw, getHR().employees[0]?.id ?? "").then((e) => e ? toast.error(`App login not set: ${e}`) : toast.success("Guardian app login created"));
     if (applicant) navigate({ to: "/staff/students/list" }); else setKey((k) => k + 1);
   };
 
@@ -107,6 +111,10 @@ function AdmitPage() {
         </label>
         <form key={`${key}-${applicant?.formNo ?? ""}-${prefix}`} onSubmit={submit} className="space-y-5" noValidate>
           <StudentFields d={defaults} withPhoto />
+          <label className="block space-y-1.5 text-sm font-medium text-primary">Guardian app password <span className="font-normal text-muted-foreground">(optional, min {MIN_PASSWORD})</span>
+            <input name="guardianPassword" type="password" maxLength={64} autoComplete="new-password" className="h-11 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20" />
+            <span className="block text-[11px] font-normal text-muted-foreground">Guardian signs in to the student app with the Student ID and this password. You can also set it later in Settings → Guardian App Logins.</span>
+          </label>
           <ConfirmBox />
           <SubmitBtn>Save & Submit</SubmitBtn>
         </form>

@@ -12,10 +12,13 @@ export const Route = createFileRoute("/portal/clubs")({
 function Clubs() {
   const s = usePortalStudent();
   const { clubs, members } = useSpr((x) => ({ clubs: x.clubs, members: x.members }));
+  const mine = members.filter((x) => x.studentId === s.id && x.active).length;
+  // Member clubs first, then the rest on offer.
+  const sorted = [...clubs].sort((a, b) => Number(members.some((x) => x.clubId === b.id && x.studentId === s.id && x.active)) - Number(members.some((x) => x.clubId === a.id && x.studentId === s.id && x.active)));
   return (
-    <PortalPage title="ECA & Clubs" subtitle="Clubs offered this session">
+    <PortalPage title="ECA & Clubs" subtitle={mine ? `Member of ${mine} club${mine > 1 ? "s" : ""}` : "Not a member of any club yet"}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {clubs.map((c) => {
+        {sorted.map((c) => {
           const m = members.find((x) => x.clubId === c.id && x.studentId === s.id && x.active);
           return (
             <div key={c.id} className={`rounded-3xl border p-4 shadow-soft ${m ? "border-brand bg-brand-soft" : "bg-card"}`}>
