@@ -166,7 +166,7 @@ function LoginPage() {
           </div>
         </div>
 
-        <p className="mt-6 text-center text-[0.7rem] leading-relaxed text-cream/80">
+        <p className="mt-6 text-center text-[0.7rem] leading-relaxed text-cream/80 sm:text-xs">
           ROOH International School · House 35, Road 05, Sector 13, Uttara, Dhaka
         </p>
       </div>
