@@ -14,7 +14,6 @@ export interface FeeItem {
 }
 export interface Student {
   id: string;
-  password: string;
   name: string;
   className: string;
   section: string;
@@ -33,6 +32,11 @@ export interface Student {
   classTeacher: string;
   attendance: { present: number; absent: number; late: number };
   fees: FeeItem[];
+  /** Admission photo (staff Student record). */
+  photo?: { name: string; size: number; type: string; url?: string | undefined; dataUrl?: string | undefined } | undefined;
+  /** Day-by-day attendance marked by teachers, newest first. */
+  attendanceDays?: { date: string; mark: "P" | "A" | "L" }[];
+  placeOfBirth?: string; nationality?: string; religion?: string; guardianName?: string; guardianPhone?: string; admittedOn?: string;
   /** Admin-set lock grace days (from Fees settings). */
   graceDays?: number;
 }
@@ -57,7 +61,6 @@ const addDays = (n: number) => {
 export const STUDENTS: Student[] = [
   {
     id: "RIS-2026-001",
-    password: "123456",
     name: "Ayaan Rahman",
     className: "Grade 4",
     section: "A",
@@ -86,7 +89,6 @@ export const STUDENTS: Student[] = [
   },
   {
     id: "RIS-2026-002",
-    password: "123456",
     name: "Maryam Hossain",
     className: "Grade 2",
     section: "B",
@@ -142,12 +144,6 @@ export const NOTICES = [
   { date: "2026-10-24", title: "Parent–Teacher Meeting", tag: "Meeting" },
 ];
 
-export function findStudent(id: string, password: string) {
-  return STUDENTS.find((s) => s.id.toLowerCase() === id.trim().toLowerCase() && s.password === password) ?? null;
-}
-export function getStudent(id: string) {
-  return STUDENTS.find((s) => s.id === id) ?? null;
-}
 
 export function feeSummary(s: Student) {
   const now = new Date(iso(new Date()));
