@@ -13,9 +13,26 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as PortalRouteImport } from './routes/portal'
 import { Route as StaffRouteImport } from './routes/staff'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
+import { Route as PortalAboutRouteImport } from './routes/portal.about'
 import { Route as PortalAcademicsRouteImport } from './routes/portal.academics'
+import { Route as PortalAccountDeleteRouteImport } from './routes/portal.account-delete'
+import { Route as PortalAttendanceRouteImport } from './routes/portal.attendance'
+import { Route as PortalCalendarRouteImport } from './routes/portal.calendar'
+import { Route as PortalClassTestsRouteImport } from './routes/portal.class-tests'
+import { Route as PortalClassworkRouteImport } from './routes/portal.classwork'
+import { Route as PortalClubsRouteImport } from './routes/portal.clubs'
+import { Route as PortalDiaryRouteImport } from './routes/portal.diary'
+import { Route as PortalEventsRouteImport } from './routes/portal.events'
+import { Route as PortalExamsRouteImport } from './routes/portal.exams'
 import { Route as PortalFeesRouteImport } from './routes/portal.fees'
+import { Route as PortalHifzRouteImport } from './routes/portal.hifz'
+import { Route as PortalHomeworkRouteImport } from './routes/portal.homework'
+import { Route as PortalLessonsRouteImport } from './routes/portal.lessons'
+import { Route as PortalPrivacyRouteImport } from './routes/portal.privacy'
 import { Route as PortalProfileRouteImport } from './routes/portal.profile'
+import { Route as PortalResultsRouteImport } from './routes/portal.results'
+import { Route as PortalRoutineRouteImport } from './routes/portal.routine'
+import { Route as PortalTermsRouteImport } from './routes/portal.terms'
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
 import { Route as StaffAttendanceRouteImport } from './routes/staff.attendance'
 import { Route as StaffBranchesRouteImport } from './routes/staff.branches'
@@ -237,9 +254,59 @@ const PortalIndexRoute = PortalIndexRouteImport.update({
   path: '/',
   getParentRoute: () => PortalRoute,
 } as any)
+const PortalAboutRoute = PortalAboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => PortalRoute,
+} as any)
 const PortalAcademicsRoute = PortalAcademicsRouteImport.update({
   id: '/academics',
   path: '/academics',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalAccountDeleteRoute = PortalAccountDeleteRouteImport.update({
+  id: '/account-delete',
+  path: '/account-delete',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalAttendanceRoute = PortalAttendanceRouteImport.update({
+  id: '/attendance',
+  path: '/attendance',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalCalendarRoute = PortalCalendarRouteImport.update({
+  id: '/calendar',
+  path: '/calendar',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalClassTestsRoute = PortalClassTestsRouteImport.update({
+  id: '/class-tests',
+  path: '/class-tests',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalClassworkRoute = PortalClassworkRouteImport.update({
+  id: '/classwork',
+  path: '/classwork',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalClubsRoute = PortalClubsRouteImport.update({
+  id: '/clubs',
+  path: '/clubs',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalDiaryRoute = PortalDiaryRouteImport.update({
+  id: '/diary',
+  path: '/diary',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalEventsRoute = PortalEventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalExamsRoute = PortalExamsRouteImport.update({
+  id: '/exams',
+  path: '/exams',
   getParentRoute: () => PortalRoute,
 } as any)
 const PortalFeesRoute = PortalFeesRouteImport.update({
@@ -247,9 +314,44 @@ const PortalFeesRoute = PortalFeesRouteImport.update({
   path: '/fees',
   getParentRoute: () => PortalRoute,
 } as any)
+const PortalHifzRoute = PortalHifzRouteImport.update({
+  id: '/hifz',
+  path: '/hifz',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalHomeworkRoute = PortalHomeworkRouteImport.update({
+  id: '/homework',
+  path: '/homework',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalLessonsRoute = PortalLessonsRouteImport.update({
+  id: '/lessons',
+  path: '/lessons',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalPrivacyRoute = PortalPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => PortalRoute,
+} as any)
 const PortalProfileRoute = PortalProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalResultsRoute = PortalResultsRouteImport.update({
+  id: '/results',
+  path: '/results',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalRoutineRoute = PortalRoutineRouteImport.update({
+  id: '/routine',
+  path: '/routine',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalTermsRoute = PortalTermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => PortalRoute,
 } as any)
 const StaffIndexRoute = StaffIndexRouteImport.update({
@@ -1311,9 +1413,26 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/portal': typeof PortalRouteWithChildren
   '/staff': typeof StaffRouteWithChildren
+  '/portal/about': typeof PortalAboutRoute
   '/portal/academics': typeof PortalAcademicsRoute
+  '/portal/account-delete': typeof PortalAccountDeleteRoute
+  '/portal/attendance': typeof PortalAttendanceRoute
+  '/portal/calendar': typeof PortalCalendarRoute
+  '/portal/class-tests': typeof PortalClassTestsRoute
+  '/portal/classwork': typeof PortalClassworkRoute
+  '/portal/clubs': typeof PortalClubsRoute
+  '/portal/diary': typeof PortalDiaryRoute
+  '/portal/events': typeof PortalEventsRoute
+  '/portal/exams': typeof PortalExamsRoute
   '/portal/fees': typeof PortalFeesRoute
+  '/portal/hifz': typeof PortalHifzRoute
+  '/portal/homework': typeof PortalHomeworkRoute
+  '/portal/lessons': typeof PortalLessonsRoute
+  '/portal/privacy': typeof PortalPrivacyRoute
   '/portal/profile': typeof PortalProfileRoute
+  '/portal/results': typeof PortalResultsRoute
+  '/portal/routine': typeof PortalRoutineRoute
+  '/portal/terms': typeof PortalTermsRoute
   '/staff/attendance': typeof StaffAttendanceRoute
   '/staff/branches': typeof StaffBranchesRoute
   '/staff/checklist': typeof StaffChecklistRoute
@@ -1518,9 +1637,26 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/portal/about': typeof PortalAboutRoute
   '/portal/academics': typeof PortalAcademicsRoute
+  '/portal/account-delete': typeof PortalAccountDeleteRoute
+  '/portal/attendance': typeof PortalAttendanceRoute
+  '/portal/calendar': typeof PortalCalendarRoute
+  '/portal/class-tests': typeof PortalClassTestsRoute
+  '/portal/classwork': typeof PortalClassworkRoute
+  '/portal/clubs': typeof PortalClubsRoute
+  '/portal/diary': typeof PortalDiaryRoute
+  '/portal/events': typeof PortalEventsRoute
+  '/portal/exams': typeof PortalExamsRoute
   '/portal/fees': typeof PortalFeesRoute
+  '/portal/hifz': typeof PortalHifzRoute
+  '/portal/homework': typeof PortalHomeworkRoute
+  '/portal/lessons': typeof PortalLessonsRoute
+  '/portal/privacy': typeof PortalPrivacyRoute
   '/portal/profile': typeof PortalProfileRoute
+  '/portal/results': typeof PortalResultsRoute
+  '/portal/routine': typeof PortalRoutineRoute
+  '/portal/terms': typeof PortalTermsRoute
   '/staff/attendance': typeof StaffAttendanceRoute
   '/staff/branches': typeof StaffBranchesRoute
   '/staff/checklist': typeof StaffChecklistRoute
@@ -1728,9 +1864,26 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/portal': typeof PortalRouteWithChildren
   '/staff': typeof StaffRouteWithChildren
+  '/portal/about': typeof PortalAboutRoute
   '/portal/academics': typeof PortalAcademicsRoute
+  '/portal/account-delete': typeof PortalAccountDeleteRoute
+  '/portal/attendance': typeof PortalAttendanceRoute
+  '/portal/calendar': typeof PortalCalendarRoute
+  '/portal/class-tests': typeof PortalClassTestsRoute
+  '/portal/classwork': typeof PortalClassworkRoute
+  '/portal/clubs': typeof PortalClubsRoute
+  '/portal/diary': typeof PortalDiaryRoute
+  '/portal/events': typeof PortalEventsRoute
+  '/portal/exams': typeof PortalExamsRoute
   '/portal/fees': typeof PortalFeesRoute
+  '/portal/hifz': typeof PortalHifzRoute
+  '/portal/homework': typeof PortalHomeworkRoute
+  '/portal/lessons': typeof PortalLessonsRoute
+  '/portal/privacy': typeof PortalPrivacyRoute
   '/portal/profile': typeof PortalProfileRoute
+  '/portal/results': typeof PortalResultsRoute
+  '/portal/routine': typeof PortalRoutineRoute
+  '/portal/terms': typeof PortalTermsRoute
   '/staff/attendance': typeof StaffAttendanceRoute
   '/staff/branches': typeof StaffBranchesRoute
   '/staff/checklist': typeof StaffChecklistRoute
@@ -1939,9 +2092,26 @@ export interface FileRouteTypes {
     | '/'
     | '/portal'
     | '/staff'
+    | '/portal/about'
     | '/portal/academics'
+    | '/portal/account-delete'
+    | '/portal/attendance'
+    | '/portal/calendar'
+    | '/portal/class-tests'
+    | '/portal/classwork'
+    | '/portal/clubs'
+    | '/portal/diary'
+    | '/portal/events'
+    | '/portal/exams'
     | '/portal/fees'
+    | '/portal/hifz'
+    | '/portal/homework'
+    | '/portal/lessons'
+    | '/portal/privacy'
     | '/portal/profile'
+    | '/portal/results'
+    | '/portal/routine'
+    | '/portal/terms'
     | '/staff/attendance'
     | '/staff/branches'
     | '/staff/checklist'
@@ -2146,9 +2316,26 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/portal/about'
     | '/portal/academics'
+    | '/portal/account-delete'
+    | '/portal/attendance'
+    | '/portal/calendar'
+    | '/portal/class-tests'
+    | '/portal/classwork'
+    | '/portal/clubs'
+    | '/portal/diary'
+    | '/portal/events'
+    | '/portal/exams'
     | '/portal/fees'
+    | '/portal/hifz'
+    | '/portal/homework'
+    | '/portal/lessons'
+    | '/portal/privacy'
     | '/portal/profile'
+    | '/portal/results'
+    | '/portal/routine'
+    | '/portal/terms'
     | '/staff/attendance'
     | '/staff/branches'
     | '/staff/checklist'
@@ -2355,9 +2542,26 @@ export interface FileRouteTypes {
     | '/'
     | '/portal'
     | '/staff'
+    | '/portal/about'
     | '/portal/academics'
+    | '/portal/account-delete'
+    | '/portal/attendance'
+    | '/portal/calendar'
+    | '/portal/class-tests'
+    | '/portal/classwork'
+    | '/portal/clubs'
+    | '/portal/diary'
+    | '/portal/events'
+    | '/portal/exams'
     | '/portal/fees'
+    | '/portal/hifz'
+    | '/portal/homework'
+    | '/portal/lessons'
+    | '/portal/privacy'
     | '/portal/profile'
+    | '/portal/results'
+    | '/portal/routine'
+    | '/portal/terms'
     | '/staff/attendance'
     | '/staff/branches'
     | '/staff/checklist'
@@ -2597,11 +2801,81 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalIndexRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/portal/about': {
+      id: '/portal/about'
+      path: '/about'
+      fullPath: '/portal/about'
+      preLoaderRoute: typeof PortalAboutRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/portal/academics': {
       id: '/portal/academics'
       path: '/academics'
       fullPath: '/portal/academics'
       preLoaderRoute: typeof PortalAcademicsRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/account-delete': {
+      id: '/portal/account-delete'
+      path: '/account-delete'
+      fullPath: '/portal/account-delete'
+      preLoaderRoute: typeof PortalAccountDeleteRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/attendance': {
+      id: '/portal/attendance'
+      path: '/attendance'
+      fullPath: '/portal/attendance'
+      preLoaderRoute: typeof PortalAttendanceRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/calendar': {
+      id: '/portal/calendar'
+      path: '/calendar'
+      fullPath: '/portal/calendar'
+      preLoaderRoute: typeof PortalCalendarRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/class-tests': {
+      id: '/portal/class-tests'
+      path: '/class-tests'
+      fullPath: '/portal/class-tests'
+      preLoaderRoute: typeof PortalClassTestsRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/classwork': {
+      id: '/portal/classwork'
+      path: '/classwork'
+      fullPath: '/portal/classwork'
+      preLoaderRoute: typeof PortalClassworkRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/clubs': {
+      id: '/portal/clubs'
+      path: '/clubs'
+      fullPath: '/portal/clubs'
+      preLoaderRoute: typeof PortalClubsRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/diary': {
+      id: '/portal/diary'
+      path: '/diary'
+      fullPath: '/portal/diary'
+      preLoaderRoute: typeof PortalDiaryRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/events': {
+      id: '/portal/events'
+      path: '/events'
+      fullPath: '/portal/events'
+      preLoaderRoute: typeof PortalEventsRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/exams': {
+      id: '/portal/exams'
+      path: '/exams'
+      fullPath: '/portal/exams'
+      preLoaderRoute: typeof PortalExamsRouteImport
       parentRoute: typeof PortalRoute
     }
     '/portal/fees': {
@@ -2611,11 +2885,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalFeesRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/portal/hifz': {
+      id: '/portal/hifz'
+      path: '/hifz'
+      fullPath: '/portal/hifz'
+      preLoaderRoute: typeof PortalHifzRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/homework': {
+      id: '/portal/homework'
+      path: '/homework'
+      fullPath: '/portal/homework'
+      preLoaderRoute: typeof PortalHomeworkRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/lessons': {
+      id: '/portal/lessons'
+      path: '/lessons'
+      fullPath: '/portal/lessons'
+      preLoaderRoute: typeof PortalLessonsRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/privacy': {
+      id: '/portal/privacy'
+      path: '/privacy'
+      fullPath: '/portal/privacy'
+      preLoaderRoute: typeof PortalPrivacyRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/portal/profile': {
       id: '/portal/profile'
       path: '/profile'
       fullPath: '/portal/profile'
       preLoaderRoute: typeof PortalProfileRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/results': {
+      id: '/portal/results'
+      path: '/results'
+      fullPath: '/portal/results'
+      preLoaderRoute: typeof PortalResultsRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/routine': {
+      id: '/portal/routine'
+      path: '/routine'
+      fullPath: '/portal/routine'
+      preLoaderRoute: typeof PortalRoutineRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/terms': {
+      id: '/portal/terms'
+      path: '/terms'
+      fullPath: '/portal/terms'
+      preLoaderRoute: typeof PortalTermsRouteImport
       parentRoute: typeof PortalRoute
     }
     '/staff/': {
@@ -4022,16 +4345,50 @@ declare module '@tanstack/react-router' {
 }
 
 interface PortalRouteChildren {
+  PortalAboutRoute: typeof PortalAboutRoute
   PortalAcademicsRoute: typeof PortalAcademicsRoute
+  PortalAccountDeleteRoute: typeof PortalAccountDeleteRoute
+  PortalAttendanceRoute: typeof PortalAttendanceRoute
+  PortalCalendarRoute: typeof PortalCalendarRoute
+  PortalClassTestsRoute: typeof PortalClassTestsRoute
+  PortalClassworkRoute: typeof PortalClassworkRoute
+  PortalClubsRoute: typeof PortalClubsRoute
+  PortalDiaryRoute: typeof PortalDiaryRoute
+  PortalEventsRoute: typeof PortalEventsRoute
+  PortalExamsRoute: typeof PortalExamsRoute
   PortalFeesRoute: typeof PortalFeesRoute
+  PortalHifzRoute: typeof PortalHifzRoute
+  PortalHomeworkRoute: typeof PortalHomeworkRoute
+  PortalLessonsRoute: typeof PortalLessonsRoute
+  PortalPrivacyRoute: typeof PortalPrivacyRoute
   PortalProfileRoute: typeof PortalProfileRoute
+  PortalResultsRoute: typeof PortalResultsRoute
+  PortalRoutineRoute: typeof PortalRoutineRoute
+  PortalTermsRoute: typeof PortalTermsRoute
   PortalIndexRoute: typeof PortalIndexRoute
 }
 
 const PortalRouteChildren: PortalRouteChildren = {
+  PortalAboutRoute: PortalAboutRoute,
   PortalAcademicsRoute: PortalAcademicsRoute,
+  PortalAccountDeleteRoute: PortalAccountDeleteRoute,
+  PortalAttendanceRoute: PortalAttendanceRoute,
+  PortalCalendarRoute: PortalCalendarRoute,
+  PortalClassTestsRoute: PortalClassTestsRoute,
+  PortalClassworkRoute: PortalClassworkRoute,
+  PortalClubsRoute: PortalClubsRoute,
+  PortalDiaryRoute: PortalDiaryRoute,
+  PortalEventsRoute: PortalEventsRoute,
+  PortalExamsRoute: PortalExamsRoute,
   PortalFeesRoute: PortalFeesRoute,
+  PortalHifzRoute: PortalHifzRoute,
+  PortalHomeworkRoute: PortalHomeworkRoute,
+  PortalLessonsRoute: PortalLessonsRoute,
+  PortalPrivacyRoute: PortalPrivacyRoute,
   PortalProfileRoute: PortalProfileRoute,
+  PortalResultsRoute: PortalResultsRoute,
+  PortalRoutineRoute: PortalRoutineRoute,
+  PortalTermsRoute: PortalTermsRoute,
   PortalIndexRoute: PortalIndexRoute,
 }
 
