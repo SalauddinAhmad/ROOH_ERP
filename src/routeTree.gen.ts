@@ -211,6 +211,7 @@ import { Route as StaffOpsStockRouteImport } from './routes/staff.ops.stock'
 import { Route as StaffOpsSuppliersRouteImport } from './routes/staff.ops.suppliers'
 import { Route as StaffOpsVendorsRouteImport } from './routes/staff.ops.vendors'
 import { Route as StaffSettingsAttendancePeriodRouteImport } from './routes/staff.settings.attendance-period'
+import { Route as StaffSettingsGuardianLoginsRouteImport } from './routes/staff.settings.guardian-logins'
 import { Route as StaffSettingsIdPrefixRouteImport } from './routes/staff.settings.id-prefix'
 import { Route as StaffSettingsSchoolRouteImport } from './routes/staff.settings.school'
 import { Route as StaffSettingsSessionRouteImport } from './routes/staff.settings.session'
@@ -1294,6 +1295,12 @@ const StaffSettingsAttendancePeriodRoute =
     path: '/settings/attendance-period',
     getParentRoute: () => StaffRoute,
   } as any)
+const StaffSettingsGuardianLoginsRoute =
+  StaffSettingsGuardianLoginsRouteImport.update({
+    id: '/settings/guardian-logins',
+    path: '/settings/guardian-logins',
+    getParentRoute: () => StaffRoute,
+  } as any)
 const StaffSettingsIdPrefixRoute = StaffSettingsIdPrefixRouteImport.update({
   id: '/settings/id-prefix',
   path: '/settings/id-prefix',
@@ -1612,6 +1619,7 @@ export interface FileRoutesByFullPath {
   '/staff/ops/suppliers': typeof StaffOpsSuppliersRoute
   '/staff/ops/vendors': typeof StaffOpsVendorsRoute
   '/staff/settings/attendance-period': typeof StaffSettingsAttendancePeriodRoute
+  '/staff/settings/guardian-logins': typeof StaffSettingsGuardianLoginsRoute
   '/staff/settings/id-prefix': typeof StaffSettingsIdPrefixRoute
   '/staff/settings/school': typeof StaffSettingsSchoolRoute
   '/staff/settings/session': typeof StaffSettingsSessionRoute
@@ -1836,6 +1844,7 @@ export interface FileRoutesByTo {
   '/staff/ops/suppliers': typeof StaffOpsSuppliersRoute
   '/staff/ops/vendors': typeof StaffOpsVendorsRoute
   '/staff/settings/attendance-period': typeof StaffSettingsAttendancePeriodRoute
+  '/staff/settings/guardian-logins': typeof StaffSettingsGuardianLoginsRoute
   '/staff/settings/id-prefix': typeof StaffSettingsIdPrefixRoute
   '/staff/settings/school': typeof StaffSettingsSchoolRoute
   '/staff/settings/session': typeof StaffSettingsSessionRoute
@@ -2063,6 +2072,7 @@ export interface FileRoutesById {
   '/staff/ops/suppliers': typeof StaffOpsSuppliersRoute
   '/staff/ops/vendors': typeof StaffOpsVendorsRoute
   '/staff/settings/attendance-period': typeof StaffSettingsAttendancePeriodRoute
+  '/staff/settings/guardian-logins': typeof StaffSettingsGuardianLoginsRoute
   '/staff/settings/id-prefix': typeof StaffSettingsIdPrefixRoute
   '/staff/settings/school': typeof StaffSettingsSchoolRoute
   '/staff/settings/session': typeof StaffSettingsSessionRoute
@@ -2291,6 +2301,7 @@ export interface FileRouteTypes {
     | '/staff/ops/suppliers'
     | '/staff/ops/vendors'
     | '/staff/settings/attendance-period'
+    | '/staff/settings/guardian-logins'
     | '/staff/settings/id-prefix'
     | '/staff/settings/school'
     | '/staff/settings/session'
@@ -2515,6 +2526,7 @@ export interface FileRouteTypes {
     | '/staff/ops/suppliers'
     | '/staff/ops/vendors'
     | '/staff/settings/attendance-period'
+    | '/staff/settings/guardian-logins'
     | '/staff/settings/id-prefix'
     | '/staff/settings/school'
     | '/staff/settings/session'
@@ -2741,6 +2753,7 @@ export interface FileRouteTypes {
     | '/staff/ops/suppliers'
     | '/staff/ops/vendors'
     | '/staff/settings/attendance-period'
+    | '/staff/settings/guardian-logins'
     | '/staff/settings/id-prefix'
     | '/staff/settings/school'
     | '/staff/settings/session'
@@ -4187,6 +4200,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffSettingsAttendancePeriodRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/settings/guardian-logins': {
+      id: '/staff/settings/guardian-logins'
+      path: '/settings/guardian-logins'
+      fullPath: '/staff/settings/guardian-logins'
+      preLoaderRoute: typeof StaffSettingsGuardianLoginsRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/settings/id-prefix': {
       id: '/staff/settings/id-prefix'
       path: '/settings/id-prefix'
@@ -4574,6 +4594,7 @@ interface StaffRouteChildren {
   StaffOpsSuppliersRoute: typeof StaffOpsSuppliersRoute
   StaffOpsVendorsRoute: typeof StaffOpsVendorsRoute
   StaffSettingsAttendancePeriodRoute: typeof StaffSettingsAttendancePeriodRoute
+  StaffSettingsGuardianLoginsRoute: typeof StaffSettingsGuardianLoginsRoute
   StaffSettingsIdPrefixRoute: typeof StaffSettingsIdPrefixRoute
   StaffSettingsSchoolRoute: typeof StaffSettingsSchoolRoute
   StaffSettingsSessionRoute: typeof StaffSettingsSessionRoute
@@ -4780,6 +4801,7 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffOpsSuppliersRoute: StaffOpsSuppliersRoute,
   StaffOpsVendorsRoute: StaffOpsVendorsRoute,
   StaffSettingsAttendancePeriodRoute: StaffSettingsAttendancePeriodRoute,
+  StaffSettingsGuardianLoginsRoute: StaffSettingsGuardianLoginsRoute,
   StaffSettingsIdPrefixRoute: StaffSettingsIdPrefixRoute,
   StaffSettingsSchoolRoute: StaffSettingsSchoolRoute,
   StaffSettingsSessionRoute: StaffSettingsSessionRoute,
