@@ -71,7 +71,7 @@ function LoginPage() {
         <button
           key={r}
           type="button"
-          onClick={() => { setRole(r); setErr(""); }}
+          onClick={() => { setRole(r); setErr(""); setPending(null); setCode(""); }}
           className={`flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold transition-all ${mode === "glass"
             ? `rounded-full ${role === r ? "bg-cream text-primary shadow-lg shadow-black/10" : "text-primary-foreground/60 hover:text-primary-foreground"}`
             : mode === "premium"
