@@ -1,111 +1,72 @@
-# ROOH ERP — সহজ নেভিগেশনের PRD
+# Student / Guardian App — rebuild from the old ERP app
 
-## ১. সিদ্ধান্তের সারাংশ
-**প্রস্তাব: Task Navigator — কাজের পাতা না সরিয়ে, ছোট একটি অনুসন্ধানযোগ্য কাজের মেনু।**
+## পুরনো অ্যাপে যা আছে (১০টি স্ক্রিনশট থেকে)
 
-বাঁয়ে পরিচিত নামসহ সেকশন থাকবে। কোনো সেকশনে ক্লিক করলে ডানদিকে বিশাল লিংকতালিকার পাতা খুলবে না; পাশে অস্থায়ী একটি কাজ-বাছাই প্যানেল খুলবে। সেখান থেকে কাজ নির্বাচন করলে সরাসরি সেই পাতায় যাওয়া যাবে এবং প্যানেল বন্ধ হবে।
+**Home (ড্যাশবোর্ড)**
+- উপরে লোগো, বাম পাশে মেনু, ডান পাশে নোটিফিকেশন বেল (সংখ্যা সহ)
+- স্টুডেন্ট কার্ড: ছবি, নাম, Class (KG), Section (Morning), Student ID (STD-24104)
+- ৯টি টাইল: Attendance, eDiary, Class Work, Homework, Class Test, Class Routine, ECA & Club, Academic Calendar, Result
+- Daily Lesson (আজকের লেসন প্ল্যান) — See All
+- Event & News (পাশাপাশি কার্ড, টেনে দেখা) — See All
+- Exam Schedule — See All
 
-এটি পুরনো ERP-এর মতো মেনুর ভেতর আবার মেনু খুলে যাওয়া নয়। বর্তমানের সব লিংক একসঙ্গে দেখানো দীর্ঘ তালিকাও নয়। **Search, কাজের ধরন, পছন্দের কাজ ও সম্প্রতি ব্যবহৃত কাজ**—এই চারটি পথ থাকবে।
+**সাইড মেনু**: Profile, Results · ECA & Club, Event & News, Academic Calendar · About Rooh School, Privacy and Policies, Terms & Conditions, Request Account Delete · Log out
 
-এই PRD প্রস্তাবিত অভিজ্ঞতা নির্ধারণ করছে; এখনই বর্তমান পর্দা বা ব্যবসায়িক নিয়ম বদলানো হচ্ছে না।
+**Student Info**: দুটি ট্যাব — Basic Info (Name, Section, Session, Gender, Blood Group, Date of Birth, Category, House) এবং Contact Info (বাবা/মা: নাম, মোবাইল, ইমেইল; Guardian: নাম, কন্টাক্ট, Relation)
 
-## ২. বর্তমান সমস্যার বিশ্লেষণ
-আপনার Academics ছবিতে একই আইকনসহ অনেক বড় লিংক-সারি রয়েছে। নিচের কাজগুলো দেখতে মূল পর্দা স্ক্রল করতে হয়। 38টি পাতার একটি সেকশনে নতুন ব্যবহারকারীকে আগে বুঝতে হয় কাজটি কোন গ্রুপে আছে।
+**ECA & Club**: ক্লাবের আইকন গ্রিড (Robotics, Computer, Archery, Debate)
+**Event & News**: তারিখসহ তালিকা
+**Academic Calendar**: মাসের ক্যালেন্ডার, দিন বাছলে নিচে তথ্য
+**About / Privacy Policy**: লেখা পাতা
 
-বর্তমান মেনুর রেজিস্ট্রি অনুযায়ী ৯টি সেকশনে ১৯৩টি স্বতন্ত্র পাতা রয়েছে; পুরনো সংরক্ষিত ERP রেকর্ডের পরিসর ছিল ১৮৯টি পাতা। Academics-এ ৩৮ এবং HR & Payroll-এ ৪৭টি পাতা—তাই কেবল কার্ড ছোট করলেও মূল সমস্যা দূর হবে না।
+## পুরনো অ্যাপের দুর্বলতা (আমরা যা ভালো করব)
+- ফি/বকেয়া/রসিদ একদম নেই — আমাদের অ্যাপে থাকবে (পপআপ ও লক আগেই আছে)
+- Hifz / Arabic অগ্রগতি নেই — যোগ হবে
+- ক্যালেন্ডারে কোনো ডট/রং নেই, "No selected date" — আমাদের রং-কোড ডট ও দিনের তালিকা
+- ছবি না থাকলে কার্টুন ছবি — আমরা নামের আদ্যক্ষর দেখাব (নকল ছবি নয়)
+- ফাঁকা ঘর খালি পড়ে থাকে — "Not provided" দেখাব
+- Event-এর বিবরণে শিরোনামই আবার লেখা — সঠিক বিবরণ/ধরন চিপ
 
-| ব্যবস্থা | সমস্যা |
-|---|---|
-| বর্তমান বড় section directory | কাজ শুরুর আগে আলাদা পাতা, দীর্ঘ স্ক্রল ও লিংক খোঁজা |
-| পুরনো nested sidebar | বারবার expand, বেশি স্তর, কোন শাখা খোলা আছে মনে রাখা |
-| সবসময় দ্বিতীয় লম্বা sidebar | মূল কাজের জায়গা কমে; দীর্ঘ তালিকা কেবল অন্য জায়গায় চলে যায় |
+## নতুন অ্যাপের কাঠামো
 
-পুরনো ব্যবস্থার এই তুলনা আপনার বর্ণনা ও সংরক্ষিত নথিভিত্তিক; এই PRD-এর জন্য পুরনো ERP-তে নতুন করে লগইন করা হয়নি।
+```text
+Bottom tabs:  Home | Academics | Fees | Calendar | Menu
+Home:  Student card (photo, name, class, section, ID, session)
+       Fee-due strip (if any)
+       9 tiles (3x3): Attendance, eDiary, Class Work, Homework,
+       Class Test, Routine, ECA & Club, Calendar, Result
+       + Hifz/Arabic tile, Fees tile
+       Today's lesson · Events & News (swipe cards) · Exam schedule
+Menu:  Profile, Results, ECA & Club, Events & News, Calendar,
+       About ROOH, Privacy Policy, Terms, Request account delete, Log out
+```
 
-## ৩. লক্ষ্য ও সীমা
-- সেকশনের নাম না জানলেও কাজ খুঁজে পাওয়া।
-- পরিচিত কাজ সর্বোচ্চ দুই ক্লিকে খোলা; পছন্দের কাজ এক ক্লিকে।
-- কাজ খুঁজতে মূল পাতায় স্ক্রল না করা।
-- সব বর্তমান পাতা অক্ষত রাখা; কোনো কাজ লুকিয়ে বাদ না দেওয়া।
-- Teacher, Accounts, HR ও Super Admin-এর অনুমতি অনুযায়ী দৃশ্যমান কাজ।
-- ডেস্কটপ, ছোট ল্যাপটপ ও ফোনে একই বোঝাপড়া, উপযোগী আলাদা বিন্যাস।
+প্রতিটি টাইলের নিজস্ব পাতা (back arrow সহ):
+1. Attendance — মাসের ক্যালেন্ডারে Present/Absent/Late রং, শতাংশ
+2. eDiary — তারিখ অনুযায়ী শিক্ষকের নোট
+3. Class Work / 4. Homework — বিষয়, তারিখ, অবস্থা
+5. Class Test — নম্বর ও বিষয়
+6. Class Routine — দিন বাছাই করে সময়সূচি
+7. ECA & Club — শিক্ষার্থীর ক্লাব, সময়, শিক্ষক
+8. Academic Calendar — স্টাফ ক্যালেন্ডারের একই তথ্য (guardian-visible entries), ডট + দিনের তালিকা
+9. Result — টার্ম অনুযায়ী ফল ও গ্রেড
+10. Hifz / Arabic progress, 11. Fees (আগে থেকেই আছে)
+- Profile: Basic Info / Contact Info ট্যাব — পুরনো সব ঘর
+- Events & News, Exam Schedule, Today's Lesson — পূর্ণ তালিকা
+- About, Privacy Policy, Terms — স্কুলের লেখা (Privacy/Terms লেখা আপনাকে দিতে হবে বা পুরনোটা থেকে নেব)
+- Request account delete — অনুরোধ ফর্ম, অফিসে জমা হবে (সরাসরি মুছবে না)
 
-এ পর্যায়ে পেমেন্ট, SMS, হিসাবের নিয়ম, রসিদ ডিজাইন বা ডেটা সংরক্ষণের ব্যবস্থা বদলাবে না।
+## ডেটা
+সব তথ্য Student ID দিয়ে স্টাফ পাশের একই স্টোর থেকে আসবে — স্টাফ যা লিখবে, অভিভাবক তাই দেখবে। ফি লক থাকলে Fees ছাড়া সব বন্ধ (বর্তমান নিয়ম বহাল)।
 
-## ৪. প্রস্তাবিত অভিজ্ঞতা
-### A. বাঁয়ের পরিচিত সেকশন
-লোগো, Dashboard ও সেকশনের **আইকন + নাম** বজায় থাকবে। শুধু আইকন রেখে নতুন ব্যবহারকারীকে আন্দাজ করতে হবে না। বর্তমান সেকশন স্পষ্টভাবে চিহ্নিত থাকবে; sidebar ছোট করলে আবার বড় করার বোতাম দৃশ্যমান থাকবে।
+## ধাপ
+1. Home + Menu + Profile (ট্যাব) + বটম ট্যাব
+2. ৯টি টাইলের পাতা (স্টোর থেকে তথ্য)
+3. Events, Exam, Lesson, Calendar
+4. About/Privacy/Terms/Account delete
+5. মোবাইলে (390px) প্রতিটি পাতা Playwright দিয়ে যাচাই
 
-### B. অস্থায়ী Task Navigator
-সেকশনে ক্লিক করলে পাশে আনুমানিক 360–420px প্যানেল খুলবে; মূল পাতাটি পেছনে অক্ষত থাকবে। এটি স্থায়ী দ্বিতীয় sidebar নয়।
-
-উপর থেকে নিচে:
-1. সেকশনের নাম, কাজ খোঁজার ঘর ও বন্ধ করার চিহ্ন।
-2. ব্যবহারকারীর পছন্দের এবং সম্প্রতি ব্যবহৃত সর্বোচ্চ ছয়টি কাজ। নতুন ব্যবহারকারীর জন্য অনুমোদিত সাধারণ কাজ থাকবে।
-3. কাজের ধরন বেছে নেওয়ার ছোট নিয়ন্ত্রণ; একবারে একটি গ্রুপের তালিকা।
-4. কম উচ্চতার লিংক-সারি—নাম, প্রয়োজন হলে ছোট প্রাসঙ্গিক পরিচয়, পছন্দে রাখার তারকা।
-
-**Academics উদাহরণ:** Teaching, Attendance, Hifz, Arabic, Clubs, Library, Setup। এগুলো ব্যবহারকারীর সুবিধার জন্য প্রদর্শন-গ্রুপ; পুরনো কোনো পাতা মুছবে বা ব্যবসায়িক নিয়ম বদলাবে না। অন্য সেকশনের প্রতিটি পাতাও অনুমোদনের পরে এভাবে একে একে ম্যাপ হবে।
-
-কোনো গ্রুপ বড় হলে অনুসন্ধান ও সীমিত প্যানেল-স্ক্রল থাকবে; সব লিংক প্রথম পর্দায় ধরবে—এমন অবাস্তব প্রতিশ্রুতি থাকবে না।
-
-### C. সব কাজের অনুসন্ধান
-উপরের স্থায়ী Search থেকে section না বেছে যেকোনো অনুমোদিত পাতা খোলা যাবে। যেমন `receipt`, `exam`, `salary`, `attendance`। ফলাফলে `Student Attendance · Academics` এবং `Employee Attendance · HR & Payroll` আলাদা করে দেখাবে। প্রচলিত বিকল্প শব্দ দিয়েও মিলবে।
-
-**Student ID অনুসন্ধান আলাদা থাকবে।** একটি ID দিয়ে শিক্ষার্থীর পূর্ণ রেকর্ড খোলার বর্তমান প্রধান পথ অপরিবর্তিত থাকবে; page search-এর সঙ্গে মিশিয়ে বিভ্রান্তি তৈরি করা হবে না।
-
-### D. কাজের পাতায় অবস্থান বোঝা
-পাতার উপরে `Academics / Attendance / Student Attendance`-এর মতো পথ ও পাশেই অন্য কাজে যাওয়ার নিয়ন্ত্রণ থাকবে। Dashboard, section navigator এবং ব্রাউজারের Back—প্রতিটির আচরণ নির্দিষ্ট হবে। একাধিক ভেতরের স্ক্রল, ভাসমান অনেক ট্যাব বা অপ্রয়োজনীয় animation থাকবে না।
-
-## ৫. বাস্তব ব্যবহার
-| কাজ | পথ |
-|---|---|
-| নতুন শিক্ষক attendance খুলবেন | Academics → Search “attendance” → Student Attendance |
-| নিয়মিত শিক্ষক homework খুলবেন | পছন্দের Homework → সরাসরি পাতা |
-| Accounts রসিদ খুঁজবেন | সব কাজের Search → “receipt” → উপযুক্ত রসিদ পাতা |
-| HR salary report খুলবেন | HR & Payroll → Payroll গ্রুপ → Salary Report |
-| শিক্ষার্থীর সম্পূর্ণ ইতিহাস | পৃথক Student ID Search → পূর্ণ রেকর্ড |
-
-দুই-ক্লিক লক্ষ্য সেকশন নির্বাচন + দৃশ্যমান কাজ নির্বাচনের ক্ষেত্রে; গ্রুপ বদলানো বা শব্দ লেখা লাগলে অতিরিক্ত পদক্ষেপ হতে পারে।
-
-## ৬. ফোনের অভিজ্ঞতা
-বর্তমান bottom navigation থাকবে। সেকশন নির্বাচন করলে বড় লিংকতালিকার পাতা নয়—ফোনের উপযোগী পূর্ণ-উচ্চতার কাজ-বাছাই sheet খুলবে। উপরে Search, নিচে পছন্দ/সাম্প্রতিক কাজ ও গ্রুপ থাকবে। কাজ বাছলে sheet বন্ধ হবে। Back প্রথমে sheet বন্ধ করবে; তারপর পূর্বের পাতায় যাবে।
-
-অন্তত 44px touch target, দৃশ্যমান বন্ধ করার বোতাম এবং কিবোর্ড খুললেও অনুসন্ধানের ফল নাগালের মধ্যে থাকবে।
-
-## ৭. প্রিমিয়াম ভিজ্যুয়াল নীতি
-বর্তমান ROOH teal, orange, white/slate এবং Plus Jakarta Sans বজায় থাকবে। বড় পুনরাবৃত্ত কার্ডের বদলে পরিষ্কার টাইপ, সুসংযত বিভাজক, স্থির অবস্থান ও স্পষ্ট নির্বাচিত অবস্থা থাকবে। Orange হবে নির্বাচিত কাজ/মূল কর্মের সংকেত; সাজসজ্জার জন্য সর্বত্র নয়।
-
-প্রিমিয়াম মানে বেশি glass বা animation নয়—**কম খোঁজাখুঁজি, বড় কাজের জায়গা এবং পরবর্তী পদক্ষেপ স্পষ্ট হওয়া।** চূড়ান্ত দৃশ্যমান ডিজাইন এই PRD অনুমোদনের পরে আলাদাভাবে বেছে নেওয়া হবে।
-
-## ৮. নিরাপত্তা ও ভুল প্রতিরোধ
-- Search, favorites, recent ও navigator—সবখানে একই permission filter; সরাসরি URL-তেও যাচাই থাকতে হবে।
-- মেনু লুকানো নিরাপত্তা নয়; স্কুলের বাস্তব সার্ভারেও অনুমতি যাচাই বাধ্যতামূলক। বর্তমান demo-কে নিরাপদ বাস্তব authentication বলে দাবি করা যাবে না।
-- Search ফল কেবল পাতার নাম; ব্যক্তিগত ছাত্রতথ্য বা অর্থের বিবরণ প্রকাশ করবে না।
-- কাজ বাছাই নিজে কোনো payment, delete বা approval চালাবে না।
-- অসম্পূর্ণ ফর্ম রেখে অন্য পাতায় গেলে সতর্কতা; একই পাতার navigator খুললে লেখা মুছবে না।
-- সাম্প্রতিক কাজের তথ্য ব্যবহারকারীভিত্তিক; অন্য অ্যাকাউন্টে দেখাবে না। প্রকৃত cross-device sync স্কুলের API ছাড়া দাবি করা হবে না।
-- কিবোর্ডে চালানো, দৃশ্যমান focus, Escape-এ বন্ধ, বন্ধের পরে আগের নিয়ন্ত্রণে focus ফেরত এবং reduced-motion সমর্থন।
-
-## ৯. যাচাইযোগ্য গ্রহণযোগ্যতার শর্ত
-1. বর্তমান রেজিস্ট্রির প্রতিটি অনুমোদিত পাতা navigator/search দিয়ে পাওয়া যায়; কোনো link বাদ বা dead link নয়।
-2. Academics ও HR-এর শেষ গ্রুপের কাজ খুলতে মূল পাতায় স্ক্রল লাগে না।
-3. Section/page বদলালে active state, Back ও সরাসরি URL সঠিক থাকে।
-4. একই নামের student/staff কাজ আলাদা বোঝা যায়।
-5. অনুমতি প্রত্যাহার করলে saved favorites/recent থেকেও কাজ অদৃশ্য হয়।
-6. Search-এ মিল না পাওয়া ও কোনো অনুমোদিত কাজ না থাকার আলাদা পরিষ্কার অবস্থা থাকে।
-7. 390px ফোন ও 1280/1723px ডেস্কটপে overlap বা horizontal overflow নেই।
-8. ব্যবহারকারী পরীক্ষা: পাঁচটি সাধারণ কাজের অন্তত চারটি সাহায্য ছাড়া দশ সেকেন্ডের মধ্যে খুঁজে পাওয়া—এটি লক্ষ্য, এখনই যাচাই হওয়া ফল নয়।
-
-## ১০. বাস্তবায়নের পর্যায় ও প্রযুক্তিগত বিবরণ
-**ধাপ ১:** PRD অনুমোদন ও বর্তমান পাতার পূর্ণ navigation mapping।
-
-**ধাপ ২:** একই প্রস্তাবের দৃশ্যমান ডিজাইন নির্বাচন; Academics ও HR দিয়ে সবচেয়ে কঠিন ব্যবহার যাচাই।
-
-**ধাপ ৩:** shared navigator, global page search, favorites/recent ও অবস্থান নির্দেশনা সব সেকশনে প্রয়োগ। পুরনো section URL সচল রেখে compact fallback directory; তা আর প্রধান navigation নয়।
-
-**ধাপ ৪:** permission, keyboard, mobile, unsaved-form এবং route-coverage পরীক্ষা; পরে ব্যবহারকারী পরীক্ষার ফল অনুযায়ী সংশোধন।
-
-প্রযুক্তিগতভাবে `modules.ts` একমাত্র page registry থাকবে; একই তথ্য থেকে সব navigation surface তৈরি হবে। `AppShell`-এ shared navigator থাকবে; route বদলাতে TanStack Link ব্যবহার হবে। Favorites-এ কেবল page identifiers; session/permission যাচাই থেকে তা আলাদা থাকবে। নতুন API বা backend এই PRD-এর scope নয়।
-
-**অনুমোদনের বিষয়:** বড় section-directory ও nested sidebar—দুটোর বদলে এই Task Navigator অভিজ্ঞতাটি নিয়ে এগোনো। অনুমোদন মানেই এখনকার screenshot-এর redesign সম্পন্ন হয়েছে—এমন নয়।
+## Technical details
+- Routes: `src/routes/portal.*.tsx` (attendance, diary, classwork, homework, class-tests, routine, clubs, calendar, results, hifz, events, exams, lessons, about, privacy, terms, account-delete); existing index/academics/fees/profile reworked.
+- Data via `useStudent()` + read-only selectors from academic-store, exam-store, spr-store, calendar-store, front-store, fee-store keyed by studentId.
+- Shared blocks from `src/components/app/ui.tsx`; tiles use `IconTile`; portal `AppShell` nav updated to 5 tabs.
