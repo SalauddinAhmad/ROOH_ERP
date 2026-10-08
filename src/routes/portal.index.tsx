@@ -1,36 +1,69 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CalendarCheck, Clock, BookMarked, Trophy, ChevronRight, Wallet } from "lucide-react";
-import { Card } from "@/components/app/ui";
+import { CalendarCheck, NotebookPen, PencilRuler, BookMarked, ClipboardList, Clock, Trophy, CalendarDays, Award, BookOpenText, Wallet, ChevronRight, type LucideIcon } from "lucide-react";
 import { usePortalStudent } from "@/components/app/context";
-import { feeSummary, fmtDate, HOMEWORK, NOTICES, ROUTINE, taka } from "@/lib/portal-data";
+import { Empty, dmy } from "@/components/app/portal-ui";
+import { feeSummary, fmtDate, taka } from "@/lib/portal-data";
+import { useCalendarItems, iso } from "@/lib/calendar-store";
+import { useAcademics } from "@/lib/academic-store";
 
 export const Route = createFileRoute("/portal/")({
-  head: () => ({ meta: [{ title: "Home — ROOH Student Portal" }] }),
+  head: () => ({ meta: [{ title: "Home — ROOH Student Portal" }, { name: "description", content: "Student and guardian home: attendance, diary, homework, results and school events." }] }),
   component: PortalHome,
 });
+
+type Tile = { to: string; label: string; icon: LucideIcon; cls: string };
+const TILES: Tile[] = [
+  { to: "/portal/attendance", label: "Attendance", icon: CalendarCheck, cls: "bg-success-soft text-success" },
+  { to: "/portal/diary", label: "eDiary", icon: NotebookPen, cls: "bg-brand-soft text-brand" },
+  { to: "/portal/classwork", label: "Class Work", icon: PencilRuler, cls: "bg-secondary text-primary" },
+  { to: "/portal/homework", label: "Homework", icon: BookMarked, cls: "bg-secondary text-primary" },
+  { to: "/portal/class-tests", label: "Class Test", icon: ClipboardList, cls: "bg-destructive/10 text-destructive" },
+  { to: "/portal/routine", label: "Class Routine", icon: Clock, cls: "bg-brand-soft text-brand" },
+  { to: "/portal/clubs", label: "ECA & Club", icon: Award, cls: "bg-success-soft text-success" },
+  { to: "/portal/calendar", label: "Calendar", icon: CalendarDays, cls: "bg-brand-soft text-brand" },
+  { to: "/portal/results", label: "Result", icon: Trophy, cls: "bg-secondary text-primary" },
+  { to: "/portal/hifz", label: "Hifz & Arabic", icon: BookOpenText, cls: "bg-success-soft text-success" },
+  { to: "/portal/fees", label: "Fees", icon: Wallet, cls: "bg-brand-soft text-brand" },
+];
+
+function Section({ title, to, children }: { title: string; to: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center justify-between"><h2 className="font-semibold text-primary">{title}</h2><Link to={to} className="flex items-center text-xs font-semibold text-brand">See all <ChevronRight className="size-4" /></Link></div>
+      {children}
+    </section>
+  );
+}
 
 function PortalHome() {
   const s = usePortalStudent();
   const fs = feeSummary(s);
-  const a = s.attendance;
-  const pct = Math.round((a.present / (a.present + a.absent)) * 100);
-  const hour = new Date().getHours();
-  const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const today = iso(new Date());
+  const items = useCalendarItems();
+  const lessons = useAcademics((a) => a.lessons.filter((l) => l.className === s.className && l.status === "Approved").slice(0, 3));
+  const events = items.filter((i) => i.kind !== "Exam" && i.to >= today).sort((a, b) => a.from.localeCompare(b.from)).slice(0, 6);
+  const exams = items.filter((i) => i.kind === "Exam" && i.to >= today).sort((a, b) => a.from.localeCompare(b.from)).slice(0, 3);
+  const initials = s.name.split(" ").map((p) => p[0]).join("").slice(0, 2);
 
   return (
-    <div className="space-y-5">
-      <section className="relative overflow-hidden rounded-3xl bg-hero p-6 text-primary-foreground sm:p-8">
-        <p className="text-sm text-primary-foreground/70">{greet},</p>
-        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{s.name.split(" ")[0]}</h1>
-        <p className="mt-1 text-sm text-primary-foreground/70">{s.className} · Section {s.section} · Roll {s.roll} · {s.session}</p>
+    <div className="space-y-6">
+      <section className="relative overflow-hidden rounded-3xl bg-hero p-5 text-primary-foreground sm:p-7">
+        <div className="relative flex items-center gap-4">
+          <div className="grid size-16 shrink-0 place-items-center rounded-2xl bg-primary-foreground/15 text-xl font-bold ring-2 ring-primary-foreground/20">{initials}</div>
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-bold sm:text-2xl">{s.name}</h1>
+            <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+              <span className="rounded-full bg-primary-foreground/15 px-2.5 py-1">{s.className}</span>
+              <span className="rounded-full bg-primary-foreground/15 px-2.5 py-1">Section {s.section}</span>
+              <span className="rounded-full bg-brand px-2.5 py-1 text-brand-foreground">{s.id}</span>
+            </div>
+          </div>
+        </div>
         {fs.due.length > 0 && (
-          <Link to="/portal/fees" className="mt-5 flex items-center justify-between rounded-2xl bg-primary-foreground/10 p-4 backdrop-blur transition hover:bg-primary-foreground/15">
+          <Link to="/portal/fees" className="relative mt-5 flex items-center justify-between rounded-2xl bg-primary-foreground/10 p-3.5 backdrop-blur transition hover:bg-primary-foreground/15">
             <div className="flex items-center gap-3">
               <span className="grid size-10 place-items-center rounded-xl bg-brand"><Wallet className="size-5 text-brand-foreground" /></span>
-              <div>
-                <p className="text-sm font-semibold">{taka(fs.total)} due</p>
-                <p className="text-xs text-primary-foreground/70">{fs.nextDue && `Pay by ${fmtDate(fs.nextDue.dueDate)}`}</p>
-              </div>
+              <div><p className="text-sm font-semibold">{taka(fs.total)} due</p><p className="text-xs text-primary-foreground/70">{fs.nextDue && `Pay by ${fmtDate(fs.nextDue.dueDate)}`}</p></div>
             </div>
             <ChevronRight className="size-5" />
           </Link>
@@ -38,74 +71,44 @@ function PortalHome() {
         <div className="pointer-events-none absolute -top-16 -right-16 size-56 rounded-full bg-brand/25 blur-3xl" />
       </section>
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon={CalendarCheck} label="Attendance" value={`${pct}%`} sub={`${a.present} days present`} />
-        <Stat icon={Clock} label="Late arrivals" value={String(a.late)} sub="This term" />
-        <Stat icon={BookMarked} label="Homework" value={String(HOMEWORK.filter((h) => !h.done).length)} sub="Pending" />
-        <Stat icon={Trophy} label="Last result" value="A+" sub="Final Term" />
+      <section className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+        {TILES.map((t) => (
+          <Link key={t.to} to={t.to} className="flex min-h-28 flex-col items-center justify-center gap-2.5 rounded-3xl border bg-card p-3 text-center shadow-soft transition active:scale-95 hover:-translate-y-0.5">
+            <span className={`grid size-12 place-items-center rounded-2xl ${t.cls}`}><t.icon className="size-6" /></span>
+            <span className="text-xs leading-tight font-semibold">{t.label}</span>
+          </Link>
+        ))}
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <Card title="Today's classes" className="lg:col-span-2" link="/portal/academics">
-          <div className="divide-y">
-            {ROUTINE.slice(0, 4).map((r) => (
-              <div key={r.time} className="flex items-center gap-4 py-3">
-                <div className="w-14 text-sm font-semibold text-primary">{r.time}</div>
-                <div className="h-9 w-1 rounded-full bg-brand/70" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{r.subject}</p>
-                  <p className="truncate text-xs text-muted-foreground">{r.teacher} · Room {r.room}</p>
-                </div>
+      <Section title="Daily lesson" to="/portal/lessons">
+        {lessons.length ? (
+          <div className="divide-y rounded-3xl border bg-card px-4 shadow-soft">
+            {lessons.map((l) => <div key={l.id} className="py-3"><p className="text-xs font-semibold text-brand">{l.subject} · {l.week}</p><p className="text-sm font-medium">{l.topic || l.chapter}</p></div>)}
+          </div>
+        ) : <Empty text="No lesson plan for today" />}
+      </Section>
+
+      <Section title="Events & news" to="/portal/events">
+        {events.length ? (
+          <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0">
+            {events.map((e) => (
+              <div key={e.id} className="w-64 shrink-0 snap-start rounded-3xl border bg-card p-4 shadow-soft sm:w-auto">
+                <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-accent-foreground">{e.kind}</span>
+                <p className="mt-2 line-clamp-2 font-semibold">{e.title}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{dmy(e.from)}{e.to !== e.from && ` – ${dmy(e.to)}`}</p>
               </div>
             ))}
           </div>
-        </Card>
-        <Card title="Notices">
-          <div className="space-y-3">
-            {NOTICES.map((n) => {
-              const d = new Date(n.date);
-              return (
-                <div key={n.title} className="flex gap-3">
-                  <div className="grid w-12 shrink-0 place-items-center rounded-xl bg-brand-soft py-1.5 text-center">
-                    <span className="text-lg leading-none font-bold text-accent-foreground">{d.getDate()}</span>
-                    <span className="text-[10px] text-accent-foreground uppercase">{d.toLocaleString("en", { month: "short" })}</span>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium">{n.title}</p>
-                    <span className="mt-1 inline-block rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-secondary-foreground">{n.tag}</span>
-                  </div>
-                </div>
-              );
-            })}
+        ) : <Empty text="No upcoming events" />}
+      </Section>
+
+      <Section title="Exam schedule" to="/portal/exams">
+        {exams.length ? (
+          <div className="divide-y rounded-3xl border bg-card px-4 shadow-soft">
+            {exams.map((e) => <div key={e.id} className="flex items-center justify-between gap-3 py-3"><p className="text-sm font-medium">{e.title}</p><p className="shrink-0 text-xs text-muted-foreground">{dmy(e.from)}</p></div>)}
           </div>
-        </Card>
-      </div>
-
-      <Card title="Homework" link="/portal/academics">
-        <div className="grid gap-3 sm:grid-cols-3">
-          {HOMEWORK.map((h) => (
-            <div key={h.title} className="rounded-2xl border p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-brand">{h.subject}</span>
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${h.done ? "bg-success-soft text-success" : "bg-muted text-muted-foreground"}`}>{h.done ? "Done" : `Due ${h.due}`}</span>
-              </div>
-              <p className="mt-2 text-sm">{h.title}</p>
-            </div>
-          ))}
-        </div>
-      </Card>
+        ) : <Empty text="No exam schedule available" />}
+      </Section>
     </div>
   );
 }
-
-function Stat({ icon: Icon, label, value, sub }: { icon: typeof Clock; label: string; value: string; sub: string }) {
-  return (
-    <div className="rounded-2xl border bg-card p-4 shadow-soft">
-      <span className="grid size-9 place-items-center rounded-xl bg-secondary"><Icon className="size-4 text-primary" /></span>
-      <p className="mt-3 text-2xl font-bold text-primary">{value}</p>
-      <p className="text-xs font-medium">{label}</p>
-      <p className="text-[11px] text-muted-foreground">{sub}</p>
-    </div>
-  );
-}
-
