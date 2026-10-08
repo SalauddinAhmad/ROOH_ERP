@@ -29,6 +29,7 @@
   --color-cal-meeting: oklch(0.45 0.08 195);
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-soft: var(--brand-soft);
+  --color-brand-ink: var(--brand-ink);
   --color-cream: var(--cream);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -78,6 +79,7 @@
   --brand: oklch(0.73 0.15 50);
   --brand-foreground: oklch(0.99 0.004 75);
   --brand-soft: oklch(0.95 0.035 60);
+  --brand-ink: oklch(0.55 0.15 44);
   --cream: oklch(0.94 0.04 70);
   --secondary: oklch(0.96 0.01 190);
   --secondary-foreground: oklch(0.32 0.055 200);
@@ -107,6 +109,9 @@
   --sidebar-ring: oklch(0.73 0.15 50);
   --shadow-soft: 0 1px 2px oklch(0.3 0.03 200 / 0.04), 0 8px 24px -12px oklch(0.3 0.03 200 / 0.12);
   --gradient-hero: linear-gradient(135deg, oklch(0.32 0.055 200), oklch(0.42 0.07 195));
+  --gradient-brand: linear-gradient(135deg, oklch(0.75 0.14 58) 0%, var(--brand) 45%, oklch(0.56 0.16 38) 100%);
+  --shadow-luxe: 0 40px 80px -34px oklch(0.12 0.03 200 / 0.75), 0 12px 28px -18px oklch(0.12 0.03 200 / 0.45);
+  --shadow-brand-glow: 0 16px 34px -14px color-mix(in oklab, var(--brand) 65%, transparent);
 }
 
 @page { size: A4; margin: 12mm; }
@@ -171,6 +176,48 @@
 }
 @utility pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+@utility shadow-luxe {
+  box-shadow: var(--shadow-luxe);
+}
+@utility shadow-brand-glow {
+  box-shadow: var(--shadow-brand-glow);
+}
+@utility bg-brand-gradient {
+  background-image: var(--gradient-brand);
+}
+/* Login stage: deep teal with a warm glow at the top-left and a soft vignette below. */
+@utility bg-stage {
+  background-color: oklch(0.26 0.045 200);
+  background-image:
+    radial-gradient(70% 45% at 6% 0%, color-mix(in oklab, var(--brand) 45%, transparent), transparent 68%),
+    radial-gradient(55% 40% at 100% 4%, color-mix(in oklab, oklch(0.5 0.09 190) 60%, transparent), transparent 72%),
+    radial-gradient(90% 60% at 50% 108%, oklch(0.16 0.04 200 / 0.85), transparent 70%),
+    var(--gradient-hero);
+}
+@utility login-dots {
+  background-image: radial-gradient(color-mix(in oklab, var(--cream) 60%, transparent) 1px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+@keyframes float-slow {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -18px, 0); }
+}
+@keyframes float-slower {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, 16px, 0); }
+}
+@utility animate-float-slow {
+  animation: float-slow 11s ease-in-out infinite;
+}
+@utility animate-float-slower {
+  animation: float-slower 15s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-float-slower {
+    animation: none;
+  }
 }
 
 @media (min-width: 64rem) {
