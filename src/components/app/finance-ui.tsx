@@ -427,7 +427,7 @@ export function PurchaseBillPage() {
           : <Pill tone="brand">Unpaid</Pill> },
         { label: "Voucher", cell: (b) => <GhostBtn onClick={() => printPad({
           title: "Purchase Voucher", subtitle: `Bill No: ${b.billNo} · Date: ${fmtDate(b.date)}`,
-          tables: [[["Field", "Details"], ["Supplier", b.supplier], ["Contact", b.contact || "—"], ["PO number", b.poNo || "—"], ["Amount", taka(b.amount)], ["In words", amountInWords(b.amount)], ["Status", b.status], ["Paid from", b.paidFrom ? `${b.paidFrom} · ${fmtDate(b.paidOn ?? "")}` : "—"]]],
+          tables: [[["Field", "Details"], ["Supplier", b.supplier], ["Contact", b.contact || "—"], ["PO number", b.poNo || "—"], ["Expense head", b.head || "—"], ["Details", b.summary || b.notes || "—"], ["Amount", taka(b.amount)], ["In words", amountInWords(b.amount)], ["Status", b.status], ["Paid from", b.paidFrom ? `${b.paidFrom} · ${fmtDate(b.paidOn ?? "")}` : "—"]]],
           signatures: ["Received By", "Prepared By", "Checked By", "Approved By (MD)"],
         })}>Print</GhostBtn> },
       ]} /></Card>
