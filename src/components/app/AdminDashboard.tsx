@@ -20,6 +20,7 @@ import { useLeads, stats as leadStats, STAGES } from "@/lib/lead-store";
 import { useFront } from "@/lib/front-store";
 import { useCalendarItems } from "@/lib/calendar-store";
 import { MiniCalendar } from "./calendar-ui";
+import { ChairmanPanels } from "./workflow-ui";
 
 const tk = (n: number) => `৳${Math.round(n).toLocaleString("en-IN")}`;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -217,6 +218,8 @@ export function AdminDashboard() {
           ))}
         </div>
       </HeroCard>
+
+      <ChairmanPanels />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex flex-wrap gap-1 rounded-full border bg-card p-1">
