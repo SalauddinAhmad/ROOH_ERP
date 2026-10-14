@@ -54,7 +54,7 @@
 
 ## Workflow Brief (R1)
 - [x] Task engine, My Day, Review Queue, Requests, Audit Log, Chairman 4 sections
-- [ ] Role & JD admin screen (assign posts, acting, templates) — next
-- [ ] Principal dashboard with role/department filters
-- [ ] R1.1: fee discount, staff warning / zero-tolerance flow
+- [x] Posts & JD Tasks screen (assign posts, acting, DSL, end post with task handover, add/retire templates)
+- [x] Principal dashboard with post/department filters
+- [x] R1.1: fee discount (20% policy), staff warning / zero-tolerance flow (restricted HR)
 - [ ] Waiting on school: Google Sheet sample, staff list, leave policy, Hifz record sample
