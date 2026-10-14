@@ -10,6 +10,7 @@ import { useHR } from "@/lib/hr-store";
 import type { Employee } from "@/lib/staff-data";
 import { payroll, usePayroll, type Letter } from "@/lib/payroll-store";
 import { fmtDate } from "@/lib/portal-data";
+import { printPad } from "@/lib/print-pad";
 
 /** Starting text for each letter type; HR edits it before generating. */
 function template(kind: string, e: Employee, start: string) {
@@ -68,7 +69,7 @@ export function LetterPage({ title, subtitle, kinds, withStart }: { title: strin
           { label: "Action", cell: (l) => <div className="flex gap-1"><GhostBtn onClick={() => setView(l)}><Eye className="inline size-4" /> View</GhostBtn><GhostBtn tone="danger" onClick={() => payroll.removeLetter(l.id)}><Trash2 className="inline size-4" /></GhostBtn></div> },
         ]} />
       </Card>
-      {view && <div className="space-y-2"><div className="flex justify-end print:hidden"><GhostBtn onClick={() => setView(null)}>Close</GhostBtn></div><LetterDoc title={view.kind} date={view.date} to={`To: ${emp(view.empId)?.name ?? view.empId} (${view.empId})`} body={view.body} /></div>}
+      {view && <div className="space-y-2"><div className="flex justify-end print:hidden"><GhostBtn onClick={() => printPad({ title: view.kind, subtitle: fmtDate(view.date), tables: [[["To", `${emp(view.empId)?.name ?? view.empId} (${view.empId})`], ["Designation", emp(view.empId)?.designation ?? "—"]], [["Letter"], [view.body]]], signatures: ["Prepared (HR)", "Approved (MD)"] })}>Print on school pad</GhostBtn><GhostBtn onClick={() => setView(null)}>Close</GhostBtn></div><LetterDoc title={view.kind} date={view.date} to={`To: ${emp(view.empId)?.name ?? view.empId} (${view.empId})`} body={view.body} /></div>}
     </HRPage>
   );
 }

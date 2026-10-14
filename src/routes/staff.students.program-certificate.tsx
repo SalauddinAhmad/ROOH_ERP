@@ -6,6 +6,8 @@ import { StudentsPage } from "@/components/app/ModulePage";
 import { PrintBtn, inputCls } from "@/components/app/forms";
 import { fullName, useStudents } from "@/lib/student-store";
 import { fmtDate } from "@/lib/portal-data";
+import { printPad } from "@/lib/print-pad";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/staff/students/program-certificate")({
   head: () => ({ meta: [{ title: "Program Certificate — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
@@ -20,7 +22,7 @@ function ProgramCertPage() {
   // Plain-text substitution only; rendered as text, never as HTML.
   const body = cert.body.replace(/\{name\}/g, s ? fullName(s) : "____").replace(/\{class\}/g, s ? `${s.className}-${s.section}` : "____").replace(/\{program\}/g, program.trim() || "____");
   return (
-    <StudentsPage title="Program Certificate" subtitle="Pick a student and program, then print." action={<PrintBtn />}>
+    <StudentsPage title="Program Certificate" subtitle="Pick a student and program, then print." action={<div className="flex gap-2"><button type="button" onClick={() => { if (!s) return void toast.error("Select a student first"); printPad({ title: cert.title, subtitle: fmtDate(new Date().toISOString()), tables: [[["Student", fullName(s)], ["Student ID", s.id], ["Class", `${s.className}-${s.section}`], ["Program", program.trim() || "—"]], [["Certificate"], [body]]], signatures: [cert.sign1, cert.sign2] }); }} className="h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground">Print on school pad</button><PrintBtn /></div>}>
       <div className="print:hidden"><Card>
         <div className="grid gap-3 sm:grid-cols-2">
           <select className={inputCls} value={id} onChange={(e) => setId(e.target.value)} aria-label="Student"><option value="">Select student</option>{all.map((x) => <option key={x.id} value={x.id}>{x.id} · {fullName(x)}</option>)}</select>
