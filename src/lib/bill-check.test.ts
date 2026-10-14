@@ -61,7 +61,8 @@ describe("Voucher summary", () => {
     expect(s).toContain("Dhaka Stationers");
     expect(s).toContain("DS-552");
     expect(s).toContain("PO-1001");
-    expect(s).toContain("10 October 2026");
+    expect(s).toContain("10 Oct 2026");
+    expect(s).toContain("notebooks");
     expect(s).toContain("৳12,500");
     expect(s).toContain("Twelve Thousand Five Hundred Taka Only");
     expect(s).toContain("Bill image attached");

@@ -88,18 +88,23 @@ function totalInNotes(t: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** First meaningful words of the notes, with quantities and money stripped out — the "what was bought" phrase. */
+/** Words that describe the paperwork, not the goods — kept out of the "what was bought" phrase. */
+const MONTH_WORDS = new Set(["jan", "january", "feb", "february", "mar", "march", "apr", "april", "may", "jun", "june", "jul", "july", "aug", "august", "sep", "sept", "september", "oct", "october", "nov", "november", "dec", "december"]);
+const DROP = new Set(["each", "per", "rate", "total", "amount", "sum", "gross", "bill", "invoice", "against", "vide", "with", "for", "of", "to", "the", "a", "an", "in", "on", "at", "and", "or", "is", "it", "we", "as", "by", "from", "this", "that", "same", "kindly", "done", "included", "including", "quotation", "quotations", "quote", "ordered", "approved", "requested", "delivered", "delivery", "received", "attached", "dated", "date", "taka", "tk", "rs", "vat", "ait", "principal", "chairman", "manager", "admin", "sir", "madam", "items", "item"]);
+
+/** The first meaningful words of the notes — money, numbers and paperwork language stripped out. */
 function itemsPhrase(notes: string): string {
   const cleaned = notes
+    .replace(/[@@]\s*\d+(?:[.,]\d+)?/g, " ")
     .replace(/(?:৳|tk\.?|taka|rs\.?)\s*\d+(?:[.,]\d+)?/gi, " ")
     .replace(/\d+(?:[.,]\d+)?\s*(?:৳|tk\.?|taka|rs\.?)/gi, " ")
-    .replace(new RegExp(`\\b\\d+(?:[.,]\\d+)?\\s*(?:${QTY_UNITS})\\b`, "gi"), " ")
-    .replace(/\b\d+(?:[.,]\d+)?\b/g, " ")
-    .replace(/\b(?:and|with|for|of|to|the|a|an|in|on|at|per|rate|total|amount|bill|video|vide|against)\b/gi, " ")
+    .replace(/\b(?:rate|per)\s*[:=]?\s*\d+(?:[.,]\d+)?/gi, " ")
+    .replace(/\d/g, " ")
     .replace(/[^\w\s,/&+-]/g, " ")
     .replace(/\s+/g, " ")
-    .trim();
-  return cleaned.split(" ").filter((w) => w.length > 1).slice(0, 9).join(" ").toLowerCase();
+    .trim()
+    .toLowerCase();
+  return cleaned.split(" ").filter((w) => w.length > 1 && !DROP.has(w) && !MONTH_WORDS.has(w)).slice(0, 9).join(" ");
 }
 
 function longDate(d: string): string {
