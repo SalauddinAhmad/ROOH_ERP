@@ -325,7 +325,7 @@ export function ChairmanPanels() {
                     <p className="text-sm font-semibold">{r.title}</p>
                     <StatusPill label="Ack" value={r.ack!.status} />
                   </div>
-                  {r.confidentiality === "restricted_safety" ? <p className="text-xs text-muted-foreground">Restricted record — details only in the DSL file.</p> : <p className="text-xs text-muted-foreground">{r.payload.details}</p>}
+                  {r.confidentiality === "restricted_safety" ? <p className="text-xs text-muted-foreground">Restricted record — details only in the DSL file.</p> : <p className="text-xs text-muted-foreground">{r.payload["details"]}</p>}
                   <div className="flex gap-2">
                     <input className={inp} placeholder="Optional comment" value={comment[r.id] ?? ""} onChange={(x) => setComment({ ...comment, [r.id]: x.target.value })} />
                     <button type="button" className={`${btn} bg-primary text-primary-foreground`} onClick={() => ok(acknowledge(r.id, e.id, comment[r.id]), "Acknowledged")}>Acknowledge</button>

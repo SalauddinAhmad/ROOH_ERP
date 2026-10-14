@@ -29,23 +29,23 @@ export type Priority = "routine" | "important" | "urgent";
 export type Confidentiality = "normal" | "restricted_hr" | "restricted_finance" | "restricted_safety";
 export type RequestType = "absence" | "leave" | "purchase" | "complaint" | "incident";
 
-export interface Assignment { id: string; empId: string; role: RoleCode; scope: string; start: string; end?: string; acting?: boolean; dsl?: boolean }
-export interface Template { id: string; role: RoleCode; name: string; expected: string; frequency: "daily" | "weekly"; evidence: EvidenceType; required: boolean; reviewerRole?: RoleCode; autoCheck?: "student_attendance" }
+export interface Assignment { id: string; empId: string; role: RoleCode; scope: string; start: string; end?: string | undefined; acting?: boolean | undefined; dsl?: boolean | undefined }
+export interface Template { id: string; role: RoleCode; name: string; expected: string; frequency: "daily" | "weekly"; evidence: EvidenceType; required: boolean; reviewerRole?: RoleCode | undefined; autoCheck?: "student_attendance" | undefined }
 export interface Evidence { type: EvidenceType; value: string; by: string; at: string }
 export interface Task {
-  id: string; templateId?: string; requestId?: string; title: string; expected: string; role: RoleCode; assignee: string;
+  id: string; templateId?: string | undefined; requestId?: string | undefined; title: string; expected: string; role: RoleCode; assignee: string;
   dueAt: string; priority: Priority; confidentiality: Confidentiality; status: TaskStatus; note: string;
-  blockedReason?: string; blockedTold?: string; blockedSince?: string; reviewerRole?: RoleCode; reviewComment?: string;
+  blockedReason?: string | undefined; blockedTold?: string | undefined; blockedSince?: string | undefined; reviewerRole?: RoleCode | undefined; reviewComment?: string | undefined;
   evidence: Evidence[]; evidenceType: EvidenceType; evidenceRequired: boolean; source: "template" | "request" | "auto"; createdAt: string;
 }
-export interface Decision { status: ApprovalStatus; approverRole: RoleCode; by?: string; at?: string; comment?: string; hash?: string }
-export interface Ack { status: AckStatus; toRole: RoleCode; seenAt?: string; ackAt?: string; comment?: string }
+export interface Decision { status: ApprovalStatus; approverRole: RoleCode; by?: string | undefined; at?: string | undefined; comment?: string | undefined; hash?: string | undefined }
+export interface Ack { status: AckStatus; toRole: RoleCode; seenAt?: string | undefined; ackAt?: string | undefined; comment?: string | undefined }
 export interface Request {
   id: string; type: RequestType; title: string; payload: Record<string, string>; requester: string; createdAt: string;
-  priority: Priority; confidentiality: Confidentiality; approval?: Decision; ack?: Ack; closed?: boolean;
+  priority: Priority; confidentiality: Confidentiality; approval?: Decision | undefined; ack?: Ack | undefined; closed?: boolean | undefined;
 }
-export interface Audit { id: string; entity: string; entityId: string; field: string; oldValue: string; newValue: string; by: string; at: string; reason?: string }
-export interface Notice { id: string; toRole: RoleCode; level: "info" | "action" | "urgent"; text: string; at: string; ref?: string }
+export interface Audit { id: string; entity: string; entityId: string; field: string; oldValue: string; newValue: string; by: string; at: string; reason?: string | undefined }
+export interface Notice { id: string; toRole: RoleCode; level: "info" | "action" | "urgent"; text: string; at: string; ref?: string | undefined }
 
 interface State { assignments: Assignment[]; templates: Template[]; tasks: Task[]; requests: Request[]; audit: Audit[]; notices: Notice[] }
 const KEY = "rooh-workflow-v1";
