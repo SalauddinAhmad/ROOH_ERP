@@ -261,7 +261,7 @@ export function editRequest(id: string, by: string, payload: Record<string, stri
   const reopen = r.approval && r.approval.status !== "pending" && r.approval.hash !== hashOf(next);
   set((st) => ({ ...st,
     requests: st.requests.map((x) => x.id === id ? { ...x, payload: next, approval: reopen || x.approval?.status === "returned_for_change" ? { ...x.approval!, status: "pending", by: undefined, at: undefined, hash: undefined } : x.approval } : x),
-    audit: [...st.audit, ...changed.map((k) => ({ id: uid("AU"), entity: "Request", entityId: id, field: k, oldValue: r.payload[k] ?? "", newValue: next[k], by, at: nowIso() }))] }));
+    audit: [...st.audit, ...changed.map((k) => ({ id: uid("AU"), entity: "Request", entityId: id, field: k, oldValue: r.payload[k] ?? "", newValue: next[k] ?? "", by, at: nowIso() }))] }));
   return null;
 }
 export function markSeen(id: string, by: string) {
