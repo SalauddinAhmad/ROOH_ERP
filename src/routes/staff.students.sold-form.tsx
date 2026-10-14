@@ -7,6 +7,13 @@ import { StudentsPage } from "@/components/app/ModulePage";
 import { CampusSelect, ConfirmBox, DataTable, Field, FilterSelect, FormGrid, SearchBar, SelectField, SubmitBtn, campusSchema, confirmSchema, matches, parseForm, splitCampus, v } from "@/components/app/forms";
 import { CLASSES, CURRENT_SESSION, GENDERS, PAYMENT_MODES, SESSIONS, ageOf, fullName, students, useStudents } from "@/lib/student-store";
 import { fmtDate, taka } from "@/lib/portal-data";
+import { amountInWords, printPad } from "@/lib/print-pad";
+import type { SoldForm } from "@/lib/student-store";
+
+function printReceipt(f: SoldForm) {
+  const rows = [["Receipt / Form No", f.formNo], ["Session", f.session], ["Date", fmtDate(f.soldDate)], ["Student", fullName(f)], ["Apply for", f.classFor], ["Guardian contact", f.fatherPhone], ["Payment mode", f.paymentMode], ["Amount", taka(f.price)], ["In words", amountInWords(f.price)]];
+  printPad({ title: "Admission Form Money Receipt", subtitle: "Office copy and Guardian copy", tables: [[["OFFICE COPY", ""], ...rows], [["GUARDIAN COPY", ""], ...rows]], signatures: ["Received By", "Accounts", "Guardian"] });
+}
 
 export const Route = createFileRoute("/staff/students/sold-form")({
   head: () => ({ meta: [{ title: "Sold Form — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
@@ -33,7 +40,7 @@ function SoldFormPage() {
     const { campus, confirm: _c, ...rest } = d;
     const err = students.addSoldForm({ ...rest, ...splitCampus(campus) });
     if (err) return void toast.error(err);
-    toast.success(`Form ${d.formNo} recorded`);
+    toast.success(`Form ${d.formNo} recorded — use Print in the list for the receipt`);
     setKey((k) => k + 1);
   };
   const rows = forms.filter((f) => (!session || f.session === session) && matches(q, f.formNo, fullName(f), f.classFor, f.fatherPhone));
@@ -72,6 +79,7 @@ function SoldFormPage() {
           { label: "Father contact", cell: (r) => r.fatherPhone },
           { label: "Sold date", cell: (r) => fmtDate(r.soldDate) },
           { label: "Price", cell: (r) => taka(r.price) },
+          { label: "Receipt", cell: (r) => <button type="button" className="rounded-full border px-3 py-1 text-xs font-semibold" onClick={() => printReceipt(r)}>Print</button> },
         ]} />
       </Card>
     </StudentsPage>

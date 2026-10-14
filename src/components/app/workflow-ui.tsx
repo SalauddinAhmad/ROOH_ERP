@@ -10,7 +10,7 @@ import { fmtDate } from "@/lib/portal-data";
 import {
   acknowledge, blockTask, canSee, canSeeTask, chairmanView, createRequest, decide, executionStats, generateTasks, isOverdue,
   markSeen, reviewQueue, reviewTask, roleName, rolesOf, startTask, submitTask, useWorkflow, workingDaysSince,
-  BREACHES, DISCOUNT_POLICY_PCT, ROLES, addTemplate, assignRole, endAssignment, retireTemplate, holderOf,
+  BREACHES, DISCOUNT_POLICY_PCT, SEVERITIES, updateSafetyCase, ROLES, addTemplate, assignRole, endAssignment, retireTemplate, holderOf,
   type EvidenceType, type Request, type RequestType, type RoleCode, type Task,
 } from "@/lib/workflow-store";
 
@@ -325,7 +325,7 @@ export function ChairmanPanels() {
           <Metric label="Tasks done on time" value={`${wk.pct}%`} prev={`${prev.pct}%`} />
           <Metric label="Overdue / blocked" value={`${wk.overdue} / ${wk.blocked}`} prev={`${prev.overdue} / ${prev.blocked}`} />
           <Metric label="Open parent complaints" value={String(complaints.length)} prev={complaints.length ? `oldest ${Math.max(...complaints.map((c) => workingDaysSince(c.createdAt)))}d` : "—"} />
-          <Metric label="Open safety incidents" value={String(incidents)} prev="count only" />
+          <Link to="/staff/workflow/safeguarding"><Metric label="Open safety incidents" value={String(incidents)} prev="open DSL cases" /></Link>
         </ul>
         <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">Nothing is ever auto-approved — items past their time only show as overdue. <Link to="/staff/workflow/my-day" className="font-semibold text-primary">Open My Day</Link></p>
       </Card>
@@ -500,5 +500,64 @@ export function DecisionsCard({ title }: { title: string }) {
             </ul>
           )}
         </Card>
+  );
+}
+
+export function SafeguardingPage() {
+  const e = useEmployeeCtx();
+  const s = useWorkflow((x) => x);
+  const emps = useHR((x) => x.employees);
+  const [draft, setDraft] = useState<Record<string, { action: string; severity: string; followUp: string }>>({});
+  const name = (id: string) => emps.find((x) => x.id === id)?.name ?? id;
+  const allowed = rolesOf(s, e.id).includes("CHAIRMAN") || s.assignments.some((a) => a.empId === e.id && a.dsl && (!a.end || a.end >= today()));
+  const cases = s.requests.filter((r) => r.type === "incident" && canSee(s, e.id, r));
+  const open = cases.filter((r) => !r.closed);
+  if (!allowed) return (
+    <div className="space-y-5"><PageHeader title="Safeguarding (DSL)" subtitle="Confidential child-safety cases" />
+      <Card><p className="py-6 text-center text-sm text-muted-foreground">Only the Designated Safeguarding Lead and the Chairman can open this page. Use "Report a concern" to raise a case.</p></Card></div>
+  );
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Safeguarding (DSL)" subtitle="Confidential — every opening is written to the audit log" />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard label="Open cases" value={String(open.length)} />
+        <StatCard label="High / immediate" value={String(open.filter((r) => ["High", "Immediate danger"].includes(r.payload["severity"] ?? "")).length)} />
+        <StatCard label="Follow-up overdue" value={String(open.filter((r) => r.payload["followUp"] && r.payload["followUp"] < today()).length)} />
+      </div>
+      {cases.length === 0 ? <Card><p className="py-6 text-center text-sm text-muted-foreground">No safety cases</p></Card> : cases.map((r) => {
+        const d = draft[r.id] ?? { action: "", severity: r.payload["severity"] ?? "", followUp: r.payload["followUp"] ?? "" };
+        const put = (p: Partial<typeof d>) => setDraft({ ...draft, [r.id]: { ...d, ...p } });
+        const actions = Object.keys(r.payload).filter((k) => k.startsWith("action_")).sort((a, b) => Number(a.slice(7)) - Number(b.slice(7)));
+        const save = (close: boolean) => {
+          const res = updateSafetyCase(r.id, e.id, { action: d.action, ...(d.severity ? { severity: d.severity } : {}), ...(d.followUp ? { followUp: d.followUp } : {}), close });
+          ok(res, close ? "Case closed" : "Action recorded"); if (!res) setDraft({ ...draft, [r.id]: { ...d, action: "" } });
+        };
+        return (
+          <Card key={r.id} title={`${r.id} · ${fmtDate(r.createdAt)}`}>
+            <div className="mb-2 flex flex-wrap gap-2">
+              <Pill tone={r.closed ? "success" : "danger"}>{r.closed ? "Closed" : "Open"}</Pill>
+              {r.payload["severity"] && <Pill tone="brand">{r.payload["severity"]}</Pill>}
+              {r.payload["followUp"] && <Pill tone="neutral">Follow-up {fmtDate(r.payload["followUp"])}</Pill>}
+            </div>
+            <p className="text-sm">{r.payload["details"]}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Reported by {name(r.requester)}{r.payload["accusedId"] ? ` · concerns ${r.payload["accusedId"]}` : ""}</p>
+            {actions.length > 0 && <ul className="mt-3 space-y-1 border-l-2 pl-3 text-xs">{actions.map((k) => <li key={k}>{r.payload[k]}</li>)}</ul>}
+            {!r.closed && (
+              <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+                <input className={inp} placeholder="Action taken / outcome" value={d.action} onChange={(x) => put({ action: x.target.value })} />
+                <select className={inp} value={d.severity} onChange={(x) => put({ severity: x.target.value })}>
+                  <option value="">Severity</option>{SEVERITIES.map((v) => <option key={v}>{v}</option>)}
+                </select>
+                <input type="date" className={inp} value={d.followUp} onChange={(x) => put({ followUp: x.target.value })} aria-label="Follow-up date" />
+                <div className="flex gap-2 sm:col-span-3">
+                  <button type="button" className={`${btn} bg-primary text-primary-foreground`} onClick={() => save(false)}>Record action</button>
+                  <button type="button" className={`${btn} border`} onClick={() => save(true)}>Close with outcome</button>
+                </div>
+              </div>
+            )}
+          </Card>
+        );
+      })}
+    </div>
   );
 }
