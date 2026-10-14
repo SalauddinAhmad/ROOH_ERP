@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { __resetWorkflow, acknowledge, blockTask, canSee, createRequest, decide, editRequest, generateTasks, getWorkflow, reviewTask, submitTask } from "./workflow-store";
+import { __resetWorkflow, acknowledge, blockTask, canSee, createRequest, decide, editRequest, generateTasks, getWorkflow, reviewTask, submitTask, updateSafetyCase } from "./workflow-store";
 
 beforeEach(() => __resetWorkflow());
 const D = "2026-10-14";
@@ -72,5 +72,19 @@ describe("R1.1 rules", () => {
     const s = getWorkflow();
     expect(s.assignments.find((a) => a.id === "RA-4")!.end).toBe(D);
     expect(holderOf(s, "CLASS_TEACHER", "2099-01-01")).toBeUndefined();
+  });
+});
+
+describe("safeguarding case log", () => {
+  it("only DSL can update; action needed; closing locks the case", () => {
+    createRequest("incident", "EMP-014", { details: "student hurt in corridor" });
+    const r = getWorkflow().requests.find((x) => x.type === "incident")!;
+    expect(updateSafetyCase(r.id, "EMP-014", { action: "checked child" })).toMatch(/Only the DSL/);
+    expect(updateSafetyCase(r.id, "EMP-002", { action: "" })).toMatch(/action/);
+    expect(updateSafetyCase(r.id, "EMP-002", { action: "Spoke to guardian", severity: "High", followUp: "2026-10-20" })).toBeNull();
+    expect(updateSafetyCase(r.id, "EMP-002", { action: "Resolved with parents", close: true })).toBeNull();
+    const c = getWorkflow().requests.find((x) => x.id === r.id)!;
+    expect(c.closed).toBe(true); expect(c.payload["severity"]).toBe("High");
+    expect(updateSafetyCase(r.id, "EMP-002", { action: "more notes" })).toMatch(/closed/);
   });
 });
