@@ -48,7 +48,7 @@
 - [x] Fee money receipt: Student + Office copy, amount in words, PDF
 - [x] Expense & Income vouchers with 4 signatures (Approve pages)
 - [x] Purchase & Petty Cash vouchers (4 signatures)
-- [ ] Admission form sale receipt; Purchase vouchers with Received/Prepared/Checked/Approved
+- [x] Admission form sale receipt (office + guardian copy, amount in words)
 - [ ] Admit cards, certificates (TC, program, experience, NOC), HR letters, payslip on pad with Times New Roman
 
 - [x] Academic Calendar page + dashboard mini calendar
@@ -61,3 +61,4 @@
 - [x] R1.1: fee discount (20% policy), staff warning / zero-tolerance flow (restricted HR)
 - [ ] Waiting on school: Google Sheet sample, staff list, leave policy, Hifz record sample
 - [x] Purchase Bill check — rules only (suggest head, summary, missing details); no AI, no API key, runs offline
+- [x] Safeguarding (DSL) case page: severity, actions, follow-up, close; Chairman metric links to it
