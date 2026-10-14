@@ -27,10 +27,12 @@ export type ApprovalStatus = "none" | "pending" | "approved" | "rejected" | "ret
 export type EvidenceType = "none" | "note" | "checklist" | "number" | "file" | "linked_record";
 export type Priority = "routine" | "important" | "urgent";
 export type Confidentiality = "normal" | "restricted_hr" | "restricted_finance" | "restricted_safety";
-export type RequestType = "absence" | "leave" | "purchase" | "complaint" | "incident";
+export type RequestType = "absence" | "leave" | "purchase" | "complaint" | "incident" | "discount" | "warning";
+export const DISCOUNT_POLICY_PCT = 20;
+export const BREACHES = ["corporal_punishment", "child_abuse", "concealment", "financial_dishonesty", "falsification", "unapproved_purchase", "retaliation"] as const;
 
 export interface Assignment { id: string; empId: string; role: RoleCode; scope: string; start: string; end?: string | undefined; acting?: boolean | undefined; dsl?: boolean | undefined }
-export interface Template { id: string; role: RoleCode; name: string; expected: string; frequency: "daily" | "weekly"; evidence: EvidenceType; required: boolean; reviewerRole?: RoleCode | undefined; autoCheck?: "student_attendance" | undefined }
+export interface Template { id: string; role: RoleCode; name: string; expected: string; frequency: "daily" | "weekly"; evidence: EvidenceType; required: boolean; reviewerRole?: RoleCode | undefined; autoCheck?: "student_attendance" | undefined; retired?: boolean | undefined }
 export interface Evidence { type: EvidenceType; value: string; by: string; at: string }
 export interface Task {
   id: string; templateId?: string | undefined; requestId?: string | undefined; title: string; expected: string; role: RoleCode; assignee: string;
@@ -116,6 +118,7 @@ export function generateTasks(d = today(), ctx: { attendanceTaken?: boolean } = 
   const s = load();
   const fresh: Task[] = [];
   for (const t of s.templates) {
+    if (t.retired) continue;
     const who = holderOf(s, t.role, d);
     if (!who) continue;
     if (t.frequency === "weekly" && new Date(d + "T00:00:00").getDay() !== 0) continue;
@@ -226,6 +229,27 @@ export function createRequest(type: RequestType, by: string, payload: Record<str
     if (!p["details"]) return "Describe the complaint";
     req = { id, type, title: `Parent complaint: ${p["details"].slice(0, 50)}`, payload: p, requester: by, createdAt: at, priority: "important", confidentiality: "normal", closed: false };
     tasks.push(mk(`Resolve complaint and inform the parent`, "PARENT_SERVICE_LEAD"));
+  } else if (type === "discount") {
+    const pct = Number(p["percent"]);
+    if (!p["studentId"] || !(pct > 0 && pct <= 100)) return "Enter Student ID and a discount % (1–100)";
+    const approverRole: RoleCode = pct > DISCOUNT_POLICY_PCT ? "CHAIRMAN" : "PRINCIPAL";
+    req = { id, type, title: `Fee discount ${pct}% · ${p["studentId"]}`, payload: p, requester: by, createdAt: at, priority: "routine", confidentiality: "normal", approval: { status: "pending", approverRole } };
+    notices = notify({ ...s, notices }, approverRole, "action", `Discount to decide: ${req.title}`, id);
+  } else if (type === "warning") {
+    const zt = p["severity"] === "zero_tolerance";
+    if (!p["staffId"] || !p["details"]) return "Enter staff ID and what happened";
+    if (zt && !(BREACHES as readonly string[]).includes(p["breach"] ?? "")) return "Choose the breach category";
+    const since = new Date(Date.now() - 183 * 864e5).toISOString();
+    const prior = s.requests.filter((r) => r.type === "warning" && r.payload["staffId"] === p["staffId"] && r.createdAt >= since && r.approval?.status === "approved").length;
+    p["priorWarnings"] = String(prior);
+    const approverRole: RoleCode = zt || prior > 0 ? "CHAIRMAN" : "PRINCIPAL";
+    req = { id, type, title: `${zt ? "Zero-tolerance" : prior ? "Final" : "First"} warning · ${p["staffId"]}`, payload: p, requester: by, createdAt: at, priority: zt ? "urgent" : "important", confidentiality: "restricted_hr", approval: { status: "pending", approverRole } };
+    if (zt) {
+      const plus = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+      tasks.push(mk("Record suspension (zero-tolerance)", "PRINCIPAL", { priority: "urgent", confidentiality: "restricted_hr" }));
+      tasks.push({ ...mk("Reply to show-cause notice", "PRINCIPAL", { priority: "urgent", confidentiality: "restricted_hr", dueAt: plus(3) }), assignee: p["staffId"]!.toUpperCase() });
+      notices = notify({ ...s, notices }, "CHAIRMAN", "urgent", `Zero-tolerance case: ${p["breach"]}`, id);
+    } else notices = notify({ ...s, notices }, approverRole, "action", `Warning to decide: ${req.title}`, id);
   } else {
     if (!p["details"]) return "Describe the concern";
     req = { id, type, title: "Child-safety concern", payload: p, requester: by, createdAt: at, priority: "urgent", confidentiality: "restricted_safety", ack: { status: "pending", toRole: "CHAIRMAN" } };
@@ -284,6 +308,10 @@ export function acknowledge(id: string, by: string, comment = ""): Res {
 // ---------- visibility ----------
 /** Restricted safety records: reporter, DSL and Chairman only; never the accused. */
 export function canSee(s: State, empId: string, r: Request) {
+  if (r.confidentiality === "restricted_hr") {
+    const rs = rolesOf(s, empId);
+    return r.requester === empId || rs.includes("CHAIRMAN") || rs.includes("PRINCIPAL") || r.payload["staffId"]?.toUpperCase() === empId.toUpperCase();
+  }
   if (r.confidentiality !== "restricted_safety") return true;
   if (r.payload["accusedId"] && r.payload["accusedId"].toUpperCase() === empId.toUpperCase()) return false;
   return r.requester === empId || isDsl(s, empId) || rolesOf(s, empId).includes("CHAIRMAN");
@@ -320,3 +348,43 @@ export const workingDaysSince = (iso: string) => {
   while (d < end) { d = new Date(d.getTime() + 864e5); if (d.getDay() !== 5 && d <= end) c++; }
   return c;
 };
+
+// ---------- role & JD admin (Principal edits, Chairman approves JD) ----------
+const isAdmin = (s: State, by: string) => rolesOf(s, by).some((r) => r === "CHAIRMAN" || r === "PRINCIPAL");
+export function assignRole(by: string, a: { empId: string; role: RoleCode; scope: string; start: string; end?: string; acting?: boolean; dsl?: boolean }): Res {
+  const s = load(); if (!isAdmin(s, by)) return "Only the Chairman or Principal can assign posts";
+  if (!a.empId.trim() || !a.start) return "Choose the person and start date";
+  if (a.end && a.end < a.start) return "End date is before start date";
+  const id = uid("RA");
+  const clean = Object.fromEntries(Object.entries({ ...a, empId: a.empId.trim().toUpperCase(), scope: a.scope.trim() || "SCHOOL" }).filter(([, v]) => v !== undefined && v !== "")) as unknown as Assignment;
+  set((st) => ({ ...st, assignments: [...st.assignments, { ...clean, id }], audit: log(st, { entity: "RoleAssignment", entityId: id, field: "created", oldValue: "", newValue: `${clean.empId} → ${a.role}${a.acting ? " (acting)" : ""}`, by }) }));
+  return null;
+}
+/** Ending an assignment keeps the row (history); open tasks move to the new holder or line manager. */
+export function endAssignment(id: string, by: string, end = today()): Res {
+  const s = load(); if (!isAdmin(s, by)) return "Only the Chairman or Principal can end posts";
+  const a = s.assignments.find((x) => x.id === id); if (!a) return "Not found";
+  set((st) => {
+    const assignments = st.assignments.map((x) => (x.id === id ? { ...x, end } : x));
+    const next = { ...st, assignments };
+    const tomorrow = new Date(Date.parse(end) + 864e5).toISOString().slice(0, 10);
+    const heir = holderOf(next, a.role, tomorrow) ?? holderOf(next, managerRoleOf(next, a.role) ?? "CHAIRMAN", tomorrow);
+    return { ...next, tasks: st.tasks.map((t) => (t.assignee === a.empId && t.role === a.role && !["submitted", "verified", "cancelled"].includes(t.status) && heir ? { ...t, assignee: heir } : t)),
+      audit: log(st, { entity: "RoleAssignment", entityId: id, field: "end", oldValue: a.end ?? "", newValue: end, by }) };
+  });
+  return null;
+}
+export function addTemplate(by: string, t: Omit<Template, "id">): Res {
+  const s = load(); if (!isAdmin(s, by)) return "Only the Chairman or Principal can edit JD tasks";
+  if (!t.name.trim() || !t.expected.trim()) return "Enter task name and expected result";
+  const id = uid("TT");
+  const clean = Object.fromEntries(Object.entries({ ...t, name: t.name.trim(), expected: t.expected.trim() }).filter(([, v]) => v !== undefined && v !== "")) as unknown as Template;
+  set((st) => ({ ...st, templates: [...st.templates, { ...clean, id }], audit: log(st, { entity: "TaskTemplate", entityId: id, field: "created", oldValue: "", newValue: t.name.trim(), by }) }));
+  return null;
+}
+/** Retire, never delete: old tasks stay linked to the old template. */
+export function retireTemplate(id: string, by: string): Res {
+  const s = load(); if (!isAdmin(s, by)) return "Only the Chairman or Principal can edit JD tasks";
+  set((st) => ({ ...st, templates: st.templates.map((t) => (t.id === id ? { ...t, retired: true } : t)), audit: log(st, { entity: "TaskTemplate", entityId: id, field: "retired", oldValue: "false", newValue: "true", by }) }));
+  return null;
+}

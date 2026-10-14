@@ -48,3 +48,29 @@ describe("workflow rules", () => {
     expect(getWorkflow().requests[0]!.approval!.approverRole).toBe("CHAIRMAN");
   });
 });
+
+import { assignRole, endAssignment, holderOf } from "./workflow-store";
+describe("R1.1 rules", () => {
+  it("discount over policy goes to Chairman, within to Principal", () => {
+    createRequest("discount", "EMP-014", { studentId: "RIS-2026-001", percent: "10" });
+    expect(getWorkflow().requests[0]!.approval!.approverRole).toBe("PRINCIPAL");
+    createRequest("discount", "EMP-014", { studentId: "RIS-2026-001", percent: "50" });
+    expect(getWorkflow().requests[0]!.approval!.approverRole).toBe("CHAIRMAN");
+  });
+  it("zero-tolerance warning is urgent, Chairman decides, show-cause goes to staff", () => {
+    expect(createRequest("warning", "EMP-002", { staffId: "EMP-001", severity: "zero_tolerance", details: "x" })).toMatch(/breach/);
+    createRequest("warning", "EMP-002", { staffId: "EMP-001", severity: "zero_tolerance", breach: "corporal_punishment", details: "x" });
+    const s = getWorkflow();
+    expect(s.requests[0]!.approval!.approverRole).toBe("CHAIRMAN");
+    expect(s.tasks.some((t) => t.assignee === "EMP-001" && t.title.includes("show-cause"))).toBe(true);
+    expect(canSee(s, "EMP-014", s.requests[0]!)).toBe(false);
+  });
+  it("ending a post keeps history and hands open tasks on", () => {
+    expect(assignRole("EMP-001", { empId: "EMP-014", role: "PRINCIPAL", scope: "", start: D })).not.toBeNull();
+    generateTasks(D);
+    endAssignment("RA-4", "EMP-000", D);
+    const s = getWorkflow();
+    expect(s.assignments.find((a) => a.id === "RA-4")!.end).toBe(D);
+    expect(holderOf(s, "CLASS_TEACHER", "2099-01-01")).toBeUndefined();
+  });
+});
