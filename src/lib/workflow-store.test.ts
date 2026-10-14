@@ -28,7 +28,7 @@ describe("workflow rules", () => {
   it("acknowledge keeps approval pending; reject needs reason", () => {
     expect(decide("RQ-1", "EMP-000", "rejected", "")).not.toBeNull();
     createRequest("incident", "EMP-001", { details: "x" });
-    const inc = getWorkflow().requests[0];
+    const inc = getWorkflow().requests[0]!;
     acknowledge(inc.id, "EMP-000");
     expect(getWorkflow().requests.find((r) => r.id === "RQ-1")!.approval!.status).toBe("pending");
   });
@@ -40,11 +40,11 @@ describe("workflow rules", () => {
   it("accused staff cannot see the incident", () => {
     createRequest("incident", "EMP-014", { details: "x", accusedId: "EMP-001" });
     const s = getWorkflow();
-    expect(canSee(s, "EMP-001", s.requests[0])).toBe(false);
-    expect(canSee(s, "EMP-000", s.requests[0])).toBe(true);
+    expect(canSee(s, "EMP-001", s.requests[0]!)).toBe(false);
+    expect(canSee(s, "EMP-000", s.requests[0]!)).toBe(true);
   });
   it("leave over 3 days goes to the Chairman", () => {
     createRequest("leave", "EMP-001", { from: D, days: "5" });
-    expect(getWorkflow().requests[0].approval!.approverRole).toBe("CHAIRMAN");
+    expect(getWorkflow().requests[0]!.approval!.approverRole).toBe("CHAIRMAN");
   });
 });

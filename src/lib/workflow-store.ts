@@ -209,25 +209,25 @@ export function createRequest(type: RequestType, by: string, payload: Record<str
   const mk = (title: string, roleCode: RoleCode, extra: Partial<Task> = {}): Task => ({ id: uid("TK"), requestId: id, title, expected: title, role: roleCode, assignee: holderOf(s, roleCode) ?? holderOf(s, managerRoleOf(s, roleCode) ?? "PRINCIPAL") ?? by,
     dueAt: d, priority: "important", confidentiality: "normal", status: "open", note: "", evidence: [], evidenceType: "note", evidenceRequired: true, source: "request", createdAt: at, ...extra });
   if (type === "purchase") {
-    if (!p.item || !p.amount || !(Number(p.amount) > 0)) return "Enter item and a valid amount";
-    req = { id, type, title: `Purchase: ${p.item}${p.qty ? ` (${p.qty})` : ""}`, payload: p, requester: by, createdAt: at, priority: "routine", confidentiality: "normal", approval: { status: "pending", approverRole: "CHAIRMAN" } };
+    if (!p["item"] || !p["amount"] || !(Number(p["amount"]) > 0)) return "Enter item and a valid amount";
+    req = { id, type, title: `Purchase: ${p["item"]}${p["qty"] ? ` (${p["qty"]})` : ""}`, payload: p, requester: by, createdAt: at, priority: "routine", confidentiality: "normal", approval: { status: "pending", approverRole: "CHAIRMAN" } };
     notices = notify({ ...s, notices }, "CHAIRMAN", "action", `Approval needed: ${req.title}`, id);
   } else if (type === "leave") {
-    const days = Number(p.days);
-    if (!p.from || !(days > 0)) return "Enter the start date and number of days";
+    const days = Number(p["days"]);
+    if (!p["from"] || !(days > 0)) return "Enter the start date and number of days";
     const approverRole = days > LEAVE_POLICY_DAYS ? "CHAIRMAN" : (managerRoleOf(s, role) ?? "PRINCIPAL");
-    req = { id, type, title: `Leave: ${days} day${days > 1 ? "s" : ""} from ${p.from}`, payload: p, requester: by, createdAt: at, priority: "routine", confidentiality: "normal", approval: { status: "pending", approverRole } };
+    req = { id, type, title: `Leave: ${days} day${days > 1 ? "s" : ""} from ${p["from"]}`, payload: p, requester: by, createdAt: at, priority: "routine", confidentiality: "normal", approval: { status: "pending", approverRole } };
     notices = notify({ ...s, notices }, approverRole, "action", `Leave to decide: ${req.title}`, id);
   } else if (type === "absence") {
-    if (!p.date) return "Choose the date";
-    req = { id, type, title: `Teacher absence on ${p.date}`, payload: p, requester: by, createdAt: at, priority: "important", confidentiality: "normal", closed: false };
-    tasks.push(mk(`Arrange substitute for ${p.date}${p.periods ? ` (periods ${p.periods})` : ""}`, managerRoleOf(s, role) ?? "PRINCIPAL", { dueAt: p.date < d ? d : p.date, evidenceType: "note" }));
+    if (!p["date"]) return "Choose the date";
+    req = { id, type, title: `Teacher absence on ${p["date"]}`, payload: p, requester: by, createdAt: at, priority: "important", confidentiality: "normal", closed: false };
+    tasks.push(mk(`Arrange substitute for ${p["date"]}${p["periods"] ? ` (periods ${p["periods"]})` : ""}`, managerRoleOf(s, role) ?? "PRINCIPAL", { dueAt: p["date"] < d ? d : p["date"], evidenceType: "note" }));
   } else if (type === "complaint") {
-    if (!p.details) return "Describe the complaint";
-    req = { id, type, title: `Parent complaint: ${p.details.slice(0, 50)}`, payload: p, requester: by, createdAt: at, priority: "important", confidentiality: "normal", closed: false };
+    if (!p["details"]) return "Describe the complaint";
+    req = { id, type, title: `Parent complaint: ${p["details"].slice(0, 50)}`, payload: p, requester: by, createdAt: at, priority: "important", confidentiality: "normal", closed: false };
     tasks.push(mk(`Resolve complaint and inform the parent`, "PARENT_SERVICE_LEAD"));
   } else {
-    if (!p.details) return "Describe the concern";
+    if (!p["details"]) return "Describe the concern";
     req = { id, type, title: "Child-safety concern", payload: p, requester: by, createdAt: at, priority: "urgent", confidentiality: "restricted_safety", ack: { status: "pending", toRole: "CHAIRMAN" } };
     tasks.push(mk("DSL review of safety concern", "PRINCIPAL", { priority: "urgent", confidentiality: "restricted_safety", title: "DSL review of safety concern" }));
     notices = notify({ ...s, notices }, "PRINCIPAL", "urgent", "Child-safety concern reported", id);
@@ -285,7 +285,7 @@ export function acknowledge(id: string, by: string, comment = ""): Res {
 /** Restricted safety records: reporter, DSL and Chairman only; never the accused. */
 export function canSee(s: State, empId: string, r: Request) {
   if (r.confidentiality !== "restricted_safety") return true;
-  if (r.payload.accusedId && r.payload.accusedId.toUpperCase() === empId.toUpperCase()) return false;
+  if (r.payload["accusedId"] && r.payload["accusedId"].toUpperCase() === empId.toUpperCase()) return false;
   return r.requester === empId || isDsl(s, empId) || rolesOf(s, empId).includes("CHAIRMAN");
 }
 export function canSeeTask(s: State, empId: string, t: Task) {
