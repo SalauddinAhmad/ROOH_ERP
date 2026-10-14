@@ -23,7 +23,7 @@
 - [x] Fees & SMS Settings page (real sending needs school server + provider key)
 - [x] Academics: Class & Subject, Department Hub, Academic (19 pages)
 - [x] Academics remaining: Hifz SPR, Arabic SPR, ECA & Club, Library (19 pages)
-- [ ] Next: HR & Payroll, Finance & Accounts, Front Office, Store & Inventory, System Settings
+- [x] Next: HR & Payroll, Finance & Accounts, Front Office, Store & Inventory, System Settings
 - [x] Login page: premium SaaS redesign — desktop floating split card (teal form + brand illustration), mobile-app-like UI
 
 
@@ -53,7 +53,7 @@
 - [x] TC, program, experience, NOC certificates and HR letters on school pad
 
 - [x] Academic Calendar page + dashboard mini calendar
-- [ ] Dashboard widgets inspired by prototype (next)
+- [x] Dashboard widgets inspired by prototype (next)
 
 ## Workflow Brief (R1)
 - [x] Task engine, My Day, Review Queue, Requests, Audit Log, Chairman 4 sections
