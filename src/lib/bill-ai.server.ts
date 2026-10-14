@@ -8,7 +8,7 @@ export interface BillAiResult { head: string; reason: string; summary: string; m
 const MODEL = "openai/gpt-6-astra";
 
 export async function analyseBill(input: BillAiInput): Promise<BillAiResult> {
-  const key = process.env.LOVABLE_API_KEY;
+  const key = process.env["LOVABLE_API_KEY"];
   if (!key) throw new Error("AI is not set up on this server yet");
   let runId: string | undefined;
   const provider = createOpenAI({
