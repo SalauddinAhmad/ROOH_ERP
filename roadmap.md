@@ -51,3 +51,10 @@
 
 - [x] Academic Calendar page + dashboard mini calendar
 - [ ] Dashboard widgets inspired by prototype (next)
+
+## Workflow Brief (R1)
+- [x] Task engine, My Day, Review Queue, Requests, Audit Log, Chairman 4 sections
+- [ ] Role & JD admin screen (assign posts, acting, templates) — next
+- [ ] Principal dashboard with role/department filters
+- [ ] R1.1: fee discount, staff warning / zero-tolerance flow
+- [ ] Waiting on school: Google Sheet sample, staff list, leave policy, Hifz record sample
