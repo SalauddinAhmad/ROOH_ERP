@@ -299,30 +299,7 @@ export function ChairmanPanels() {
         )}
       </Card>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={`2 · Your decision needed (${decisions.length})`}>
-          {decisions.length === 0 ? <p className="py-3 text-sm text-muted-foreground">Nothing waiting for approval</p> : (
-            <ul className="divide-y">
-              {decisions.map((r) => {
-                const days = workingDaysSince(r.createdAt);
-                return (
-                  <li key={r.id} className="space-y-2 py-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm font-semibold">{r.title}</p>
-                      <span className="text-xs text-muted-foreground">{name(r.requester)} · {days} working day{days === 1 ? "" : "s"}{days >= 3 ? " · overdue" : ""}</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{Object.entries(r.payload).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(" · ")}</p>
-                    <input className={inp} placeholder="Comment (required to reject or return)" value={comment[r.id] ?? ""} onChange={(x) => setComment({ ...comment, [r.id]: x.target.value })} />
-                    <div className="flex flex-wrap gap-2">
-                      <button type="button" className={`${btn} bg-success text-success-foreground`} onClick={() => ok(decide(r.id, e.id, "approved", comment[r.id]), "Approved")}><ThumbsUp className="size-3.5" />Approve</button>
-                      <button type="button" className={`${btn} bg-destructive text-destructive-foreground`} onClick={() => ok(decide(r.id, e.id, "rejected", comment[r.id]), "Rejected")}><ThumbsDown className="size-3.5" />Reject</button>
-                      <button type="button" className={`${btn} border`} onClick={() => ok(decide(r.id, e.id, "returned_for_change", comment[r.id]), "Returned for change")}><Undo2 className="size-3.5" />Return</button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
+        <DecisionsCard title={`2 · Your decision needed (${decisions.length})`} />
         <Card title={`3 · Your acknowledgement needed (${acks.length})`}>
           {acks.length === 0 ? <p className="py-3 text-sm text-muted-foreground">Nothing to acknowledge</p> : (
             <ul className="divide-y">
@@ -486,13 +463,42 @@ export function PrincipalDashboardPage() {
           <ul className="divide-y">{complaints.map((r) => <li key={r.id} className="flex items-center gap-2 py-2.5 text-sm"><span className="flex-1">{r.title}</span><span className="text-xs text-muted-foreground">{workingDaysSince(r.createdAt)} working days open</span></li>)}</ul>
         )}
       </Card>
-      <Card title="My decisions" link="/staff/workflow/requests">
-        {decisions.length === 0 ? <p className="py-3 text-sm text-muted-foreground">Nothing waiting</p> : <ul className="divide-y">{decisions.map((r) => <RequestLine key={r.id} r={r} />)}</ul>}
-      </Card>
-      {decisions.length > 0 && <DecisionList />}
+      <DecisionsCard title={`My decisions (${decisions.length})`} />
     </div>
   );
 }
-function DecisionList() {
-  return <ChairmanDecisionsOnly />;
+
+export function DecisionsCard({ title }: { title: string }) {
+  const e = useEmployeeCtx();
+  const s = useWorkflow((x) => x);
+  const emps = useHR((x) => x.employees);
+  const { decisions } = chairmanView(s, e.id);
+  const [comment, setComment] = useState<Record<string, string>>({});
+  const name = (id: string) => emps.find((x) => x.id === id)?.name ?? id;
+  return (
+        <Card title={title}>
+          {decisions.length === 0 ? <p className="py-3 text-sm text-muted-foreground">Nothing waiting for approval</p> : (
+            <ul className="divide-y">
+              {decisions.map((r) => {
+                const days = workingDaysSince(r.createdAt);
+                return (
+                  <li key={r.id} className="space-y-2 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-semibold">{r.title}</p>
+                      <span className="text-xs text-muted-foreground">{name(r.requester)} · {days} working day{days === 1 ? "" : "s"}{days >= 3 ? " · overdue" : ""}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{Object.entries(r.payload).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(" · ")}</p>
+                    <input className={inp} placeholder="Comment (required to reject or return)" value={comment[r.id] ?? ""} onChange={(x) => setComment({ ...comment, [r.id]: x.target.value })} />
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className={`${btn} bg-success text-success-foreground`} onClick={() => ok(decide(r.id, e.id, "approved", comment[r.id]), "Approved")}><ThumbsUp className="size-3.5" />Approve</button>
+                      <button type="button" className={`${btn} bg-destructive text-destructive-foreground`} onClick={() => ok(decide(r.id, e.id, "rejected", comment[r.id]), "Rejected")}><ThumbsDown className="size-3.5" />Reject</button>
+                      <button type="button" className={`${btn} border`} onClick={() => ok(decide(r.id, e.id, "returned_for_change", comment[r.id]), "Returned for change")}><Undo2 className="size-3.5" />Return</button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+  );
 }
