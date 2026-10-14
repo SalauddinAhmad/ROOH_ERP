@@ -13,6 +13,7 @@ import { useHR } from "@/lib/hr-store";
 import { CURRENT_SESSION, fullName, useStudents } from "@/lib/student-store";
 import { useFees } from "@/lib/fee-store";
 import { fmtDate, taka } from "@/lib/portal-data";
+import { amountInWords, printPad } from "@/lib/print-pad";
 import {
   ACCOUNTS, KARZ_STEPS, budgetTotal, finance, karzPaid, karzStatus, karzStepOf, ledger, pettySpent, today, useFinance,
   type Account, type BudgetLine, type Karz, type Expense, type Income, type LedgerRow,
@@ -149,6 +150,25 @@ export function IncomeEntryPage({ kind }: { kind: "Student" | "General" }) {
   );
 }
 
+/** Official 4-signature voucher on the school pad (Prepared / Checked / Verified / Approved). */
+function printVoucher(kind: "incomes" | "expenses", r: Income | Expense, nm: (id: string) => string) {
+  const ex = kind === "expenses" ? (r as Expense) : null, inc = kind === "incomes" ? (r as Income) : null;
+  printPad({
+    title: ex ? "Expense / Payment Voucher" : "Income / Receipt Voucher",
+    subtitle: `Voucher No: ${r.id} · Date: ${fmtDate(r.date)}`,
+    tables: [[
+      ["Field", "Details"],
+      ["Head", ex ? `${ex.head}${ex.subHead ? ` / ${ex.subHead}` : ""}` : inc!.head],
+      [ex ? "Paid to" : "Received from", ex ? ex.to : inc!.studentId || inc!.receivedBy || "—"],
+      ["Description", (ex ? ex.description : inc!.note) || "—"],
+      ["Campus", r.campus], ["Payment mode", r.account],
+      ["Amount", taka(r.amount)], ["In words", amountInWords(r.amount)],
+      ["Status", r.status], ["Entered by", nm(r.byId)],
+    ]],
+    signatures: ["Prepared By", "Checked By", "Verified By (Principal)", "Approved By (MD)"],
+  });
+}
+
 function ApproveTable<T extends Income | Expense>({ kind, rows }: { kind: "incomes" | "expenses"; rows: T[] }) {
   const me = useEmployee(), emps = useHR((s) => s.employees);
   const nm = (id: string) => emps.find((e) => e.id === id)?.name ?? id;
@@ -163,6 +183,7 @@ function ApproveTable<T extends Income | Expense>({ kind, rows }: { kind: "incom
       { label: "Approve", cell: (r) => r.status !== "Pending" ? <span><Pill tone={tone(r.status)}>{r.status}</Pill><span className="block text-xs text-muted-foreground">{nm(r.checkedBy)}</span></span>
         : !can ? <Pill>Pending</Pill> : r.byId === me?.id ? <span className="text-xs text-muted-foreground">Needs another approver</span>
         : <span className="flex gap-1"><GhostBtn tone="success" onClick={() => decide(r.id, "Approved")}>Approve</GhostBtn><GhostBtn tone="danger" onClick={() => decide(r.id, "Rejected")}>Reject</GhostBtn></span> },
+      { label: "Voucher", cell: (r) => <GhostBtn onClick={() => printVoucher(kind, r, nm)}>Print</GhostBtn> },
     ]} />
   );
 }
