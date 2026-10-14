@@ -6,6 +6,9 @@ import { PickFirst, useClassStudents } from "@/components/app/academics-ui";
 import { PrintBtn, inputCls } from "@/components/app/forms";
 import { fullName } from "@/lib/student-store";
 import { canSit, useExams } from "@/lib/exam-store";
+import { printPad } from "@/lib/print-pad";
+
+const RULES = ["Bring this admit card to every exam.", "Reach the exam hall 15 minutes early.", "No mobile phone or notes in the hall.", "Any unfair means cancels the paper."];
 
 export const Route = createFileRoute("/staff/exams/admit-card")({
   head: () => ({ meta: [{ title: "Admit Card Generate — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
@@ -21,6 +24,7 @@ function AdmitCards() {
   const rows = students.map((s) => ({ s, ok: canSit(f.term, s.id, undefined, ex) })).filter((x) => all || x.ok);
   return (
     <ExamsPage title="Admit Card Generate" subtitle="Printable admit cards for eligible students or those with a temporary pass." action={<PrintBtn label="Print cards" />}>
+      {rows.length > 0 && <div className="flex justify-end print:hidden"><button type="button" className="rounded-full border px-4 py-2 text-sm font-semibold" onClick={() => printPad({ title: `Admit Card — ${exam || f.term}`, subtitle: `${f.cls} ${f.sec} · ${rows.length} students`, tables: [[["Student ID", "Name", "Class", "Session", "Status"], ...rows.map(({ s, ok }) => [s.id, fullName(s), `${s.className} - ${s.section}`, s.session, ok ? "Eligible" : "Not eligible"])], [["Exam rules"], ...RULES.map((r) => [r])]], signatures: ["Class Teacher", "Exam Controller", "Principal"] })}>Print on school pad</button></div>}
       {f.ui}
       <Card><div className="flex flex-wrap items-center gap-3 print:hidden">
         <input value={exam} onChange={(e) => setExam(e.target.value.slice(0, 80))} placeholder={`Examination name (e.g. ${f.term} 2026)`} className={`${inputCls} sm:w-80`} aria-label="Examination name" />
