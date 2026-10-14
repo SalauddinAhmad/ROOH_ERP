@@ -50,7 +50,7 @@
 - [x] Purchase & Petty Cash vouchers (4 signatures)
 - [x] Admission form sale receipt (office + guardian copy, amount in words)
 - [x] Admit cards and payslips on school pad (signatures, amount in words)
-- [ ] TC, program, experience, NOC certificates and HR letters on school pad
+- [x] TC, program, experience, NOC certificates and HR letters on school pad
 
 - [x] Academic Calendar page + dashboard mini calendar
 - [ ] Dashboard widgets inspired by prototype (next)
