@@ -9,6 +9,7 @@ import { ConfirmBox, DataTable, FilterSelect, GhostBtn, PrintBtn, SubmitBtn, Tex
 import { StudentSelect } from "@/components/app/StudentForm";
 import { CLASSES, SECTIONS_LIST, fullName, statusTone, students, useStudents, type TcRequest } from "@/lib/student-store";
 import { fmtDate } from "@/lib/portal-data";
+import { printPad } from "@/lib/print-pad";
 
 export const Route = createFileRoute("/staff/students/tc")({
   head: () => ({ meta: [{ title: "TC Application — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
@@ -33,7 +34,7 @@ function TcPage() {
   if (print) {
     const s = stu(print.studentId);
     return (
-      <StudentsPage title="Transfer Certificate" action={<div className="flex gap-2 print:hidden"><GhostBtn onClick={() => setPrint(null)}>Back</GhostBtn><PrintBtn /></div>}>
+      <StudentsPage title="Transfer Certificate" action={<div className="flex gap-2 print:hidden"><GhostBtn onClick={() => setPrint(null)}>Back</GhostBtn><GhostBtn onClick={() => { const g = s?.gender === "Female"; printPad({ title: "Transfer Certificate", subtitle: `No. ${print.certNo} · ${fmtDate(new Date().toISOString())}`, tables: [[["Student", s ? fullName(s) : print.studentId], ["Student ID", print.studentId], ["Father", s?.fatherName ?? "—"], ["Class", s ? `${s.className}-${s.section}` : "—"], ["Reason for leaving", print.reason]], [["Certificate"], [`This is to certify that ${s ? fullName(s) : print.studentId} (ID ${print.studentId}), ${g ? "daughter" : "son"} of ${s?.fatherName ?? "—"}, was a student of ${s ? `${s.className}-${s.section}` : "—"}. ${g ? "She" : "He"} is leaving the school for the following reason: ${print.reason}. We wish ${g ? "her" : "him"} every success.`]]], signatures: ["Class Teacher", "Principal"] }); }}>Print on school pad</GhostBtn><PrintBtn /></div>}>
         <div className="mx-auto max-w-2xl rounded-2xl border-4 border-double border-primary bg-card p-10 text-center">
           <Brand className="mx-auto h-12" />
           <h2 className="mt-6 text-2xl font-bold tracking-wide text-primary uppercase">Transfer Certificate</h2>
