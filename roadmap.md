@@ -60,4 +60,4 @@
 - [x] Principal dashboard with post/department filters
 - [x] R1.1: fee discount (20% policy), staff warning / zero-tolerance flow (restricted HR)
 - [ ] Waiting on school: Google Sheet sample, staff list, leave policy, Hifz record sample
-- [x] Purchase Bill AI check (suggest head, summary, missing details)
+- [x] Purchase Bill check — rules only (suggest head, summary, missing details); no AI, no API key, runs offline
