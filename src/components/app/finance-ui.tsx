@@ -363,7 +363,15 @@ export function PettyCashPage() {
       </Card>}
       <Card title="Petty cash"><DataTable rowKey={(p) => p.id} rows={list} empty="No petty cash given" cols={[
         { label: "Employee", cell: (p) => <EmpCell e={nm(p.empId)} />, primary: true }, { label: "Date", cell: (p) => fmtDate(p.date) }, { label: "Given", cell: (p) => taka(p.assigned) }, { label: "Spent", cell: (p) => taka(pettySpent(p)) },
-        { label: "Status", cell: (p) => <Pill tone={p.settled ? "success" : "brand"}>{p.settled ? "Settled" : "Open"}</Pill> }, { label: "Action", cell: (p) => <GhostBtn onClick={() => setOpen(p.id)}>View</GhostBtn> },
+        { label: "Status", cell: (p) => <Pill tone={p.settled ? "success" : "brand"}>{p.settled ? "Settled" : "Open"}</Pill> },
+        { label: "Action", cell: (p) => <span className="flex gap-1"><GhostBtn onClick={() => setOpen(p.id)}>View</GhostBtn><GhostBtn onClick={() => {
+          const spent = pettySpent(p), bal = p.assigned - spent;
+          printPad({
+            title: "Petty Cash Voucher", subtitle: `Voucher No: ${p.id} · Date: ${fmtDate(p.date)} · ${nm(p.empId).name}`,
+            tables: [[["Date", "Description", "Amount"], ...p.lines.map((l) => [fmtDate(l.date), l.description, taka(l.amount)]), ["", "Given", taka(p.assigned)], ["", "Spent", taka(spent)], ["", bal >= 0 ? "To return" : "To reimburse", taka(Math.abs(bal))], ["", "Spent in words", amountInWords(spent)]]],
+            signatures: ["Received By", "Prepared By", "Checked By", "Approved By (MD)"],
+          });
+        }}>Print</GhostBtn></span> },
       ]} /></Card>
     </FinancePage>
   );
@@ -395,6 +403,11 @@ export function PurchaseBillPage() {
         { label: "Payment", cell: (b) => b.status === "Paid" ? <span><Pill tone="success">Paid</Pill><span className="block text-xs text-muted-foreground">{b.paidFrom} · {fmtDate(b.paidOn ?? "")}</span></span>
           : isApprover(me?.role) ? <span className="flex gap-1"><select aria-label="Pay from" value={payFrom[b.id] ?? "Bank"} onChange={(e) => setPayFrom((x) => ({ ...x, [b.id]: e.target.value as Account }))} className={`${inputCls} w-24`}>{ACCOUNTS.map((a) => <option key={a}>{a}</option>)}</select><GhostBtn tone="success" onClick={() => ok(finance.payBill(b.id, payFrom[b.id] ?? "Bank"), "Bill paid")}>Pay</GhostBtn></span>
           : <Pill tone="brand">Unpaid</Pill> },
+        { label: "Voucher", cell: (b) => <GhostBtn onClick={() => printPad({
+          title: "Purchase Voucher", subtitle: `Bill No: ${b.billNo} · Date: ${fmtDate(b.date)}`,
+          tables: [[["Field", "Details"], ["Supplier", b.supplier], ["Contact", b.contact || "—"], ["PO number", b.poNo || "—"], ["Amount", taka(b.amount)], ["In words", amountInWords(b.amount)], ["Status", b.status], ["Paid from", b.paidFrom ? `${b.paidFrom} · ${fmtDate(b.paidOn ?? "")}` : "—"]]],
+          signatures: ["Received By", "Prepared By", "Checked By", "Approved By (MD)"],
+        })}>Print</GhostBtn> },
       ]} /></Card>
     </FinancePage>
   );

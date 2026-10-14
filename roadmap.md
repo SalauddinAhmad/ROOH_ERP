@@ -47,6 +47,7 @@
 - [x] Student/Employee ID cards (front + back, CR80), Gate Pass card
 - [x] Fee money receipt: Student + Office copy, amount in words, PDF
 - [x] Expense & Income vouchers with 4 signatures (Approve pages)
+- [x] Purchase & Petty Cash vouchers (4 signatures)
 - [ ] Admission form sale receipt; Purchase vouchers with Received/Prepared/Checked/Approved
 - [ ] Admit cards, certificates (TC, program, experience, NOC), HR letters, payslip on pad with Times New Roman
 
