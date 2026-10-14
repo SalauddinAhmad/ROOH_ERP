@@ -15,9 +15,9 @@
 - [x] 5. HR & Payroll: HRIS, Letters, Payroll + Payslip (29 pages)
 - [x] 5b. HR: Evaluation (6), Recruitment (4), Daily Task (3)
 - [x] 6. Finance & Accounts (19 pages: income, expenses, cash book, reports, budget, Karz)
-- [ ] 7. Front Office
+- [x] 7. Front Office
 - [x] 8. Store & Operations (24 pages: store, procurement chain + audit, transport)
-- [ ] 9. Settings (remaining pages)
+- [x] 9. Settings (remaining pages)
 
 - [x] Guardian app fee popup/lock linked to Fees section
 - [x] Fees & SMS Settings page (real sending needs school server + provider key)
@@ -37,8 +37,8 @@
 ## Old-ERP parity audit (Oct 7)
 - [x] Every old page has a new page (189/189)
 - [x] Print / PDF / Excel / CSV + table search on every list page (shared PageTools)
-- [ ] Row Edit/Delete on remaining list pages (old view/edit/delete icons) — next, section by section
-- [ ] Student Admission "Import from CSV"; attachment download on Complaints/Admission Test
+- [ ] Row Edit/Delete on remaining list pages (old view/edit/delete icons) — Library Items done; next, section by section
+- [x] Student Admission "Import from CSV"; attachment download on Complaints/Admission Test
 - [ ] Live re-check of old ERP for fields the scan missed
 
 ## Print & PDF parity (old ERP)
