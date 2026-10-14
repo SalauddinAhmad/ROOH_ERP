@@ -240,6 +240,7 @@ import { Route as StaffWorkflowPrincipalRouteImport } from './routes/staff.workf
 import { Route as StaffWorkflowRequestsRouteImport } from './routes/staff.workflow.requests'
 import { Route as StaffWorkflowReviewRouteImport } from './routes/staff.workflow.review'
 import { Route as StaffWorkflowRolesRouteImport } from './routes/staff.workflow.roles'
+import { Route as StaffWorkflowSafeguardingRouteImport } from './routes/staff.workflow.safeguarding'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -1451,6 +1452,12 @@ const StaffWorkflowRolesRoute = StaffWorkflowRolesRouteImport.update({
   path: '/workflow/roles',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffWorkflowSafeguardingRoute =
+  StaffWorkflowSafeguardingRouteImport.update({
+    id: '/workflow/safeguarding',
+    path: '/workflow/safeguarding',
+    getParentRoute: () => StaffRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -1684,6 +1691,7 @@ export interface FileRoutesByFullPath {
   '/staff/workflow/requests': typeof StaffWorkflowRequestsRoute
   '/staff/workflow/review': typeof StaffWorkflowReviewRoute
   '/staff/workflow/roles': typeof StaffWorkflowRolesRoute
+  '/staff/workflow/safeguarding': typeof StaffWorkflowSafeguardingRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -1915,6 +1923,7 @@ export interface FileRoutesByTo {
   '/staff/workflow/requests': typeof StaffWorkflowRequestsRoute
   '/staff/workflow/review': typeof StaffWorkflowReviewRoute
   '/staff/workflow/roles': typeof StaffWorkflowRolesRoute
+  '/staff/workflow/safeguarding': typeof StaffWorkflowSafeguardingRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -2149,6 +2158,7 @@ export interface FileRoutesById {
   '/staff/workflow/requests': typeof StaffWorkflowRequestsRoute
   '/staff/workflow/review': typeof StaffWorkflowReviewRoute
   '/staff/workflow/roles': typeof StaffWorkflowRolesRoute
+  '/staff/workflow/safeguarding': typeof StaffWorkflowSafeguardingRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -2384,6 +2394,7 @@ export interface FileRouteTypes {
     | '/staff/workflow/requests'
     | '/staff/workflow/review'
     | '/staff/workflow/roles'
+    | '/staff/workflow/safeguarding'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -2615,6 +2626,7 @@ export interface FileRouteTypes {
     | '/staff/workflow/requests'
     | '/staff/workflow/review'
     | '/staff/workflow/roles'
+    | '/staff/workflow/safeguarding'
   id:
     | '__root__'
     | '/'
@@ -2848,6 +2860,7 @@ export interface FileRouteTypes {
     | '/staff/workflow/requests'
     | '/staff/workflow/review'
     | '/staff/workflow/roles'
+    | '/staff/workflow/safeguarding'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -4475,6 +4488,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffWorkflowRolesRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/workflow/safeguarding': {
+      id: '/staff/workflow/safeguarding'
+      path: '/workflow/safeguarding'
+      fullPath: '/staff/workflow/safeguarding'
+      preLoaderRoute: typeof StaffWorkflowSafeguardingRouteImport
+      parentRoute: typeof StaffRoute
+    }
   }
 }
 
@@ -4737,6 +4757,7 @@ interface StaffRouteChildren {
   StaffWorkflowRequestsRoute: typeof StaffWorkflowRequestsRoute
   StaffWorkflowReviewRoute: typeof StaffWorkflowReviewRoute
   StaffWorkflowRolesRoute: typeof StaffWorkflowRolesRoute
+  StaffWorkflowSafeguardingRoute: typeof StaffWorkflowSafeguardingRoute
 }
 
 const StaffRouteChildren: StaffRouteChildren = {
@@ -4950,6 +4971,7 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffWorkflowRequestsRoute: StaffWorkflowRequestsRoute,
   StaffWorkflowReviewRoute: StaffWorkflowReviewRoute,
   StaffWorkflowRolesRoute: StaffWorkflowRolesRoute,
+  StaffWorkflowSafeguardingRoute: StaffWorkflowSafeguardingRoute,
 }
 
 const StaffRouteWithChildren = StaffRoute._addFileChildren(StaffRouteChildren)

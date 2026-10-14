@@ -520,9 +520,9 @@ export function SafeguardingPage() {
     <div className="space-y-5">
       <PageHeader title="Safeguarding (DSL)" subtitle="Confidential — every opening is written to the audit log" />
       <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Open cases" value={String(open.length)} />
-        <StatCard label="High / immediate" value={String(open.filter((r) => ["High", "Immediate danger"].includes(r.payload["severity"] ?? "")).length)} />
-        <StatCard label="Follow-up overdue" value={String(open.filter((r) => r.payload["followUp"] && r.payload["followUp"] < today()).length)} />
+        <StatCard icon={ShieldAlert} label="Open cases" value={String(open.length)} />
+        <StatCard icon={AlertTriangle} tone="danger" label="High / immediate" value={String(open.filter((r) => ["High", "Immediate danger"].includes(r.payload["severity"] ?? "")).length)} />
+        <StatCard icon={Eye} label="Follow-up overdue" value={String(open.filter((r) => r.payload["followUp"] && r.payload["followUp"] < today()).length)} />
       </div>
       {cases.length === 0 ? <Card><p className="py-6 text-center text-sm text-muted-foreground">No safety cases</p></Card> : cases.map((r) => {
         const d = draft[r.id] ?? { action: "", severity: r.payload["severity"] ?? "", followUp: r.payload["followUp"] ?? "" };
