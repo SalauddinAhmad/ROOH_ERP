@@ -388,3 +388,24 @@ export function retireTemplate(id: string, by: string): Res {
   set((st) => ({ ...st, templates: st.templates.map((t) => (t.id === id ? { ...t, retired: true } : t)), audit: log(st, { entity: "TaskTemplate", entityId: id, field: "retired", oldValue: "false", newValue: "true", by }) }));
   return null;
 }
+
+// ---------- safeguarding (DSL) case log ----------
+export const SEVERITIES = ["Low", "Medium", "High", "Immediate danger"] as const;
+/** Adds a DSL action note (and optional severity / follow-up date); closing needs an outcome. DSL or Chairman only. */
+export function updateSafetyCase(id: string, by: string, u: { action: string; severity?: string; followUp?: string; close?: boolean }): Res {
+  const s = load();
+  const r = s.requests.find((x) => x.id === id && x.type === "incident");
+  if (!r) return "Case not found";
+  if (!(isDsl(s, by) || rolesOf(s, by).includes("CHAIRMAN"))) return "Only the DSL or Chairman can update safety cases";
+  if (r.closed) return "Case is already closed";
+  const action = u.action.trim();
+  if (action.length < 5) return "Write the action taken (at least 5 characters)";
+  if (u.severity && !(SEVERITIES as readonly string[]).includes(u.severity)) return "Choose a valid severity";
+  const n = Object.keys(r.payload).filter((k) => k.startsWith("action_")).length + 1;
+  const payload: Record<string, string> = { ...r.payload, [`action_${n}`]: `${nowIso()} · ${by} · ${action}` };
+  if (u.severity) payload["severity"] = u.severity;
+  if (u.followUp) payload["followUp"] = u.followUp;
+  set((st) => ({ ...st, requests: st.requests.map((x) => x.id === id ? { ...x, payload, closed: !!u.close } : x),
+    audit: log(st, { entity: "Request", entityId: id, field: u.close ? "case_closed" : "dsl_action", oldValue: "", newValue: action, by }) }));
+  return null;
+}
