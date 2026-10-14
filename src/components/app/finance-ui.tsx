@@ -18,6 +18,8 @@ import {
   ACCOUNTS, KARZ_STEPS, budgetTotal, finance, karzPaid, karzStatus, karzStepOf, ledger, pettySpent, today, useFinance,
   type Account, type BudgetLine, type Karz, type Expense, type Income, type LedgerRow,
 } from "@/lib/finance-store";
+import { analyseBillFn } from "@/lib/bill-ai.functions";
+import type { BillAiResult } from "@/lib/bill-ai.server";
 
 export function FinancePage(props: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode }) {
   return <ModulePage perm="module.finance" section="finance" sectionLabel="Finance & Accounts" {...props} />;
@@ -378,16 +380,27 @@ export function PettyCashPage() {
 }
 
 export function PurchaseBillPage() {
-  const me = useEmployee(), list = useFinance((s) => s.bills);
+  const me = useEmployee(), list = useFinance((s) => s.bills), heads = useFinance((s) => s.expenseHeads);
   const [po, setPo] = useState(""), [sup, setSup] = useState(""), [contact, setContact] = useState(""), [billNo, setBillNo] = useState(""), [date, setDate] = useState(today()), [amount, setAmount] = useState("");
+  const [notes, setNotes] = useState(""), [ai, setAi] = useState<BillAiResult | null>(null), [busy, setBusy] = useState(false), [head, setHead] = useState("");
   const [payFrom, setPayFrom] = useState<Record<string, Account>>({});
+  const headNames = heads.filter((h) => h.active).map((h) => (h.parent ? `${h.parent} / ${h.name}` : h.name));
+  const askAi = async () => {
+    if (!sup.trim() && !notes.trim()) return void toast.error("Write the supplier or bill details first");
+    setBusy(true);
+    try {
+      const r = await analyseBillFn({ data: { supplier: sup, billNo, poNo: po, date, amount: Number(amount) || 0, contact, notes, heads: headNames } });
+      setAi(r); if (r.head) setHead(r.head);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "AI could not check this bill"); }
+    finally { setBusy(false); }
+  };
   const submit = (ev: React.FormEvent<HTMLFormElement>) => {
     ev.preventDefault(); if (!me) return;
     if (!sup.trim() || !billNo.trim()) return void toast.error("Supplier and bill number are required");
     if (contact && !/^01\d{9}$/.test(contact)) return void toast.error("Contact must be an 11-digit mobile number");
     const file = (ev.currentTarget.elements.namedItem("bill") as HTMLInputElement).files?.[0];
     if (file && (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) return void toast.error("Bill image must be PDF/JPG/PNG under 5 MB");
-    if (ok(finance.addBill({ poNo: po.trim(), supplier: sup.trim(), contact, billNo: billNo.trim(), date, amount: Number(amount), file: file ? { name: file.name.slice(0, 120), size: file.size, type: file.type } : undefined, byId: me.id }), "Bill uploaded")) { ev.currentTarget.reset(); setBillNo(""); setAmount(""); }
+    if (ok(finance.addBill({ poNo: po.trim(), supplier: sup.trim(), contact, billNo: billNo.trim(), date, amount: Number(amount), notes: notes.trim().slice(0, 2000), head, summary: ai?.summary ?? "", file: file ? { name: file.name.slice(0, 120), size: file.size, type: file.type } : undefined, byId: me.id }), "Bill uploaded")) { ev.currentTarget.reset(); setBillNo(""); setAmount(""); setNotes(""); setAi(null); setHead(""); }
   };
   return (
     <FinancePage title="Purchase Bill" subtitle="Supplier bills against purchase orders. Paying a bill deducts it from the chosen account.">
@@ -395,7 +408,16 @@ export function PurchaseBillPage() {
         <Txt label="PO number" value={po} onChange={setPo} max={30} /><Txt label="Supplier name *" value={sup} onChange={setSup} /><Txt label="Contact" value={contact} onChange={setContact} max={11} placeholder="01XXXXXXXXX" />
         <Txt label="Bill number *" value={billNo} onChange={setBillNo} max={30} /><DateField label="Bill date" value={date} onChange={setDate} /><Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={10} />
         <label className={lbl}>Bill image<input name="bill" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className={`${inputCls} py-2`} /></label>
-      </div><button type="submit" className={btn}>Upload</button></form></Card>
+        <label className={lbl}>Expense head<select value={head} onChange={(e) => setHead(e.target.value)} className={inputCls}><option value="">— Choose —</option>{headNames.map((h) => <option key={h}>{h}</option>)}</select></label>
+      </div>
+        <label className={lbl}>Bill details & notes<textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} rows={3} placeholder="Items, quantity, unit price, VAT, who ordered it…" className={`${inputCls} h-auto py-2`} /></label>
+        {ai && <div className="space-y-2 rounded-2xl border border-accent/40 bg-accent/10 p-4 text-sm">
+          <p><b className="text-primary">Suggested head:</b> {ai.head || "No match"} {ai.reason && <span className="text-muted-foreground">— {ai.reason}</span>}</p>
+          <p><b className="text-primary">Summary:</b> {ai.summary}</p>
+          {ai.missing.length ? <div><b className="text-destructive">Missing details:</b><ul className="ml-5 list-disc">{ai.missing.map((m) => <li key={m}>{m}</li>)}</ul></div> : <p className="text-success">No missing details found.</p>}
+          <p className="text-xs text-muted-foreground">AI suggestion — please check before saving.</p>
+        </div>}
+        <div className="flex flex-wrap gap-2"><GhostBtn onClick={askAi}>{busy ? "Checking…" : "✦ AI check"}</GhostBtn><button type="submit" className={btn}>Upload</button></div></form></Card>
       <Card title={`Bills (${list.length})`}><DataTable rowKey={(b) => b.id} rows={list} cols={[
         { label: "Supplier", cell: (b) => <span><b className="text-primary">{b.supplier}</b><span className="block text-xs text-muted-foreground">{b.contact || "—"}</span></span>, primary: true },
         { label: "PO", cell: (b) => b.poNo || "—" }, { label: "Bill no.", cell: (b) => b.billNo }, { label: "Date", cell: (b) => fmtDate(b.date) }, { label: "Amount", cell: (b) => <b>{taka(b.amount)}</b> },
@@ -405,7 +427,7 @@ export function PurchaseBillPage() {
           : <Pill tone="brand">Unpaid</Pill> },
         { label: "Voucher", cell: (b) => <GhostBtn onClick={() => printPad({
           title: "Purchase Voucher", subtitle: `Bill No: ${b.billNo} · Date: ${fmtDate(b.date)}`,
-          tables: [[["Field", "Details"], ["Supplier", b.supplier], ["Contact", b.contact || "—"], ["PO number", b.poNo || "—"], ["Amount", taka(b.amount)], ["In words", amountInWords(b.amount)], ["Status", b.status], ["Paid from", b.paidFrom ? `${b.paidFrom} · ${fmtDate(b.paidOn ?? "")}` : "—"]]],
+          tables: [[["Field", "Details"], ["Supplier", b.supplier], ["Contact", b.contact || "—"], ["PO number", b.poNo || "—"], ["Expense head", b.head || "—"], ["Details", b.summary || b.notes || "—"], ["Amount", taka(b.amount)], ["In words", amountInWords(b.amount)], ["Status", b.status], ["Paid from", b.paidFrom ? `${b.paidFrom} · ${fmtDate(b.paidOn ?? "")}` : "—"]]],
           signatures: ["Received By", "Prepared By", "Checked By", "Approved By (MD)"],
         })}>Print</GhostBtn> },
       ]} /></Card>

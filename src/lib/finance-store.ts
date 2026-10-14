@@ -22,7 +22,7 @@ export interface Expense {
 export interface Transfer { id: string; date: string; from: Account; to: Account; amount: number; note: string; byId: string }
 export interface PettyLine { date: string; description: string; amount: number }
 export interface Petty { id: string; empId: string; date: string; assigned: number; lines: PettyLine[]; settled: boolean; settledOn?: string | undefined; byId: string }
-export interface Bill { id: string; poNo: string; supplier: string; contact: string; billNo: string; date: string; amount: number; file?: { name: string; size: number; type: string } | undefined; status: "Unpaid" | "Paid"; paidFrom?: Account | undefined; paidOn?: string | undefined; byId: string }
+export interface Bill { id: string; poNo: string; supplier: string; contact: string; billNo: string; date: string; amount: number; notes?: string | undefined; head?: string | undefined; summary?: string | undefined; file?: { name: string; size: number; type: string } | undefined; status: "Unpaid" | "Paid"; paidFrom?: Account | undefined; paidOn?: string | undefined; byId: string }
 export interface BudgetLine { purpose: string; unit: number; qty: number; details: string; remark: string }
 export interface Budget { id: string; program: string; guests: number; campus: string; date: string; lines: BudgetLine[]; status: "Draft" | "Submitted" | "Approved" | "Rejected"; byId: string }
 export const KARZ_STEPS = ["HR", "Manager", "Super Admin"] as const;
