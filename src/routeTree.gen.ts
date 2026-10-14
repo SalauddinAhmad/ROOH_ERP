@@ -236,8 +236,10 @@ import { Route as StaffStudentsSoldFormRouteImport } from './routes/staff.studen
 import { Route as StaffStudentsTcRouteImport } from './routes/staff.students.tc'
 import { Route as StaffWorkflowAuditRouteImport } from './routes/staff.workflow.audit'
 import { Route as StaffWorkflowMyDayRouteImport } from './routes/staff.workflow.my-day'
+import { Route as StaffWorkflowPrincipalRouteImport } from './routes/staff.workflow.principal'
 import { Route as StaffWorkflowRequestsRouteImport } from './routes/staff.workflow.requests'
 import { Route as StaffWorkflowReviewRouteImport } from './routes/staff.workflow.review'
+import { Route as StaffWorkflowRolesRouteImport } from './routes/staff.workflow.roles'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -1429,6 +1431,11 @@ const StaffWorkflowMyDayRoute = StaffWorkflowMyDayRouteImport.update({
   path: '/workflow/my-day',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffWorkflowPrincipalRoute = StaffWorkflowPrincipalRouteImport.update({
+  id: '/workflow/principal',
+  path: '/workflow/principal',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffWorkflowRequestsRoute = StaffWorkflowRequestsRouteImport.update({
   id: '/workflow/requests',
   path: '/workflow/requests',
@@ -1437,6 +1444,11 @@ const StaffWorkflowRequestsRoute = StaffWorkflowRequestsRouteImport.update({
 const StaffWorkflowReviewRoute = StaffWorkflowReviewRouteImport.update({
   id: '/workflow/review',
   path: '/workflow/review',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffWorkflowRolesRoute = StaffWorkflowRolesRouteImport.update({
+  id: '/workflow/roles',
+  path: '/workflow/roles',
   getParentRoute: () => StaffRoute,
 } as any)
 
@@ -1668,8 +1680,10 @@ export interface FileRoutesByFullPath {
   '/staff/students/tc': typeof StaffStudentsTcRoute
   '/staff/workflow/audit': typeof StaffWorkflowAuditRoute
   '/staff/workflow/my-day': typeof StaffWorkflowMyDayRoute
+  '/staff/workflow/principal': typeof StaffWorkflowPrincipalRoute
   '/staff/workflow/requests': typeof StaffWorkflowRequestsRoute
   '/staff/workflow/review': typeof StaffWorkflowReviewRoute
+  '/staff/workflow/roles': typeof StaffWorkflowRolesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -1897,8 +1911,10 @@ export interface FileRoutesByTo {
   '/staff/students/tc': typeof StaffStudentsTcRoute
   '/staff/workflow/audit': typeof StaffWorkflowAuditRoute
   '/staff/workflow/my-day': typeof StaffWorkflowMyDayRoute
+  '/staff/workflow/principal': typeof StaffWorkflowPrincipalRoute
   '/staff/workflow/requests': typeof StaffWorkflowRequestsRoute
   '/staff/workflow/review': typeof StaffWorkflowReviewRoute
+  '/staff/workflow/roles': typeof StaffWorkflowRolesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -2129,8 +2145,10 @@ export interface FileRoutesById {
   '/staff/students/tc': typeof StaffStudentsTcRoute
   '/staff/workflow/audit': typeof StaffWorkflowAuditRoute
   '/staff/workflow/my-day': typeof StaffWorkflowMyDayRoute
+  '/staff/workflow/principal': typeof StaffWorkflowPrincipalRoute
   '/staff/workflow/requests': typeof StaffWorkflowRequestsRoute
   '/staff/workflow/review': typeof StaffWorkflowReviewRoute
+  '/staff/workflow/roles': typeof StaffWorkflowRolesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -2362,8 +2380,10 @@ export interface FileRouteTypes {
     | '/staff/students/tc'
     | '/staff/workflow/audit'
     | '/staff/workflow/my-day'
+    | '/staff/workflow/principal'
     | '/staff/workflow/requests'
     | '/staff/workflow/review'
+    | '/staff/workflow/roles'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -2591,8 +2611,10 @@ export interface FileRouteTypes {
     | '/staff/students/tc'
     | '/staff/workflow/audit'
     | '/staff/workflow/my-day'
+    | '/staff/workflow/principal'
     | '/staff/workflow/requests'
     | '/staff/workflow/review'
+    | '/staff/workflow/roles'
   id:
     | '__root__'
     | '/'
@@ -2822,8 +2844,10 @@ export interface FileRouteTypes {
     | '/staff/students/tc'
     | '/staff/workflow/audit'
     | '/staff/workflow/my-day'
+    | '/staff/workflow/principal'
     | '/staff/workflow/requests'
     | '/staff/workflow/review'
+    | '/staff/workflow/roles'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -4423,6 +4447,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffWorkflowMyDayRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/workflow/principal': {
+      id: '/staff/workflow/principal'
+      path: '/workflow/principal'
+      fullPath: '/staff/workflow/principal'
+      preLoaderRoute: typeof StaffWorkflowPrincipalRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/workflow/requests': {
       id: '/staff/workflow/requests'
       path: '/workflow/requests'
@@ -4435,6 +4466,13 @@ declare module '@tanstack/react-router' {
       path: '/workflow/review'
       fullPath: '/staff/workflow/review'
       preLoaderRoute: typeof StaffWorkflowReviewRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/workflow/roles': {
+      id: '/staff/workflow/roles'
+      path: '/workflow/roles'
+      fullPath: '/staff/workflow/roles'
+      preLoaderRoute: typeof StaffWorkflowRolesRouteImport
       parentRoute: typeof StaffRoute
     }
   }
@@ -4695,8 +4733,10 @@ interface StaffRouteChildren {
   StaffStudentsTcRoute: typeof StaffStudentsTcRoute
   StaffWorkflowAuditRoute: typeof StaffWorkflowAuditRoute
   StaffWorkflowMyDayRoute: typeof StaffWorkflowMyDayRoute
+  StaffWorkflowPrincipalRoute: typeof StaffWorkflowPrincipalRoute
   StaffWorkflowRequestsRoute: typeof StaffWorkflowRequestsRoute
   StaffWorkflowReviewRoute: typeof StaffWorkflowReviewRoute
+  StaffWorkflowRolesRoute: typeof StaffWorkflowRolesRoute
 }
 
 const StaffRouteChildren: StaffRouteChildren = {
@@ -4906,8 +4946,10 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffStudentsTcRoute: StaffStudentsTcRoute,
   StaffWorkflowAuditRoute: StaffWorkflowAuditRoute,
   StaffWorkflowMyDayRoute: StaffWorkflowMyDayRoute,
+  StaffWorkflowPrincipalRoute: StaffWorkflowPrincipalRoute,
   StaffWorkflowRequestsRoute: StaffWorkflowRequestsRoute,
   StaffWorkflowReviewRoute: StaffWorkflowReviewRoute,
+  StaffWorkflowRolesRoute: StaffWorkflowRolesRoute,
 }
 
 const StaffRouteWithChildren = StaffRoute._addFileChildren(StaffRouteChildren)
