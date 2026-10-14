@@ -91,6 +91,23 @@ export const spr = {
       return { ...s, items, receipts: s.receipts.map((x) => (x.id === id ? { ...x, status: "Approved" } : x)) };
     });
   },
+  /** Edit a library item; stock can never drop below copies still on loan. */
+  editItem(id: string, d: { title: string; category: string; price: number; qty: number }): string | null {
+    const st = load(); const it = st.items.find((i) => i.id === id); if (!it) return "Item not found";
+    const title = d.title.trim(), category = d.category.trim();
+    if (!title || title.length > 120) return "Title is required (max 120 characters)";
+    if (!category || category.length > 60) return "Category is required";
+    if (!Number.isFinite(d.price) || d.price < 0) return "Price cannot be negative";
+    if (!Number.isInteger(d.qty) || d.qty < 0) return "Quantity must be a whole number";
+    if (d.qty < outOnLoan(id, st)) return `Quantity cannot be less than copies on loan (${outOnLoan(id, st)})`;
+    set((s) => ({ ...s, items: s.items.map((i) => (i.id === id ? { ...i, title, category, price: d.price, qty: d.qty } : i)) })); return null;
+  },
+  /** Delete only items with no issue or sale history, so past records stay intact. */
+  removeItem(id: string): string | null {
+    const st = load(); if (!st.items.some((i) => i.id === id)) return "Item not found";
+    if (st.issues.some((i) => i.itemId === id) || st.sales.some((x) => x.itemId === id)) return "This item has issue or sale history and cannot be deleted";
+    set((s) => ({ ...s, items: s.items.filter((i) => i.id !== id) })); return null;
+  },
   updateItem(id: string, patch: Partial<LibItem>) { set((s) => ({ ...s, items: s.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) })); },
   sell(itemId: string, buyerId: string, qty: number) {
     const it = load().items.find((i) => i.id === itemId); if (!it) return "Item not found";
