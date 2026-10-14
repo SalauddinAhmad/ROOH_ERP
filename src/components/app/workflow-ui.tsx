@@ -10,7 +10,8 @@ import { fmtDate } from "@/lib/portal-data";
 import {
   acknowledge, blockTask, canSee, canSeeTask, chairmanView, createRequest, decide, executionStats, generateTasks, isOverdue,
   markSeen, reviewQueue, reviewTask, roleName, rolesOf, startTask, submitTask, useWorkflow, workingDaysSince,
-  type Request, type RequestType, type Task,
+  BREACHES, DISCOUNT_POLICY_PCT, ROLES, addTemplate, assignRole, endAssignment, retireTemplate, holderOf,
+  type EvidenceType, type Request, type RequestType, type RoleCode, type Task,
 } from "@/lib/workflow-store";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -186,10 +187,12 @@ export function ReviewQueuePage() {
   );
 }
 
-const REQ_FORMS: Record<Exclude<RequestType, "incident">, { label: string; fields: { k: string; label: string; type?: string }[] }> = {
+const REQ_FORMS: Record<Exclude<RequestType, "incident">, { label: string; fields: { k: string; label: string; type?: string; options?: readonly string[] }[] }> = {
   leave: { label: "Staff leave", fields: [{ k: "from", label: "From", type: "date" }, { k: "days", label: "Days", type: "number" }, { k: "reason", label: "Reason" }, { k: "handover", label: "Handover to" }] },
   absence: { label: "Teacher absence", fields: [{ k: "date", label: "Date", type: "date" }, { k: "periods", label: "Periods" }, { k: "reason", label: "Reason" }] },
   purchase: { label: "Routine purchase", fields: [{ k: "item", label: "Item" }, { k: "qty", label: "Quantity" }, { k: "amount", label: "Amount (৳)", type: "number" }, { k: "reason", label: "Why needed" }] },
+  discount: { label: "Fee discount", fields: [{ k: "studentId", label: "Student ID" }, { k: "percent", label: `Discount % (over ${DISCOUNT_POLICY_PCT}% goes to Chairman)`, type: "number" }, { k: "reason", label: "Guardian's reason" }] },
+  warning: { label: "Staff warning", fields: [{ k: "staffId", label: "Staff ID" }, { k: "severity", label: "Severity", options: ["minor", "zero_tolerance"] }, { k: "breach", label: "Breach (zero-tolerance only)", options: BREACHES }, { k: "details", label: "What happened" }] },
   complaint: { label: "Parent complaint", fields: [{ k: "studentId", label: "Student ID" }, { k: "parent", label: "Parent name" }, { k: "details", label: "Complaint" }] },
 };
 
@@ -211,7 +214,11 @@ export function RequestsPage() {
         <div className="grid gap-2 sm:grid-cols-2">
           {REQ_FORMS[type].fields.map((f) => (
             <label key={f.k} className="text-xs font-medium text-muted-foreground">{f.label}
-              <input type={f.type ?? "text"} className={`${inp} mt-1`} value={form[f.k] ?? ""} onChange={(x) => setForm({ ...form, [f.k]: x.target.value })} />
+              {f.options ? (
+                <select className={`${inp} mt-1`} value={form[f.k] ?? ""} onChange={(x) => setForm({ ...form, [f.k]: x.target.value })}>
+                  <option value="">Select</option>{f.options.map((o) => <option key={o} value={o}>{o.replace(/_/g, " ")}</option>)}
+                </select>
+              ) : <input type={f.type ?? "text"} className={`${inp} mt-1`} value={form[f.k] ?? ""} onChange={(x) => setForm({ ...form, [f.k]: x.target.value })} />}
             </label>
           ))}
         </div>
@@ -350,4 +357,142 @@ export function ChairmanPanels() {
 }
 function Metric({ label, value, prev }: { label: string; value: string; prev: string }) {
   return <li className="rounded-2xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="text-xl font-bold text-primary">{value}</p><p className="text-[11px] text-muted-foreground">Last week: {prev}</p></li>;
+}
+
+export function RolesAdminPage() {
+  const e = useEmployeeCtx();
+  const s = useWorkflow((x) => x);
+  const emps = useHR((x) => x.employees);
+  const name = (id: string) => emps.find((x) => x.id === id)?.name ?? id;
+  const [a, setA] = useState({ empId: "", role: "CLASS_TEACHER" as RoleCode, scope: "", start: today(), end: "", acting: false, dsl: false });
+  const [t, setT] = useState({ role: "CLASS_TEACHER" as RoleCode, name: "", expected: "", frequency: "daily" as "daily" | "weekly", evidence: "note" as EvidenceType, required: true, reviewerRole: "" });
+  const sel = (v: string, on: (v: string) => void, opts: { v: string; l: string }[]) => (
+    <select className={inp} value={v} onChange={(x) => on(x.target.value)}>{opts.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}</select>
+  );
+  const roleOpts = ROLES.map((r) => ({ v: r.code, l: r.name }));
+  const d = today();
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Posts & JD Tasks" subtitle="Who holds which post, acting cover, and the routine tasks each post gets" />
+      <Card title="Posts">
+        <ul className="divide-y">
+          {ROLES.map((r) => {
+            const rows = s.assignments.filter((x) => x.role === r.code);
+            return (
+              <li key={r.code} className="py-2.5 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="w-48 font-semibold">{r.name}</span>
+                  {!holderOf(s, r.code) && <Pill tone="danger">Vacant</Pill>}
+                  {rows.map((x) => {
+                    const active = x.start <= d && (!x.end || x.end >= d);
+                    return (
+                      <span key={x.id} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${active ? "" : "opacity-50 line-through"}`}>
+                        {name(x.empId)}{x.scope !== "SCHOOL" ? ` · ${x.scope}` : ""}{x.acting ? " · acting" : ""}{x.dsl ? " · DSL" : ""}{x.end ? ` · until ${fmtDate(x.end)}` : ""}
+                        {active && <button type="button" className="font-semibold text-destructive" onClick={() => ok(endAssignment(x.id, e.id), "Post ended — open tasks moved on")}>End</button>}
+                      </span>
+                    );
+                  })}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+      <Card title="Assign a post">
+        <div className="grid gap-2 sm:grid-cols-3">
+          {sel(a.empId, (v) => setA({ ...a, empId: v }), [{ v: "", l: "Select staff" }, ...emps.map((x) => ({ v: x.id, l: `${x.name} · ${x.id}` }))])}
+          {sel(a.role, (v) => setA({ ...a, role: v as RoleCode }), roleOpts)}
+          <input className={inp} placeholder="Scope (e.g. PRIMARY, Grade 4)" value={a.scope} onChange={(x) => setA({ ...a, scope: x.target.value })} />
+          <label className="text-xs text-muted-foreground">Start<input type="date" className={inp} value={a.start} onChange={(x) => setA({ ...a, start: x.target.value })} /></label>
+          <label className="text-xs text-muted-foreground">End (optional)<input type="date" className={inp} value={a.end} onChange={(x) => setA({ ...a, end: x.target.value })} /></label>
+          <div className="flex items-center gap-4 text-sm">
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={a.acting} onChange={(x) => setA({ ...a, acting: x.target.checked })} />Acting</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={a.dsl} onChange={(x) => setA({ ...a, dsl: x.target.checked })} />DSL</label>
+          </div>
+        </div>
+        <button type="button" className={`${btn} mt-3 bg-primary text-primary-foreground`} onClick={() => {
+          const r = assignRole(e.id, { empId: a.empId, role: a.role, scope: a.scope, start: a.start, ...(a.end ? { end: a.end } : {}), acting: a.acting, dsl: a.dsl });
+          ok(r, "Post assigned");
+        }}>Assign</button>
+      </Card>
+      <Card title="JD routine tasks">
+        <ul className="divide-y">
+          {s.templates.map((x) => (
+            <li key={x.id} className={`flex flex-wrap items-center gap-2 py-2.5 text-sm ${x.retired ? "opacity-50" : ""}`}>
+              <span className="min-w-0 flex-1"><span className="font-semibold">{x.name}</span> <span className="text-xs text-muted-foreground">· {roleName(x.role)} · {x.frequency} · evidence {x.evidence}{x.required ? "" : " (optional)"}{x.reviewerRole ? ` · review by ${roleName(x.reviewerRole)}` : ""}{x.autoCheck ? " · auto from attendance" : ""}</span></span>
+              {x.retired ? <Pill>Retired</Pill> : <button type="button" className={`${btn} border`} onClick={() => ok(retireTemplate(x.id, e.id), "Retired — past tasks keep their history")}>Retire</button>}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 grid gap-2 border-t pt-4 sm:grid-cols-3">
+          {sel(t.role, (v) => setT({ ...t, role: v as RoleCode }), roleOpts)}
+          <input className={inp} placeholder="Task name" value={t.name} onChange={(x) => setT({ ...t, name: x.target.value })} />
+          <input className={inp} placeholder="Expected result" value={t.expected} onChange={(x) => setT({ ...t, expected: x.target.value })} />
+          {sel(t.frequency, (v) => setT({ ...t, frequency: v as "daily" | "weekly" }), [{ v: "daily", l: "Daily" }, { v: "weekly", l: "Weekly" }])}
+          {sel(t.evidence, (v) => setT({ ...t, evidence: v as EvidenceType }), ["none", "note", "checklist", "number", "file", "linked_record"].map((v) => ({ v, l: `Evidence: ${v.replace("_", " ")}` })))}
+          {sel(t.reviewerRole, (v) => setT({ ...t, reviewerRole: v }), [{ v: "", l: "No review" }, ...roleOpts.map((o) => ({ ...o, l: `Reviewer: ${o.l}` }))])}
+          <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={t.required} onChange={(x) => setT({ ...t, required: x.target.checked })} />Evidence required</label>
+        </div>
+        <button type="button" className={`${btn} mt-3 bg-primary text-primary-foreground`} onClick={() => {
+          const r = addTemplate(e.id, { role: t.role, name: t.name, expected: t.expected, frequency: t.frequency, evidence: t.evidence, required: t.evidence !== "none" && t.required, ...(t.reviewerRole ? { reviewerRole: t.reviewerRole as RoleCode } : {}) });
+          ok(r, "Task added — appears in My Day from the next day it applies"); if (!r) setT({ ...t, name: "", expected: "" });
+        }}>Add task</button>
+      </Card>
+    </div>
+  );
+}
+
+export function PrincipalDashboardPage() {
+  useScheduler();
+  const e = useEmployeeCtx();
+  const s = useWorkflow((x) => x);
+  const emps = useHR((x) => x.employees);
+  const [role, setRole] = useState("");
+  const [dept, setDept] = useState("");
+  const name = (id: string) => emps.find((x) => x.id === id)?.name ?? id;
+  const deptOf = (id: string) => emps.find((x) => x.id === id)?.department ?? "—";
+  const d = today();
+  const wk = executionStats(s, new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10), d);
+  const problems = s.tasks.filter((t) => t.confidentiality === "normal" && (t.status === "blocked" || isOverdue(t)))
+    .filter((t) => (!role || t.role === role) && (!dept || deptOf(t.assignee) === dept));
+  const depts = [...new Set(emps.map((x) => x.department))];
+  const complaints = s.requests.filter((r) => r.type === "complaint" && !r.closed);
+  const { decisions } = chairmanView(s, e.id);
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Principal Dashboard" subtitle="Daily execution, overdue and blocked work, open complaints" />
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard icon={CheckCircle2} label="Done on time (7 days)" value={`${wk.pct}%`} sub={`${wk.done}/${wk.total} tasks`} tone="success" />
+        <StatCard icon={AlertTriangle} label="Overdue" value={String(wk.overdue)} tone={wk.overdue ? "danger" : "default"} />
+        <StatCard icon={Undo2} label="Blocked" value={String(wk.blocked)} tone={wk.blocked ? "danger" : "default"} />
+        <StatCard icon={Eye} label="Waiting for my decision" value={String(decisions.length)} tone={decisions.length ? "brand" : "default"} />
+      </section>
+      <Card title="Overdue & blocked">
+        <div className="mb-3 grid gap-2 sm:grid-cols-2">
+          <select className={inp} value={role} onChange={(x) => setRole(x.target.value)}><option value="">All posts</option>{ROLES.map((r) => <option key={r.code} value={r.code}>{r.name}</option>)}</select>
+          <select className={inp} value={dept} onChange={(x) => setDept(x.target.value)}><option value="">All departments</option>{depts.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+        </div>
+        {problems.length === 0 ? <p className="py-4 text-center text-sm text-muted-foreground">Nothing overdue or blocked</p> : (
+          <ul className="divide-y">{problems.map((t) => (
+            <li key={t.id} className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
+              <span className="min-w-0 flex-1"><span className="font-medium">{t.title}</span> <span className="text-xs text-muted-foreground">· {name(t.assignee)} · {roleName(t.role)} · {deptOf(t.assignee)}</span>{t.blockedReason && <span className="block text-xs text-destructive">Blocked: {t.blockedReason}</span>}</span>
+              <StatusPill label="Task" value={t.status} />{isOverdue(t) && <Pill tone="danger">Overdue</Pill>}
+            </li>
+          ))}</ul>
+        )}
+      </Card>
+      <Card title={`Open parent complaints (${complaints.length})`}>
+        {complaints.length === 0 ? <p className="py-3 text-sm text-muted-foreground">No open complaints</p> : (
+          <ul className="divide-y">{complaints.map((r) => <li key={r.id} className="flex items-center gap-2 py-2.5 text-sm"><span className="flex-1">{r.title}</span><span className="text-xs text-muted-foreground">{workingDaysSince(r.createdAt)} working days open</span></li>)}</ul>
+        )}
+      </Card>
+      <Card title="My decisions" link="/staff/workflow/requests">
+        {decisions.length === 0 ? <p className="py-3 text-sm text-muted-foreground">Nothing waiting</p> : <ul className="divide-y">{decisions.map((r) => <RequestLine key={r.id} r={r} />)}</ul>}
+      </Card>
+      {decisions.length > 0 && <DecisionList />}
+    </div>
+  );
+}
+function DecisionList() {
+  return <ChairmanDecisionsOnly />;
 }
