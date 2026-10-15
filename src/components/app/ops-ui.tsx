@@ -74,17 +74,22 @@ export function PartyPage({ kind }: { kind: "customers" | "vendors" }) {
 // ===================== Store: products =====================
 export function ProductInfoPage() {
   const list = useOps((s) => s.products);
-  const [name, setName] = useState(""), [desc, setDesc] = useState(""), [sell, setSell] = useState(""), [reorder, setReorder] = useState("10"), [q, setQ] = useState("");
-  const add = () => { if (ok(ops.addProduct({ name: name.trim(), description: desc.trim(), buy: 0, sell: Math.max(0, Number(sell) || 0), reorder: Math.max(0, Number(reorder) || 0) }), "Product added")) { setName(""); setDesc(""); setSell(""); } };
+  const [name, setName] = useState(""), [desc, setDesc] = useState(""), [sell, setSell] = useState(""), [reorder, setReorder] = useState("10"), [q, setQ] = useState(""), [editId, setEdit] = useState("");
+  const reset = () => { setName(""); setDesc(""); setSell(""); setReorder("10"); setEdit(""); };
+  const add = () => {
+    const d = { name: name.trim(), description: desc.trim().slice(0, 120), sell: Math.max(0, Number(sell) || 0), reorder: Math.max(0, Number(reorder) || 0) };
+    if (ok(editId ? ops.editProduct(editId, d) : ops.addProduct({ ...d, buy: 0 }), editId ? "Product updated" : "Product added")) reset();
+  };
   return (
     <OpsPage title="Product Info" subtitle="The item list for the store. Stock starts at 0 and only changes through purchases and sales.">
-      <Card title="Add product"><div className="grid gap-3 sm:grid-cols-5"><Txt label="Product name *" value={name} onChange={setName} max={80} /><Txt label="Description" value={desc} onChange={setDesc} /><Txt label="Selling price (৳)" type="number" value={sell} onChange={setSell} max={8} /><Txt label="Re-order level" type="number" value={reorder} onChange={setReorder} max={5} /><div className="flex items-end"><button type="button" onClick={add} className={btn}>Add</button></div></div></Card>
+      <Card title={editId ? `Edit product ${editId}` : "Add product"}><div className="grid gap-3 sm:grid-cols-5"><Txt label="Product name *" value={name} onChange={setName} max={80} /><Txt label="Description" value={desc} onChange={setDesc} /><Txt label="Selling price (৳)" type="number" value={sell} onChange={setSell} max={8} /><Txt label="Re-order level" type="number" value={reorder} onChange={setReorder} max={5} /><div className="flex items-end gap-2"><button type="button" onClick={add} className={btn}>{editId ? "Save changes" : "Add"}</button>{editId && <GhostBtn onClick={reset}>Cancel</GhostBtn>}</div></div></Card>
       <Card title={`Products (${list.length})`} action={<Search q={q} setQ={setQ} />}>
         <DataTable rowKey={(p) => p.id} rows={list.filter((p) => has(q, p.id, p.name, p.description))} cols={[
           { label: "Product ID", cell: (p) => <span className="font-mono text-xs">{p.id}</span> }, { label: "Product name", cell: (p) => <b className="text-primary">{p.name}</b>, primary: true },
-          { label: "Description", cell: (p) => <input defaultValue={p.description} aria-label={`Description of ${p.name}`} onBlur={(e) => ops.updateProduct(p.id, { description: e.target.value.slice(0, 120) })} className={`${inputCls} w-56`} /> },
-          { label: "Selling price", cell: (p) => <input type="number" min={0} defaultValue={p.sell} aria-label={`Price of ${p.name}`} onBlur={(e) => ops.updateProduct(p.id, { sell: Math.max(0, Number(e.target.value) || 0) })} className={`${inputCls} w-28`} /> },
+          { label: "Description", cell: (p) => p.description || "—" },
+          { label: "Selling price", cell: (p) => taka(p.sell) }, { label: "Re-order", cell: (p) => p.reorder },
           { label: "Stock", cell: (p) => <Pill tone={p.qty <= p.reorder ? "danger" : "success"}>{p.qty}</Pill> },
+          { label: "", cell: (p) => <RowActions name={p.name} onEdit={() => { setEdit(p.id); setName(p.name); setDesc(p.description); setSell(String(p.sell)); setReorder(String(p.reorder)); window.scrollTo({ top: 0, behavior: "smooth" }); }} onDelete={() => { if (ok(ops.removeProduct(p.id), "Product deleted") && editId === p.id) reset(); }} /> },
         ]} />
       </Card>
     </OpsPage>
@@ -479,7 +484,7 @@ export function MakeRoutePage() {
         { label: "Route", cell: (r) => <span><b className="text-primary">{r.name}</b><span className="block text-xs text-muted-foreground">{r.start} → {r.end}</span></span>, primary: true },
         { label: "Times", cell: (r) => `${r.pickup} / ${r.drop}` }, { label: "Supervisor", cell: (r) => nm(r.supervisorId) }, { label: "Checkpoints", cell: (r) => r.checkpoints.join(" → ") || "—" },
         { label: "Seats", cell: (r) => { const n = members.filter((m) => m.routeId === r.id).length; return <Pill tone={n >= r.capacity ? "danger" : "success"}>{n}/{r.capacity}</Pill>; } },
-        { label: "Action", cell: (r) => <GhostBtn onClick={() => setF({ ...r })}>Edit</GhostBtn> },
+        { label: "", cell: (r) => <RowActions name={r.name} onEdit={() => { setF({ ...r }); window.scrollTo({ top: 0, behavior: "smooth" }); }} onDelete={() => { if (me && ok(ops.removeRoute(r.id, me.id), "Route deleted") && f.id === r.id) setF(blank); }} /> },
       ]} /></Card>
     </OpsPage>
   );
