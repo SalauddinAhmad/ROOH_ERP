@@ -63,4 +63,5 @@
 - [x] R1.1: fee discount (20% policy), staff warning / zero-tolerance flow (restricted HR)
 - [ ] Waiting on school: Google Sheet sample, staff list, leave policy, Hifz record sample
 - [x] Purchase Bill check — rules only (suggest head, summary, missing details); no AI, no API key, runs offline
+- [x] Urgent notices play an alert tone + toast once per notice for staff in that role
 - [x] Safeguarding (DSL) case page: severity, actions, follow-up, close; Chairman metric links to it
