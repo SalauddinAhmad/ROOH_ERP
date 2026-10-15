@@ -51,9 +51,9 @@ function ClassSectionsPage() {
             { label: "Section", cell: (r) => r.section },
             { label: "School Type", cell: (r) => r.schoolType },
             { label: "Campus", cell: (r) => r.campus },
-            { label: "Order", cell: (r) => r.order },
+            { label: "Order", cell: (r) => <input key={`${r.id}-${r.order}`} aria-label="Class order" type="number" min={1} max={30} defaultValue={r.order} className="h-9 w-16 rounded-xl border bg-background px-2 text-sm" onBlur={(e) => { const n = Number(e.target.value); if (n === r.order) return; const err = academics.setSectionOrder(r.id, n); if (err) { toast.error(err); e.target.value = String(r.order); } else toast.success("Order updated"); }} /> },
             { label: "Status", cell: (r) => <Pill tone={r.approved ? "success" : "brand"}>{r.approved ? "Approved" : "Pending"}</Pill> },
-            { label: "Action", cell: (r) => <div className="flex gap-1">{!r.approved && <GhostBtn tone="success" onClick={() => academics.approveSection(r.id)}>Approve</GhostBtn>}<GhostBtn tone="danger" onClick={() => academics.removeSection(r.id)}>Remove</GhostBtn></div> },
+            { label: "Action", cell: (r) => <div className="flex gap-1">{!r.approved && <GhostBtn tone="success" onClick={() => academics.approveSection(r.id)}>Approve</GhostBtn>}<GhostBtn tone="danger" onClick={() => { if (!confirm(`Delete ${r.className} - ${r.section}?`)) return; const err = academics.removeSection(r.id); if (err) toast.error(err); else toast.success("Class & section deleted"); }}>Delete</GhostBtn></div> },
           ]} />
         </Card>
       </div>
