@@ -56,6 +56,7 @@
 - [x] Dashboard widgets inspired by prototype (next)
 
 ## Workflow Brief (R1)
+- [x] Auto-complete: attendance + diary saves finish My Day tasks (linked record, still reviewed)
 - [x] Task engine, My Day, Review Queue, Requests, Audit Log, Chairman 4 sections
 - [x] Posts & JD Tasks screen (assign posts, acting, DSL, end post with task handover, add/retire templates)
 - [x] Principal dashboard with post/department filters
