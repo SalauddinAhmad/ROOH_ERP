@@ -54,9 +54,12 @@ function SubstitutePage() {
             { label: "Class", cell: (r) => <b className="text-primary">{r.className} - {r.section} · P{r.period}</b>, primary: true },
             { label: "Subject", cell: (r) => r.subject || "—" },
             { label: "Teacher", cell: (r) => tName(r.teacherId) },
-            { label: "Substitute", cell: (r) => tName(r.substituteId) },
+            { label: "Substitute", cell: (r) => r.status === "Done" ? tName(r.substituteId) : (
+              <select aria-label="Change substitute" value={r.substituteId} className="h-9 rounded-xl border bg-background px-2 text-sm" onChange={(e) => { const err = academics.saveSubstitute({ ...r, substituteId: e.target.value }); if (err) toast.error(err); else toast.success("Substitute changed"); }}>
+                {teachers.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </select>) },
             { label: "Status", cell: (r) => <Pill tone={r.status === "Done" ? "success" : "brand"}>{r.status}</Pill> },
-            { label: "Action", cell: (r) => <div className="flex gap-1">{r.status !== "Done" && <GhostBtn tone="success" onClick={() => academics.markSubstitute(r.id)}>Done</GhostBtn>}<GhostBtn tone="danger" onClick={() => academics.removeSubstitute(r.id)}>Remove</GhostBtn></div> },
+            { label: "Action", cell: (r) => <div className="flex gap-1">{r.status !== "Done" && <GhostBtn tone="success" onClick={() => academics.markSubstitute(r.id)}>Done</GhostBtn>}{r.status !== "Done" && <GhostBtn tone="danger" onClick={() => { if (!confirm(`Delete substitution for ${r.className} - ${r.section} period ${r.period}?`)) return; academics.removeSubstitute(r.id); toast.success("Substitution deleted"); }}>Delete</GhostBtn>}</div> },
           ]} />
         </Card>
       </div>
