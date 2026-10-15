@@ -111,7 +111,21 @@ export const academics = {
     set((s) => ({ ...s, sections: [...s.sections, { ...d, id: uid("CS-"), approved: false }] })); return null;
   },
   approveSection(id: string) { set((s) => ({ ...s, sections: s.sections.map((x) => (x.id === id ? { ...x, approved: true } : x)) })); },
-  removeSection(id: string) { set((s) => ({ ...s, sections: s.sections.filter((x) => x.id !== id) })); },
+  setSectionOrder(id: string, order: number): string | null {
+    if (!Number.isInteger(order) || order < 1 || order > 30) return "Class order must be 1 to 30";
+    if (!load().sections.some((x) => x.id === id)) return "Class not found";
+    set((s) => ({ ...s, sections: s.sections.map((x) => (x.id === id ? { ...x, order } : x)) })); return null;
+  },
+  /** A class-section already used in class work, groups, diary, plans, substitutes or attendance is kept for history. */
+  removeSection(id: string): string | null {
+    const s0 = load(), c = s0.sections.find((x) => x.id === id);
+    if (!c) return "Class not found";
+    const used = (r: { className: string; section: string }) => r.className === c.className && r.section === c.section;
+    const k = classKey(c.className, c.section);
+    if ([s0.tasks, s0.groups, s0.extras, s0.diary, s0.weekly, s0.substitutes].some((l) => (l as { className: string; section: string }[]).some(used)) || Object.keys(s0.attendance).some((a) => a.startsWith(k)))
+      return "This class has records (attendance, class work, diary…) — cannot delete";
+    set((s) => ({ ...s, sections: s.sections.filter((x) => x.id !== id) })); return null;
+  },
   setClassStaff(key: string, patch: Partial<Omit<ClassStaff, "key">>) {
     set((s) => { const cur = s.staff.find((x) => x.key === key) ?? { key, teacherId: "", coordinatorId: "" }; return { ...s, staff: [...s.staff.filter((x) => x.key !== key), { ...cur, ...patch }] }; });
   },
