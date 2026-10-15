@@ -32,7 +32,8 @@ function DiaryPage() {
     const d = parseForm(schema, e.currentTarget); if (!d) return;
     if (scope === "Single" && !d.studentId) return void toast.error("Choose the student");
     academics.saveDiary({ ...d, studentId: scope === "Single" ? d.studentId : "", term: term as Term, className: pick.cls, section: pick.sec, by: me.name });
-    toast.success("Diary entry added — guardians can see it"); setKey((k) => k + 1);
+    const n = d.date ? autoComplete(d.date, { diaryWritten: true }) : 0;
+    toast.success(`Diary entry added — guardians can see it${n ? " · My Day task done" : ""}`); setKey((k) => k + 1);
   };
   return (
     <AcademicsPage title="Diary" subtitle="Daily note to guardians: what was done and what to do at home.">
