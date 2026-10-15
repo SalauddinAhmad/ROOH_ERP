@@ -19,24 +19,28 @@ const blank = (): AgendaItem => ({ agenda: "", outcome: "", assignee: "" });
 function MeetingsPage() {
   const all = useAcademics((s) => s.meetings);
   const [dept, setDept] = useState(""), [month, setMonth] = useState(today().slice(0, 7));
-  const [items, setItems] = useState<AgendaItem[]>([blank()]), [key, setKey] = useState(0);
+  const [items, setItems] = useState<AgendaItem[]>([blank()]), [key, setKey] = useState(0), [editId, setEditId] = useState("");
+  const editing = all.find((m) => m.id === editId);
+  const startEdit = (id: string) => { const m = all.find((x) => x.id === id); if (!m) return; setEditId(id); setItems(m.items.map((i) => ({ ...i }))); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const cancel = () => { setEditId(""); setItems([blank()]); setKey((k) => k + 1); };
   const list = all.filter((m) => (!dept || m.department === dept) && (!month || m.date.startsWith(month))).sort((a, b) => b.date.localeCompare(a.date));
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget); if (!d) return;
     const clean = items.map((i) => ({ agenda: i.agenda.trim().slice(0, 200), outcome: i.outcome.trim().slice(0, 300), assignee: i.assignee.trim().slice(0, 80) })).filter((i) => i.agenda);
     if (!clean.length) return void toast.error("Add at least one agenda point");
-    academics.saveMeeting({ ...d, items: clean }); toast.success("Meeting assigned"); setItems([blank()]); setKey((k) => k + 1);
+    if (editId && !editing) return void toast.error("Meeting not found");
+    academics.saveMeeting({ ...d, items: clean, ...(editId ? { id: editId } : {}) }); toast.success(editId ? "Meeting updated" : "Meeting assigned"); cancel();
   };
   const upd = (i: number, f: keyof AgendaItem, val: string) => setItems((xs) => xs.map((x, j) => (j === i ? { ...x, [f]: val } : x)));
   return (
     <AcademicsPage title="Weekly Meeting" subtitle="Department meetings, agenda, decisions and who does what.">
       <div className="grid gap-5 lg:grid-cols-5">
-        <Card title="Assign meeting" className="lg:col-span-2">
-          <form key={key} onSubmit={save} noValidate className="space-y-4">
-            <SelectField label="Department" name="department" required options={DEPARTMENTS} />
-            <Field label="Meeting title" name="title" required />
-            <Field label="Meeting date" name="date" type="date" required defaultValue={today()} />
+        <Card title={editing ? "Edit meeting" : "Assign meeting"} className="lg:col-span-2">
+          <form key={`${key}-${editId}`} onSubmit={save} noValidate className="space-y-4">
+            <SelectField label="Department" name="department" required options={DEPARTMENTS} defaultValue={editing?.department} />
+            <Field label="Meeting title" name="title" required defaultValue={editing?.title} />
+            <Field label="Meeting date" name="date" type="date" required defaultValue={editing?.date ?? today()} />
             <div className="space-y-3">
               <p className="text-sm font-medium">Agenda</p>
               {items.map((it, i) => (
@@ -50,7 +54,7 @@ function MeetingsPage() {
               ))}
               {items.length < 15 && <GhostBtn onClick={() => setItems((xs) => [...xs, blank()])}><Plus className="inline size-4" /> Add point</GhostBtn>}
             </div>
-            <ConfirmBox /><SubmitBtn>Assign Meeting</SubmitBtn>
+            <ConfirmBox /><div className="flex gap-2"><SubmitBtn>{editing ? "Save changes" : "Assign Meeting"}</SubmitBtn>{editing && <GhostBtn onClick={cancel}>Cancel</GhostBtn>}</div>
           </form>
         </Card>
         <div className="space-y-4 lg:col-span-3">
@@ -60,7 +64,7 @@ function MeetingsPage() {
           </div>
           {!list.length && <p className="rounded-2xl border border-dashed py-10 text-center text-sm text-muted-foreground">No meetings this month.</p>}
           {list.map((m) => (
-            <Card key={m.id} title={m.title} action={<GhostBtn tone="danger" onClick={() => academics.removeMeeting(m.id)}>Remove</GhostBtn>}>
+            <Card key={m.id} title={m.title} action={<div className="flex gap-1"><GhostBtn onClick={() => startEdit(m.id)}>Edit</GhostBtn><GhostBtn tone="danger" onClick={() => { if (!confirm(`Delete meeting "${m.title}"?`)) return; academics.removeMeeting(m.id); if (editId === m.id) cancel(); toast.success("Meeting deleted"); }}>Delete</GhostBtn></div>}>
               <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><CalendarDays className="size-4" />{fmtDate(m.date)}<Pill tone="brand">{m.department}</Pill></div>
               <ol className="space-y-2">
                 {m.items.map((it, i) => (
