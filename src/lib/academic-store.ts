@@ -120,7 +120,22 @@ export const academics = {
     set((s) => ({ ...s, subjects: [...s.subjects, { ...d, id: uid("SB-"), approved: false }] })); return null;
   },
   updateSubject(id: string, patch: Partial<Subject>) { set((s) => ({ ...s, subjects: s.subjects.map((x) => (x.id === id ? { ...x, ...patch } : x)) })); },
-  removeSubject(id: string) { set((s) => ({ ...s, subjects: s.subjects.filter((x) => x.id !== id) })); },
+  /** Edit class/name; same duplicate rule as add. Edited subjects go back to Pending approval. */
+  editSubject(id: string, d: Pick<Subject, "className" | "name" | "examEligible">): string | null {
+    const cur = load().subjects.find((x) => x.id === id);
+    if (!cur) return "Subject not found";
+    if (load().subjects.some((x) => x.id !== id && x.className === d.className && x.session === cur.session && x.name.toLowerCase() === d.name.trim().toLowerCase())) return "This subject already exists for the class";
+    const changed = cur.className !== d.className || cur.name !== d.name.trim();
+    set((s) => ({ ...s, subjects: s.subjects.map((x) => (x.id === id ? { ...x, ...d, name: d.name.trim(), approved: changed ? false : x.approved } : x)) })); return null;
+  },
+  /** A subject already used in tasks, lesson plans, diary or extra classes is kept for history. */
+  removeSubject(id: string): string | null {
+    const s0 = load(), sub = s0.subjects.find((x) => x.id === id);
+    if (!sub) return "Subject not found";
+    const used = (r: { className: string; subject: string }) => r.className === sub.className && r.subject === sub.name;
+    if (s0.tasks.some(used) || s0.lessons.some(used) || s0.diary.some(used) || s0.extras.some(used)) return "Used in class work, lesson plans or diary — cannot delete";
+    set((s) => ({ ...s, subjects: s.subjects.filter((x) => x.id !== id) })); return null;
+  },
   saveMeeting(m: New<Meeting>) { set((s) => ({ ...s, meetings: upsert(s.meetings, { ...m, id: m.id ?? uid("MT-") }) })); },
   removeMeeting(id: string) { set((s) => ({ ...s, meetings: s.meetings.filter((x) => x.id !== id) })); },
   saveLesson(l: New<LessonPlan>) { set((s) => ({ ...s, lessons: upsert(s.lessons, { ...l, id: l.id ?? uid("LP-") }) })); },
