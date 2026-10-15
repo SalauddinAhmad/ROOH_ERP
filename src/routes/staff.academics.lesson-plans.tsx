@@ -20,15 +20,16 @@ const tone = { Pending: "brand", Approved: "success", Returned: "danger" } as co
 function LessonPlanPage() {
   const me = useEmployeeCtx();
   const all = useAcademics((s) => s.lessons);
-  const [term, setTerm] = useState<string>(TERMS[0]), [cls, setCls] = useState(""), [subj, setSubj] = useState(""), [week, setWeek] = useState(""), [key, setKey] = useState(0);
+  const [term, setTerm] = useState<string>(TERMS[0]), [cls, setCls] = useState(""), [subj, setSubj] = useState(""), [week, setWeek] = useState(""), [key, setKey] = useState(0), [editId, setEditId] = useState("");
+  const editing = all.find((l) => l.id === editId);
   const subjects = useSubjects(cls);
   const rows = all.filter((l) => l.term === term && (!cls || l.className === cls) && (!subj || l.subject === subj) && (!week || l.week === week)).sort((a, b) => a.week.localeCompare(b.week));
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!cls) return void toast.error("Choose a class first");
     const d = parseForm(schema, e.currentTarget); if (!d) return;
-    academics.saveLesson({ ...d, term: term as Term, className: cls, submittedOn: today(), by: me.name, status: "Pending" });
-    toast.success("Lesson plan submitted for approval"); setKey((k) => k + 1);
+    academics.saveLesson({ ...d, term: (editing?.term ?? term) as Term, className: cls, submittedOn: today(), by: me.name, status: "Pending", ...(editing ? { id: editing.id } : {}) });
+    toast.success(editing ? "Lesson plan updated — sent again for approval" : "Lesson plan submitted for approval"); setEditId(""); setKey((k) => k + 1);
   };
   return (
     <AcademicsPage title="Lesson Plan" subtitle="Weekly plan per subject; the department head approves or returns it.">
@@ -41,15 +42,15 @@ function LessonPlanPage() {
         </div>
       </Card>
       <div className="grid gap-5 lg:grid-cols-3">
-        <Card title="Make lesson plan">
-          <form key={`${key}-${cls}`} onSubmit={save} noValidate className="space-y-4">
-            <SelectField label="Week" name="week" required options={WEEKS} defaultValue={week} />
-            <SelectField label="Subject" name="subject" required options={subjects} defaultValue={subj} placeholder={cls ? "Select" : "Choose class above"} />
-            <Field label="Chapter" name="chapter" required />
-            <Field label="Topic" name="topic" required />
-            <TextArea label="Lesson (objectives & activities)" name="lesson" required />
-            <Field label="Duration" name="duration" required placeholder="e.g. 3 periods" />
-            <ConfirmBox /><SubmitBtn>Submit plan</SubmitBtn>
+        <Card title={editing ? "Edit lesson plan" : "Make lesson plan"}>
+          <form key={`${key}-${cls}-${editId}`} onSubmit={save} noValidate className="space-y-4">
+            <SelectField label="Week" name="week" required options={WEEKS} defaultValue={editing?.week ?? week} />
+            <SelectField label="Subject" name="subject" required options={subjects} defaultValue={editing?.subject ?? subj} placeholder={cls ? "Select" : "Choose class above"} />
+            <Field label="Chapter" name="chapter" required defaultValue={editing?.chapter} />
+            <Field label="Topic" name="topic" required defaultValue={editing?.topic} />
+            <TextArea label="Lesson (objectives & activities)" name="lesson" required defaultValue={editing?.lesson} />
+            <Field label="Duration" name="duration" required placeholder="e.g. 3 periods" defaultValue={editing?.duration} />
+            <ConfirmBox /><div className="flex gap-2"><SubmitBtn>{editing ? "Save & resubmit" : "Submit plan"}</SubmitBtn>{editing && <GhostBtn onClick={() => { setEditId(""); setKey((k) => k + 1); }}>Cancel</GhostBtn>}</div>
           </form>
         </Card>
         <Card title={`Plans (${rows.length})`} className="lg:col-span-2">
@@ -60,7 +61,7 @@ function LessonPlanPage() {
             { label: "Duration", cell: (r) => r.duration },
             { label: "Submitted", cell: (r) => `${fmtDate(r.submittedOn)} · ${r.by}` },
             { label: "Status", cell: (r) => <Pill tone={tone[r.status]}>{r.status}</Pill> },
-            { label: "Action", cell: (r) => <div className="flex gap-1">{r.status !== "Approved" && <GhostBtn tone="success" onClick={() => academics.decideLesson(r.id, "Approved")}>Approve</GhostBtn>}{r.status === "Pending" && <GhostBtn onClick={() => academics.decideLesson(r.id, "Returned")}>Return</GhostBtn>}<GhostBtn tone="danger" onClick={() => academics.removeLesson(r.id)}>Remove</GhostBtn></div> },
+            { label: "Action", cell: (r) => <div className="flex gap-1">{r.status !== "Approved" && <GhostBtn tone="success" onClick={() => academics.decideLesson(r.id, "Approved")}>Approve</GhostBtn>}{r.status === "Pending" && <GhostBtn onClick={() => academics.decideLesson(r.id, "Returned")}>Return</GhostBtn>}{r.status !== "Approved" && <GhostBtn onClick={() => { setCls(r.className); setEditId(r.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</GhostBtn>}{r.status !== "Approved" && <GhostBtn tone="danger" onClick={() => { if (!confirm(`Delete lesson plan "${r.chapter}"?`)) return; academics.removeLesson(r.id); if (editId === r.id) setEditId(""); toast.success("Lesson plan deleted"); }}>Delete</GhostBtn>}</div> },
           ]} />
         </Card>
       </div>
