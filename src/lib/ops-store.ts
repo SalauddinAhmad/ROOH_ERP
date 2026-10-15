@@ -134,6 +134,23 @@ export const ops = {
     set((s) => ({ ...s, products: [...s.products, { ...p, id: nextId("PR"), qty: 0 }] })); return { ok: true };
   },
   updateProduct: (id: string, patch: Partial<Pick<Product, "name" | "description" | "sell" | "reorder">>) => set((s) => ({ ...s, products: s.products.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
+  editProduct(id: string, p: Pick<Product, "name" | "description" | "sell" | "reorder">): R {
+    const name = p.name.trim();
+    if (!name) return fail("Product name is required");
+    if (p.sell < 0 || p.reorder < 0) return fail("Price and re-order level cannot be negative");
+    const s = load();
+    if (!s.products.some((x) => x.id === id)) return fail("Product not found");
+    if (s.products.some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) return fail("This product already exists");
+    set((x) => ({ ...x, products: x.products.map((o) => (o.id === id ? { ...o, ...p, name } : o)) })); return { ok: true };
+  },
+  /** Only a product never sold/bought and with no stock can be deleted, so history stays intact. */
+  removeProduct(id: string): R {
+    const s = load(), p = s.products.find((x) => x.id === id);
+    if (!p) return fail("Product not found");
+    if (s.deals.some((d) => d.lines.some((l) => l.productId === id))) return fail("Used in a sale or purchase — cannot delete");
+    if (p.qty > 0) return fail("Product still has stock — cannot delete");
+    set((x) => ({ ...x, products: x.products.filter((o) => o.id !== id) })); return { ok: true };
+  },
 
   // ----- sales & purchases (stock moves here only) -----
   saveDeal(d: Omit<Deal, "id" | "payments">): R {
@@ -274,6 +291,14 @@ export const ops = {
     const id = r.id ?? nextId("RT");
     set((s) => ({ ...s, routes: s.routes.some((x) => x.id === id) ? s.routes.map((x) => (x.id === id ? { ...r, id } : x)) : [...s.routes, { ...r, id }] }));
     log(byId, "Route saved", id); return { ok: true };
+  },
+  /** A route with assigned riders cannot be deleted. */
+  removeRoute(id: string, byId: string): R {
+    const s = load();
+    if (!s.routes.some((x) => x.id === id)) return fail("Route not found");
+    if (s.members.some((m) => m.routeId === id)) return fail("People are assigned to this route — remove them first");
+    set((x) => ({ ...x, routes: x.routes.filter((o) => o.id !== id) }));
+    log(byId, "Route deleted", id); return { ok: true };
   },
   assign(m: Omit<RouteMember, "since">, byId: string): R {
     const s = load(), route = s.routes.find((r) => r.id === m.routeId);
