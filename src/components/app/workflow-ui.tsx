@@ -12,7 +12,7 @@ import {
   markSeen, reviewQueue, reviewTask, roleName, rolesOf, startTask, submitTask, useWorkflow, workingDaysSince,
   BREACHES, DISCOUNT_POLICY_PCT, SEVERITIES, updateSafetyCase, ROLES, addTemplate, assignRole, endAssignment, retireTemplate, holderOf,
   type EvidenceType, type Request, type RequestType, type RoleCode, type Task,
-} from "@/lib/workflow-store";
+AUTO_LABEL, } from "@/lib/workflow-store";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const inp = "w-full rounded-xl border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring";

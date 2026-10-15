@@ -10,6 +10,7 @@ import { ConfirmBox, Field, FilterSelect, GhostBtn, SelectField, SubmitBtn, Text
 import { fullName } from "@/lib/student-store";
 import { TERMS, academics, today, useAcademics, type Term } from "@/lib/academic-store";
 import { fmtDate } from "@/lib/portal-data";
+import { autoComplete } from "@/lib/workflow-store";
 
 export const Route = createFileRoute("/staff/academics/diary")({
   head: () => ({ meta: [{ title: "Diary — ROOH ERP" }, { name: "robots", content: "noindex" }] }),

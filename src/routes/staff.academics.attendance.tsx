@@ -7,6 +7,7 @@ import { AcademicsPage, PickFirst, useClassPicker, useClassStudents } from "@/co
 import { DateField } from "@/components/app/DateField";
 import { FilterSelect, GhostBtn } from "@/components/app/forms";
 import { fullName } from "@/lib/student-store";
+import { autoComplete } from "@/lib/workflow-store";
 import { TERMS, academics, attendanceStats, classKey, dayOf, getAcademics, today, useAcademics, type Mark } from "@/lib/academic-store";
 
 export const Route = createFileRoute("/staff/academics/attendance")({
@@ -32,7 +33,9 @@ function AttendancePage() {
     if (!dayOf(date)) return void toast.error("That day is a weekend (Fri/Sat)");
     const missing = students.filter((s) => !marks[s.id]).length;
     if (missing) return void toast.error(`${missing} student(s) not marked yet`);
-    academics.saveAttendance(key, marks); toast.success(`Attendance saved — ${st.pct}% present`);
+    academics.saveAttendance(key, marks);
+    const n = autoComplete(date, { attendanceTaken: true });
+    toast.success(`Attendance saved — ${st.pct}% present${n ? " · My Day task done" : ""}`);
   };
   return (
     <AcademicsPage title="Student Attendance" subtitle="Tap a student to mark present, late or absent.">
