@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { CalendarClock } from "lucide-react";
@@ -25,7 +26,7 @@ function ExtraListPage() {
       {!rows.length && <p className="rounded-2xl border border-dashed py-10 text-center text-sm text-muted-foreground">No extra classes found.</p>}
       <div className="grid gap-4 md:grid-cols-2">
         {rows.map((e) => (
-          <Card key={e.id} title={`${e.subject} · ${e.className} - ${e.section}`} action={<GhostBtn tone="danger" onClick={() => academics.removeExtra(e.id)}>Remove</GhostBtn>}>
+          <Card key={e.id} title={`${e.subject} · ${e.className} - ${e.section}`} action={<GhostBtn tone="danger" onClick={() => { if (!confirm(`Delete extra class ${e.subject} on ${e.date}?`)) return; academics.removeExtra(e.id); toast.success("Extra class deleted"); }}>Delete</GhostBtn>}>
             <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><CalendarClock className="size-4" />{fmtDate(e.date)} · {e.time}<Pill tone={e.date >= today() ? "brand" : "neutral"}>{e.date >= today() ? "Upcoming" : "Done"}</Pill></div>
             {e.note && <p className="mb-2 text-sm">{e.note}</p>}
             <div className="flex flex-wrap gap-1.5">{e.students.map((id) => <span key={id} className="rounded-full bg-muted px-2.5 py-1 text-xs">{nameOf(id)} · {id}</span>)}</div>
