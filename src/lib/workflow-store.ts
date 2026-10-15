@@ -32,7 +32,10 @@ export const DISCOUNT_POLICY_PCT = 20;
 export const BREACHES = ["corporal_punishment", "child_abuse", "concealment", "financial_dishonesty", "falsification", "unapproved_purchase", "retaliation"] as const;
 
 export interface Assignment { id: string; empId: string; role: RoleCode; scope: string; start: string; end?: string | undefined; acting?: boolean | undefined; dsl?: boolean | undefined }
-export interface Template { id: string; role: RoleCode; name: string; expected: string; frequency: "daily" | "weekly"; evidence: EvidenceType; required: boolean; reviewerRole?: RoleCode | undefined; autoCheck?: "student_attendance" | undefined; retired?: boolean | undefined }
+/** Tasks that finish themselves when the record already exists in another module (brief rule 1: write once). */
+export type AutoCheck = "student_attendance" | "diary";
+export const AUTO_LABEL: Record<AutoCheck, string> = { student_attendance: "attendance", diary: "class diary" };
+export interface Template { id: string; role: RoleCode; name: string; expected: string; frequency: "daily" | "weekly"; evidence: EvidenceType; required: boolean; reviewerRole?: RoleCode | undefined; autoCheck?: AutoCheck | undefined; retired?: boolean | undefined }
 export interface Evidence { type: EvidenceType; value: string; by: string; at: string }
 export interface Task {
   id: string; templateId?: string | undefined; requestId?: string | undefined; title: string; expected: string; role: RoleCode; assignee: string;
@@ -64,7 +67,7 @@ const seed = (): State => ({
   ],
   templates: [
     { id: "TT-1", role: "CLASS_TEACHER", name: "Confirm student attendance", expected: "Attendance recorded for the class before 1st period ends", frequency: "daily", evidence: "linked_record", required: false, autoCheck: "student_attendance" },
-    { id: "TT-2", role: "CLASS_TEACHER", name: "Update guardian diary", expected: "Diary note written for today's class", frequency: "daily", evidence: "note", required: true, reviewerRole: "SECTION_HEAD" },
+    { id: "TT-2", role: "CLASS_TEACHER", name: "Update guardian diary", expected: "Diary note written for today's class", frequency: "daily", evidence: "note", required: true, reviewerRole: "SECTION_HEAD", autoCheck: "diary" },
     { id: "TT-3", role: "ADMIN_OFFICER", name: "Check staff attendance & substitutes", expected: "Late/absent list checked and substitutes arranged", frequency: "daily", evidence: "number", required: true, reviewerRole: "PRINCIPAL" },
     { id: "TT-4", role: "ACCOUNTS_OFFICER", name: "Daily cash reconciliation", expected: "Cash book matches the day's receipts", frequency: "daily", evidence: "number", required: true, reviewerRole: "PRINCIPAL" },
     { id: "TT-5", role: "PRINCIPAL", name: "Walk-through & classroom observation", expected: "At least one class observed with a short note", frequency: "daily", evidence: "note", required: true },
@@ -114,7 +117,15 @@ const done = (t: Task) => t.status === "verified" || (t.status === "submitted" &
 
 // ---------- scheduler ----------
 /** Create today's tasks from templates for whoever holds the role today. Idempotent. */
-export function generateTasks(d = today(), ctx: { attendanceTaken?: boolean } = {}) {
+type AutoCtx = { attendanceTaken?: boolean; diaryWritten?: boolean };
+// Seed templates saved before auto-checks existed still get them.
+const SEED_AUTO: Record<string, AutoCheck> = { "TT-1": "student_attendance", "TT-2": "diary" };
+const autoOf = (t?: Template): AutoCheck | undefined => (t ? t.autoCheck ?? SEED_AUTO[t.id] : undefined);
+const autoHit = (a: AutoCheck | undefined, ctx: AutoCtx) => (a === "student_attendance" && !!ctx.attendanceTaken) || (a === "diary" && !!ctx.diaryWritten);
+const autoNote = (a: AutoCheck) => `Completed from the ${AUTO_LABEL[a]} module`;
+
+/** Create today's tasks from templates for whoever holds the role today. Idempotent. */
+export function generateTasks(d = today(), ctx: AutoCtx = {}) {
   const s = load();
   const fresh: Task[] = [];
   for (const t of s.templates) {
@@ -124,19 +135,35 @@ export function generateTasks(d = today(), ctx: { attendanceTaken?: boolean } = 
     if (t.frequency === "weekly" && new Date(d + "T00:00:00").getDay() !== 0) continue;
     const id = `TK-${t.id}-${d}`;
     if (s.tasks.some((x) => x.id === id)) continue;
-    const auto = t.autoCheck === "student_attendance" && ctx.attendanceTaken;
+    const a = autoOf(t); const auto = autoHit(a, ctx);
     fresh.push({ id, templateId: t.id, title: t.name, expected: t.expected, role: t.role, assignee: who, dueAt: d, priority: "routine", confidentiality: "normal",
-      status: auto ? "submitted" : "open", note: auto ? "Completed from the attendance module" : "", reviewerRole: t.reviewerRole, evidence: [],
+      status: auto ? "submitted" : "open", note: auto && a ? autoNote(a) : "", reviewerRole: t.reviewerRole,
+      evidence: auto && a ? [{ type: "linked_record", value: `${AUTO_LABEL[a]} ${d}`, by: "system", at: nowIso() }] : [],
       evidenceType: t.evidence, evidenceRequired: t.required, source: auto ? "auto" : "template", createdAt: nowIso() });
   }
   if (fresh.length) set((st) => ({ ...st, tasks: [...st.tasks, ...fresh] }));
+  autoComplete(d, ctx);
   return fresh.length;
 }
-/** Auto-check: attendance exists -> attendance tasks of that day complete themselves. */
-export function autoCompleteAttendance(d: string) {
-  set((s) => ({ ...s, tasks: s.tasks.map((t) => t.dueAt === d && t.templateId && s.templates.find((x) => x.id === t.templateId)?.autoCheck === "student_attendance" && t.status === "open"
-    ? { ...t, status: "submitted", source: "auto", note: "Completed from the attendance module" } : t) }));
+/** Record exists in its module -> open/in-progress/returned tasks of that day submit themselves with a linked record.
+ *  Reviewed tasks still go to the reviewer; nothing is ever auto-approved. */
+export function autoComplete(d: string, ctx: AutoCtx) {
+  const s = load();
+  const hits = s.tasks.filter((t) => t.dueAt === d && ["open", "in_progress", "returned"].includes(t.status) && autoHit(autoOf(s.templates.find((x) => x.id === t.templateId)), ctx));
+  if (!hits.length) return 0;
+  const ids = new Set(hits.map((t) => t.id));
+  set((st) => ({ ...st,
+    tasks: st.tasks.map((t) => {
+      if (!ids.has(t.id)) return t;
+      const a = autoOf(st.templates.find((x) => x.id === t.templateId))!;
+      return { ...t, status: "submitted" as const, source: "auto" as const, note: autoNote(a), blockedReason: undefined, blockedTold: undefined, blockedSince: undefined,
+        evidence: [...t.evidence, { type: "linked_record" as const, value: `${AUTO_LABEL[a]} ${d}`, by: "system", at: nowIso() }] };
+    }),
+    audit: hits.reduce((au, t) => [...au, { id: uid("AU"), at: nowIso(), entity: "Task", entityId: t.id, field: "status", oldValue: t.status, newValue: "submitted", by: "system", reason: "Record found in module" }], st.audit) }));
+  return hits.length;
 }
+/** Kept for older callers. */
+export const autoCompleteAttendance = (d: string) => autoComplete(d, { attendanceTaken: true });
 
 // ---------- task actions ----------
 type Res = string | null;
