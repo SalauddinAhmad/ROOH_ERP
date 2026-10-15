@@ -114,12 +114,19 @@ export const bestQuote = (it: CsItem) => [...it.quotes].filter((q) => q.supplier
 
 export const ops = {
   // ----- parties & products -----
-  addParty(kind: "customers" | "vendors", p: Omit<Party, "id">): R {
+  addParty(kind: "customers" | "vendors", p: Omit<Party, "id">, editId?: string): R {
     if (!p.name.trim() || !isMobile(p.mobile)) return fail("Name and an 11-digit mobile number (01XXXXXXXXX) are required");
     if (kind === "vendors" && (!p.address.trim() || !/^\S+@\S+\.\S+$/.test(p.email))) return fail("Vendor address and a valid email are required");
-    if (load()[kind].some((x) => x.mobile === p.mobile)) return fail("This mobile number is already saved");
+    if (editId && !load()[kind].some((x) => x.id === editId)) return fail("Record not found");
+    if (load()[kind].some((x) => x.mobile === p.mobile && x.id !== editId)) return fail("This mobile number is already saved");
+    if (editId) { set((s) => ({ ...s, [kind]: s[kind].map((x) => (x.id === editId ? { ...p, id: editId } : x)) })); return { ok: true, id: editId }; }
     const id = nextId(kind === "customers" ? "CU" : "VN");
     set((s) => ({ ...s, [kind]: [{ ...p, id }, ...s[kind]] })); return { ok: true, id };
+  },
+  /** Only parties never used in a sale/purchase can be deleted, so old bills keep their names. */
+  removeParty(kind: "customers" | "vendors", id: string): R {
+    if (load().deals.some((d) => d.partyId === id)) return fail("Used in a sale or purchase — cannot delete");
+    set((s) => ({ ...s, [kind]: s[kind].filter((x) => x.id !== id) })); return { ok: true };
   },
   addProduct(p: Omit<Product, "id" | "qty">): R {
     if (!p.name.trim()) return fail("Product name is required");
@@ -165,11 +172,19 @@ export const ops = {
   },
 
   // ----- procurement -----
-  addSupplier(p: Omit<Supplier, "id">): R {
+  addSupplier(p: Omit<Supplier, "id">, editId?: string): R {
     if (!p.name.trim() || !isMobile(p.phone)) return fail("Supplier name and an 11-digit phone are required");
     if (p.pocPhone && !isMobile(p.pocPhone)) return fail("POC phone must be 11 digits");
-    if (load().suppliers.some((x) => x.name.toLowerCase() === p.name.trim().toLowerCase())) return fail("This supplier already exists");
+    if (editId && !load().suppliers.some((x) => x.id === editId)) return fail("Record not found");
+    if (load().suppliers.some((x) => x.id !== editId && x.name.toLowerCase() === p.name.trim().toLowerCase())) return fail("This supplier already exists");
+    if (editId) { set((s) => ({ ...s, suppliers: s.suppliers.map((x) => (x.id === editId ? { ...p, id: editId } : x)) })); return { ok: true, id: editId }; }
     set((s) => ({ ...s, suppliers: [...s.suppliers, { ...p, id: nextId("SU") }] })); return { ok: true };
+  },
+  /** Suppliers quoted in a CS, PO or FR/SP stay for the audit trail. */
+  removeSupplier(id: string): R {
+    const s = load();
+    if (s.cs.some((c) => c.items.some((it) => it.quotes.some((q) => q.supplierId === id))) || s.pos.some((p) => p.supplierId === id) || s.frs.some((f) => f.lines.some((l) => l.supplierId === id))) return fail("Used in a CS, PO or payment — cannot delete");
+    set((x) => ({ ...x, suppliers: x.suppliers.filter((u) => u.id !== id) })); return { ok: true };
   },
   addRequisition(r: Omit<Requisition, "id" | "status" | "createdOn" | "checkedBy">): R {
     if (!r.requester.trim() || !r.location.trim()) return fail("Requester and specific location are required");
