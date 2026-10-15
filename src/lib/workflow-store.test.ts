@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { __resetWorkflow, acknowledge, blockTask, canSee, createRequest, decide, editRequest, generateTasks, getWorkflow, reviewTask, submitTask, updateSafetyCase } from "./workflow-store";
+import { __resetWorkflow, acknowledge, blockTask, canSee, createRequest, decide, editRequest, autoComplete, generateTasks, getWorkflow, reviewTask, submitTask, updateSafetyCase } from "./workflow-store";
 
 beforeEach(() => __resetWorkflow());
 const D = "2026-10-14";
@@ -18,6 +18,20 @@ describe("workflow rules", () => {
   it("attendance task auto-completes when attendance exists", () => {
     generateTasks(D, { attendanceTaken: true });
     expect(getWorkflow().tasks.find((x) => x.templateId === "TT-1")!.status).toBe("submitted");
+  });
+  it("diary task submits itself with a linked record but still waits for review", () => {
+    generateTasks(D);
+    expect(autoComplete(D, { diaryWritten: true })).toBe(1);
+    const t = getWorkflow().tasks.find((x) => x.templateId === "TT-2")!;
+    expect(t.status).toBe("submitted"); expect(t.source).toBe("auto");
+    expect(t.evidence.at(-1)?.type).toBe("linked_record");
+    expect(getWorkflow().audit.some((a) => a.entityId === t.id && a.by === "system")).toBe(true);
+  });
+  it("auto-check never touches verified tasks or other days", () => {
+    generateTasks(D);
+    expect(autoComplete("2026-10-15", { attendanceTaken: true })).toBe(0);
+    autoComplete(D, { attendanceTaken: true });
+    expect(autoComplete(D, { attendanceTaken: true })).toBe(0);
   });
   it("return without comment is refused", () => {
     generateTasks(D);

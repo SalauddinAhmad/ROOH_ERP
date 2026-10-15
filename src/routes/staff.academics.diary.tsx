@@ -10,6 +10,7 @@ import { ConfirmBox, Field, FilterSelect, GhostBtn, SelectField, SubmitBtn, Text
 import { fullName } from "@/lib/student-store";
 import { TERMS, academics, today, useAcademics, type Term } from "@/lib/academic-store";
 import { fmtDate } from "@/lib/portal-data";
+import { autoComplete } from "@/lib/workflow-store";
 
 export const Route = createFileRoute("/staff/academics/diary")({
   head: () => ({ meta: [{ title: "Diary — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
@@ -31,7 +32,8 @@ function DiaryPage() {
     const d = parseForm(schema, e.currentTarget); if (!d) return;
     if (scope === "Single" && !d.studentId) return void toast.error("Choose the student");
     academics.saveDiary({ ...d, studentId: scope === "Single" ? d.studentId : "", term: term as Term, className: pick.cls, section: pick.sec, by: me.name });
-    toast.success("Diary entry added — guardians can see it"); setKey((k) => k + 1);
+    const n = d.date ? autoComplete(d.date, { diaryWritten: true }) : 0;
+    toast.success(`Diary entry added — guardians can see it${n ? " · My Day task done" : ""}`); setKey((k) => k + 1);
   };
   return (
     <AcademicsPage title="Diary" subtitle="Daily note to guardians: what was done and what to do at home.">

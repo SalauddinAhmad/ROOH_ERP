@@ -12,7 +12,7 @@ import {
   markSeen, reviewQueue, reviewTask, roleName, rolesOf, startTask, submitTask, useWorkflow, workingDaysSince,
   BREACHES, DISCOUNT_POLICY_PCT, SEVERITIES, updateSafetyCase, ROLES, addTemplate, assignRole, endAssignment, retireTemplate, holderOf,
   type EvidenceType, type Request, type RequestType, type RoleCode, type Task,
-} from "@/lib/workflow-store";
+AUTO_LABEL, } from "@/lib/workflow-store";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const inp = "w-full rounded-xl border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring";
@@ -30,8 +30,10 @@ export function StatusPill({ label, value }: { label: string; value: string }) {
 /** Generate today's tasks once per visit; attendance tasks complete from the attendance module. */
 function useScheduler() {
   const att = useAcademics((s) => s.attendance);
+  const diary = useAcademics((s) => s.diary);
   const taken = Object.keys(att).some((k) => k.endsWith(`|${today()}`));
-  useEffect(() => { generateTasks(today(), { attendanceTaken: taken }); }, [taken]);
+  const wrote = diary.some((d) => d.date === today());
+  useEffect(() => { generateTasks(today(), { attendanceTaken: taken, diaryWritten: wrote }); }, [taken, wrote]);
 }
 
 function TaskRow({ t }: { t: Task }) {
@@ -396,7 +398,7 @@ export function RolesAdminPage() {
         <ul className="divide-y">
           {s.templates.map((x) => (
             <li key={x.id} className={`flex flex-wrap items-center gap-2 py-2.5 text-sm ${x.retired ? "opacity-50" : ""}`}>
-              <span className="min-w-0 flex-1"><span className="font-semibold">{x.name}</span> <span className="text-xs text-muted-foreground">· {roleName(x.role)} · {x.frequency} · evidence {x.evidence}{x.required ? "" : " (optional)"}{x.reviewerRole ? ` · review by ${roleName(x.reviewerRole)}` : ""}{x.autoCheck ? " · auto from attendance" : ""}</span></span>
+              <span className="min-w-0 flex-1"><span className="font-semibold">{x.name}</span> <span className="text-xs text-muted-foreground">· {roleName(x.role)} · {x.frequency} · evidence {x.evidence}{x.required ? "" : " (optional)"}{x.reviewerRole ? ` · review by ${roleName(x.reviewerRole)}` : ""}{x.autoCheck ? ` · auto from ${AUTO_LABEL[x.autoCheck]}` : ""}</span></span>
               {x.retired ? <Pill>Retired</Pill> : <button type="button" className={`${btn} border`} onClick={() => ok(retireTemplate(x.id, e.id), "Retired — past tasks keep their history")}>Retire</button>}
             </li>
           ))}
