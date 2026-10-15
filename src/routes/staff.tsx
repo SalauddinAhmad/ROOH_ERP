@@ -1,3 +1,4 @@
+import { UrgentNoticeAlert } from "@/components/app/workflow-ui";
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { LayoutDashboard, ListChecks, Target, FolderDown, Clock, CalendarOff, School, Users, ClipboardCheck, ShieldCheck } from "lucide-react";
@@ -48,6 +49,7 @@ function StaffLayout() {
   return (
     <EmployeeContext.Provider value={emp}>
       <AppShell nav={nav} user={{ name: emp.name, subtitle: `${ROLE_LABEL[emp.role]} · ${emp.designation} · ${emp.id}` }} onLogout={logout} actions={perms.includes("module.students") ? <StudentIdSearch /> : undefined}>
+        <UrgentNoticeAlert empId={emp.id} />
         <Outlet />
       </AppShell>
     </EmployeeContext.Provider>

@@ -563,3 +563,26 @@ export function SafeguardingPage() {
     </div>
   );
 }
+
+/** Plays a short alert tone + toast once per new urgent notice for the signed-in person's roles (staff area only). */
+export function UrgentNoticeAlert({ empId }: { empId: string }) {
+  const s = useWorkflow((x) => x);
+  const roles = rolesOf(s, empId);
+  const urgent = s.notices.filter((n) => n.level === "urgent" && roles.includes(n.toRole));
+  const ids = urgent.map((n) => n.id).join(",");
+  useEffect(() => {
+    const KEY = `rooh-urgent-heard-${empId}`;
+    let heard: string[] = [];
+    try { heard = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { /* ignore */ }
+    const fresh = urgent.filter((n) => !heard.includes(n.id));
+    if (!fresh.length) return;
+    localStorage.setItem(KEY, JSON.stringify([...heard, ...fresh.map((n) => n.id)].slice(-200)));
+    try {
+      const ctx = new AudioContext();
+      [0, 0.25].forEach((t) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(0.15, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.2); o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.2); });
+    } catch { /* browser blocked sound until first tap */ }
+    fresh.forEach((n) => toast.error(`Urgent: ${n.text}`, { duration: 10000 }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids, empId]);
+  return null;
+}
