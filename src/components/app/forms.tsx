@@ -73,7 +73,7 @@ export function SelectField({ label, name, options, required, defaultValue, plac
     </Wrap>
   );
 }
-export function TextArea({ label, name, required, defaultValue, className }: { label: string; name: string; required?: boolean; defaultValue?: string; className?: string }) {
+export function TextArea({ label, name, required, defaultValue, className }: { label: string; name: string; required?: boolean; defaultValue?: string | undefined; className?: string }) {
   return <Wrap label={label} required={required} className={className}><textarea name={name} data-label={label} defaultValue={defaultValue} maxLength={1000} rows={3} className={`${inputCls} h-auto py-2.5`} /></Wrap>;
 }
 export function FileField({ label, name, accept = "image/jpeg,image/png,image/webp,application/pdf", className }: { label: string; name: string; accept?: string; className?: string }) {

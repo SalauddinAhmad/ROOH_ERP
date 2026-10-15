@@ -37,7 +37,7 @@
 ## Old-ERP parity audit (Oct 7)
 - [x] Every old page has a new page (189/189)
 - [x] Print / PDF / Excel / CSV + table search on every list page (shared PageTools)
-- [ ] Row Edit/Delete on remaining list pages — Library Items, Vendor, Customer, Suppliers, Product Info, Transport Route, Class & Subject, Weekly Meeting, Substitute Teacher, Class & Section done; next, section by section
+- [x] Row Edit/Delete on list pages — Library, Ops parties/products/routes, Academics subjects/sections/meetings/substitutes/lesson plans/groups/extra classes
 - [x] Student Admission "Import from CSV"; attachment download on Complaints/Admission Test
 - [ ] Live re-check of old ERP for fields the scan missed
 
