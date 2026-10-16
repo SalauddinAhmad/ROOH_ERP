@@ -1,0 +1,29 @@
+<!-- LOVABLE:BEGIN -->
+> [!IMPORTANT]
+> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
+> published git history — force pushing, or rebasing/amending/squashing commits
+> that are already pushed — as it rewrites history on Lovable's side and the
+> user will likely lose their project history.
+>
+> Commits you push to the connected branch sync back to Lovable and show up in
+> the editor, so keep the branch in a working state.
+<!-- LOVABLE:END -->
+
+- Project reference docs (old ERP scan, requirements) live in `docs/`; read them before building any module. Why: single source of truth for scope.
+- All portal data is read through `src/lib/portal-data.ts` (demo data now) and the session through `src/lib/session.ts`; swap these for the school's own API later. Why: app is self-hosted with no Lovable backend.
+- Fee lock is decided by `feeSummary()` using the admin-set grace days; the real server must enforce the same rule. Why: client-side lock alone can be bypassed.
+- All signed-in areas use `AppShell` + blocks from `src/components/app/ui.tsx`; follow `docs/design-guide.md`. Why: one consistent pattern across every section.
+- React contexts live in `src/components/app/context.ts`, never in route files. Why: route code-splitting creates duplicate context instances.
+- Staff, roles/permissions, leave, check-ins and class data go through `src/lib/hr-store.ts`; route access uses `RequirePerm` and nav is filtered by `permsOf()`. Why: one permission model for every module; the real API must enforce the same checks.
+- ERP sections (old 32 menus grouped into 9) are defined only in `src/lib/modules.ts`; each section is gated by a `module.<id>` permission and branches/buildings live in `hr-store`. Why: one registry drives nav, dashboard and access.
+- Old-ERP admission extras (school history, guardian, Yes/No, blood group) live only in `src/components/app/AdmissionExtras.tsx` and every date input uses `DateField`. Why: one form/view shared by Admission Form, Student Admission and Student Details.
+- Guardian portal fees come from `fee-store` via `portalFeeItems()` merged in `useStudent()`; lock grace days and SMS settings live in fee-store `settings` (SMS API key only as server env SMS_API_KEY). Why: staff and guardian see the same money data; secrets never in the browser.
+- Every student record in every store is keyed by `studentId`; the full record page `src/routes/staff.student.$id.tsx` reads all stores by that ID, and `StudentIdLink`/`StudentIdSearch` in `src/components/app/StudentId.tsx` link to it. Why: the Student ID is the single key to a student's full history; each new module must add its data there.
+- Student photos use `StudentPhoto` and the student store's optional media URL or resized demo data URL; never fabricate a portrait for an actual student. Why: older metadata-only uploads are not image content, and the school API must eventually supply private media.
+- Student record attendance and explicit student memberships are selected by ID across all classes; class-wide schedules are labelled current-class data. Why: class changes must not hide a student's own history or imply a stored enrolment history that does not exist.
+
+- Each ERP module's data and rules live in one store under `src/lib/` (see `src/lib/AGENTS.md`). Why: one implementation per rule; the real server must enforce the same checks.
+- Generic Search/Print/PDF/Excel/CSV for every page table comes only from `src/components/app/PageTools.tsx` (auto-mounted by `PageHeader`); exports neutralise formula cells. Why: old-ERP parity in one place.
+- Every print and PDF uses the school pad in `src/lib/print-pad.ts` (`printPad`, `downloadPadPdf`, `amountInWords`); ID cards use `src/components/app/IdCard.tsx`; pages that print their own design add `data-no-pad`. Why: old-ERP parity — paper never copies the screen.
+- Shared letterhead layout and palette are defined in global CSS; print frames load that stylesheet and PDFs embed the same font and read its palette tokens. Why: paper and downloaded reports must share the same branding.
+- Section navigation uses the shared light Task Navigator in the `AppShell` drawer and embedded on section URLs, with a wrapping group grid and uncapped task/search lists; `modules.ts` remains its only page registry. Why: direct visits and back links offer real task selection instead of an instructional placeholder.

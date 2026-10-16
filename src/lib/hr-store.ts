@@ -1,0 +1,253 @@
+// Demo HR store kept in this browser (localStorage). Replace with the school's own API.
+// Holds staff records, role permissions, leave requests, check-ins and teacher class data.
+import { useSyncExternalStore } from "react";
+import { SEED_EMPLOYEES, type Employee, type LeaveType, type Role } from "./staff-data";
+
+// ---------- Permissions ----------
+export const PERMISSIONS = [
+  { key: "class.manage", label: "Manage own class (attendance, homework, diary)", group: "Academic" },
+  { key: "marks.enter", label: "Enter class test & term marks", group: "Academic" },
+  { key: "lesson.plan", label: "Submit lesson plans", group: "Academic" },
+  { key: "students.view", label: "View student information", group: "Students" },
+  { key: "staff.view", label: "View staff directory & attendance", group: "HR" },
+  { key: "staff.manage", label: "Add / edit staff and assign duties", group: "HR" },
+  { key: "leave.approve", label: "Approve or reject leave requests", group: "HR" },
+  { key: "fees.collect", label: "Collect fees & issue receipts", group: "Finance" },
+  { key: "roles.manage", label: "Change roles & permissions", group: "System" },
+  { key: "module.front-office", label: "Front Office & events", group: "Sections" },
+  { key: "module.students", label: "Admissions & student records", group: "Sections" },
+  { key: "module.academics", label: "Academics (classes, routines, Hifz, library)", group: "Sections" },
+  { key: "module.exams", label: "Exams & results", group: "Sections" },
+  { key: "module.fees", label: "Fees & discounts", group: "Sections" },
+  { key: "module.finance", label: "Finance & accounts", group: "Sections" },
+  { key: "module.operations", label: "Store, procurement & transport", group: "Sections" },
+  { key: "module.hr", label: "HR & payroll", group: "Sections" },
+  { key: "module.settings", label: "School settings, branches & buildings", group: "Sections" },
+] as const;
+export type Permission = (typeof PERMISSIONS)[number]["key"];
+
+export const ROLE_LABEL: Record<Role, string> = {
+  super_admin: "Super Admin",
+  hr_admin: "HR / Admin",
+  teacher: "Teacher",
+  staff: "Staff",
+};
+
+const ALL = PERMISSIONS.map((p) => p.key) as Permission[];
+const DEFAULT_ROLE_PERMS: Record<Role, Permission[]> = {
+  super_admin: ALL,
+  hr_admin: ["students.view", "staff.view", "staff.manage", "leave.approve", "module.hr", "module.front-office"],
+  teacher: ["class.manage", "marks.enter", "lesson.plan", "students.view", "module.academics", "module.exams"],
+  staff: [],
+};
+
+// ---------- Leave ----------
+export type LeaveStatus = "Pending" | "Approved" | "Rejected";
+export interface LeaveRequest {
+  id: string;
+  empId: string;
+  type: LeaveType;
+  from: string;
+  to: string;
+  days: number;
+  reason: string;
+  contact: string;
+  status: LeaveStatus;
+  appliedOn: string;
+  decidedBy?: string | undefined;
+}
+
+// ---------- Attendance ----------
+export interface CheckIn {
+  date: string;
+  inTime?: string | undefined;
+  outTime?: string | undefined;
+}
+
+// ---------- Teacher class ----------
+export interface Homework {
+  id: string;
+  date: string;
+  subject: string;
+  title: string;
+}
+
+// ---------- Branches & buildings (multi-branch, multi-building) ----------
+export interface Building { id: string; name: string }
+export interface Branch { id: string; name: string; address: string; buildings: Building[] }
+
+interface State {
+  branches: Branch[];
+  employees: Employee[];
+  rolePerms: Record<Role, Permission[]>;
+  leaves: LeaveRequest[];
+  checkins: Record<string, CheckIn[]>; // by empId, today's/real check-ins
+  classAttendance: Record<string, Record<string, "P" | "A" | "L">>; // `${class}|${date}` → studentId → mark
+  homework: Record<string, Homework[]>; // by class
+}
+
+const KEY = "rooh-hr-store-v2";
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
+
+const seed = (): State => ({
+  branches: [{ id: "BR-1", name: "Main Campus", address: "House 35, Road 05, Sector 13, Uttara, Dhaka", buildings: [{ id: "BL-1", name: "Main Building" }] }],
+  employees: SEED_EMPLOYEES,
+  rolePerms: DEFAULT_ROLE_PERMS,
+  leaves: [
+    { id: "L1", empId: "EMP-001", type: "Annual", from: daysAgo(40), to: daysAgo(38), days: 3, reason: "Family visit to Sylhet", contact: "+880 1711-100001", status: "Approved", appliedOn: daysAgo(45), decidedBy: "Sharmin Sultana" },
+    { id: "L2", empId: "EMP-001", type: "Short", from: daysAgo(12), to: daysAgo(12), days: 1, reason: "Doctor's appointment", contact: "+880 1711-100001", status: "Approved", appliedOn: daysAgo(13), decidedBy: "Sharmin Sultana" },
+    { id: "L3", empId: "EMP-014", type: "Special", from: daysAgo(-2), to: daysAgo(-3), days: 2, reason: "Sister's wedding", contact: "+880 1711-100014", status: "Pending", appliedOn: daysAgo(1) },
+  ],
+  checkins: {},
+  classAttendance: {},
+  homework: {
+    "Grade 4-A": [
+      { id: "H1", date: daysAgo(1), subject: "English", title: "Write a paragraph: My Favourite Season" },
+      { id: "H2", date: daysAgo(2), subject: "English", title: "Learn spellings — Unit 5 word list" },
+    ],
+  },
+});
+
+let state: State | null = null;
+const listeners = new Set<() => void>();
+
+function load(): State {
+  if (state) return state;
+  if (typeof window === "undefined") return seed();
+  try {
+    const raw = localStorage.getItem(KEY);
+    state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
+    // Migrate the old placeholder branch address to the school's real location.
+    const addr = seed().branches[0]!.address;
+    if (state!.branches.some((b) => b.id === "BR-1" && b.address !== addr)) {
+      state = { ...state!, branches: state!.branches.map((b) => (b.id === "BR-1" ? { ...b, address: addr } : b)) };
+    }
+  } catch {
+    state = seed();
+  }
+  return state!;
+}
+function set(fn: (s: State) => State) {
+  state = fn(load());
+  localStorage.setItem(KEY, JSON.stringify(state));
+  listeners.forEach((l) => l());
+}
+const SERVER_STATE = seed();
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+export function useHR<T>(select: (s: State) => T): T {
+  // Subscribe to the whole (immutable) state, then select — keeps snapshots stable.
+  const s = useSyncExternalStore(subscribe, load, () => SERVER_STATE);
+  return select(s);
+}
+export const getHR = () => load();
+
+// ---------- Queries ----------
+export function findEmployee(id: string, password: string) {
+  return load().employees.find((e) => e.id.toLowerCase() === id.trim().toLowerCase() && e.password === password) ?? null;
+}
+export function getEmployee(id: string) {
+  return load().employees.find((e) => e.id === id) ?? null;
+}
+export function permsOf(e: Employee, s: State = load()): Permission[] {
+  return e.role === "super_admin" ? ALL : s.rolePerms[e.role] ?? [];
+}
+export const can = (e: Employee, p: Permission, s?: State) => permsOf(e, s).includes(p);
+
+export function leaveUsed(empId: string, leaves: LeaveRequest[]) {
+  const used: Record<LeaveType, number> = { Annual: 0, Special: 0, Short: 0, Early: 0 };
+  leaves.filter((l) => l.empId === empId && l.status === "Approved").forEach((l) => (used[l.type] += l.days));
+  return used;
+}
+
+/** Demo attendance history (last 20 working days) + any real check-ins. */
+export function attendanceLog(e: Employee, checkins: CheckIn[] = []) {
+  const [start = "08:00", end = "16:00"] = e.workingHours.split("-");
+  const rows: { date: string; inTime: string; outTime: string; late: number; status: "Present" | "Late" | "Absent" | "Leave" }[] = [];
+  let seedN = e.id.split("").reduce((a, c) => a + c.charCodeAt(0), 0);
+  const rnd = () => ((seedN = (seedN * 9301 + 49297) % 233280) / 233280);
+  const toMin = (t: string) => { const [h = 0, m = 0] = t.split(":").map(Number); return h * 60 + m; };
+  const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  for (let i = 28; i >= 1 && rows.length < 20; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    if (d.getDay() === 5 || d.getDay() === 6) continue; // Fri/Sat weekend
+    const r = rnd();
+    if (r < 0.04) { rows.push({ date: iso(d), inTime: "—", outTime: "—", late: 0, status: "Absent" }); continue; }
+    const inM = toMin(start) - 15 + Math.floor(rnd() * (r > 0.85 ? 45 : 18));
+    const outM = toMin(end) + Math.floor(rnd() * 30) - 5;
+    const late = Math.max(0, inM - toMin(start));
+    rows.push({ date: iso(d), inTime: fmt(inM), outTime: fmt(outM), late, status: late > 0 ? "Late" : "Present" });
+  }
+  const today = checkins.find((c) => c.date === iso(new Date()));
+  if (today?.inTime) {
+    const late = Math.max(0, toMin(today.inTime) - toMin(start));
+    rows.push({ date: today.date, inTime: today.inTime, outTime: today.outTime ?? "—", late, status: late > 0 ? "Late" : "Present" });
+  }
+  return rows.reverse();
+}
+
+// ---------- Mutations ----------
+const nowTime = () => new Date().toTimeString().slice(0, 5);
+const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
+
+const clean = (v: string, max = 80) => v.replace(/\s+/g, " ").trim().slice(0, max);
+
+export const hr = {
+  addBranch(name: string, address: string) {
+    const n = clean(name);
+    if (!n) return false;
+    set((s) => ({ ...s, branches: [...s.branches, { id: uid("BR-"), name: n, address: clean(address, 160), buildings: [] }] }));
+    return true;
+  },
+  removeBranch(id: string) {
+    set((s) => (s.branches.length <= 1 ? s : { ...s, branches: s.branches.filter((b) => b.id !== id) }));
+  },
+  addBuilding(branchId: string, name: string) {
+    const n = clean(name);
+    if (!n) return false;
+    set((s) => ({ ...s, branches: s.branches.map((b) => (b.id === branchId ? { ...b, buildings: [...b.buildings, { id: uid("BL-"), name: n }] } : b)) }));
+    return true;
+  },
+  removeBuilding(branchId: string, id: string) {
+    set((s) => ({ ...s, branches: s.branches.map((b) => (b.id === branchId ? { ...b, buildings: b.buildings.filter((x) => x.id !== id) } : b)) }));
+  },
+  checkIn(empId: string) {
+    set((s) => ({ ...s, checkins: { ...s.checkins, [empId]: [...(s.checkins[empId] ?? []).filter((c) => c.date !== iso(new Date())), { date: iso(new Date()), inTime: nowTime() }] } }));
+  },
+  checkOut(empId: string) {
+    set((s) => ({ ...s, checkins: { ...s.checkins, [empId]: (s.checkins[empId] ?? []).map((c) => (c.date === iso(new Date()) ? { ...c, outTime: nowTime() } : c)) } }));
+  },
+  applyLeave(r: Omit<LeaveRequest, "id" | "status" | "appliedOn">) {
+    set((s) => ({ ...s, leaves: [{ ...r, id: uid("L"), status: "Pending", appliedOn: iso(new Date()) }, ...s.leaves] }));
+  },
+  decideLeave(id: string, status: "Approved" | "Rejected", by: string) {
+    set((s) => ({ ...s, leaves: s.leaves.map((l) => (l.id === id ? { ...l, status, decidedBy: by } : l)) }));
+  },
+  cancelLeave(id: string) {
+    set((s) => ({ ...s, leaves: s.leaves.filter((l) => !(l.id === id && l.status === "Pending")) }));
+  },
+  upsertEmployee(e: Employee) {
+    set((s) => ({ ...s, employees: s.employees.some((x) => x.id === e.id) ? s.employees.map((x) => (x.id === e.id ? e : x)) : [...s.employees, e] }));
+  },
+  setRolePerm(role: Role, p: Permission, on: boolean) {
+    if (role === "super_admin") return;
+    set((s) => ({ ...s, rolePerms: { ...s.rolePerms, [role]: on ? [...new Set([...s.rolePerms[role], p])] : s.rolePerms[role].filter((x) => x !== p) } }));
+  },
+  markClass(cls: string, date: string, studentId: string, mark: "P" | "A" | "L") {
+    const k = `${cls}|${date}`;
+    set((s) => ({ ...s, classAttendance: { ...s.classAttendance, [k]: { ...s.classAttendance[k], [studentId]: mark } } }));
+  },
+  addHomework(cls: string, hw: Omit<Homework, "id">) {
+    set((s) => ({ ...s, homework: { ...s.homework, [cls]: [{ ...hw, id: uid("H") }, ...(s.homework[cls] ?? [])] } }));
+  },
+  nextEmployeeId() {
+    const n = Math.max(...load().employees.map((e) => Number(e.id.replace(/\D/g, "")) || 0)) + 1;
+    return `EMP-${String(n).padStart(3, "0")}`;
+  },
+};
+
+export const CLASS_ROSTER: Record<string, { id: string; name: string; roll: number }[]> = {
+  "Grade 4-A": [
+    "Ayaan Rahman", "Zara Chowdhury", "Ibrahim Khan", "Nafisa Islam", "Rayan Ahmed", "Aisha Siddiqua", "Yusuf Hasan", "Tasnim Akter", "Arham Hossain", "Mehreen Kabir", "Omar Faruk", "Labiba Noor",
+  ].map((name, i) => ({ id: `RIS-4A-${String(i + 1).padStart(2, "0")}`, name, roll: i + 1 })),
+};

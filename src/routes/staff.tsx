@@ -1,0 +1,57 @@
+import { UrgentNoticeAlert } from "@/components/app/workflow-ui";
+import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { LayoutDashboard, ListChecks, Target, FolderDown, Clock, CalendarOff, School, Users, ClipboardCheck, ShieldCheck } from "lucide-react";
+import { AppShell, type NavItem } from "@/components/app/AppShell";
+import { StudentIdSearch } from "@/components/app/StudentId";
+import { EmployeeContext } from "@/components/app/context";
+import { clearSession, useEmployee } from "@/lib/session";
+import { ROLE_LABEL, permsOf, useHR, type Permission } from "@/lib/hr-store";
+import { SECTIONS, sectionPerm } from "@/lib/modules";
+
+export const Route = createFileRoute("/staff")({
+  head: () => ({ meta: [{ title: "Staff Workspace — ROOH International School" }, { name: "robots", content: "noindex" }] }),
+  component: StaffLayout,
+});
+
+/** `personal` items are self-service pages; Super Admins (MD/owner) don't get them. */
+type Item = NavItem & { perm?: Permission; personal?: boolean };
+
+const NAV: Item[] = [
+  { to: "/staff", label: "Dashboard", icon: LayoutDashboard, exact: true, group: "My work" },
+  { to: "/staff/checklist", label: "Checklist", icon: ListChecks, group: "My work", personal: true },
+  { to: "/staff/attendance", label: "Attendance", icon: Clock, group: "My work", personal: true },
+  { to: "/staff/leave", label: "Leave", icon: CalendarOff, group: "My work", personal: true },
+  { to: "/staff/class", label: "My Class", icon: School, group: "My work", perm: "class.manage", personal: true },
+  { to: "/staff/performance", label: "KPI", icon: Target, group: "My work", personal: true },
+  { to: "/staff/documents", label: "Documents", icon: FolderDown, group: "My work", personal: true },
+  ...SECTIONS.map((s): Item => ({ to: `/staff/m/${s.id}`, label: s.label, icon: s.icon, group: "Sections", perm: sectionPerm(s.id) })),
+  { to: "/staff/team", label: "Staff", icon: Users, group: "Administration", perm: "staff.view" },
+  { to: "/staff/leave-requests", label: "Leave Requests", icon: ClipboardCheck, group: "Administration", perm: "leave.approve" },
+  { to: "/staff/roles", label: "Roles & Access", icon: ShieldCheck, group: "Administration", perm: "roles.manage" },
+];
+
+function StaffLayout() {
+  const emp = useEmployee();
+  const rolePerms = useHR((s) => s.rolePerms);
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (emp === null) navigate({ to: "/", replace: true });
+  }, [emp, navigate]);
+  if (!emp) return <div className="grid min-h-screen place-items-center text-muted-foreground">Loading…</div>;
+  const perms = permsOf(emp, { rolePerms } as never);
+  const isOwner = emp.role === "super_admin";
+  const nav = NAV.filter((n) => (!n.perm || perms.includes(n.perm)) && !(isOwner && n.personal)).map((n) =>
+    isOwner && n.group === "My work" ? { ...n, group: "Overview" } : n,
+  );
+  const logout = () => { clearSession(); navigate({ to: "/", replace: true }); };
+
+  return (
+    <EmployeeContext.Provider value={emp}>
+      <AppShell nav={nav} user={{ name: emp.name, subtitle: `${ROLE_LABEL[emp.role]} · ${emp.designation} · ${emp.id}` }} onLogout={logout} actions={perms.includes("module.students") ? <StudentIdSearch /> : undefined}>
+        <UrgentNoticeAlert empId={emp.id} />
+        <Outlet />
+      </AppShell>
+    </EmployeeContext.Provider>
+  );
+}
