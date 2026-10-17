@@ -35,7 +35,7 @@ export function Receipt({ p, onBack }: { p: Payment; onBack?: () => void }) {
   const lines = p.lines.map((l) => { const inv = invoices.find((i) => i.id === l.invoiceId); return { id: l.invoiceId, fee: `${inv?.typeName ?? "Fee"}${inv && inv.kind !== "Regular" ? ` · ${inv.kind}` : ""}`, month: inv ? monthLabel(inv.month) : "—", amount: l.amount }; });
   const info: [string, string][] = [["Student", stu ? `${fullName(stu)} (${p.studentId})` : p.studentId], ["Class", stu ? `${stu.className}-${stu.section}` : "—"], ["Campus", stu ? campus(stu.branchId, stu.buildingId) : "—"], ["Date", fmtDate(p.date)], ["Payment mode", p.reference ? `${p.mode} · ${p.reference}` : p.mode], ["Collected by", p.collectedBy], ["Status", p.status], ["Decided by", p.decidedBy ?? "—"]];
   const pdf = () => void downloadPadPdf({ title: `Money Receipt ${p.receiptNo}`, subtitle: info.map(([k, v]) => `${k}: ${v}`).join("  ·  "), signatures: ["Received by", "Accounts", "Guardian"],
-    tables: [[["Fee", "Month", "Amount (BDT)"], ...lines.map((l) => [l.fee, l.month, String(l.amount)]), ["Total paid", "", String(p.total)], ["In words", amountInWords(p.total), ""]]] }, `Money Receipt - ${p.studentId} - ${p.receiptNo}`).catch(() => toast.error("Could not create the PDF"));
+    tables: [[["Fee", "Month", "Amount (BDT)"], ...lines.map((l) => [l.fee, l.month, String(l.amount)]), [p.status === "Approved" ? "Approved payment" : "Collection amount", "", String(p.total)], ["In words", amountInWords(p.total), ""]]] }, `Money Receipt - ${p.studentId} - ${p.receiptNo}`).catch(() => toast.error("Could not create the PDF"));
   const copy = (label: string) => (
     <div key={label} className="print-card overflow-hidden rounded-2xl border bg-card shadow-soft print:rounded-none print:shadow-none">
       <div className="flex items-center justify-between border-b-2 border-primary px-5 py-3">
@@ -47,7 +47,7 @@ export function Receipt({ p, onBack }: { p: Payment; onBack?: () => void }) {
         <table className="w-full border text-xs">
           <thead><tr className="bg-muted text-left"><th className="border px-2 py-1">Fee</th><th className="border px-2">Month</th><th className="border px-2 text-right">Amount</th></tr></thead>
           <tbody>{lines.map((l) => <tr key={l.id}><td className="border px-2 py-1">{l.fee}</td><td className="border px-2">{l.month}</td><td className="border px-2 text-right">{taka(l.amount)}</td></tr>)}</tbody>
-          <tfoot><tr className="font-bold text-primary"><td colSpan={2} className="border px-2 py-1">Total paid</td><td className="border px-2 text-right">{taka(p.total)}</td></tr></tfoot>
+          <tfoot><tr className="font-bold text-primary"><td colSpan={2} className="border px-2 py-1">{p.status === "Approved" ? "Approved payment" : "Collection amount"}</td><td className="border px-2 text-right">{taka(p.total)}</td></tr></tfoot>
         </table>
         <p className="text-xs"><span className="text-muted-foreground">In words:</span> <b>{amountInWords(p.total)}</b></p>
         {p.note && <p className="text-xs text-muted-foreground">Note: {p.note}</p>}

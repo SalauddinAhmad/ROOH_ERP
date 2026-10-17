@@ -67,9 +67,9 @@
 - [x] Safeguarding (DSL) case page: severity, actions, follow-up, close; Chairman metric links to it
 
 ## A-Z audit fixes (Oct 17)
-- [ ] Priority 1: make User Settings control staff credentials, roles and account availability; verify login and session invalidation.
-- [ ] Priority 1: separate pending fee collections from approved paid balances; enforce identified, independent fee approvers and test the full flow.
-- [ ] Next: complete HR fields, actual-attendance payroll, scoped grading, promotion history and separate admission attachments.
+- [x] Priority 1: User Settings controls staff credentials, roles and account availability; password reset, username login, disabled-session invalidation verified in signed-in UI.
+- [x] Priority 1: pending fee collections are separate from approved balances and reserve collectible dues; identified independent approval, guardian status and persistence verified; 87 tests pass.
+- Upcoming phase: complete HR fields, actual-attendance payroll, scoped grading, promotion history and separate admission attachments.
 - [ ] School sign-off: result formula, payroll deduction and approval/access policies (blocked: school-approved examples and rules).
 - [ ] Production cutover: school's VPS database, server-side authentication/permissions, backup restore drill and reconciled legacy-data import (blocked: school server access and legacy export; backend remains last).
 - [x] Accounting follow-up: reconciliation, month-end closing, saved reports and discount recommendation pages; Accountant approval/deletion restrictions. Store tests passed; signed-in Senior Head Accountant reconciliation → close → reload, recommendation → Financial Aid and Accountant denied access/actions verified. Production enforcement remains part of school-server backend work.
