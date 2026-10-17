@@ -10,7 +10,7 @@ export interface WalletEntry { id: string; personId: string; studentId?: string;
 export interface StockMove { id: string; itemId: string; date: string; qty: number; kind: "Receive" | "Waste" | "Count" | "Sale" | "Refund"; ref: string; byId: string }
 export interface SaleLine { itemId: string; name: string; qty: number; price: number; cost: number }
 export interface Sale { id: string; date: string; personId: string; studentId?: string; mode: "Cash" | "Wallet"; lines: SaleLine[]; total: number; tendered: number; change: number; shiftId: string; byId: string; refunded: boolean }
-export interface Refund { id: string; saleId: string; reason: string; restock: boolean; byId: string; status: "Pending" | "Approved" | "Rejected"; decidedBy?: string; date?: string; shiftId?: string }
+export interface Refund { id: string; saleId: string; reason: string; restock: boolean; byId: string; status: "Pending" | "Approved" | "Rejected"; decidedBy?: string; date?: string; shiftId?: string | undefined }
 export interface Shift { id: string; byId: string; openedAt: string; opening: number; closedAt?: string; counted?: number; expected?: number; difference?: number; note?: string; financeRef?: string }
 export interface CanteenState { items: MenuItem[]; wallets: Wallet[]; entries: WalletEntry[]; sales: Sale[]; moves: StockMove[]; refunds: Refund[]; shifts: Shift[]; seq: number }
 export type Result = { ok: true; id?: string } | { ok: false; error: string };
