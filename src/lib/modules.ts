@@ -20,14 +20,6 @@ const p = (...names: string[]): ModulePage[] => names.map((name) => ({ name }));
 
 export const SECTIONS = [
   {
-    id: "canteen", label: "Canteen & Cafeteria", icon: UtensilsCrossed,
-    summary: "Counter sales, ID wallets, food stock, cash shifts and reports.",
-    menus: [
-      { name: "Counter", pages: [{ name: "Point of Sale", built: "/staff/canteen/pos" }, { name: "Sales & Refunds", built: "/staff/canteen/sales" }, { name: "Cash Shifts", built: "/staff/canteen/shifts" }] },
-      { name: "Management", pages: [{ name: "Menu Items", built: "/staff/canteen/items" }, { name: "Stock Movements", built: "/staff/canteen/stock" }, { name: "ID Wallets", built: "/staff/canteen/wallets" }, { name: "Canteen Reports", built: "/staff/canteen/reports" }] },
-    ],
-  },
-  {
     id: "front-office", label: "Front Office", icon: ClipboardList,
     summary: "Visitors, complaints, post, contacts and school events.",
     menus: [
@@ -108,6 +100,14 @@ export const SECTIONS = [
       { name: "Recruitment", pages: [{ name: "Recruitment Request", built: "/staff/hr/recruit-requests" }, { name: "Recruitment Applicant List", built: "/staff/hr/recruit-applicants" }, { name: "Applicant Evaluation", built: "/staff/hr/recruit-evaluation" }, { name: "CV Bank", built: "/staff/hr/cv-bank" }] },
       { name: "Workflow & JD Tasks", pages: [{ name: "My Day", built: "/staff/workflow/my-day" }, { name: "Review Queue", built: "/staff/workflow/review" }, { name: "Requests", built: "/staff/workflow/requests" }, { name: "Principal Dashboard", built: "/staff/workflow/principal" }, { name: "Posts & JD Tasks", built: "/staff/workflow/roles" }, { name: "Safeguarding (DSL)", built: "/staff/workflow/safeguarding" }, { name: "Audit Log", built: "/staff/workflow/audit" }] },
       { name: "Daily Task", pages: [{ name: "Add Task", built: "/staff/hr/task-add" }, { name: "Task View", built: "/staff/hr/task-view" }, { name: "Task Management", built: "/staff/hr/task-management" }, { name: "Daily Checklist", built: "/staff/checklist" }] },
+    ],
+  },
+  {
+    id: "canteen", label: "Canteen & Cafeteria", icon: UtensilsCrossed,
+    summary: "Counter sales, ID wallets, food stock, cash shifts and reports.",
+    menus: [
+      { name: "Counter", pages: [{ name: "Point of Sale", built: "/staff/canteen/pos" }, { name: "Sales & Refunds", built: "/staff/canteen/sales" }, { name: "Cash Shifts", built: "/staff/canteen/shifts" }] },
+      { name: "Management", pages: [{ name: "Menu Items", built: "/staff/canteen/items" }, { name: "Stock Movements", built: "/staff/canteen/stock" }, { name: "ID Wallets", built: "/staff/canteen/wallets" }, { name: "Canteen Reports", built: "/staff/canteen/reports" }] },
     ],
   },
   {
