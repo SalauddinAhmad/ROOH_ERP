@@ -3,7 +3,7 @@ import { ChevronRight, LogOut, Menu } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Brand } from "./Brand";
+import { Brand, PoweredBy } from "./Brand";
 import { TaskNavigator } from "./TaskNavigator";
 import { Button } from "@/components/ui/button";
 import { getSection, SECTIONS } from "@/lib/modules";
@@ -83,6 +83,9 @@ export function AppShell({
           ))}
         </nav>
         <button onClick={onLogout} className="mt-auto flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-sidebar-accent"><LogOut className="size-4" /> Sign out</button>
+        <div className="mt-3 flex justify-center border-t border-sidebar-accent/70 pt-4 pb-1">
+          <PoweredBy variant="dark" />
+        </div>
       </aside>
 
       <Sheet open={Boolean(activeTaskSection)} onOpenChange={(open) => { if (!open) setTaskSection(null); }}>
@@ -106,6 +109,7 @@ export function AppShell({
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-5 sm:px-8 sm:py-8"><PrintLetterhead />{children}</main>
+        <footer className="print:hidden flex justify-center px-4 pb-4 lg:hidden"><PoweredBy variant="light" /></footer>
       </div>
 
       <nav className="print:hidden fixed inset-x-3 bottom-3 z-30 grid rounded-[1.75rem] border bg-card/90 p-1.5 shadow-soft backdrop-blur-xl lg:hidden" style={{ gridTemplateColumns: `repeat(${tabs.length + (overflow ? 1 : 0)}, minmax(0, 1fr))`, marginBottom: "env(safe-area-inset-bottom)" }}>
