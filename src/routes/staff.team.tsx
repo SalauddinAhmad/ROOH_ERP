@@ -44,10 +44,10 @@ function Team() {
             const t = attendanceLog(e, state.checkins[e.id]).find((r) => r.date === today);
             return (
               <div key={e.id} className="flex items-center gap-3 py-3.5">
-                <div className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-bold text-accent-foreground">{e.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}</div>
+                {e.profile?.photo ? <img src={e.profile.photo} alt={e.name} className="size-10 shrink-0 rounded-full object-cover" /> : <div className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-bold text-accent-foreground">{e.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}</div>}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2"><p className="font-medium">{e.name}</p><Pill tone={e.role === "super_admin" ? "danger" : e.role === "hr_admin" ? "brand" : "info"}>{ROLE_LABEL[e.role]}</Pill></div>
-                  <p className="truncate text-xs text-muted-foreground">{e.id} · {e.designation} · {e.department}</p>
+                  <p className="truncate text-xs text-muted-foreground">{e.profile?.title ? `${e.profile.title} ` : ""}{e.id} · {e.designation} · {e.department}{e.profile?.stage ? ` · ${e.profile.stage}` : ""}</p>
                 </div>
                 <div className="hidden text-right text-xs sm:block">
                   <p className="text-muted-foreground">Today</p>
@@ -84,6 +84,9 @@ function EmployeeDialog({ emp, isNew, allowSuper, onClose }: { emp: Employee; is
 
   const save = () => {
     const id = isNew ? (e.id.trim().toUpperCase() || hr.nextEmployeeId()) : e.id;
+    const pr = e.profile;
+    if (pr && ((pr.traineeFrom && pr.traineeTo && pr.traineeTo < pr.traineeFrom) || (pr.probationFrom && pr.probationTo && pr.probationTo < pr.probationFrom))) { toast.error("End date cannot be before start date"); return; }
+    if (pr?.nid && !/^\d{10}$|^\d{13}$|^\d{17}$/.test(pr.nid)) { toast.error("NID must be 10, 13 or 17 digits"); return; }
     if (isNew && employees.some((x) => x.id.toUpperCase() === id)) { toast.error(`Employee ID ${id} already exists`); return; }
     hr.upsertEmployee({ ...e, id, responsibilities: resp.split("\n").map((s) => s.trim()).filter(Boolean) });
     toast.success(isNew ? `${e.name} added (${id}) · default password 123456` : "Staff record updated");
