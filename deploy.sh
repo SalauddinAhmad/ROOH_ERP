@@ -11,6 +11,9 @@ git reset --hard origin/main
 echo "==> Installing packages"
 bun install --frozen-lockfile || bun install
 
+if [ -f .env ]; then set -a; . ./.env; set +a; fi
+if [ -n "${DATABASE_URL:-}" ]; then echo "==> Database migrations"; bunx drizzle-kit migrate; fi
+
 echo "==> Building"
 NITRO_PRESET=node-server bun run build
 

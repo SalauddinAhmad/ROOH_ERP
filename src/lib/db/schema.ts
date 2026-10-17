@@ -1,0 +1,165 @@
+// ROOH ERP central database schema (PostgreSQL, self-hosted on the school VPS).
+// Student ID and Employee ID are the master keys — kept as text exactly as issued.
+import {
+  pgTable, text, integer, boolean, timestamp, numeric, date, jsonb, bigserial, index, uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+const stamps = {
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+};
+
+export const branches = pgTable("branches", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  address: text("address"),
+  active: boolean("active").notNull().default(true),
+  ...stamps,
+});
+
+export const academicSessions = pgTable("academic_sessions", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  startsOn: date("starts_on").notNull(),
+  endsOn: date("ends_on").notNull(),
+  active: boolean("active").notNull().default(false),
+  ...stamps,
+});
+
+export const employees = pgTable("employees", {
+  employeeId: text("employee_id").primaryKey(),
+  name: text("name").notNull(),
+  username: text("username"),
+  role: text("role").notNull(),
+  branchId: text("branch_id").references(() => branches.id),
+  phone: text("phone"),
+  email: text("email"),
+  passwordHash: text("password_hash"), // argon2id/PBKDF2, never plaintext
+  authVersion: integer("auth_version").notNull().default(1),
+  loginActive: boolean("login_active").notNull().default(true),
+  status: text("status").notNull().default("active"),
+  profile: jsonb("profile").notNull().default({}),
+  ...stamps,
+}, (t) => [uniqueIndex("employees_username_uq").on(t.username)]);
+
+export const students = pgTable("students", {
+  studentId: text("student_id").primaryKey(),
+  name: text("name").notNull(),
+  className: text("class_name"),
+  section: text("section"),
+  roll: text("roll"),
+  branchId: text("branch_id").references(() => branches.id),
+  sessionId: text("session_id").references(() => academicSessions.id),
+  status: text("status").notNull().default("active"),
+  guardianName: text("guardian_name"),
+  guardianPhone: text("guardian_phone"),
+  profile: jsonb("profile").notNull().default({}),
+  ...stamps,
+}, (t) => [index("students_class_idx").on(t.className, t.section)]);
+
+export const guardianLogins = pgTable("guardian_logins", {
+  studentId: text("student_id").primaryKey().references(() => students.studentId),
+  passwordHash: text("password_hash"),
+  phoneVerified: boolean("phone_verified").notNull().default(false),
+  failedAttempts: integer("failed_attempts").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  ...stamps,
+});
+
+/** Server-side sessions; browser only holds an opaque HttpOnly cookie token hash lookup. */
+export const authSessions = pgTable("auth_sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  kind: text("kind").notNull(), // "staff" | "guardian"
+  subjectId: text("subject_id").notNull(), // Employee ID or Student ID
+  authVersion: integer("auth_version").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  ip: text("ip"),
+  userAgent: text("user_agent"),
+}, (t) => [index("auth_sessions_subject_idx").on(t.kind, t.subjectId)]);
+
+export const loginAttempts = pgTable("login_attempts", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  identifier: text("identifier").notNull(),
+  ip: text("ip"),
+  ok: boolean("ok").notNull(),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("login_attempts_ident_idx").on(t.identifier, t.at)]);
+
+export const attendance = pgTable("attendance", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  studentId: text("student_id").notNull().references(() => students.studentId),
+  day: date("day").notNull(),
+  status: text("status").notNull(), // present | absent | late | leave
+  reason: text("reason"),
+  markedBy: text("marked_by").references(() => employees.employeeId),
+  ...stamps,
+}, (t) => [uniqueIndex("attendance_student_day_uq").on(t.studentId, t.day)]);
+
+export const feeInvoices = pgTable("fee_invoices", {
+  id: text("id").primaryKey(),
+  studentId: text("student_id").notNull().references(() => students.studentId),
+  head: text("head").notNull(),
+  month: text("month"),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  dueOn: date("due_on"),
+  ...stamps,
+}, (t) => [index("fee_invoices_student_idx").on(t.studentId)]);
+
+/** Maker–checker: collector and approver must differ (enforced in server code + check). */
+export const feePayments = pgTable("fee_payments", {
+  id: text("id").primaryKey(),
+  receiptNo: text("receipt_no").notNull(),
+  studentId: text("student_id").notNull().references(() => students.studentId),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  method: text("method").notNull(),
+  status: text("status").notNull().default("pending"), // pending | approved | rejected
+  collectedBy: text("collected_by").notNull().references(() => employees.employeeId),
+  decidedBy: text("decided_by").references(() => employees.employeeId),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  lines: jsonb("lines").notNull().default([]),
+  ...stamps,
+}, (t) => [
+  uniqueIndex("fee_payments_receipt_uq").on(t.receiptNo),
+  index("fee_payments_student_idx").on(t.studentId),
+]);
+
+export const examMarks = pgTable("exam_marks", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  studentId: text("student_id").notNull().references(() => students.studentId),
+  sessionId: text("session_id").references(() => academicSessions.id),
+  term: text("term").notNull(),
+  subject: text("subject").notNull(),
+  marks: numeric("marks", { precision: 6, scale: 2 }),
+  fullMarks: numeric("full_marks", { precision: 6, scale: 2 }).notNull(),
+  enteredBy: text("entered_by").references(() => employees.employeeId),
+  ...stamps,
+}, (t) => [uniqueIndex("exam_marks_uq").on(t.studentId, t.sessionId, t.term, t.subject)]);
+
+/** Append-only finance ledger: rows are never updated or deleted, only reversed. */
+export const financeLedger = pgTable("finance_ledger", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  day: date("day").notNull(),
+  account: text("account").notNull(),
+  head: text("head").notNull(),
+  direction: text("direction").notNull(), // in | out
+  amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+  sourceType: text("source_type").notNull(),
+  sourceId: text("source_id").notNull(),
+  reversesId: integer("reverses_id"),
+  postedBy: text("posted_by").notNull().references(() => employees.employeeId),
+  approvedBy: text("approved_by").references(() => employees.employeeId),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("finance_ledger_day_idx").on(t.day)]);
+
+/** Append-only audit trail for every sensitive action. */
+export const auditLog = pgTable("audit_log", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  actorId: text("actor_id"),
+  action: text("action").notNull(),
+  entity: text("entity").notNull(),
+  entityId: text("entity_id"),
+  details: jsonb("details").notNull().default({}),
+  ip: text("ip"),
+}, (t) => [index("audit_log_entity_idx").on(t.entity, t.entityId)]);
