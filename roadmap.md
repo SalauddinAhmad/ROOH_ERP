@@ -67,6 +67,7 @@
 - [x] Safeguarding (DSL) case page: severity, actions, follow-up, close; Chairman metric links to it
 
 ## A-Z audit fixes (Oct 17)
+- [ ] Canteen: live POS (cash / ID wallets), menu, finished-food stock movements, recharges, receipts/refund controls, cash shifts/reconciliation, reports, guardian and Student ID history. School-server integration remains blocked by the existing production cutover dependency.
 - [ ] Legacy ERP cutover request (Oct 17): transfer real student, staff, fees, attendance and results while preserving IDs and history. Source: school office records and school-authorized exports, not dependent on old vendor; collection checklist in docs/migration-school-data.md. Blocked: actual school-supplied files, school VPS central database/API access, reconciled trial import and school approval before switching off the old ERP; never import live data into browser demo stores.
 - [x] Priority 1: User Settings controls staff credentials, roles and account availability; password reset, username login, disabled-session invalidation verified in signed-in UI.
 - [x] Priority 1: pending fee collections are separate from approved balances and reserve collectible dues; identified independent approval, guardian status and persistence verified; 87 tests pass.
