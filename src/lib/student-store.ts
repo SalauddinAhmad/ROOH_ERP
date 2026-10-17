@@ -30,7 +30,7 @@ export interface SoldForm extends Campus {
 }
 export interface SchoolHistory { name: string; startDate: string; finishDate: string; fromClass: string; toClass: string; medium: string }
 export interface TestResult {
-  date: string; subjects: { name: string; obtained: number; total: number }[]; sheet?: FileMeta | undefined;
+  date: string; subjects: { name: string; obtained: number; total: number }[]; sheet?: FileMeta | undefined; sheetPdf?: FileMeta | undefined;
   approvedClass: string; coordComment: string; arabicComment: string; supervisorComment: string;
 }
 export type ApplicantStatus = "Pending" | "Eligible" | "Not Eligible" | "Admitted";
