@@ -17,6 +17,7 @@ const ROLES: Role[] = ["super_admin", "hr_admin", "teacher", "head_accountant", 
 function Roles() {
   const rolePerms = useHR((s) => s.rolePerms);
   const employees = useHR((s) => s.employees);
+  const limit = useHR((s) => s.financeLimit);
   const groups = [...new Set(PERMISSIONS.map((p) => p.group))];
 
   return (
@@ -31,6 +32,13 @@ function Roles() {
           </div>
         ))}
       </section>
+      <Card title="Finance approval limit">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="text-muted-foreground">Anyone with "Approve finance entries" (e.g. Senior Head Accountant) may approve up to</span>
+          <span className="flex items-center gap-1 font-semibold text-primary">৳<input type="number" min={0} step={1000} value={limit} onChange={(e) => hr.setFinanceLimit(Number(e.target.value))} aria-label="Finance approval limit" className="h-10 w-32 rounded-xl border bg-background px-3 text-sm" /></span>
+          <span className="text-muted-foreground">— larger entries need the Chairman (Super Admin). Entries can never be approved by the person who made them.</span>
+        </div>
+      </Card>
       <Card>
         <div className="-mx-5 overflow-x-auto px-5">
           <table className="w-full min-w-[620px] text-sm">

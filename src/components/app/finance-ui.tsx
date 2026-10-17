@@ -9,7 +9,7 @@ import { DateField } from "./DateField";
 import { EmpCell, empOptions } from "./hr-ui";
 import { StudentIdLink } from "./StudentId";
 import { useEmployee } from "@/lib/session";
-import { useHR } from "@/lib/hr-store";
+import { approvalCheck, can as can_, useHR } from "@/lib/hr-store";
 import { CURRENT_SESSION, fullName, useStudents } from "@/lib/student-store";
 import { useFees } from "@/lib/fee-store";
 import { useOps } from "@/lib/ops-store";
