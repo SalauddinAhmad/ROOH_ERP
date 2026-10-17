@@ -27,7 +27,7 @@ export interface Employee {
   assignedClass?: string | undefined;
   password: string;
   /** Demo credential only; production uses the school's authenticated API. */
-  passwordHash?: string;
+  passwordHash?: string | undefined;
   loginActive?: boolean;
   authVersion?: number;
   name: string;

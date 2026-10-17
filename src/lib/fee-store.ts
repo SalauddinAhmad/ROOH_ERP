@@ -17,7 +17,7 @@ export type InvoiceKind = "Regular" | "Dues" | "Extra";
 /** One forwarded fee for one student for one month. */
 export interface Invoice { id: string; studentId: string; month: string; typeName: string; description: string; amount: number; dueDate: string; kind: InvoiceKind; createdOn: string }
 export interface PaymentLine { invoiceId: string; amount: number }
-export interface Payment { id: string; receiptNo: string; studentId: string; date: string; mode: string; reference: string; lines: PaymentLine[]; total: number; collectedBy: string; collectedById?: string; decidedBy?: string; decidedOn?: string; status: Approval; note: string }
+export interface Payment { id: string; receiptNo: string; studentId: string; date: string; mode: string; reference: string; lines: PaymentLine[]; total: number; collectedBy: string; collectedById?: string | undefined; decidedBy?: string | undefined; decidedOn?: string | undefined; status: Approval; note: string }
 export interface DiscountType { id: string; name: string }
 /** Financial aid: a discount on one fee type for one student. */
 export interface Discount { id: string; studentId: string; typeName: string; applicableFor: string; mode: "%" | "Fixed"; value: number; status: Approval; createdOn: string; recommendedBy?: string; reason?: string }
@@ -137,7 +137,7 @@ export function portalFeeItems(studentId: string, s: State = load()) {
     const b = balanceOf(inv, s);
     const pay = s.payments.filter((p) => p.status === "Approved" && p.lines.some((l) => l.invoiceId === inv.id)).sort((a, z) => z.date.localeCompare(a.date))[0];
     const status = b.due === 0 ? ("paid" as const) : inv.dueDate > today && inv.month > thisMonth() ? ("upcoming" as const) : ("due" as const);
-    return { id: inv.id, month: monthLabel(inv.month), type: inv.typeName + (b.discount ? " (after discount)" : ""), amount: b.due === 0 ? b.net : b.due, dueDate: inv.dueDate, status, pendingAmount: b.pending, paidOn: pay?.date, receiptNo: pay?.receiptNo };
+    return { id: inv.id, month: monthLabel(inv.month), type: inv.typeName + (b.discount ? " (after discount)" : ""), amount: b.due === 0 ? b.net : b.due, dueDate: inv.dueDate, status, pendingAmount: b.pending, approvedAmount: b.paid, paidOn: pay?.date, receiptNo: pay?.receiptNo };
   });
 }
 export const smsText = (t: string, v: Record<string, string>) => t.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? "");
