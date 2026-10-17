@@ -55,7 +55,7 @@ function LoginPage() {
         saveSession(pending.studentId);
         return void navigate({ to: "/portal" });
       }
-      const emp = findEmployee(id.trim(), pw);
+      const emp = await findEmployee(id.trim(), pw);
       if (emp) { saveStaffSession(emp.id); return void navigate({ to: "/staff" }); }
       const r = await guardians.signIn(id.trim(), pw);
       if ("error" in r) return setErr(/locked|try again in/i.test(r.error) ? r.error : "ID or password is incorrect.");
