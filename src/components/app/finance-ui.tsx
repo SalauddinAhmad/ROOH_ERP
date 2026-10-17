@@ -9,7 +9,7 @@ import { DateField } from "./DateField";
 import { EmpCell, empOptions } from "./hr-ui";
 import { StudentIdLink } from "./StudentId";
 import { useEmployee } from "@/lib/session";
-import { useHR } from "@/lib/hr-store";
+import { approvalCheck, can as can_, useHR } from "@/lib/hr-store";
 import { CURRENT_SESSION, fullName, useStudents } from "@/lib/student-store";
 import { useFees } from "@/lib/fee-store";
 import { useOps } from "@/lib/ops-store";
@@ -174,8 +174,14 @@ function printVoucher(kind: "incomes" | "expenses", r: Income | Expense, nm: (id
 function ApproveTable<T extends Income | Expense>({ kind, rows }: { kind: "incomes" | "expenses"; rows: T[] }) {
   const me = useEmployee(), emps = useHR((s) => s.employees);
   const nm = (id: string) => emps.find((e) => e.id === id)?.name ?? id;
-  const can = isApprover(me?.role);
-  const decide = (id: string, s: "Approved" | "Rejected") => me && ok(finance.decide(kind, id, s, me.id), s);
+  useHR((s) => s.financeLimit);
+  const can = !!me && can_(me, "finance.approve");
+  const decide = (r: T, s: "Approved" | "Rejected") => {
+    if (!me) return;
+    const block = s === "Approved" ? approvalCheck(me, r.amount) : null;
+    if (block) { toast.error(block); return; }
+    ok(finance.decide(kind, r.id, s, me.id), s);
+  };
   return (
     <DataTable rowKey={(r) => r.id} rows={rows} empty="Nothing waiting" cols={[
       { label: "Entry", cell: (r) => <span><b className="text-primary">{"head" in r ? (r as Expense).subHead || r.head : ""}</b><span className="block text-xs text-muted-foreground">{"kind" in r ? `${(r as Income).kind}${(r as Income).studentId ? ` · ${(r as Income).studentId}` : ""}` : `To ${(r as Expense).to}`} · {r.id}</span></span>, primary: true },
@@ -184,7 +190,7 @@ function ApproveTable<T extends Income | Expense>({ kind, rows }: { kind: "incom
       { label: "Amount", cell: (r) => <b>{taka(r.amount)}</b> }, { label: "Entered by", cell: (r) => nm(r.byId) },
       { label: "Approve", cell: (r) => r.status !== "Pending" ? <span><Pill tone={tone(r.status)}>{r.status}</Pill><span className="block text-xs text-muted-foreground">{nm(r.checkedBy)}</span></span>
         : !can ? <Pill>Pending</Pill> : r.byId === me?.id ? <span className="text-xs text-muted-foreground">Needs another approver</span>
-        : <span className="flex gap-1"><GhostBtn tone="success" onClick={() => decide(r.id, "Approved")}>Approve</GhostBtn><GhostBtn tone="danger" onClick={() => decide(r.id, "Rejected")}>Reject</GhostBtn></span> },
+        : <span className="flex gap-1"><GhostBtn tone="success" onClick={() => decide(r, "Approved")}>Approve</GhostBtn><GhostBtn tone="danger" onClick={() => decide(r, "Rejected")}>Reject</GhostBtn></span> },
       { label: "Voucher", cell: (r) => <GhostBtn onClick={() => printVoucher(kind, r, nm)}>Print</GhostBtn> },
     ]} />
   );
