@@ -25,19 +25,17 @@ function receiptDoc(sale: Sale): PadDoc { return { title: `Canteen receipt · ${
 export function CanteenPosPage() {
   const emp = useEmployeeCtx(), s = useCanteen((x) => x), shift = openShift(emp.id, s);
   const [query, setQuery] = useState(""), [category, setCategory] = useState("All"), [cart, setCart] = useState<Record<string, number>>({});
-  const [mode, setMode] = useState<"Cash" | "Wallet">("Cash"), [personId, setPersonId] = useState(""), [cash, setCash] = useState(""), [receipt, setReceipt] = useState<Sale | null>(null);
+  const [mode, setMode] = useState<"Cash" | "Wallet">("Cash"), [personId, setPersonId] = useState(""), [cash, setCash] = useState("");
   const categories = ["All", ...new Set(s.items.filter((i) => i.active).map((i) => i.category))];
   const person = personId.trim() ? personOf(personId) : null;
   const lines = Object.entries(cart).flatMap(([id, qty]) => { const item = s.items.find((i) => i.id === id); return item && qty ? [{ item, qty }] : []; });
   const total = lines.reduce((n, l) => n + l.item.price * l.qty, 0);
   const permitted = can(emp, "canteen.sell");
   function add(i: MenuItem, delta: number) { const qty = Math.max(0, (cart[i.id] ?? 0) + delta); if (qty > i.stock) return void toast.error("Not enough stock"); setCart({ ...cart, [i.id]: qty }); }
-  function pay() { const r = canteen.checkout(lines.map((l) => ({ itemId: l.item.id, qty: l.qty })), mode, personId, Number(cash), emp.id); if (!notify(r, "Sale completed")) return; const sale = useSale(r); if (sale) setReceipt(sale); setCart({}); setCash(""); }
-  function useSale(r: Result) { return r.ok ? s.sales.find((x) => x.id === r.id) ?? null : null; }
   // Completed sale is read from the subscribed store when its receipt ID arrives.
   const [receiptId, setReceiptId] = useState<string | null>(null);
   function checkout() { const r = canteen.checkout(lines.map((l) => ({ itemId: l.item.id, qty: l.qty })), mode, personId, Number(cash), emp.id); if (notify(r, "Sale completed") && r.ok) { setReceiptId(r.id ?? null); setCart({}); setCash(""); } }
-  const completed = receiptId ? s.sales.find((x) => x.id === receiptId) ?? null : receipt;
+  const completed = receiptId ? s.sales.find((x) => x.id === receiptId) ?? null : null;
   return <Frame title="Canteen · Point of Sale">
     <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4"><div className="flex items-center gap-2"><UtensilsCrossed className="size-5 text-brand" /><Pill tone={shift ? "success" : "neutral"}>{shift ? `Open · ${shift.id}` : "Shift closed"}</Pill><span className="text-xs text-muted-foreground">{emp.id}</span></div><Button asChild variant="outline"><Link to="/staff/canteen/shifts"><Banknote /> Cash shift</Link></Button></div>
     {!permitted && <p className="text-sm text-destructive">POS permission has not been assigned to your role.</p>}
@@ -59,7 +57,7 @@ export function CanteenPosPage() {
         <Button variant="ghost" disabled={!lines.length} onClick={() => setCart({})} className="w-full"><X /> Clear basket</Button>
       </div></Card>
     </div>
-    <Dialog open={!!completed} onOpenChange={(on) => { if (!on) { setReceiptId(null); setReceipt(null); } }}><DialogContent><DialogHeader><DialogTitle>Sale complete</DialogTitle><DialogDescription>{completed?.id}</DialogDescription></DialogHeader>{completed && <><div className="space-y-2">{completed.lines.map((l) => <div className="flex justify-between text-sm" key={l.itemId}><span>{l.qty} × {l.name}</span><b>{taka(l.qty * l.price)}</b></div>)}<p className="border-t pt-3 text-lg font-bold">Total {taka(completed.total)}</p><p className="text-sm">{completed.mode} · Change {taka(completed.change)}</p></div><Button onClick={() => printPad(receiptDoc(completed))}><Printer /> Print receipt</Button></>}</DialogContent></Dialog>
+    <Dialog open={!!completed} onOpenChange={(on) => { if (!on) setReceiptId(null); }}><DialogContent><DialogHeader><DialogTitle>Sale complete</DialogTitle><DialogDescription>{completed?.id}</DialogDescription></DialogHeader>{completed && <><div className="space-y-2">{completed.lines.map((l) => <div className="flex justify-between text-sm" key={l.itemId}><span>{l.qty} × {l.name}</span><b>{taka(l.qty * l.price)}</b></div>)}<p className="border-t pt-3 text-lg font-bold">Total {taka(completed.total)}</p><p className="text-sm">{completed.mode} · Change {taka(completed.change)}</p></div><Button onClick={() => printPad(receiptDoc(completed))}><Printer /> Print receipt</Button></>}</DialogContent></Dialog>
   </Frame>;
 }
 

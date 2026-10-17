@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Home, BookOpen, Wallet, UserRound, Bell, AlertTriangle, Lock, CalendarDays, Trophy, Award, Newspaper, Info, ShieldCheck, FileText, Trash2 } from "lucide-react";
+import { Home, BookOpen, Wallet, UserRound, Bell, AlertTriangle, Lock, CalendarDays, Trophy, Award, Newspaper, Info, ShieldCheck, FileText, Trash2, UtensilsCrossed } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { clearSession, useStudent } from "@/lib/session";
@@ -18,6 +18,7 @@ const NAV: NavItem[] = [
   { to: "/portal", label: "Home", icon: Home, exact: true, group: "Main" },
   { to: "/portal/academics", label: "Academics", icon: BookOpen, group: "Main" },
   { to: "/portal/fees", label: "Fees", icon: Wallet, group: "Main" },
+  { to: "/portal/canteen", label: "Canteen", icon: UtensilsCrossed, group: "School" },
   { to: "/portal/calendar", label: "Calendar", icon: CalendarDays, group: "Main" },
   { to: "/portal/profile", label: "Profile", icon: UserRound, group: "Student" },
   { to: "/portal/results", label: "Results", icon: Trophy, group: "Student" },
