@@ -404,7 +404,9 @@ export function PurchaseBillPage() {
   return (
     <FinancePage title="Purchase Bill" subtitle="Supplier bills against purchase orders. Paying a bill deducts it from the chosen account.">
       <Card title="Upload bill"><form onSubmit={submit} className="space-y-4"><div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <Txt label="PO number" value={po} onChange={setPo} max={30} /><Txt label="Supplier name *" value={sup} onChange={setSup} /><Txt label="Contact" value={contact} onChange={setContact} max={11} placeholder="01XXXXXXXXX" />
+        <Txt label="PO number" value={po} onChange={setPo} max={30} />
+        <label className={lbl}>Supplier name *<input list="bill-suppliers" value={sup} placeholder="Type to pick a saved vendor" onChange={(e) => { const v = e.target.value.slice(0, 120); setSup(v); const m = vendors.find((x) => x.name === v); if (m && !contact) setContact(m.phone); }} className={inputCls} /><datalist id="bill-suppliers">{vendors.map((x) => <option key={x.id} value={x.name} />)}</datalist></label>
+        <Txt label="Contact" value={contact} onChange={setContact} max={11} placeholder="01XXXXXXXXX" />
         <Txt label="Bill number *" value={billNo} onChange={setBillNo} max={30} /><DateField label="Bill date" value={date} onChange={setDate} /><Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={10} />
         <label className={lbl}>Bill image<input name="bill" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? undefined)} className={`${inputCls} py-2`} /></label>
         <label className={lbl}>Expense head<select value={head} onChange={(e) => setHead(e.target.value)} className={inputCls}><option value="">— Choose —</option>{headNames.map((h) => <option key={h}>{h}</option>)}</select></label>
