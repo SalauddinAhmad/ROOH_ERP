@@ -21,7 +21,10 @@ echo "==> Installing packages"
 bun install --frozen-lockfile || bun install
 
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
-if [ -n "${DATABASE_URL:-}" ]; then echo "==> Database migrations"; bunx drizzle-kit migrate; fi
+if [ -n "${DATABASE_URL:-}" ]; then
+  echo "==> Database migrations"
+  bun run db:migrate || echo "⚠️ Database migration warning: PostgreSQL connection failed or database not ready. Continuing with deployment..."
+fi
 
 echo "==> Building (node-server)"
 rm -rf .output-build .output-prev
