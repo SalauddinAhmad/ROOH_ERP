@@ -41,7 +41,28 @@ export interface Employee {
   kpis: Kpi[];
   /** Daily checklist completion % for the last days (oldest first). */
   history: number[];
+  /** Full HR file from the old ERP Employee Add form. */
+  profile?: StaffProfile | undefined;
 }
+
+export interface WorkExperience { org: string; position: string; from: string; to: string }
+export interface StaffProfile {
+  title: string; fileNo: string; campus: string; subject: string;
+  stage: "Trainee" | "Probation" | "Permanent" | "Contract";
+  traineeFrom: string; traineeTo: string; probationFrom: string; probationTo: string; permanentOn: string;
+  photo: string; gender: string; dob: string; bloodGroup: string; religion: string; nationality: string; marital: string;
+  nid: string; birthCert: string; qualification: string;
+  presentAddress: string; permanentAddress: string;
+  guardianName: string; guardianRelation: string; guardianNid: string; guardianPhone: string;
+  experience: WorkExperience[]; achievements: string;
+}
+export const blankProfile = (): StaffProfile => ({
+  title: "", fileNo: "", campus: "Campus-1", subject: "", stage: "Probation",
+  traineeFrom: "", traineeTo: "", probationFrom: "", probationTo: "", permanentOn: "",
+  photo: "", gender: "", dob: "", bloodGroup: "", religion: "", nationality: "Bangladeshi", marital: "",
+  nid: "", birthCert: "", qualification: "", presentAddress: "", permanentAddress: "",
+  guardianName: "", guardianRelation: "", guardianNid: "", guardianPhone: "", experience: [], achievements: "",
+});
 
 export const SEED_EMPLOYEES: Employee[] = [
   {

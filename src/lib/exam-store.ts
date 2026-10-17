@@ -14,7 +14,7 @@ export type Approval = "Pending" | "Approved" | "Rejected";
 
 /** Weight (%) of each part of a subject's term result; must total 100. */
 export interface Weights { exam: number; ct: number; cw: number; hw: number }
-export interface GradeBand { grade: string; min: number; point: number }
+export interface GradeBand { grade: string; min: number; point: number; max?: number | undefined; remark?: string | undefined }
 export interface Behaviour { punctuality: Rating | ""; behavior: Rating | ""; cleanliness: Rating | ""; handwriting: Rating | ""; comments: string }
 export interface MonthlyReport { id: string; term: Term; className: string; section: string; from: string; to: string; published: boolean }
 export interface Promotion { id: string; studentId: string; date: string; type: PromotionType; from: { session: string; className: string; section: string }; to: { session: string; className: string; section: string } }
@@ -25,6 +25,8 @@ export interface ExamSchedule { id: string; examType: string; className: string;
 interface State {
   weights: Record<string, Record<string, Weights>>; // class → subject → weights
   grades: GradeBand[];
+  /** Class-specific grading scales (old ERP "School Type/Class"); classes without one use `grades`. */
+  classGrades: Record<string, GradeBand[]>;
   examMarks: Record<string, Record<string, number>>; // term|class|section|subject → id → mark (out of 100)
   classPerf: Record<string, Record<string, number>>; // term|class|section|subject → id → mark (out of 10)
   behaviour: Record<string, Record<string, Behaviour>>; // term|class|section → id → ratings
@@ -46,7 +48,7 @@ const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCas
 export const rKey = (...parts: string[]) => parts.join("|");
 
 const seed = (): State => ({
-  weights: {}, grades: DEFAULT_GRADES, examMarks: {}, classPerf: {}, behaviour: {}, published: {},
+  weights: {}, grades: DEFAULT_GRADES, classGrades: {}, examMarks: {}, classPerf: {}, behaviour: {}, published: {},
   monthly: [], promotions: [], eligibility: {}, passes: [], schedules: [],
 });
 
@@ -72,8 +74,9 @@ export const getExams = () => load();
 
 // ---------- Result maths (one place) ----------
 export const weightsOf = (cls: string, subject: string, s: State = load()) => s.weights[cls]?.[subject] ?? DEFAULT_WEIGHTS;
-export const gradeOf = (pct: number, s: State = load()) => {
-  const bands = [...s.grades].sort((a, b) => b.min - a.min);
+export const gradesFor = (cls: string | undefined, s: State = load()) => (cls && s.classGrades?.[cls]?.length ? s.classGrades[cls]! : s.grades);
+export const gradeOf = (pct: number, s: State = load(), cls?: string) => {
+  const bands = [...gradesFor(cls, s)].sort((a, b) => b.min - a.min);
   return bands.find((b) => pct >= b.min) ?? bands[bands.length - 1] ?? { grade: "F", min: 0, point: 0 };
 };
 
@@ -98,7 +101,7 @@ export function termResult(term: string, studentId: string, cls: string, sec: st
     const used = parts.filter(([v, wt]) => v !== null && wt > 0);
     const wsum = used.reduce((a, [, wt]) => a + wt, 0);
     const total = wsum ? Math.round((used.reduce((a, [v, wt]) => a + v! * wt, 0) / wsum) * 10) / 10 : 0;
-    const g = gradeOf(total, s);
+    const g = gradeOf(total, s, cls);
     const complete = exam !== null;
     return { subject, exam, ct, cw, hw, total, grade: complete ? g.grade : "—", point: complete ? g.point : 0, complete };
   });
@@ -106,7 +109,7 @@ export function termResult(term: string, studentId: string, cls: string, sec: st
   const done = rows.filter((r) => r.complete);
   const gpa = done.length && !failed ? Math.round((done.reduce((a, r) => a + r.point, 0) / done.length) * 100) / 100 : 0;
   const avg = done.length ? Math.round((done.reduce((a, r) => a + r.total, 0) / done.length) * 10) / 10 : 0;
-  return { rows, gpa, avg, failed, grade: !done.length ? "—" : failed ? "F" : gradeOf(avg, s).grade, complete: rows.every((r) => r.complete) };
+  return { rows, gpa, avg, failed, grade: !done.length ? "—" : failed ? "F" : gradeOf(avg, s, cls).grade, complete: rows.every((r) => r.complete) };
 }
 
 /** Can sit the exam: eligibility approved, or a valid temporary pass on that date. */
@@ -122,11 +125,18 @@ export const exams = {
     if (w.exam + w.ct + w.cw + w.hw !== 100) return "The four parts must add up to 100";
     set((s) => ({ ...s, weights: { ...s.weights, [cls]: { ...s.weights[cls], [subject]: w } } })); return null;
   },
-  saveGrades(g: GradeBand[]) {
+  /** Save the default scale (no class) or one class's own scale; max of each band is the next band's min − 1. */
+  saveGrades(g: GradeBand[], cls?: string) {
+    if (!g.length) return "Add at least one grade";
     if (!g.some((b) => b.min === 0)) return "One grade must start at 0";
     if (new Set(g.map((b) => b.min)).size !== g.length) return "Each grade needs a different minimum mark";
-    set((s) => ({ ...s, grades: [...g].sort((a, b) => b.min - a.min) })); return null;
+    if (new Set(g.map((b) => b.grade.trim().toUpperCase())).size !== g.length) return "Each grade name must be different";
+    const sorted = [...g].sort((a, b) => b.min - a.min).map((b, i, arr) => ({ ...b, grade: b.grade.trim(), max: i === 0 ? 100 : arr[i - 1]!.min - 1 }));
+    if (sorted.some((b, i) => i > 0 && b.point > sorted[i - 1]!.point)) return "A lower grade cannot have a higher point";
+    set((s) => (cls ? { ...s, classGrades: { ...s.classGrades, [cls]: sorted } } : { ...s, grades: sorted })); return null;
   },
+  /** Remove a class's own scale so it falls back to the default. */
+  clearClassGrades(cls: string) { set((s) => { const c = { ...s.classGrades }; delete c[cls]; return { ...s, classGrades: c }; }); },
   setExamMarks(key: string, marks: Record<string, number>) { set((s) => ({ ...s, examMarks: { ...s.examMarks, [key]: marks } })); },
   setClassPerf(key: string, marks: Record<string, number>) { set((s) => ({ ...s, classPerf: { ...s.classPerf, [key]: marks } })); },
   setBehaviour(key: string, rows: Record<string, Behaviour>) { set((s) => ({ ...s, behaviour: { ...s.behaviour, [key]: rows } })); },
@@ -144,6 +154,8 @@ export const exams = {
     const recs: Promotion[] = [];
     for (const id of ids) {
       const st = all.find((x) => x.id === id); if (!st) continue;
+      // One promotion per student per destination session — prevents double moves.
+      if (load().promotions.some((p) => p.studentId === id && p.to.session === to.session)) continue;
       recs.push({ id: uid("PR-"), studentId: id, date: iso(), type, from: { session: st.session, className: st.className, section: st.section }, to });
       if (type !== "Failed") studentActions.updateStudent({ ...st, session: to.session, className: to.className, section: to.section });
       else studentActions.updateStudent({ ...st, session: to.session });

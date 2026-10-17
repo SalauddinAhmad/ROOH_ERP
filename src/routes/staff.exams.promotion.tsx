@@ -31,6 +31,8 @@ function Promotion() {
     if (!toSession || !cls || !sec) return void toast.error("Choose the session, class and section to promote to");
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
     const n = exams.promote(sel, { session: toSession, className: cls, section: sec }, type as PromotionType);
+    if (n < sel.length) toast.warning(`${sel.length - n} already promoted for ${toSession} — skipped`);
+    if (!n) return;
     toast.success(`${n} student${n === 1 ? "" : "s"} moved to ${cls} - ${sec} (${toSession})`); setSel([]); setSure(false);
   };
   return (

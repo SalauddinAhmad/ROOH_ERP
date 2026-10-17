@@ -15,11 +15,11 @@ export const Route = createFileRoute("/staff/hr/salary-generate")({
 });
 
 const COLS: [keyof PayRow, string][] = [
-  ["workingDays", "Working days"], ["absent", "Absent"], ["late", "Late"], ["specialLeave", "Special leave"], ["shortLeave", "Short leave"], ["unauthorised", "Unauthorised"], ["payableDays", "Payable days"],
+  ["workingDays", "Working days"], ["absent", "Absent"], ["late", "Late"], ["halfDay", "Half day"], ["preJoinDays", "Before joining"], ["specialLeave", "Special leave"], ["shortLeave", "Short leave"], ["unauthorised", "Unauthorised"], ["payableDays", "Payable days"],
   ["basic", "Basic"], ["gross", "Gross"], ["perDay", "Per day"], ["allowance", "Allowance"], ["overtime", "Overtime"], ["festival", "Festival bonus"], ["totalEarning", "Total earning"],
-  ["absentDeduction", "Absent ded."], ["lateDeduction", "Late ded."], ["lunch", "Lunch"], ["otherDeduction", "Other ded."], ["loan", "Loan"], ["ait", "AIT"], ["totalDeduction", "Total deduction"], ["net", "Net payable"],
+  ["absentDeduction", "Absent ded."], ["lateDeduction", "Late ded."], ["halfDayDeduction", "Half-day ded."], ["joinDeduction", "Joining ded."], ["lunch", "Lunch"], ["otherDeduction", "Other ded."], ["loan", "Loan"], ["ait", "AIT"], ["totalDeduction", "Total deduction"], ["net", "Net payable"],
 ];
-const MONEY = new Set<keyof PayRow>(["basic", "gross", "perDay", "allowance", "overtime", "festival", "totalEarning", "absentDeduction", "lateDeduction", "lunch", "otherDeduction", "loan", "ait", "totalDeduction", "net"]);
+const MONEY = new Set<keyof PayRow>(["basic", "gross", "perDay", "allowance", "overtime", "festival", "totalEarning", "absentDeduction", "lateDeduction", "halfDayDeduction", "joinDeduction", "lunch", "otherDeduction", "loan", "ait", "totalDeduction", "net"]);
 
 function SalaryGenerate() {
   const f = useStaffFilter();
@@ -46,11 +46,11 @@ function SalaryGenerate() {
         <p className="mb-2 text-xs text-muted-foreground print:hidden">Scroll sideways — the employee name stays fixed on the left.</p>
         <div className="max-h-[70vh] overflow-auto">
           <table className="w-full min-w-[2200px] text-xs">
-            <thead className="sticky top-0 z-20 bg-card"><tr className="border-b text-left text-muted-foreground"><th className="sticky left-0 z-10 w-10 bg-card py-2 pr-2">Sl.</th><th className="sticky left-10 z-10 min-w-44 bg-card shadow-[4px_0_6px_-4px_var(--color-border)]">Employee</th><th>Department</th><th>Designation</th>{COLS.map(([, l]) => <th key={l} className="px-1">{l}</th>)}<th>Remarks</th><th /></tr></thead>
+            <thead className="sticky top-0 z-20 bg-card"><tr className="border-b text-left text-muted-foreground"><th className="sticky left-0 z-10 w-10 bg-card py-2 pr-2">Sl.</th><th className="sticky left-10 z-10 min-w-44 bg-card shadow-[4px_0_6px_-4px_var(--color-border)]">Employee</th><th>Department</th><th>Designation</th><th>Joining date</th>{COLS.map(([, l]) => <th key={l} className="px-1">{l}</th>)}<th>Remarks</th><th /></tr></thead>
             <tbody>{rows.map((r, i) => (
               <tr key={r.empId} className="border-b last:border-0">
-                <td className="sticky left-0 z-10 w-10 bg-card py-2 pr-2">{i + 1}</td><td className="sticky left-10 z-10 min-w-44 bg-card shadow-[4px_0_6px_-4px_var(--color-border)]"><b className="text-primary">{r.name}</b><span className="block font-mono text-muted-foreground">{r.empId}</span></td><td>{r.department}</td><td>{r.designation}</td>
-                {COLS.map(([k]) => <td key={k} className={`px-1 ${k === "net" ? "font-bold text-brand" : ""}`}>{MONEY.has(k) ? taka(r[k] as number) : String(r[k])}</td>)}
+                <td className="sticky left-0 z-10 w-10 bg-card py-2 pr-2">{i + 1}</td><td className="sticky left-10 z-10 min-w-44 bg-card shadow-[4px_0_6px_-4px_var(--color-border)]"><b className="text-primary">{r.name}</b><span className="block font-mono text-muted-foreground">{r.empId}</span></td><td>{r.department}</td><td>{r.designation}</td><td>{r.joined}</td>
+                {COLS.map(([k]) => <td key={k} className={`px-1 ${k === "net" ? "font-bold text-brand" : ""}`}>{MONEY.has(k) ? taka((r[k] as number | undefined) ?? 0) : String(r[k] ?? 0)}</td>)}
                 <td>{r.remarks || "—"}</td><td><GhostBtn onClick={() => setView(r)}>View</GhostBtn></td>
               </tr>))}</tbody>
           </table>
