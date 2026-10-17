@@ -219,8 +219,6 @@ export function AdminDashboard() {
         </div>
       </HeroCard>
 
-      <ChairmanPanels />
-
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex flex-wrap gap-1 rounded-full border bg-card p-1">
           {PERIODS.map((p) => (
@@ -251,6 +249,26 @@ export function AdminDashboard() {
         <StatCard icon={Megaphone} label="Leads" value={String(ls.total)} sub={`${newLeads} new in range · ${ls.conversion}% admitted`} />
         <StatCard icon={CalendarOff} label="Pending leave" value={String(pendingLeave.length)} sub="Waiting for decision" tone={pendingLeave.length ? "brand" : "success"} />
       </section>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card title={`Fee collection — ${range.label}`} link="/staff/fees/collected" className="lg:col-span-2">
+          <div className="flex h-44 items-end gap-3 pt-2">
+            {months.map((m) => (
+              <div key={m.key} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
+                <p className="text-[11px] font-semibold text-primary">{m.total ? tk(m.total) : "—"}</p>
+                <div className="flex h-28 w-full items-end rounded-lg bg-muted/60">
+                  <div className="w-full rounded-lg bg-gradient-to-t from-primary to-brand transition-all" style={{ height: `${Math.max(m.total ? 6 : 2, (m.total / maxMonth) * 100)}%` }} />
+                </div>
+                <p className="truncate text-[11px] text-muted-foreground">{m.label}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <MiniCalendar items={calItems} />
+      </div>
+
+      <ChairmanPanels />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Needs your attention" className="lg:col-span-2">
@@ -340,24 +358,6 @@ export function AdminDashboard() {
             <p className="py-10 text-center text-sm text-muted-foreground">Weekend — no classes today</p>
           )}
         </Card>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card title={`Fee collection — ${range.label}`} link="/staff/fees/collected" className="lg:col-span-2">
-          <div className="flex h-44 items-end gap-3 pt-2">
-            {months.map((m) => (
-              <div key={m.key} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
-                <p className="text-[11px] font-semibold text-primary">{m.total ? tk(m.total) : "—"}</p>
-                <div className="flex h-28 w-full items-end rounded-lg bg-muted/60">
-                  <div className="w-full rounded-lg bg-gradient-to-t from-primary to-brand transition-all" style={{ height: `${Math.max(m.total ? 6 : 2, (m.total / maxMonth) * 100)}%` }} />
-                </div>
-                <p className="truncate text-[11px] text-muted-foreground">{m.label}</p>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        <MiniCalendar items={calItems} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
