@@ -16,6 +16,7 @@ export const PERMISSIONS = [
   { key: "finance.entry", label: "Enter income, expense & purchase bills", group: "Finance" },
   { key: "finance.approve", label: "Approve finance entries (within approval limit)", group: "Finance" },
   { key: "finance.close", label: "Cash book, reconciliation & month-end closing", group: "Finance" },
+  { key: "finance.delete", label: "Remove unposted accounts records", group: "Finance" },
   { key: "finance.reports", label: "Accounts reports & exports", group: "Finance" },
   { key: "fees.discount", label: "Recommend fee discounts", group: "Finance" },
   { key: "roles.manage", label: "Change roles & permissions", group: "System" },
@@ -45,7 +46,7 @@ const DEFAULT_ROLE_PERMS: Record<Role, Permission[]> = {
   super_admin: ALL,
   hr_admin: ["students.view", "staff.view", "staff.manage", "leave.approve", "module.hr", "module.front-office"],
   teacher: ["class.manage", "marks.enter", "lesson.plan", "students.view", "module.academics", "module.exams"],
-  head_accountant: ["students.view", "fees.collect", "finance.entry", "finance.approve", "finance.close", "finance.reports", "fees.discount", "module.fees", "module.finance", "module.operations", "module.hr"],
+  head_accountant: ["students.view", "fees.collect", "finance.entry", "finance.approve", "finance.close", "finance.reports", "finance.delete", "fees.discount", "module.fees", "module.finance", "module.operations", "module.hr"],
   accountant: ["students.view", "fees.collect", "finance.entry", "module.fees", "module.finance"],
   staff: [],
 };
@@ -176,6 +177,13 @@ export const can = (e: Employee, p: Permission, s?: State) => permsOf(e, s).incl
 export function approvalCheck(e: Employee, amount: number, s: State = load()): string | null {
   if (!can(e, "finance.approve", s)) return "You do not have approval permission";
   if (e.role !== "super_admin" && amount > s.financeLimit) return `Above your approval limit (৳${s.financeLimit.toLocaleString("en-IN")}) — Chairman must approve`;
+  return null;
+}
+
+/** Demo policy only; the school's authenticated API must enforce this independently. */
+export function deletionCheck(byId: string): string | null {
+  const employee = getEmployee(byId);
+  if (!employee || employee.role === "accountant" || !can(employee, "finance.delete")) return "You do not have permission to delete accounts records";
   return null;
 }
 

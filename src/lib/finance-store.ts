@@ -3,6 +3,7 @@
 // the person who entered it. The school's server must apply the same `ledger()` and approval rules.
 import { useSyncExternalStore } from "react";
 import { getFees, type Payment } from "./fee-store";
+import { can, getEmployee, approvalCheck } from "./hr-store";
 
 export const ACCOUNTS = ["Cash", "Bank", "Other"] as const;
 export type Account = (typeof ACCOUNTS)[number];
@@ -33,9 +34,12 @@ export interface Karz {
   approvals: Record<KarzStep, Approval>; disbursed?: { date: string; account: Account } | undefined; repayments: Repay[]; session: string;
 }
 
+export interface Reconciliation { id: string; account: Account; date: string; statement: number; adjustment: number; note: string; book: number; difference: number; byId: string; savedAt: string }
+export interface MonthClose { month: string; byId: string; closedAt: string; accounts: { account: Account; opening: number; inAmt: number; outAmt: number; closing: number }[] }
+
 interface State {
   incomeHeads: IncomeHead[]; expenseHeads: ExpenseHead[]; incomes: Income[]; expenses: Expense[]; transfers: Transfer[];
-  petty: Petty[]; bills: Bill[]; budgets: Budget[]; karz: Karz[]; opening: Record<Account, number>; seq: number;
+  reconciliations: Reconciliation[]; closes: MonthClose[]; petty: Petty[]; bills: Bill[]; budgets: Budget[]; karz: Karz[]; opening: Record<Account, number>; seq: number;
 }
 
 const KEY = "rooh-finance-store-v1";
@@ -46,7 +50,7 @@ function seed(): State {
   const ih = (name: string, type: IncomeHead["type"], price = 0): IncomeHead => ({ id: name, name, type, price, active: true });
   const eh = (name: string, type: ExpenseHead["type"] = "OPEX", parent = ""): ExpenseHead => ({ id: parent ? `${parent}/${name}` : name, name, parent, type, active: true });
   return {
-    seq: 100,
+    seq: 100, reconciliations: [], closes: [],
     opening: { Cash: 50000, Bank: 250000, Other: 0 },
     incomeHeads: [ih("Diary", "Student", 150), ih("Copies", "Student", 40), ih("School Cap", "Student", 250), ih("ID Card", "Student", 200), ih("Parent Card", "Student", 100), ih("Donation", "General"), ih("Hall Rent", "General"), ih("Scrap Sale", "General")],
     expenseHeads: [eh("Advertising & Marketing"), eh("Asset Purchase", "CAPEX"), eh("Books & Notebooks"), eh("Cleaning & Hygiene"), eh("Daily Meal Expenses"), eh("Utility Bills"), eh("Electricity", "OPEX", "Utility Bills"), eh("Internet", "OPEX", "Utility Bills")],
@@ -72,7 +76,7 @@ function load(): State {
   if (state) return state;
   if (typeof window === "undefined") return (SERVER ??= seed());
   try { const raw = localStorage.getItem(KEY); state = raw ? { ...seed(), ...JSON.parse(raw) } : seed(); } catch { state = seed(); }
-  return state!;
+  return state;
 }
 function set(fn: (s: State) => State) {
   state = fn(load());
@@ -122,7 +126,55 @@ export const karzStatus = (k: Karz) => (Object.values(k.approvals).includes("Rej
 /** Which approval step a role may sign. */
 export const karzStepOf = (role: string): KarzStep | null => (role === "super_admin" ? "Super Admin" : role === "hr_admin" ? "HR" : null);
 
+export function monthBounds(month: string) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return null;
+  const [year, number] = month.split("-").map(Number);
+  if (year === undefined || number === undefined) return null;
+  return { from: `${month}-01`, to: `${month}-${new Date(Date.UTC(year, number, 0)).getUTCDate()}` };
+}
+export function monthSummary(month: string, s: State = load(), payments: Payment[] = getFees().payments) {
+  const bounds = monthBounds(month);
+  if (!bounds) return [];
+  const rows = ledger(s, payments);
+  return ACCOUNTS.map((account) => {
+    const mine = rows.filter((r) => r.account === account);
+    const opening = mine.filter((r) => r.date < bounds.from).reduce((b, r) => b + r.inAmt - r.outAmt, s.opening[account]);
+    const inMonth = mine.filter((r) => r.date >= bounds.from && r.date <= bounds.to);
+    const inAmt = inMonth.reduce((b, r) => b + r.inAmt, 0), outAmt = inMonth.reduce((b, r) => b + r.outAmt, 0);
+    return { account, opening, inAmt, outAmt, closing: opening + inAmt - outAmt };
+  });
+}
+export function closedDate(date: string): boolean { return load().closes.some((c) => date.slice(0, 7) <= c.month); }
+const locked = (date: string): R | null => closedDate(date) ? fail("This accounting period is closed") : null;
+
 export const finance = {
+  reconcile(input: Omit<Reconciliation, "id" | "book" | "difference" | "savedAt">): R {
+    const employee = getEmployee(input.byId);
+    if (!employee || !can(employee, "finance.close")) return fail("You do not have closing permission");
+    if (locked(input.date)) return fail("This accounting period is closed");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || input.date > today()) return fail("Choose a valid date, not in the future");
+    if (![input.statement, input.adjustment].every(Number.isFinite) || input.statement < 0) return fail("Enter valid balances");
+    if (!input.note.trim()) return fail("Statement reference or cash-count note is required");
+    const book = balanceOfAccount(input.account, input.date), difference = Math.round((input.statement + input.adjustment - book) * 100) / 100;
+    const id = nextId("RC");
+    set((s) => ({ ...s, reconciliations: [{ ...input, id, book, difference, savedAt: new Date().toISOString() }, ...s.reconciliations] }));
+    return { ok: true };
+  },
+  closeMonth(month: string, byId: string): R {
+    const employee = getEmployee(byId), bounds = monthBounds(month), s = load();
+    if (!employee || !can(employee, "finance.close")) return fail("You do not have closing permission");
+    if (!bounds || bounds.to >= today()) return fail("Only a completed month can be closed");
+    if (s.closes.some((c) => c.month >= month)) return fail("This period is already closed");
+    const pending = [...s.incomes, ...s.expenses, ...getFees().payments].some((r) => r.date <= bounds.to && r.status === "Pending");
+    if (pending) return fail("Resolve pending income, expenses and fee payments first");
+    for (const account of ACCOUNTS) {
+      const rec = s.reconciliations.find((r) => r.account === account && r.date === bounds.to);
+      if (!rec || rec.difference !== 0 || rec.book !== balanceOfAccount(account, bounds.to)) return fail(`Reconcile ${account} at month-end with zero difference first`);
+    }
+    const accounts = monthSummary(month);
+    set((x) => ({ ...x, closes: [{ month, byId, closedAt: new Date().toISOString(), accounts }, ...x.closes] }));
+    return { ok: true };
+  },
   addIncomeHead(h: Omit<IncomeHead, "id" | "active">): R {
     if (load().incomeHeads.some((x) => x.name.toLowerCase() === h.name.toLowerCase())) return fail("This income head already exists");
     set((s) => ({ ...s, incomeHeads: [...s.incomeHeads, { ...h, id: h.name, active: true }] })); return { ok: true };
@@ -136,10 +188,12 @@ export const finance = {
   toggleExpenseHead: (id: string) => set((s) => ({ ...s, expenseHeads: s.expenseHeads.map((h) => (h.id === id ? { ...h, active: !h.active } : h)) })),
 
   addIncome(i: Omit<Income, "id" | "status" | "checkedBy">): R {
+    const lock = locked(i.date); if (lock) return lock;
     if (!money(i.amount)) return fail("Amount must be more than 0");
     set((s) => ({ ...s, incomes: [{ ...i, id: nextId("IN"), status: "Pending", checkedBy: "" }, ...s.incomes] })); return { ok: true };
   },
   addExpense(e: Omit<Expense, "id" | "status" | "checkedBy">): R {
+    const lock = locked(e.date); if (lock) return lock;
     if (!money(e.amount)) return fail("Amount must be more than 0");
     set((s) => ({ ...s, expenses: [{ ...e, id: nextId("EX"), status: "Pending", checkedBy: "" }, ...s.expenses] })); return { ok: true };
   },
@@ -147,40 +201,50 @@ export const finance = {
   decide(kind: "incomes" | "expenses", id: string, status: "Approved" | "Rejected", by: string): R {
     const s = load(), row = s[kind].find((x) => x.id === id);
     if (!row || row.status !== "Pending") return fail("Already decided");
+    const employee = getEmployee(by);
+    if (!employee) return fail("Unknown approver");
+    const permission = approvalCheck(employee, row.amount); if (permission) return fail(permission);
+    const lock = locked(row.date); if (lock) return lock;
     if (row.byId === by) return fail("You entered this — another person must approve it");
     if (kind === "expenses" && status === "Approved" && balanceOfAccount(row.account) < row.amount) return fail(`Not enough money in ${row.account}`);
     set((x) => ({ ...x, [kind]: (x[kind] as (Income | Expense)[]).map((r) => (r.id === id ? { ...r, status, checkedBy: by } : r)) }));
     return { ok: true };
   },
   addTransfer(t: Omit<Transfer, "id">): R {
+    const lock = locked(t.date); if (lock) return lock;
     if (t.from === t.to) return fail("Choose two different accounts");
     if (!money(t.amount)) return fail("Amount must be more than 0");
     if (balanceOfAccount(t.from) < t.amount) return fail(`Only ৳${balanceOfAccount(t.from).toLocaleString("en-IN")} is in ${t.from}`);
     set((s) => ({ ...s, transfers: [{ ...t, id: nextId("TR") }, ...s.transfers] })); return { ok: true };
   },
   assignPetty(p: Omit<Petty, "id" | "lines" | "settled">): R {
+    const lock = locked(p.date); if (lock) return lock;
     if (!money(p.assigned)) return fail("Amount must be more than 0");
     if (load().petty.some((x) => x.empId === p.empId && !x.settled)) return fail("This person must settle the previous petty cash first");
     if (balanceOfAccount("Cash") < p.assigned) return fail("Not enough cash in hand");
     set((s) => ({ ...s, petty: [{ ...p, id: nextId("PC"), lines: [], settled: false }, ...s.petty] })); return { ok: true };
   },
   addPettyLine(id: string, l: PettyLine): R {
+    const lock = locked(l.date); if (lock) return lock;
     if (!money(l.amount)) return fail("Amount must be more than 0");
     set((s) => ({ ...s, petty: s.petty.map((p) => (p.id === id && !p.settled ? { ...p, lines: [...p.lines, l] } : p)) })); return { ok: true };
   },
-  settlePetty: (id: string) => set((s) => ({ ...s, petty: s.petty.map((p) => (p.id === id ? { ...p, settled: true, settledOn: today() } : p)) })),
+  settlePetty: (id: string) => { if (closedDate(today())) return; set((s) => ({ ...s, petty: s.petty.map((p) => (p.id === id ? { ...p, settled: true, settledOn: today() } : p)) })); },
   addBill(b: Omit<Bill, "id" | "status">): R {
+    const lock = locked(b.date); if (lock) return lock;
     if (!money(b.amount)) return fail("Amount must be more than 0");
     if (load().bills.some((x) => x.billNo.toLowerCase() === b.billNo.toLowerCase() && x.supplier.toLowerCase() === b.supplier.toLowerCase())) return fail("This bill number is already entered for the supplier");
     set((s) => ({ ...s, bills: [{ ...b, id: nextId("BL"), status: "Unpaid" }, ...s.bills] })); return { ok: true };
   },
   payBill(id: string, from: Account): R {
+    const lock = locked(today()); if (lock) return lock;
     const b = load().bills.find((x) => x.id === id);
     if (!b || b.status === "Paid") return fail("Already paid");
     if (balanceOfAccount(from) < b.amount) return fail(`Not enough money in ${from}`);
     set((s) => ({ ...s, bills: s.bills.map((x) => (x.id === id ? { ...x, status: "Paid", paidFrom: from, paidOn: today() } : x)) })); return { ok: true };
   },
   saveBudget(b: Omit<Budget, "id"> & { id?: string }): R {
+    const lock = locked(b.date); if (lock) return lock;
     if (!b.lines.length || b.lines.some((l) => !l.purpose.trim() || l.unit <= 0 || l.qty <= 0)) return fail("Each line needs a purpose, unit cost and quantity");
     const id = b.id ?? nextId("BG");
     set((s) => ({ ...s, budgets: s.budgets.some((x) => x.id === id) ? s.budgets.map((x) => (x.id === id ? { ...b, id } : x)) : [{ ...b, id }, ...s.budgets] })); return { ok: true };
@@ -201,12 +265,14 @@ export const finance = {
     set((s) => ({ ...s, karz: s.karz.map((x) => (x.id === id ? { ...x, approvals: { ...x.approvals, [step]: a } } : x)) })); return { ok: true };
   },
   disburseKarz(id: string, account: Account): R {
+    const lock = locked(today()); if (lock) return lock;
     const k = load().karz.find((x) => x.id === id);
     if (!k || karzStatus(k) !== "Approved") return fail("All three approvals are needed first");
     if (balanceOfAccount(account) < k.amount) return fail(`Not enough money in ${account}`);
     set((s) => ({ ...s, karz: s.karz.map((x) => (x.id === id ? { ...x, disbursed: { date: today(), account } } : x)) })); return { ok: true };
   },
   repayKarz(id: string, amount: number): R {
+    const lock = locked(today()); if (lock) return lock;
     const k = load().karz.find((x) => x.id === id);
     if (!k || !k.disbursed) return fail("Loan not paid out yet");
     if (!money(amount) || amount > k.amount - karzPaid(k)) return fail("Amount is more than what remains");
