@@ -1,6 +1,4 @@
-import logoAsset from "@/assets/rooh-international-school-logo.png.asset.json";
-
-const logo = { url: logoAsset.url };
+const logo = { url: "/rooh-logo.png" };
 
 /** Official ROOH International School logo. `light` renders it white for dark surfaces. */
 export function Brand({ light, className = "h-11" }: { light?: boolean; className?: string }) {
