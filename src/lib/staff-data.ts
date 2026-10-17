@@ -26,6 +26,10 @@ export interface Employee {
   leaveQuota: Record<LeaveType, number>;
   assignedClass?: string | undefined;
   password: string;
+  /** Demo credential only; production uses the school's authenticated API. */
+  passwordHash?: string | undefined;
+  loginActive?: boolean;
+  authVersion?: number;
   name: string;
   designation: string;
   department: string;

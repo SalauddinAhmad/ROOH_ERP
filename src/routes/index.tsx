@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { guardians } from "@/lib/guardian-store";
 import { findEmployee } from "@/lib/hr-store";
+import { getSettings } from "@/lib/settings-store";
 import { saveSession, saveStaffSession } from "@/lib/session";
 import { Brand, PoweredBy } from "@/components/app/Brand";
 import loginArt from "@/assets/login-illustration.png";
@@ -55,7 +56,8 @@ function LoginPage() {
         saveSession(pending.studentId);
         return void navigate({ to: "/portal" });
       }
-      const emp = findEmployee(id.trim(), pw);
+      const account = getSettings().users.find((u) => u.empId.toLowerCase() === id.trim().toLowerCase() || u.username.toLowerCase() === id.trim().toLowerCase());
+      const emp = account?.active === false ? null : await findEmployee(account?.empId ?? id.trim(), pw);
       if (emp) { saveStaffSession(emp.id); return void navigate({ to: "/staff" }); }
       const r = await guardians.signIn(id.trim(), pw);
       if ("error" in r) return setErr(/locked|try again in/i.test(r.error) ? r.error : "ID or password is incorrect.");

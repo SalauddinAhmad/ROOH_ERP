@@ -2,24 +2,31 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Student } from "./portal-data";
 import type { Employee } from "./staff-data";
-import { useHR } from "./hr-store";
+import { getEmployee, useHR } from "./hr-store";
 import { portalFeeItems, useFees } from "./fee-store";
 import { fullName, useStudents } from "./student-store";
 import { classKey, useAcademics, type Mark } from "./academic-store";
 import { canUsePortal } from "./guardian-store";
+import { useSettings } from "./settings-store";
 
 const KEY = "rooh-portal-student";
 const STAFF_KEY = "rooh-staff-employee";
+const STAFF_VERSION_KEY = "rooh-staff-session-version";
 
 export function saveSession(id: string) {
   localStorage.setItem(KEY, id);
 }
 export function saveStaffSession(id: string) {
+  const employee = getEmployee(id);
+  if (!employee || employee.loginActive === false) return;
+  localStorage.removeItem(KEY);
   localStorage.setItem(STAFF_KEY, id);
+  localStorage.setItem(STAFF_VERSION_KEY, String(employee.authVersion ?? 0));
 }
 export function clearSession() {
   localStorage.removeItem(KEY);
   localStorage.removeItem(STAFF_KEY);
+  localStorage.removeItem(STAFF_VERSION_KEY);
 }
 
 /**
@@ -70,7 +77,17 @@ export function useEmployee(): Employee | null | undefined {
   useEffect(() => setId(localStorage.getItem(STAFF_KEY)), []);
   // Subscribe to the store so edits made by HR/Admin show up immediately.
   const emp = useHR((s) => (id ? s.employees.find((e) => e.id === id) ?? null : null));
-  return id === undefined ? undefined : emp;
+  const account = useSettings((s) => s.users.find((u) => u.empId === id));
+  const valid = emp && account?.active !== false && emp.loginActive !== false && Number(localStorage.getItem(STAFF_VERSION_KEY) ?? 0) === (emp.authVersion ?? 0);
+  useEffect(() => {
+    if (id && !valid) { localStorage.removeItem(STAFF_KEY); localStorage.removeItem(STAFF_VERSION_KEY); setId(null); }
+  }, [id, valid]);
+  return id === undefined ? undefined : valid ? emp : null;
+}
+
+export function staffSessionValid(id: string): boolean {
+  const employee = getEmployee(id);
+  return !!employee && employee.loginActive !== false && Number(localStorage.getItem(STAFF_VERSION_KEY) ?? 0) === (employee.authVersion ?? 0);
 }
 
 // ---- Daily checklist submissions (demo: kept in this browser) ----

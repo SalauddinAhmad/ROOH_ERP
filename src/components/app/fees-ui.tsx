@@ -33,9 +33,9 @@ export function Receipt({ p, onBack }: { p: Payment; onBack?: () => void }) {
   const invoices = useFees((s) => s.invoices);
   const campus = useCampusName();
   const lines = p.lines.map((l) => { const inv = invoices.find((i) => i.id === l.invoiceId); return { id: l.invoiceId, fee: `${inv?.typeName ?? "Fee"}${inv && inv.kind !== "Regular" ? ` · ${inv.kind}` : ""}`, month: inv ? monthLabel(inv.month) : "—", amount: l.amount }; });
-  const info: [string, string][] = [["Student", stu ? `${fullName(stu)} (${p.studentId})` : p.studentId], ["Class", stu ? `${stu.className}-${stu.section}` : "—"], ["Campus", stu ? campus(stu.branchId, stu.buildingId) : "—"], ["Date", fmtDate(p.date)], ["Payment mode", p.reference ? `${p.mode} · ${p.reference}` : p.mode], ["Collected by", p.collectedBy]];
+  const info: [string, string][] = [["Student", stu ? `${fullName(stu)} (${p.studentId})` : p.studentId], ["Class", stu ? `${stu.className}-${stu.section}` : "—"], ["Campus", stu ? campus(stu.branchId, stu.buildingId) : "—"], ["Date", fmtDate(p.date)], ["Payment mode", p.reference ? `${p.mode} · ${p.reference}` : p.mode], ["Collected by", p.collectedBy], ["Status", p.status], ["Decided by", p.decidedBy ?? "—"]];
   const pdf = () => void downloadPadPdf({ title: `Money Receipt ${p.receiptNo}`, subtitle: info.map(([k, v]) => `${k}: ${v}`).join("  ·  "), signatures: ["Received by", "Accounts", "Guardian"],
-    tables: [[["Fee", "Month", "Amount (BDT)"], ...lines.map((l) => [l.fee, l.month, String(l.amount)]), ["Total paid", "", String(p.total)], ["In words", amountInWords(p.total), ""]]] }, `Money Receipt - ${p.studentId} - ${p.receiptNo}`).catch(() => toast.error("Could not create the PDF"));
+    tables: [[["Fee", "Month", "Amount (BDT)"], ...lines.map((l) => [l.fee, l.month, String(l.amount)]), [p.status === "Approved" ? "Approved payment" : "Collection amount", "", String(p.total)], ["In words", amountInWords(p.total), ""]]] }, `Money Receipt - ${p.studentId} - ${p.receiptNo}`).catch(() => toast.error("Could not create the PDF"));
   const copy = (label: string) => (
     <div key={label} className="print-card overflow-hidden rounded-2xl border bg-card shadow-soft print:rounded-none print:shadow-none">
       <div className="flex items-center justify-between border-b-2 border-primary px-5 py-3">
@@ -47,7 +47,7 @@ export function Receipt({ p, onBack }: { p: Payment; onBack?: () => void }) {
         <table className="w-full border text-xs">
           <thead><tr className="bg-muted text-left"><th className="border px-2 py-1">Fee</th><th className="border px-2">Month</th><th className="border px-2 text-right">Amount</th></tr></thead>
           <tbody>{lines.map((l) => <tr key={l.id}><td className="border px-2 py-1">{l.fee}</td><td className="border px-2">{l.month}</td><td className="border px-2 text-right">{taka(l.amount)}</td></tr>)}</tbody>
-          <tfoot><tr className="font-bold text-primary"><td colSpan={2} className="border px-2 py-1">Total paid</td><td className="border px-2 text-right">{taka(p.total)}</td></tr></tfoot>
+          <tfoot><tr className="font-bold text-primary"><td colSpan={2} className="border px-2 py-1">{p.status === "Approved" ? "Approved payment" : "Collection amount"}</td><td className="border px-2 text-right">{taka(p.total)}</td></tr></tfoot>
         </table>
         <p className="text-xs"><span className="text-muted-foreground">In words:</span> <b>{amountInWords(p.total)}</b></p>
         {p.note && <p className="text-xs text-muted-foreground">Note: {p.note}</p>}
@@ -76,7 +76,7 @@ export function CollectPanel({ student, onDone }: { student: StudentRec; onDone?
   const me = useEmployeeCtx();
   const state = useFees((s) => s);
   const d = studentDues(student.id, state);
-  const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries(d.open.map((r) => [r.inv.id, String(r.due)])));
+  const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries(d.open.map((r) => [r.inv.id, String(r.collectible)])));
   const [done, setDone] = useState<Payment | null>(null);
   if (done) return <Receipt p={done} onBack={() => { setDone(null); onDone?.(); }} />;
 
@@ -87,10 +87,11 @@ export function CollectPanel({ student, onDone }: { student: StudentRec; onDone?
     if (!f) return;
     const lines = d.open.map((r) => ({ invoiceId: r.inv.id, amount: Math.round(Number(amounts[r.inv.id]) || 0) }));
     if (lines.some((l) => l.amount < 0)) return void toast.error("Amounts cannot be negative");
-    const res = fees.collect({ studentId: student.id, date: f.date, mode: f.mode, reference: f.reference, note: f.note, lines, collectedBy: me?.name ?? "Accounts Office" });
+    const res = fees.collect({ studentId: student.id, date: f.date, mode: f.mode, reference: f.reference, note: f.note, lines, collectedBy: me?.name ?? "", collectedById: me?.id });
     if (res.error) return void toast.error(res.error);
-    toast.success(`Collected ${taka(res.payment!.total)} — receipt ${res.payment!.receiptNo}`);
-    setDone(res.payment!);
+    if (!res.payment) return;
+    toast.success(`Collected ${taka(res.payment.total)} — awaiting approval`);
+    setDone(res.payment);
   };
 
   return (
@@ -104,8 +105,8 @@ export function CollectPanel({ student, onDone }: { student: StudentRec; onDone?
             {d.open.map((r) => (
               <div key={r.inv.id} className="flex flex-wrap items-center gap-3 border-b p-3 last:border-0">
                 <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-primary">{r.inv.typeName} <span className="font-normal text-muted-foreground">· {monthLabel(r.inv.month)}</span></p>
-                  <p className="text-xs text-muted-foreground">Fee {taka(r.inv.amount)}{r.discount ? ` · discount ${taka(r.discount)}` : ""}{r.paid ? ` · paid ${taka(r.paid)}` : ""} · due {fmtDate(r.inv.dueDate)}</p></div>
-                <input type="number" min={0} max={r.due} inputMode="numeric" aria-label={`Amount for ${r.inv.typeName} ${r.inv.month}`} value={amounts[r.inv.id] ?? ""} onChange={(e) => setAmounts((a) => ({ ...a, [r.inv.id]: e.target.value }))} className={`${inputCls} w-32 text-right`} />
+                  <p className="text-xs text-muted-foreground">Fee {taka(r.inv.amount)}{r.discount ? ` · discount ${taka(r.discount)}` : ""}{r.paid ? ` · approved ${taka(r.paid)}` : ""}{r.pending ? ` · awaiting approval ${taka(r.pending)}` : ""} · due {fmtDate(r.inv.dueDate)}</p></div>
+                <input type="number" min={0} max={r.collectible} disabled={!r.collectible} inputMode="numeric" aria-label={`Amount for ${r.inv.typeName} ${r.inv.month}`} value={amounts[r.inv.id] ?? ""} onChange={(e) => setAmounts((a) => ({ ...a, [r.inv.id]: e.target.value }))} className={`${inputCls} w-32 text-right`} />
               </div>
             ))}
             <div className="flex items-center justify-between bg-primary px-4 py-3 text-primary-foreground"><span className="text-sm font-semibold">Collecting now</span><span className="text-xl font-bold">{taka(total)}</span></div>

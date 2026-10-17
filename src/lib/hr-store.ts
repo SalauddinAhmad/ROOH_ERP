@@ -154,7 +154,12 @@ function set(fn: (s: State) => State) {
   listeners.forEach((l) => l());
 }
 const SERVER_STATE = seed();
-const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  const refresh = (event: StorageEvent) => { if (event.key === KEY) { state = null; listeners.forEach((notify) => notify()); } };
+  window.addEventListener?.("storage", refresh);
+  return () => { listeners.delete(l); window.removeEventListener?.("storage", refresh); };
+};
 export function useHR<T>(select: (s: State) => T): T {
   // Subscribe to the whole (immutable) state, then select — keeps snapshots stable.
   const s = useSyncExternalStore(subscribe, load, () => SERVER_STATE);
@@ -163,8 +168,27 @@ export function useHR<T>(select: (s: State) => T): T {
 export const getHR = () => load();
 
 // ---------- Queries ----------
-export function findEmployee(id: string, password: string) {
-  return load().employees.find((e) => e.id.toLowerCase() === id.trim().toLowerCase() && e.password === password) ?? null;
+const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+async function derivePassword(password: string, salt: Uint8Array<ArrayBuffer>) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  return hex(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 210000 }, key, 256)));
+}
+export async function hashStaffPassword(password: string) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return `pbkdf2:${hex(salt)}:${await derivePassword(password, salt)}`;
+}
+export async function findEmployee(id: string, password: string) {
+  const employee = load().employees.find((e) => e.id.toLowerCase() === id.trim().toLowerCase());
+  if (!employee || employee.loginActive === false || !password) return null;
+  if (employee.passwordHash) {
+    const [scheme, saltHex, expected] = employee.passwordHash.split(":");
+    if (scheme !== "pbkdf2" || !saltHex || !expected || !/^[a-f0-9]{32}$/.test(saltHex)) return null;
+    const salt = new Uint8Array(saltHex.match(/../g)?.map((part) => parseInt(part, 16)) ?? []);
+    if (await derivePassword(password, salt) !== expected) return null;
+  } else if (employee.password !== password) return null;
+  // Re-check after asynchronous hashing: an account may have changed in the meantime.
+  const current = getEmployee(employee.id);
+  return current && current.loginActive !== false && current.authVersion === employee.authVersion ? current : null;
 }
 export function getEmployee(id: string) {
   return load().employees.find((e) => e.id === id) ?? null;
@@ -172,7 +196,7 @@ export function getEmployee(id: string) {
 export function permsOf(e: Employee, s: State = load()): Permission[] {
   return e.role === "super_admin" ? ALL : s.rolePerms[e.role] ?? [];
 }
-export const can = (e: Employee, p: Permission, s?: State) => permsOf(e, s).includes(p);
+export const can = (e: Employee, p: Permission, s?: State) => e.loginActive !== false && permsOf(e, s).includes(p);
 /** Finance approval rule: needs finance.approve; Super Admin has no limit, others up to the Chairman-set limit. */
 export function approvalCheck(e: Employee, amount: number, s: State = load()): string | null {
   if (e.role === "accountant" || !can(e, "finance.approve", s)) return "You do not have approval permission";
@@ -288,3 +312,6 @@ export const CLASS_ROSTER: Record<string, { id: string; name: string; roll: numb
     "Ayaan Rahman", "Zara Chowdhury", "Ibrahim Khan", "Nafisa Islam", "Rayan Ahmed", "Aisha Siddiqua", "Yusuf Hasan", "Tasnim Akter", "Arham Hossain", "Mehreen Kabir", "Omar Faruk", "Labiba Noor",
   ].map((name, i) => ({ id: `RIS-4A-${String(i + 1).padStart(2, "0")}`, name, roll: i + 1 })),
 };
+
+/** Test helper: reset browser demo records. */
+export function __resetHR() { state = null; if (typeof localStorage !== "undefined") localStorage.removeItem(KEY); }

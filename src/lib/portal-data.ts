@@ -11,6 +11,8 @@ export interface FeeItem {
   status: FeeStatus;
   paidOn?: string | undefined;
   receiptNo?: string | undefined;
+  pendingAmount?: number;
+  approvedAmount?: number;
 }
 export interface Student {
   id: string;
@@ -157,7 +159,7 @@ export function feeSummary(s: Student) {
   };
   const locked = due.some((f) => lockLimit(f) < now);
   const nextDue = [...due].sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
-  const paidTotal = s.fees.filter((f) => f.status === "paid").reduce((a, f) => a + f.amount, 0);
+  const paidTotal = s.fees.reduce((a, f) => a + (f.approvedAmount ?? (f.status === "paid" ? f.amount : 0)), 0);
   return { due, total, overdue, locked, nextDue, paidTotal };
 }
 
