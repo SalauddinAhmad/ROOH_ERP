@@ -83,3 +83,4 @@
 - [x] Cash book: Opening + In − Out = Closing cards
 - [x] Requisition: 5-step progress bar with next-step button
 - [ ] Multi-computer sync (blocked: central server database — backend done last)
+- [x] Backend step 1: PostgreSQL schema (core, auth sessions, attendance, fees, marks, ledger, audit), migration, /api/health, deploy migration step. Next: server login (blocked for live use: DATABASE_URL on VPS).
