@@ -1,3 +1,5 @@
+import { useEmployee } from "@/lib/session";
+import { deletionCheck, can } from "@/lib/hr-store";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -9,11 +11,13 @@ import { balanceOf, fees, monthLabel, useFees } from "@/lib/fee-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/fees/forwarded")({
-  head: () => ({ meta: [{ title: "Forwarded Fees — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Forwarded Fees — ROOH ERP" }, { name: "description", content: "Forwarded Fees in the ROOH International School workspace." }, { property: "og:title", content: "Forwarded Fees — ROOH ERP" }, { property: "og:description", content: "Forwarded Fees in the ROOH International School workspace." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: ForwardedPage,
 });
 
 function ForwardedPage() {
+  const me = useEmployee();
+  const removable = !!me && !deletionCheck(me.id);
   const st = useFees((s) => s);
   const studs = useStudents((s) => s.students);
   const [q, setQ] = useState(""), [from, setFrom] = useState(""), [to, setTo] = useState(""), [cls, setCls] = useState(""), [type, setType] = useState(""), [kind, setKind] = useState("");
@@ -41,7 +45,7 @@ function ForwardedPage() {
           { label: "Amount", cell: (r) => taka(r.amount) },
           { label: "Due date", cell: (r) => fmtDate(r.dueDate) },
           { label: "Still due", cell: (r) => { const b = balanceOf(r, st); return b.due ? <b className="text-destructive">{taka(b.due)}</b> : <Pill tone="success">Paid</Pill>; } },
-          { label: "Action", cell: (r) => <GhostBtn tone="danger" onClick={() => { const e = fees.removeInvoice(r.id); if (e) toast.error(e); else toast.success("Fee removed"); }}>Remove</GhostBtn> },
+          { label: "Action", cell: (r) => removable ? <GhostBtn tone="danger" onClick={() => { const e = fees.removeInvoice(r.id, me?.id ?? ""); if (e) toast.error(e); else toast.success("Fee removed"); }}>Remove</GhostBtn> : null },
         ]} />
       </Card>
     </FeesPage>

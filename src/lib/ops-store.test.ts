@@ -14,7 +14,7 @@ describe("Vendors & suppliers edit/delete", () => {
     expect(getOps().vendors.find((x) => x.id === id)!.name).toBe("Shop B");
     expect(ops.addParty("vendors", { ...v, mobile: "01712345679" }).ok).toBe(true);
     expect(ops.addParty("vendors", v, "nope").ok).toBe(false);
-    expect(ops.removeParty("vendors", id).ok).toBe(true);
+    expect(ops.removeParty("vendors", id, "EMP-000").ok).toBe(true);
     expect(getOps().vendors.some((x) => x.id === id)).toBe(false);
   });
   it("edits a supplier, blocks name clash", () => {
@@ -22,7 +22,7 @@ describe("Vendors & suppliers edit/delete", () => {
     expect(ops.addSupplier({ ...rest, location: "Banani" }, id).ok).toBe(true);
     expect(getOps().suppliers.find((x) => x.id === id)!.location).toBe("Banani");
     expect(ops.addSupplier({ ...rest, name: getOps().suppliers[1]!.name }, id).ok).toBe(false);
-    expect(ops.removeSupplier(id).ok).toBe(true);
+    expect(ops.removeSupplier(id, "EMP-000").ok).toBe(true);
   });
 });
 
@@ -32,10 +32,10 @@ describe("Products & routes edit/delete", () => {
     expect(ops.editProduct(a!.id, { name: "A4 Paper", description: "80gsm", sell: 500, reorder: 5 }).ok).toBe(true);
     expect(getOps().products.find((x) => x.id === a!.id)!.sell).toBe(500);
     expect(ops.editProduct(a!.id, { name: b!.name, description: "", sell: 1, reorder: 1 }).ok).toBe(false);
-    expect(ops.removeProduct(a!.id).ok).toBe(false); // has stock
+    expect(ops.removeProduct(a!.id, "EMP-000").ok).toBe(false); // has stock
     expect(ops.addProduct({ name: "Glue", description: "", buy: 0, sell: 20, reorder: 1 }).ok).toBe(true);
     const g = getOps().products.find((x) => x.name === "Glue")!;
-    expect(ops.removeProduct(g.id).ok).toBe(true);
+    expect(ops.removeProduct(g.id, "EMP-000").ok).toBe(true);
   });
   it("blocks deleting a route with riders", () => {
     const r = getOps().routes[0]!;

@@ -179,6 +179,8 @@ function StudentRecordPage() {
                 <DataTable rowKey={(d) => d.id} rows={discounts} empty="No discounts" cols={[
                   { label: "Type", cell: (d) => <b className="text-primary">{d.typeName}</b>, primary: true },
                   { label: "On", cell: (d) => d.applicableFor }, { label: "Value", cell: (d) => d.mode === "%" ? `${d.value}%` : taka(d.value) },
+                  { label: "Recommended by", cell: (d) => d.recommendedBy ?? "—" },
+                  { label: "Reason", cell: (d) => d.reason ?? "—" },
                   { label: "Status", cell: (d) => <Pill tone={d.status === "Approved" ? "success" : "brand"}>{d.status}</Pill> },
                 ]} />
               </Card>

@@ -5,6 +5,7 @@
 // pending entry so it still needs maker–checker approval there.
 import { useSyncExternalStore } from "react";
 import { finance, type Account } from "./finance-store";
+import { deletionCheck } from "./hr-store";
 
 export type Approval = "Pending" | "Approved" | "Rejected";
 export interface Party { id: string; name: string; address: string; deliveryAddress: string; mobile: string; whatsapp: string; district: string; email: string; policeStation: string; notes: string }
@@ -124,7 +125,8 @@ export const ops = {
     set((s) => ({ ...s, [kind]: [{ ...p, id }, ...s[kind]] })); return { ok: true, id };
   },
   /** Only parties never used in a sale/purchase can be deleted, so old bills keep their names. */
-  removeParty(kind: "customers" | "vendors", id: string): R {
+  removeParty(kind: "customers" | "vendors", id: string, byId: string): R {
+    const denied = deletionCheck(byId); if (denied) return fail(denied);
     if (load().deals.some((d) => d.partyId === id)) return fail("Used in a sale or purchase — cannot delete");
     set((s) => ({ ...s, [kind]: s[kind].filter((x) => x.id !== id) })); return { ok: true };
   },
@@ -144,7 +146,8 @@ export const ops = {
     set((x) => ({ ...x, products: x.products.map((o) => (o.id === id ? { ...o, ...p, name } : o)) })); return { ok: true };
   },
   /** Only a product never sold/bought and with no stock can be deleted, so history stays intact. */
-  removeProduct(id: string): R {
+  removeProduct(id: string, byId: string): R {
+    const denied = deletionCheck(byId); if (denied) return fail(denied);
     const s = load(), p = s.products.find((x) => x.id === id);
     if (!p) return fail("Product not found");
     if (s.deals.some((d) => d.lines.some((l) => l.productId === id))) return fail("Used in a sale or purchase — cannot delete");
@@ -198,7 +201,8 @@ export const ops = {
     set((s) => ({ ...s, suppliers: [...s.suppliers, { ...p, id: nextId("SU") }] })); return { ok: true };
   },
   /** Suppliers quoted in a CS, PO or FR/SP stay for the audit trail. */
-  removeSupplier(id: string): R {
+  removeSupplier(id: string, byId: string): R {
+    const denied = deletionCheck(byId); if (denied) return fail(denied);
     const s = load();
     if (s.cs.some((c) => c.items.some((it) => it.quotes.some((q) => q.supplierId === id))) || s.pos.some((p) => p.supplierId === id) || s.frs.some((f) => f.lines.some((l) => l.supplierId === id))) return fail("Used in a CS, PO or payment — cannot delete");
     set((x) => ({ ...x, suppliers: x.suppliers.filter((u) => u.id !== id) })); return { ok: true };

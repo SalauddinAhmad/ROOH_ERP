@@ -2,6 +2,8 @@
 // Replace with the school's own API; the server must re-validate everything and enforce `module.fees`.
 import { useSyncExternalStore } from "react";
 import { getStudents } from "./student-store";
+import { deletionCheck, can, getEmployee } from "./hr-store";
+import { closedDate } from "./finance-store";
 
 export const PAY_MODES = ["Cash", "Bank", "bKash", "Nagad", "Other"] as const;
 export type Approval = "Pending" | "Approved" | "Rejected";
@@ -18,7 +20,7 @@ export interface PaymentLine { invoiceId: string; amount: number }
 export interface Payment { id: string; receiptNo: string; studentId: string; date: string; mode: string; reference: string; lines: PaymentLine[]; total: number; collectedBy: string; status: Approval; note: string }
 export interface DiscountType { id: string; name: string }
 /** Financial aid: a discount on one fee type for one student. */
-export interface Discount { id: string; studentId: string; typeName: string; applicableFor: string; mode: "%" | "Fixed"; value: number; status: Approval; createdOn: string }
+export interface Discount { id: string; studentId: string; typeName: string; applicableFor: string; mode: "%" | "Fixed"; value: number; status: Approval; createdOn: string; recommendedBy?: string; reason?: string }
 
 interface State {
   feeTypes: FeeType[]; feeInfos: FeeInfo[]; facilities: Facility[]; members: FacilityMember[];
@@ -145,7 +147,8 @@ export const fees = {
     set((s) => ({ ...s, feeTypes: [...s.feeTypes, { id: uid("FT-"), name, approved: false }] })); return null;
   },
   approveFeeType(id: string) { set((s) => ({ ...s, feeTypes: s.feeTypes.map((t) => (t.id === id ? { ...t, approved: true } : t)) })); },
-  removeFeeType(id: string) {
+  removeFeeType(id: string, byId: string) {
+    const denied = deletionCheck(byId); if (denied) return denied;
     const t = load().feeTypes.find((x) => x.id === id);
     if (t && load().feeInfos.some((f) => f.typeName === t.name)) return "Fee amounts still use this type";
     set((s) => ({ ...s, feeTypes: s.feeTypes.filter((x) => x.id !== id) })); return null;
@@ -171,12 +174,16 @@ export const fees = {
     if (add.length) set((s) => ({ ...s, invoices: [...s.invoices, ...add] }));
     return add.length;
   },
-  removeInvoice(id: string) {
+  removeInvoice(id: string, byId: string) {
+    const denied = deletionCheck(byId); if (denied) return denied;
+    const invoice = load().invoices.find((i) => i.id === id);
+    if (invoice && closedDate(`${invoice.month}-01`)) return "This accounting period is closed";
     if (paidOn(id) > 0) return "Money was already collected against this fee";
     set((s) => ({ ...s, invoices: s.invoices.filter((i) => i.id !== id) })); return null;
   },
   collect(p: Omit<Payment, "id" | "receiptNo" | "total" | "status">) {
     const s = load();
+    if (closedDate(p.date)) return { error: "This accounting period is closed" };
     const lines = p.lines.filter((l) => l.amount > 0);
     if (!lines.length) return { error: "Enter an amount to collect" };
     for (const l of lines) {
@@ -189,15 +196,24 @@ export const fees = {
     set((x) => ({ ...x, payments: [pay, ...x.payments], receiptSeq: seq }));
     return { payment: pay };
   },
-  decidePayment(id: string, status: "Approved" | "Rejected") { set((s) => ({ ...s, payments: s.payments.map((p) => (p.id === id && p.status === "Pending" ? { ...p, status } : p)) })); },
+  decidePayment(id: string, status: "Approved" | "Rejected") { const payment = load().payments.find((p) => p.id === id); if (payment && closedDate(payment.date)) return; set((s) => ({ ...s, payments: s.payments.map((p) => (p.id === id && p.status === "Pending" ? { ...p, status } : p)) })); },
   addDiscountType(name: string) {
     if (load().discountTypes.some((t) => t.name.toLowerCase() === name.toLowerCase())) return "This discount type already exists";
     set((s) => ({ ...s, discountTypes: [...s.discountTypes, { id: uid("DT-"), name }] })); return null;
   },
-  removeDiscountType(id: string) {
+  removeDiscountType(id: string, byId: string) {
+    const denied = deletionCheck(byId); if (denied) return denied;
     const t = load().discountTypes.find((x) => x.id === id);
     if (t && load().discounts.some((d) => d.typeName === t.name)) return "Students still have this discount";
     set((s) => ({ ...s, discountTypes: s.discountTypes.filter((x) => x.id !== id) })); return null;
+  },
+  recommendDiscount(studentIds: string[], d: Omit<Discount, "id" | "studentId" | "status" | "createdOn">, byId: string) {
+    const employee = getEmployee(byId);
+    if (!employee || !can(employee, "fees.discount")) return { error: "You do not have discount recommendation permission" };
+    if (!d.reason?.trim()) return { error: "A recommendation reason is required" };
+    if (!Number.isFinite(d.value) || d.value <= 0 || (d.mode === "%" && d.value > 100)) return { error: "Enter a valid discount amount" };
+    if (!studentIds.length || studentIds.some((id) => !getStudents().students.some((s) => s.id === id))) return { error: "Choose valid students" };
+    return { count: fees.assignDiscount(studentIds, { ...d, recommendedBy: byId }) };
   },
   assignDiscount(studentIds: string[], d: Omit<Discount, "id" | "studentId" | "status" | "createdOn">) {
     const have = load().discounts;
@@ -206,7 +222,18 @@ export const fees = {
     if (add.length) set((s) => ({ ...s, discounts: [...add, ...s.discounts] }));
     return add.length;
   },
-  decideDiscount(id: string, status: "Approved" | "Rejected") { set((s) => ({ ...s, discounts: s.discounts.map((d) => (d.id === id ? { ...d, status } : d)) })); },
+  decideDiscount(id: string, status: "Approved" | "Rejected", byId: string) {
+    const employee = getEmployee(byId), row = load().discounts.find((d) => d.id === id);
+    if (employee?.role !== "super_admin") return "Only the Chairman may decide this recommendation";
+    if (!row || row.status !== "Pending") return "This recommendation is already decided";
+    if (row.recommendedBy === byId) return "Another approver must decide your recommendation";
+    set((s) => ({ ...s, discounts: s.discounts.map((d) => (d.id === id ? { ...d, status } : d)) })); return null;
+  },
   saveSettings(patch: Partial<FeeSettings>) { set((s) => ({ ...s, settings: { ...s.settings, ...patch } })); },
-  removeDiscount(id: string) { set((s) => ({ ...s, discounts: s.discounts.filter((d) => d.id !== id) })); },
+  removeDiscount(id: string, byId: string) {
+    const denied = deletionCheck(byId); if (denied) return denied;
+    const row = load().discounts.find((d) => d.id === id);
+    if (!row || row.status === "Approved") return "Approved discounts cannot be removed";
+    set((s) => ({ ...s, discounts: s.discounts.filter((d) => d.id !== id) })); return null;
+  },
 };

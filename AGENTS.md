@@ -27,3 +27,6 @@
 - Every print and PDF uses the school pad in `src/lib/print-pad.ts` (`printPad`, `downloadPadPdf`, `amountInWords`); ID cards use `src/components/app/IdCard.tsx`; pages that print their own design add `data-no-pad`. Why: old-ERP parity — paper never copies the screen.
 - Shared letterhead layout and palette are defined in global CSS; print frames load that stylesheet and PDFs embed the same font and read its palette tokens. Why: paper and downloaded reports must share the same branding.
 - Section navigation uses the shared light Task Navigator in the `AppShell` drawer and embedded on section URLs, with a wrapping group grid and uncapped task/search lists; `modules.ts` remains its only page registry. Why: direct visits and back links offer real task selection instead of an instructional placeholder.
+
+- Reconciliation and month-end snapshots live in finance-store and use ledger totals; discount recommendations reuse fee-store discounts. Why: one source of balances and student fee history, with no duplicate approval data.
+- Accounting deletion is checked by hr-store deletionCheck at store mutations and hidden in page actions; these are demo controls, never production authorization. Why: the school API must independently authenticate and enforce all permissions and period locks.
