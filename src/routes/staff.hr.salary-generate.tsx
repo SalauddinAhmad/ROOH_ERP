@@ -43,12 +43,13 @@ function SalaryGenerate() {
         <StatCard icon={Banknote} label="Net payable" value={taka(rows.reduce((a, r) => a + r.net, 0))} tone="brand" />
       </div>
       <Card title={`Salary sheet · ${monthLabel(month)}`}>
-        <div className="overflow-x-auto">
+        <p className="mb-2 text-xs text-muted-foreground print:hidden">Scroll sideways — the employee name stays fixed on the left.</p>
+        <div className="max-h-[70vh] overflow-auto">
           <table className="w-full min-w-[2200px] text-xs">
-            <thead><tr className="border-b text-left text-muted-foreground"><th className="py-2 pr-2">Sl.</th><th>Employee</th><th>Department</th><th>Designation</th>{COLS.map(([, l]) => <th key={l} className="px-1">{l}</th>)}<th>Remarks</th><th /></tr></thead>
+            <thead className="sticky top-0 z-20 bg-card"><tr className="border-b text-left text-muted-foreground"><th className="sticky left-0 z-10 w-10 bg-card py-2 pr-2">Sl.</th><th className="sticky left-10 z-10 min-w-44 bg-card shadow-[4px_0_6px_-4px_var(--color-border)]">Employee</th><th>Department</th><th>Designation</th>{COLS.map(([, l]) => <th key={l} className="px-1">{l}</th>)}<th>Remarks</th><th /></tr></thead>
             <tbody>{rows.map((r, i) => (
               <tr key={r.empId} className="border-b last:border-0">
-                <td className="py-2 pr-2">{i + 1}</td><td><b className="text-primary">{r.name}</b><span className="block font-mono text-muted-foreground">{r.empId}</span></td><td>{r.department}</td><td>{r.designation}</td>
+                <td className="sticky left-0 z-10 w-10 bg-card py-2 pr-2">{i + 1}</td><td className="sticky left-10 z-10 min-w-44 bg-card shadow-[4px_0_6px_-4px_var(--color-border)]"><b className="text-primary">{r.name}</b><span className="block font-mono text-muted-foreground">{r.empId}</span></td><td>{r.department}</td><td>{r.designation}</td>
                 {COLS.map(([k]) => <td key={k} className={`px-1 ${k === "net" ? "font-bold text-brand" : ""}`}>{MONEY.has(k) ? taka(r[k] as number) : String(r[k])}</td>)}
                 <td>{r.remarks || "—"}</td><td><GhostBtn onClick={() => setView(r)}>View</GhostBtn></td>
               </tr>))}</tbody>

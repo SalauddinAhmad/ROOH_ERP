@@ -65,3 +65,12 @@
 - [x] Purchase Bill check — rules only (suggest head, summary, missing details); no AI, no API key, runs offline
 - [x] Urgent notices play an alert tone + toast once per notice for staff in that role
 - [x] Safeguarding (DSL) case page: severity, actions, follow-up, close; Chairman metric links to it
+
+## A-Z audit fixes (Oct 17)
+- [x] Salary sheet: name column + header stay fixed while scrolling
+- [x] Attendance: weekend special-class override, "Rest present"
+- [x] Guardian app: fee popup → hideable reminder strip; bell shows count
+- [x] Admission form: auto-saved draft with Restore/Discard
+- [x] Cash book: Opening + In − Out = Closing cards
+- [x] Requisition: 5-step progress bar with next-step button
+- [ ] Multi-computer sync (blocked: central server database — backend done last)

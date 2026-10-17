@@ -268,9 +268,14 @@ export function TransferPage() {
 function LedgerTable({ rows, opening }: { rows: LedgerRow[]; opening: number }) {
   let bal = opening;
   const withBal = rows.map((r) => ({ ...r, bal: (bal += r.inAmt - r.outAmt) }));
+  const cin = rows.reduce((a, r) => a + r.inAmt, 0), cout = rows.reduce((a, r) => a + r.outAmt, 0);
   return (
     <>
-      <p className="mb-2 text-sm text-muted-foreground">Opening balance <b className="text-primary">{taka(opening)}</b></p>
+      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {([["Opening balance", opening, "text-primary"], ["Cash in (+)", cin, "text-success"], ["Cash out (−)", cout, "text-destructive"], ["Closing balance (=)", bal, "text-brand"]] as const).map(([k, v, c]) => (
+          <div key={k} className="rounded-2xl border bg-secondary/30 p-3"><p className="text-xs text-muted-foreground">{k}</p><p className={`mt-1 text-lg font-bold ${c}`}>{taka(v)}</p></div>
+        ))}
+      </div>
       <DataTable rowKey={(r) => `${r.ref}-${r.account}-${r.inAmt}-${r.outAmt}`} rows={withBal} empty="No transaction in this period" cols={[
         { label: "Date", cell: (r) => fmtDate(r.date) }, { label: "Payment ID", cell: (r) => <span className="font-mono text-xs">{r.ref}</span> },
         { label: "Particular", cell: (r) => <span><b className="text-primary">{r.particular}</b><span className="block text-xs text-muted-foreground">{r.source} · {r.account}</span></span>, primary: true },

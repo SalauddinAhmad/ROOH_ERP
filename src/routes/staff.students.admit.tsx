@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/app/ui";
@@ -15,6 +15,32 @@ export const Route = createFileRoute("/staff/students/admit")({
   head: () => ({ meta: [{ title: "Student Admission — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
   component: AdmitPage,
 });
+
+const DRAFT = "rooh-admission-draft";
+const SKIP = new Set(["photo", "guardianPassword", "confirm", "id"]);
+/** Keeps an unsaved admission form in this browser so a reload or tab switch loses nothing. */
+function saveDraft(form: HTMLFormElement) {
+  const out: Record<string, string> = {};
+  for (const el of Array.from(form.elements) as HTMLInputElement[]) {
+    if (!el.name || SKIP.has(el.name) || el.type === "file" || el.type === "password") continue;
+    if ((el.type === "checkbox" || el.type === "radio") && !el.checked) continue;
+    if (el.value) out[el.name] = el.value;
+  }
+  localStorage.setItem(DRAFT, JSON.stringify(out));
+}
+function restoreDraft(form: HTMLFormElement): number {
+  let d: Record<string, string> = {};
+  try { d = JSON.parse(localStorage.getItem(DRAFT) ?? "{}"); } catch { return 0; }
+  let n = 0;
+  for (const el of Array.from(form.elements) as HTMLInputElement[]) {
+    const v = d[el.name]; if (v == null || SKIP.has(el.name) || el.type === "file") continue;
+    if (el.type === "checkbox" || el.type === "radio") { if (el.value === v && !el.checked) el.click(); continue; }
+    const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(el, v);
+    el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); n++;
+  }
+  return n;
+}
 
 const schema = studentSchema.extend({ confirm: confirmSchema });
 const CSV_COLS = ["firstName", "lastName", "className", "section", "gender", "dob", "fatherName", "fatherPhone", "motherName", "motherPhone", "address"] as const;
@@ -39,6 +65,11 @@ function AdmitPage() {
   const [rejected, setRejected] = useState<string[]>([]);
   const [key, setKey] = useState(0);
   const [prefix, setPrefix] = useState("RIS");
+  const formRef = useRef<HTMLFormElement>(null);
+  const [hasDraft, setHasDraft] = useState(false);
+  useEffect(() => { if (!applicant && localStorage.getItem(DRAFT)) setHasDraft(true); }, [applicant, key]);
+  const resume = () => { const n = formRef.current ? restoreDraft(formRef.current) : 0; setHasDraft(false); toast.success(n ? `Draft restored (${n} fields)` : "Nothing to restore"); };
+  const discard = () => { localStorage.removeItem(DRAFT); setHasDraft(false); };
   const newId = () => nextStudentId().replace(/^[A-Za-z0-9]+/, prefix || "RIS");
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -55,6 +86,7 @@ function AdmitPage() {
     if (err) return void toast.error(err);
     toast.success(`${d.firstName} admitted as ${d.id}`);
     if (gpw) void guardians.setPassword(d.id, gpw, getHR().employees[0]?.id ?? "").then((e) => e ? toast.error(`App login not set: ${e}`) : toast.success("Guardian app login created"));
+    localStorage.removeItem(DRAFT);
     if (applicant) navigate({ to: "/staff/students/list" }); else setKey((k) => k + 1);
   };
 
@@ -109,7 +141,8 @@ function AdmitPage() {
           <input value={prefix} maxLength={8} onChange={(e) => setPrefix(e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase())} className="h-11 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20" />
           <span className="block text-[11px] text-muted-foreground">Student ID will start with this, e.g. {newId()}</span>
         </label>
-        <form key={`${key}-${applicant?.formNo ?? ""}-${prefix}`} onSubmit={submit} className="space-y-5" noValidate>
+        {hasDraft && <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-brand/30 bg-brand-soft px-4 py-3 text-sm text-primary"><span className="flex-1">An unsaved admission form was found.</span><button type="button" onClick={resume} className="rounded-xl bg-brand px-3 py-1.5 text-xs font-semibold text-brand-foreground">Restore draft</button><button type="button" onClick={discard} className="rounded-xl border px-3 py-1.5 text-xs font-semibold">Discard</button></div>}
+        <form ref={formRef} onInput={(e) => !applicant && saveDraft(e.currentTarget)} onChange={(e) => !applicant && saveDraft(e.currentTarget)} key={`${key}-${applicant?.formNo ?? ""}-${prefix}`} onSubmit={submit} className="space-y-5" noValidate>
           <StudentFields d={defaults} withPhoto />
           <label className="block space-y-1.5 text-sm font-medium text-primary">Guardian app password <span className="font-normal text-muted-foreground">(optional, min {MIN_PASSWORD})</span>
             <input name="guardianPassword" type="password" maxLength={64} autoComplete="new-password" className="h-11 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20" />

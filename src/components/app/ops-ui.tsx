@@ -1,5 +1,6 @@
 // Store & Operations pages: store/inventory, procurement chain and transport. Same blocks as every section.
 import { useMemo, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { AlertTriangle, Boxes, Bus, Pencil, Plus, ShoppingCart, Trash2, Truck, Wallet } from "lucide-react";
 import { ModulePage } from "./ModulePage";
@@ -257,6 +258,7 @@ export function RequisitionListPage() {
       {cur && <Card title={`${cur.id} · ${cur.location}`} action={<GhostBtn onClick={() => setOpen(null)}>Close</GhostBtn>}>
         <DataTable rowKey={(l) => l.item + l.description} rows={cur.lines} cols={[{ label: "Item", cell: (l) => <b className="text-primary">{l.item}</b>, primary: true }, { label: "Description", cell: (l) => l.description || "—" }, { label: "Quantity", cell: (l) => `${l.qty} ${l.unit}` }]} />
         {cur.file && <p className="mt-2 text-xs text-muted-foreground">Document: {cur.file.name}</p>}
+        <ReqStepper reqId={cur.id} status={cur.status} />
       </Card>}
       <Card action={<span className="flex gap-2"><FilterSelect value={st} onChange={setSt} options={["Pending", "Approved", "Rejected", "CS Done", "Ordered"]} placeholder="All status" /><Search q={q} setQ={setQ} /></span>}>
         <DataTable rowKey={(r) => r.id} rows={list.filter((r) => (!st || r.status === st) && has(q, r.id, r.requester, r.location))} cols={[
@@ -271,6 +273,41 @@ export function RequisitionListPage() {
     </OpsPage>
   );
 }
+/** Requisition → CS → PO → FR → SP progress with a direct link to the next step. */
+function ReqStepper({ reqId, status }: { reqId: string; status: string }) {
+  const s = useOps((x) => x);
+  const cs = s.cs.find((c) => c.reqId === reqId && c.status !== "Rejected");
+  const po = s.pos.find((p) => p.reqId === reqId);
+  const fr = s.frs.find((f) => f.kind === "FR" && f.reqId === reqId && f.status !== "Rejected");
+  const sp = s.frs.find((f) => f.kind === "SP" && f.reqId === reqId && f.status !== "Rejected");
+  const steps = [
+    { label: "Requisition", done: status !== "Pending" && status !== "Rejected" },
+    { label: "Comparative statement", done: cs?.status === "Approved", to: "/staff/ops/cs-generate" as const },
+    { label: "Purchase order", done: !!po, to: "/staff/ops/order" as const },
+    { label: "Fund requisition", done: fr?.status === "Approved", to: "/staff/ops/fr" as const },
+    { label: "Supplier payment", done: sp?.status === "Approved", to: "/staff/ops/sp" as const },
+  ];
+  const next = status === "Rejected" ? -1 : steps.findIndex((x) => !x.done);
+  const nx = next > 0 ? steps[next] : undefined;
+  return (
+    <div className="mt-4 rounded-2xl border bg-secondary/30 p-3">
+      <ol className="flex flex-wrap items-center gap-2 text-xs">
+        {steps.map((x, i) => (
+          <li key={x.label} className="flex items-center gap-2">
+            <span className={`grid size-6 place-items-center rounded-full font-bold ${x.done ? "bg-success text-background" : i === next ? "bg-brand text-brand-foreground" : "bg-muted text-muted-foreground"}`}>{x.done ? "✓" : i + 1}</span>
+            <span className={x.done || i === next ? "font-semibold text-primary" : "text-muted-foreground"}>{x.label}</span>
+            {i < steps.length - 1 && <span className="text-muted-foreground">›</span>}
+          </li>
+        ))}
+      </ol>
+      {status === "Rejected" ? <p className="mt-2 text-xs text-destructive">Rejected — the chain stops here.</p>
+        : next === 0 ? <p className="mt-2 text-xs text-muted-foreground">Waiting for approval of the requisition.</p>
+        : nx?.to ? <Link to={nx.to} className="mt-3 inline-flex h-10 items-center rounded-xl bg-brand px-4 text-xs font-semibold text-brand-foreground">Go to next step: {nx.label} →</Link>
+        : next === -1 ? <p className="mt-2 text-xs font-semibold text-success">All steps complete.</p> : null}
+    </div>
+  );
+}
+
 export function SuppliersPage() {
   const list = useOps((s) => s.suppliers);
   const blank = { category: "", name: "", phone: "", email: "", location: "", poc: "", pocPhone: "" };
