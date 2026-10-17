@@ -26,7 +26,7 @@ export interface PayRow {
   empId: string; name: string; department: string; designation: string; joined: string;
   workingDays: number; absent: number; late: number; specialLeave: number; shortLeave: number; unauthorised: number; payableDays: number;
   basic: number; gross: number; perDay: number; allowance: number; overtime: number; festival: number; adjustmentAdd: number; totalEarning: number;
-  absentDeduction: number; lateDeduction: number; lunch: number; otherDeduction: number; loan: number; ait: number; totalDeduction: number; net: number;
+  absentDeduction: number; lateDeduction: number; halfDay?: number; halfDayDeduction?: number; preJoinDays?: number; joinDeduction?: number; lunch: number; otherDeduction: number; loan: number; ait: number; totalDeduction: number; net: number;
   payType: string; remarks: string;
 }
 export interface PayRun { month: string; generatedOn: string; submitted: boolean; rows: PayRow[] }
@@ -137,6 +137,11 @@ export function payslipOf(e: Employee, month: string, s: State = load()): PayRow
   const rows = empAttendance(e, s).filter((r) => r.date.startsWith(month));
   const absentDays = rows.filter((r) => r.status === "Absent").length;
   const late = rows.filter((r) => r.status === "Late").length;
+  // Half day: attended but worked less than half of the scheduled office hours.
+  const [st = "08:00", en = "16:00"] = e.workingHours.split("-");
+  const mins = (t: string) => { const [h = 0, m = 0] = t.split(":").map(Number); return h * 60 + m; };
+  const shift = Math.max(60, mins(en) - mins(st));
+  const halfDay = rows.filter((r) => (r.status === "Present" || r.status === "Late") && r.worked > 0 && r.worked < shift / 2).length;
   const specialLeave = leaveDaysIn(hrs.leaves, e.id, month, "Special");
   const shortLeave = leaveDaysIn(hrs.leaves, e.id, month, "Short") + leaveDaysIn(hrs.leaves, e.id, month, "Early");
   const allLeave = leaveDaysIn(hrs.leaves, e.id, month);
@@ -150,14 +155,18 @@ export function payslipOf(e: Employee, month: string, s: State = load()): PayRow
   const basic = Math.round((p.gross * p.basicPct) / 100);
   const totalEarning = p.gross + p.allowance + overtime + festival + (adj?.add ?? 0);
   const absentDeduction = unauthorised * perDay, lateDeduction = lateDays * perDay;
+  const halfDayDeduction = Math.round((halfDay * perDay) / 2);
+  // Joined during this month: days before the joining date are not paid.
+  const preJoinDays = e.joined.startsWith(month) ? Math.max(0, Number(e.joined.slice(8, 10)) - 1) : 0;
+  const joinDeduction = preJoinDays * perDay;
   const ait = aitOf(p.gross, p.gender, s);
   const otherDeduction = p.otherDeduction + (adj?.deduct ?? 0);
-  const totalDeduction = absentDeduction + lateDeduction + p.lunch + otherDeduction + p.loan + ait;
+  const totalDeduction = absentDeduction + lateDeduction + halfDayDeduction + joinDeduction + p.lunch + otherDeduction + p.loan + ait;
   return {
     empId: e.id, name: e.name, department: e.department, designation: e.designation, joined: e.joined,
     workingDays: wd, absent: absentDays, late, specialLeave, shortLeave, unauthorised, payableDays: Math.max(0, wd - unauthorised - lateDays),
     basic, gross: p.gross, perDay, allowance: p.allowance, overtime, festival, adjustmentAdd: adj?.add ?? 0, totalEarning,
-    absentDeduction, lateDeduction, lunch: p.lunch, otherDeduction, loan: p.loan, ait, totalDeduction, net: Math.max(0, totalEarning - totalDeduction),
+    absentDeduction, lateDeduction, halfDay, halfDayDeduction, preJoinDays, joinDeduction, lunch: p.lunch, otherDeduction, loan: p.loan, ait, totalDeduction, net: Math.max(0, totalEarning - totalDeduction),
     payType: p.payType, remarks: adj?.note ?? "",
   };
 }
