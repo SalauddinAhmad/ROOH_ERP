@@ -28,3 +28,8 @@ echo '0 3 * * * postgres pg_dump rooh_erp_prod | gzip > /var/backups/rooh/rooh-$
 2. Move Students & Staff stores to server functions.
 3. Fees maker–checker + append-only `finance_ledger`.
 4. Attendance, results, canteen.
+
+## Server staff login (step 1 done)
+Create/reset a login on the VPS (password typed at prompt):
+`cd /var/www/rooh-erp/app && set -a && . ./.env && set +a && bun scripts/staff-login.ts EMP-000 "Munaem Billah" super_admin`
+Login checks the database first (HttpOnly cookie, 5 wrong tries = 15 min lock); IDs not in the database still use the demo login.
