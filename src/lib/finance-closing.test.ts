@@ -52,6 +52,10 @@ describe("accounting controls", () => {
     await setup(); const { fees, getFees } = await import("./fee-store");
     const result = fees.recommendDiscount(["RIS-2026-001"], { typeName: "Special Discount", applicableFor: "Tuition Fee", mode: "%", value: 15, reason: "Financial hardship" }, "EMP-HEAD");
     expect(result).toEqual({ count: 1 });
+    const discount = getFees().discounts.find((d) => d.recommendedBy === "EMP-HEAD");
+    if (!discount) throw new Error("Missing recommendation");
+    expect(fees.decideDiscount(discount.id, "Approved", "EMP-HEAD")).not.toBeNull();
+    expect(fees.decideDiscount(discount.id, "Approved", "EMP-014")).not.toBeNull();
     expect(getFees().discounts.find((d) => d.recommendedBy === "EMP-HEAD")?.status).toBe("Pending");
     expect(fees.recommendDiscount(["RIS-2026-001"], { typeName: "Special Discount", applicableFor: "Tuition Fee", mode: "%", value: 15, reason: "Request" }, "EMP-014")).toHaveProperty("error");
   });

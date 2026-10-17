@@ -196,7 +196,7 @@ export const fees = {
     set((x) => ({ ...x, payments: [pay, ...x.payments], receiptSeq: seq }));
     return { payment: pay };
   },
-  decidePayment(id: string, status: "Approved" | "Rejected") { set((s) => ({ ...s, payments: s.payments.map((p) => (p.id === id && p.status === "Pending" ? { ...p, status } : p)) })); },
+  decidePayment(id: string, status: "Approved" | "Rejected") { const payment = load().payments.find((p) => p.id === id); if (payment && closedDate(payment.date)) return; set((s) => ({ ...s, payments: s.payments.map((p) => (p.id === id && p.status === "Pending" ? { ...p, status } : p)) })); },
   addDiscountType(name: string) {
     if (load().discountTypes.some((t) => t.name.toLowerCase() === name.toLowerCase())) return "This discount type already exists";
     set((s) => ({ ...s, discountTypes: [...s.discountTypes, { id: uid("DT-"), name }] })); return null;
@@ -222,7 +222,13 @@ export const fees = {
     if (add.length) set((s) => ({ ...s, discounts: [...add, ...s.discounts] }));
     return add.length;
   },
-  decideDiscount(id: string, status: "Approved" | "Rejected") { set((s) => ({ ...s, discounts: s.discounts.map((d) => (d.id === id ? { ...d, status } : d)) })); },
+  decideDiscount(id: string, status: "Approved" | "Rejected", byId: string) {
+    const employee = getEmployee(byId), row = load().discounts.find((d) => d.id === id);
+    if (employee?.role !== "super_admin") return "Only the Chairman may decide this recommendation";
+    if (!row || row.status !== "Pending") return "This recommendation is already decided";
+    if (row.recommendedBy === byId) return "Another approver must decide your recommendation";
+    set((s) => ({ ...s, discounts: s.discounts.map((d) => (d.id === id ? { ...d, status } : d)) })); return null;
+  },
   saveSettings(patch: Partial<FeeSettings>) { set((s) => ({ ...s, settings: { ...s.settings, ...patch } })); },
   removeDiscount(id: string, byId: string) {
     const denied = deletionCheck(byId); if (denied) return denied;

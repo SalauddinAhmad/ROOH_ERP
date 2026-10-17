@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { useEmployee } from "@/lib/session";
-import { deletionCheck, can } from "@/lib/hr-store";
+import { deletionCheck } from "@/lib/hr-store";
 import { StudentIdLink } from "@/components/app/StudentId";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
@@ -24,6 +24,7 @@ function FinancialAidPage() {
   const studs = useStudents((s) => s.students);
   const [q, setQ] = useState(""), [cls, setCls] = useState(""), [type, setType] = useState("");
   const stu = (id: string) => studs.find((x) => x.id === id);
+  const decide = (id: string, status: "Approved" | "Rejected") => { const error = fees.decideDiscount(id, status, me?.id ?? ""); if (error) toast.error(error); else toast.success(`Discount ${status.toLowerCase()}`); };
   const rows = all.filter((d) => { const s = stu(d.studentId); return (!cls || s?.className === cls) && (!type || d.typeName === type) && matches(q, d.studentId, s && fullName(s)); });
   return (
     <FeesPage title="Financial Aid" subtitle="Every discount given to students. Only approved ones reduce fees.">
@@ -35,8 +36,10 @@ function FinancialAidPage() {
           { label: "Discount Type", cell: (r) => r.typeName },
           { label: "Applicable For", cell: (r) => r.applicableFor },
           { label: "Amount", cell: (r) => r.mode === "%" ? `${r.value}%` : taka(r.value) },
+          { label: "Recommended by", cell: (r) => r.recommendedBy ?? "—" },
+          { label: "Reason", cell: (r) => r.reason ?? "—" },
           { label: "Status", cell: (r) => <Pill tone={approvalTone(r.status)}>{r.status}</Pill> },
-          { label: "Action", cell: (r) => <div className="flex gap-2">{r.status === "Pending" && me?.role === "super_admin" && <><GhostBtn tone="success" onClick={() => fees.decideDiscount(r.id, "Approved")}>Approve</GhostBtn><GhostBtn tone="danger" onClick={() => fees.decideDiscount(r.id, "Rejected")}>Reject</GhostBtn></>}{removable && r.status !== "Approved" && <GhostBtn tone="danger" onClick={() => { const error = fees.removeDiscount(r.id, me?.id ?? ""); if (error) toast.error(error); }}>Remove</GhostBtn>}</div> },
+          { label: "Action", cell: (r) => <div className="flex gap-2">{r.status === "Pending" && me?.role === "super_admin" && <><GhostBtn tone="success" onClick={() => decide(r.id, "Approved")}>Approve</GhostBtn><GhostBtn tone="danger" onClick={() => decide(r.id, "Rejected")}>Reject</GhostBtn></>}{removable && r.status !== "Approved" && <GhostBtn tone="danger" onClick={() => { const error = fees.removeDiscount(r.id, me?.id ?? ""); if (error) toast.error(error); }}>Remove</GhostBtn>}</div> },
         ]} />
       </Card>
     </FeesPage>

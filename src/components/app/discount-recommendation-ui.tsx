@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useEmployee } from "@/lib/session";
 import { RequirePerm } from "@/components/app/RequirePerm";
 import { TextArea } from "@/components/app/forms";
@@ -47,7 +48,7 @@ export function DiscountAssignPage({ recommendation = false }: { recommendation?
             <Field label="Amount" name="value" type="number" required min={1} />
           </FormGrid>
         </Card>
-        <Card title={`Students (${picked.size} selected)`} action={<button type="button" onClick={() => setPicked(new Set(studs.map((s) => s.id)))} className="text-xs font-semibold text-brand">Select all</button>}>
+        <Card title={`Students (${picked.size} selected)`} action={<Button type="button" variant="ghost" onClick={() => setPicked(new Set(studs.map((s) => s.id)))} className="text-xs font-semibold text-brand">Select all</Button>}>
           <div className="mb-3 flex flex-col gap-2 sm:flex-row"><FilterSelect value={cls} onChange={setCls} options={CLASSES} placeholder="All classes" /><FilterSelect value={sec} onChange={setSec} options={SECTIONS_LIST} placeholder="All sections" /></div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{studs.map((s) => (
             <label key={s.id} className="flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-soft">
