@@ -12,6 +12,7 @@ import { useEmployee } from "@/lib/session";
 import { useHR } from "@/lib/hr-store";
 import { CURRENT_SESSION, fullName, useStudents } from "@/lib/student-store";
 import { useFees } from "@/lib/fee-store";
+import { useOps } from "@/lib/ops-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { amountInWords, printPad } from "@/lib/print-pad";
 import {
@@ -388,6 +389,8 @@ export function PurchaseBillPage() {
   const [po, setPo] = useState(""), [sup, setSup] = useState(""), [contact, setContact] = useState(""), [billNo, setBillNo] = useState(""), [date, setDate] = useState(today()), [amount, setAmount] = useState("");
   const [notes, setNotes] = useState(""), [ai, setAi] = useState<BillCheckResult | null>(null), [head, setHead] = useState(""), [file, setFile] = useState<File | undefined>(undefined);
   const [payFrom, setPayFrom] = useState<Record<string, Account>>({});
+  const vendorList = useOps((s) => s.vendors), supplierList = useOps((s) => s.suppliers);
+  const vendors = useMemo(() => { const seen = new Set<string>(); return [...supplierList, ...vendorList].filter((x) => !seen.has(x.name) && seen.add(x.name)); }, [vendorList, supplierList]);
   const headNames = heads.filter((h) => h.active).map((h) => (h.parent ? `${h.parent} / ${h.name}` : h.name));
   const askCheck = () => {
     if (!sup.trim() && !notes.trim()) return void toast.error("Write the supplier or bill details first");
@@ -404,7 +407,9 @@ export function PurchaseBillPage() {
   return (
     <FinancePage title="Purchase Bill" subtitle="Supplier bills against purchase orders. Paying a bill deducts it from the chosen account.">
       <Card title="Upload bill"><form onSubmit={submit} className="space-y-4"><div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <Txt label="PO number" value={po} onChange={setPo} max={30} /><Txt label="Supplier name *" value={sup} onChange={setSup} /><Txt label="Contact" value={contact} onChange={setContact} max={11} placeholder="01XXXXXXXXX" />
+        <Txt label="PO number" value={po} onChange={setPo} max={30} />
+        <label className={lbl}>Supplier name *<input list="bill-suppliers" value={sup} placeholder="Type to pick a saved vendor" onChange={(e) => { const v = e.target.value.slice(0, 120); setSup(v); const m = vendors.find((x) => x.name === v); if (m && !contact && "phone" in m) setContact(String(m.phone)); }} className={inputCls} /><datalist id="bill-suppliers">{vendors.map((x) => <option key={x.id} value={x.name} />)}</datalist></label>
+        <Txt label="Contact" value={contact} onChange={setContact} max={11} placeholder="01XXXXXXXXX" />
         <Txt label="Bill number *" value={billNo} onChange={setBillNo} max={30} /><DateField label="Bill date" value={date} onChange={setDate} /><Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={10} />
         <label className={lbl}>Bill image<input name="bill" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? undefined)} className={`${inputCls} py-2`} /></label>
         <label className={lbl}>Expense head<select value={head} onChange={(e) => setHead(e.target.value)} className={inputCls}><option value="">— Choose —</option>{headNames.map((h) => <option key={h}>{h}</option>)}</select></label>
