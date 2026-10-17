@@ -52,11 +52,11 @@ systemctl restart rooh-erp
 echo "==> Health check"
 ok=""
 for i in $(seq 1 20); do
-  if curl -fsS "$BASE/" -o /tmp/rooh-home.html; then ok=1; break; fi
+  if curl -fsS -H "Accept-Encoding: identity" "$BASE/" -o /tmp/rooh-home.html; then ok=1; break; fi
   sleep 1
 done
 [ -n "$ok" ] || rollback
-CSS=$(grep -o '/assets/[^"]*\.css' /tmp/rooh-home.html | head -n1 || true)
+CSS=$(grep -ao '/assets/[^"]*\.css' /tmp/rooh-home.html | head -n1 || true)
 [ -n "$CSS" ] || rollback
 curl -fsS -o /dev/null "$BASE$CSS" || rollback
 curl -fsS -o /dev/null "$BASE/?" || rollback
