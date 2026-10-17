@@ -303,7 +303,7 @@ function ReqStepper({ reqId, status }: { reqId: string; status: string }) {
       {status === "Rejected" ? <p className="mt-2 text-xs text-destructive">Rejected — the chain stops here.</p>
         : next === 0 ? <p className="mt-2 text-xs text-muted-foreground">Waiting for approval of the requisition.</p>
         : nx?.to ? <Link to={nx.to} className="mt-3 inline-flex h-10 items-center rounded-xl bg-brand px-4 text-xs font-semibold text-brand-foreground">Go to next step: {nx.label} →</Link>
-        : next === -1 ? null : <p className="mt-2 text-xs font-semibold text-success">All steps complete.</p>}
+        : next === -1 ? <p className="mt-2 text-xs font-semibold text-success">All steps complete.</p> : null}
     </div>
   );
 }
