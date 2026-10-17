@@ -1,7 +1,7 @@
 // Official ROOH print pad: every printed page and downloaded PDF uses this one letterhead
 // (old-ERP parity: a prepared pad, never a screenshot of the screen).
-import logo from "@/assets/rooh-international-school-logo.png.asset.json";
-import poppins from "@/assets/poppins-regular.ttf.asset.json";
+const logo = { url: "/rooh-logo.png" };
+const poppins = { url: "/poppins-regular.ttf" };
 import appCss from "@/styles.css?url";
 
 export const SCHOOL = {

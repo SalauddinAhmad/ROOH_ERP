@@ -12,7 +12,7 @@ echo "==> Installing packages"
 bun install --frozen-lockfile || bun install
 
 echo "==> Building"
-bun run build
+NITRO_PRESET=node-server bun run build
 
 echo "==> Restarting service"
 systemctl restart rooh-erp
