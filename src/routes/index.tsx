@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { guardians } from "@/lib/guardian-store";
 import { findEmployee } from "@/lib/hr-store";
 import { saveSession, saveStaffSession } from "@/lib/session";
-import { Brand } from "@/components/app/Brand";
+import { Brand, PoweredBy } from "@/components/app/Brand";
 import loginArt from "@/assets/login-illustration.png";
 
 export const Route = createFileRoute("/")({
@@ -172,11 +172,7 @@ function LoginPage() {
             <span className="size-1.5 rotate-45 bg-brand" />
             <span className="h-px w-10 bg-gradient-to-l from-transparent to-cream/40" />
           </div>
-          <div className="group inline-flex items-center gap-2 rounded-full border border-cream/15 bg-primary-foreground/[0.06] py-1.5 pl-1.5 pr-4 backdrop-blur-md transition-colors hover:border-brand/50">
-            <span className="grid size-6 place-items-center rounded-full bg-brand-gradient text-[0.6rem] font-black text-brand-foreground shadow-brand-glow">P</span>
-            <span className="text-[0.62rem] uppercase tracking-[0.2em] text-cream/55">Powered by</span>
-            <span className="font-display text-[0.8rem] font-bold tracking-wide text-cream">Pixobiz <span className="text-brand">Digital</span></span>
-          </div>
+          <PoweredBy variant="dark" className="backdrop-blur-md" />
           <p className="text-[0.65rem] tracking-wide text-cream/45">© {new Date().getFullYear()} ROOH International School · All rights reserved</p>
         </div>
       </div>
