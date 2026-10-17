@@ -7,6 +7,7 @@ import { guardians } from "@/lib/guardian-store";
 import { findEmployee } from "@/lib/hr-store";
 import { getSettings } from "@/lib/settings-store";
 import { saveSession, saveStaffSession } from "@/lib/session";
+import { serverStaffLogin } from "@/lib/auth.functions";
 import { Brand, PoweredBy } from "@/components/app/Brand";
 import loginArt from "@/assets/login-illustration.png";
 
@@ -56,6 +57,10 @@ function LoginPage() {
         saveSession(pending.studentId);
         return void navigate({ to: "/portal" });
       }
+      // Central server first; IDs not yet moved to the server use the demo login below.
+      const srv = await serverStaffLogin({ data: { id: id.trim(), password: pw } }).catch(() => ({ status: "no-account" as const }));
+      if (srv.status === "error") return setErr(srv.message);
+      if (srv.status === "ok") { saveStaffSession(srv.employee.employeeId); return void navigate({ to: "/staff" }); }
       const account = getSettings().users.find((u) => u.empId.toLowerCase() === id.trim().toLowerCase() || u.username.toLowerCase() === id.trim().toLowerCase());
       const emp = account?.active === false ? null : await findEmployee(account?.empId ?? id.trim(), pw);
       if (emp) { saveStaffSession(emp.id); return void navigate({ to: "/staff" }); }
