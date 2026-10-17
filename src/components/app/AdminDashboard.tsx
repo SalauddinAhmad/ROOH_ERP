@@ -243,7 +243,7 @@ export function AdminDashboard() {
         <p className="text-xs font-medium text-muted-foreground">Showing: <span className="font-semibold text-primary">{range.label}</span></p>
       </div>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6 [&>*]:transition [&>*:hover]:-translate-y-0.5 [&>*:hover]:shadow-lg">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <StatCard icon={GraduationCap} label="Students" value={String(activeStudents.length)} sub={`${applicants.length} applicants`} />
         <StatCard icon={Users} label="Staff" value={String(employees.length)} sub="Active employees" />
         <StatCard icon={Coins} label="Collected" value={tk(collected)} sub={range.label} tone="success" />

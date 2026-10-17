@@ -295,31 +295,15 @@ export function ChairmanPanels() {
 
   return (
     <div className="space-y-4">
-      {urgent.length === 0 ? (
-        <div className="flex items-center gap-3 rounded-2xl border border-success/25 bg-success/10 px-4 py-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-success text-success-foreground"><CheckCircle2 className="size-5" /></span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-foreground">All clear — no urgent exceptions</p>
-            <p className="text-xs text-muted-foreground">Safety, finance and attendance alerts will appear here first.</p>
-          </div>
-          <span className="hidden items-center gap-1.5 text-xs font-semibold text-success sm:flex"><span className="size-2 animate-pulse rounded-full bg-success" />Live</span>
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
-          <p className="mb-2 flex items-center gap-2 text-sm font-bold text-destructive"><ShieldAlert className="size-4" />Urgent exceptions ({urgent.length})</p>
-          <ul className="divide-y divide-destructive/15">{urgent.map((u) => <li key={u.id} className="flex items-center gap-2 py-2 text-sm"><span className="size-2 shrink-0 rounded-full bg-destructive" /><span className="flex-1">{u.text}</span><span className="text-xs text-muted-foreground">{fmtDate(u.at)}</span></li>)}</ul>
-        </div>
-      )}
+      <Card title="1 · Urgent exceptions">
+        {urgent.length === 0 ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><CheckCircle2 className="size-4 text-success" /> No urgent issues</p> : (
+          <ul className="divide-y">{urgent.map((u) => <li key={u.id} className="flex items-center gap-2 py-2 text-sm"><ShieldAlert className="size-4 shrink-0 text-destructive" /><span className="flex-1">{u.text}</span><span className="text-xs text-muted-foreground">{fmtDate(u.at)}</span></li>)}</ul>
+        )}
+      </Card>
       <div className="grid gap-4 lg:grid-cols-2">
-        <DecisionsCard title={`Your decision needed · ${decisions.length}`} />
-        <Card title={`Your acknowledgement needed · ${acks.length}`}>
-          {acks.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-8 text-center">
-              <span className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary"><CheckCircle2 className="size-6" /></span>
-              <p className="text-sm font-semibold">You're all caught up</p>
-              <p className="text-xs text-muted-foreground">Reports needing your sign-off will land here.</p>
-            </div>
-          ) : (
+        <DecisionsCard title={`2 · Your decision needed (${decisions.length})`} />
+        <Card title={`3 · Your acknowledgement needed (${acks.length})`}>
+          {acks.length === 0 ? <p className="py-3 text-sm text-muted-foreground">Nothing to acknowledge</p> : (
             <ul className="divide-y">
               {acks.map((r) => (
                 <li key={r.id} className="space-y-2 py-3" onMouseEnter={() => markSeen(r.id, e.id)} onFocus={() => markSeen(r.id, e.id)}>
@@ -338,29 +322,20 @@ export function ChairmanPanels() {
           )}
         </Card>
       </div>
-      <Card title="This week at a glance" link="/staff/workflow/audit">
+      <Card title="4 · This week's summary" link="/staff/workflow/audit">
         <ul className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <Metric label="Tasks done on time" value={`${wk.pct}%`} prev={`${prev.pct}%`} bar={wk.pct} tone="success" />
-          <Metric label="Overdue / blocked" value={`${wk.overdue} / ${wk.blocked}`} prev={`${prev.overdue} / ${prev.blocked}`} tone={wk.overdue + wk.blocked ? "danger" : "primary"} />
-          <Metric label="Open parent complaints" value={String(complaints.length)} prev={complaints.length ? `oldest ${Math.max(...complaints.map((c) => workingDaysSince(c.createdAt)))}d` : "—"} tone={complaints.length ? "brand" : "primary"} />
-          <Link to="/staff/workflow/safeguarding"><Metric label="Open safety incidents" value={String(incidents)} prev="open DSL cases" tone={incidents ? "danger" : "primary"} /></Link>
+          <Metric label="Tasks done on time" value={`${wk.pct}%`} prev={`${prev.pct}%`} />
+          <Metric label="Overdue / blocked" value={`${wk.overdue} / ${wk.blocked}`} prev={`${prev.overdue} / ${prev.blocked}`} />
+          <Metric label="Open parent complaints" value={String(complaints.length)} prev={complaints.length ? `oldest ${Math.max(...complaints.map((c) => workingDaysSince(c.createdAt)))}d` : "—"} />
+          <Link to="/staff/workflow/safeguarding"><Metric label="Open safety incidents" value={String(incidents)} prev="open DSL cases" /></Link>
         </ul>
-        <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">Nothing is ever auto-approved — items past their time only show as overdue. <Link to="/staff/workflow/my-day" className="font-semibold text-primary">Open My Day →</Link></p>
+        <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">Nothing is ever auto-approved — items past their time only show as overdue. <Link to="/staff/workflow/my-day" className="font-semibold text-primary">Open My Day</Link></p>
       </Card>
     </div>
   );
 }
-function Metric({ label, value, prev, bar, tone = "primary" }: { label: string; value: string; prev: string; bar?: number; tone?: "primary" | "success" | "danger" | "brand" }) {
-  const c = { primary: "text-primary bg-primary", success: "text-success bg-success", danger: "text-destructive bg-destructive", brand: "text-brand bg-brand" }[tone].split(" ");
-  return (
-    <li className="relative h-full overflow-hidden rounded-2xl border bg-gradient-to-br from-card to-muted/40 p-4 transition hover:-translate-y-0.5 hover:shadow-md">
-      <span className={`absolute inset-y-0 left-0 w-1 ${c[1]}`} />
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className={`mt-1 text-2xl font-bold ${c[0]}`}>{value}</p>
-      {bar !== undefined && <div className="mt-2 h-1.5 rounded-full bg-muted"><div className={`h-1.5 rounded-full ${c[1]}`} style={{ width: `${Math.min(100, bar)}%` }} /></div>}
-      <p className="mt-1.5 text-[11px] text-muted-foreground">Last week: {prev}</p>
-    </li>
-  );
+function Metric({ label, value, prev }: { label: string; value: string; prev: string }) {
+  return <li className="rounded-2xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="text-xl font-bold text-primary">{value}</p><p className="text-[11px] text-muted-foreground">Last week: {prev}</p></li>;
 }
 
 export function RolesAdminPage() {
@@ -505,26 +480,16 @@ export function DecisionsCard({ title }: { title: string }) {
   return (
         <Card title={title}>
           {decisions.length === 0 ? <p className="py-3 text-sm text-muted-foreground">Nothing waiting for approval</p> : (
-            <ul className="space-y-3">
+            <ul className="divide-y">
               {decisions.map((r) => {
                 const days = workingDaysSince(r.createdAt);
-                const amount = Number(r.payload["amount"]);
                 return (
-                  <li key={r.id} className="space-y-3 rounded-2xl border bg-muted/30 p-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Pill tone="neutral">{r.type}</Pill>
-                      {days >= 3 && <Pill tone="danger">Overdue · {days}d</Pill>}
+                  <li key={r.id} className="space-y-2 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-semibold">{r.title}</p>
+                      <span className="text-xs text-muted-foreground">{name(r.requester)} · {days} working day{days === 1 ? "" : "s"}{days >= 3 ? " · overdue" : ""}</span>
                     </div>
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold">{r.title}</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">By {name(r.requester)} · {days} working day{days === 1 ? "" : "s"} ago</p>
-                      </div>
-                      {amount > 0 && <p className="text-xl font-bold text-primary">৳{amount.toLocaleString("en-IN")}</p>}
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {Object.entries(r.payload).filter(([k, v]) => v && k !== "amount").map(([k, v]) => <span key={k} className="rounded-full border bg-card px-2.5 py-0.5 text-[11px]"><span className="text-muted-foreground">{k}:</span> <span className="font-medium">{v}</span></span>)}
-                    </div>
+                    <p className="text-xs text-muted-foreground">{Object.entries(r.payload).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(" · ")}</p>
                     <input className={inp} placeholder="Comment (required to reject or return)" value={comment[r.id] ?? ""} onChange={(x) => setComment({ ...comment, [r.id]: x.target.value })} />
                     <div className="flex flex-wrap gap-2">
                       <button type="button" className={`${btn} bg-success text-success-foreground`} onClick={() => ok(decide(r.id, e.id, "approved", comment[r.id]), "Approved")}><ThumbsUp className="size-3.5" />Approve</button>
