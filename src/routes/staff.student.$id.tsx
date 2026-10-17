@@ -20,6 +20,7 @@ import { useSpr } from "@/lib/spr-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { ReportCard } from "@/components/app/exams-ui";
 import { useExams } from "@/lib/exam-store";
+import { CanteenStudentRecord } from "@/components/app/canteen-ui";
 
 export const Route = createFileRoute("/staff/student/$id")({
   head: ({ params }) => ({ meta: [
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/staff/student/$id")({
   component: StudentRecordPage,
 });
 
-const TABS = ["Overview", "Admission", "Fees", "Attendance", "Academics", "Exams & Results", "Hifz & Arabic", "Clubs & Library", "Records"] as const;
+const TABS = ["Overview", "Admission", "Fees", "Canteen", "Attendance", "Academics", "Exams & Results", "Hifz & Arabic", "Clubs & Library", "Records"] as const;
 type Tab = (typeof TABS)[number];
 
 function StudentRecordPage() {
@@ -133,6 +134,7 @@ function StudentRecordPage() {
           {TABS.map((t) => <Button type="button" key={t} role="tab" id={`student-tab-${t}`} aria-controls="student-record-content" aria-selected={tab === t} onClick={() => setTab(t)} variant={tab === t ? "default" : "ghost"} className="h-11 shrink-0 rounded-xl px-5">{t}</Button>)}
         </div>
         <div id="student-record-content" role="tabpanel" aria-labelledby={`student-tab-${tab}`} className="space-y-5">
+        {tab === "Canteen" && <CanteenStudentRecord id={id} />}
         {tab === "Overview" && (
           <div className="grid gap-6 lg:grid-cols-2">
             <Card title="Student & Guardian Profile" className="p-6 sm:p-8">
