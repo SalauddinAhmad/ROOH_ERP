@@ -13,7 +13,7 @@ export interface Kpi {
   weight: number; // % of total score
   score: number; // 0–100 this month
 }
-export type Role = "super_admin" | "hr_admin" | "teacher" | "staff";
+export type Role = "super_admin" | "hr_admin" | "teacher" | "accountant" | "staff";
 export type LeaveType = "Annual" | "Special" | "Short" | "Early";
 export interface Employee {
   id: string;
@@ -122,7 +122,7 @@ export const SEED_EMPLOYEES: Employee[] = [
   },
   {
     id: "EMP-014",
-    role: "staff",
+    role: "accountant",
     employeeType: "Admin",
     phone: "+880 1711-100014",
     email: "rafiqul@roohschool.edu.bd",
