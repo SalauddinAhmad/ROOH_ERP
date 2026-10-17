@@ -24,7 +24,6 @@
 
 - Each module has one `src/lib/` store; read `src/lib/AGENTS.md`. Why: one rule implementation, also enforced by the real server.
 - Table Search/Print/PDF/Excel/CSV comes from `PageTools.tsx` via `PageHeader`; exports neutralise formula cells. Why: parity in one place.
-- Canteen uses one POS/wallet/stock/shift store; settlements enter Finance as pending cash clearing. Why: prepaid deposits are liabilities, not sales; server transactions must replace demo checks.
 - Every print and PDF uses the school pad in `src/lib/print-pad.ts` (`printPad`, `downloadPadPdf`, `amountInWords`); ID cards use `src/components/app/IdCard.tsx`; pages that print their own design add `data-no-pad`. Why: old-ERP parity — paper never copies the screen.
 - Shared letterhead layout and palette are defined in global CSS; print frames load that stylesheet and PDFs embed the same font and read its palette tokens. Why: paper and downloaded reports must share the same branding.
 - Section navigation uses the shared light Task Navigator in the `AppShell` drawer and embedded on section URLs, with a wrapping group grid and uncapped task/search lists; `modules.ts` remains its only page registry. Why: direct visits and back links offer real task selection instead of an instructional placeholder.
@@ -33,3 +32,4 @@
 - Accounting deletion is checked by hr-store deletionCheck at store mutations and hidden in page actions; these are demo controls, never production authorization. Why: the school API must independently authenticate and enforce all permissions and period locks.
 - User Settings updates the HR employee's single credential, role and account-state source; staff sessions carry its credential revision, and changed credentials are salted PBKDF2 demo hashes. Why: disabling/resetting accounts must also invalidate Employee-ID login and existing browser sessions; the school server must replace this demo boundary.
 - Fee balances and guardian access count approved collections only; pending collections reserve collectible amounts, and decisions require the collector's Employee ID and an independent permitted approver. Why: fee dues, receipts and finance ledger must agree without duplicate collection or self-approval; the school API must enforce these rules atomically.
+- Central data: PostgreSQL via Drizzle; schema only in `src/lib/db/schema.ts`, connection in `src/lib/db/client.server.ts`, migrations in `drizzle/`. Why: one typed schema; stores move to the server module by module.

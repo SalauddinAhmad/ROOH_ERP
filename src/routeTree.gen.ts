@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PortalRouteImport } from './routes/portal'
 import { Route as StaffRouteImport } from './routes/staff'
+import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as PortalAboutRouteImport } from './routes/portal.about'
 import { Route as PortalAcademicsRouteImport } from './routes/portal.academics'
@@ -267,6 +268,11 @@ const PortalRoute = PortalRouteImport.update({
 const StaffRoute = StaffRouteImport.update({
   id: '/staff',
   path: '/staff',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PortalIndexRoute = PortalIndexRouteImport.update({
@@ -1537,6 +1543,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/portal': typeof PortalRouteWithChildren
   '/staff': typeof StaffRouteWithChildren
+  '/api/health': typeof ApiHealthRoute
   '/portal/about': typeof PortalAboutRoute
   '/portal/academics': typeof PortalAcademicsRoute
   '/portal/account-delete': typeof PortalAccountDeleteRoute
@@ -1781,6 +1788,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/health': typeof ApiHealthRoute
   '/portal/about': typeof PortalAboutRoute
   '/portal/academics': typeof PortalAcademicsRoute
   '/portal/account-delete': typeof PortalAccountDeleteRoute
@@ -2028,6 +2036,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/portal': typeof PortalRouteWithChildren
   '/staff': typeof StaffRouteWithChildren
+  '/api/health': typeof ApiHealthRoute
   '/portal/about': typeof PortalAboutRoute
   '/portal/academics': typeof PortalAcademicsRoute
   '/portal/account-delete': typeof PortalAccountDeleteRoute
@@ -2276,6 +2285,7 @@ export interface FileRouteTypes {
     | '/'
     | '/portal'
     | '/staff'
+    | '/api/health'
     | '/portal/about'
     | '/portal/academics'
     | '/portal/account-delete'
@@ -2520,6 +2530,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/api/health'
     | '/portal/about'
     | '/portal/academics'
     | '/portal/account-delete'
@@ -2766,6 +2777,7 @@ export interface FileRouteTypes {
     | '/'
     | '/portal'
     | '/staff'
+    | '/api/health'
     | '/portal/about'
     | '/portal/academics'
     | '/portal/account-delete'
@@ -3013,6 +3025,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PortalRoute: typeof PortalRouteWithChildren
   StaffRoute: typeof StaffRouteWithChildren
+  ApiHealthRoute: typeof ApiHealthRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -3036,6 +3049,13 @@ declare module '@tanstack/react-router' {
       path: '/staff'
       fullPath: '/staff'
       preLoaderRoute: typeof StaffRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/portal/': {
@@ -5234,6 +5254,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PortalRoute: PortalRouteWithChildren,
   StaffRoute: StaffRouteWithChildren,
+  ApiHealthRoute: ApiHealthRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
