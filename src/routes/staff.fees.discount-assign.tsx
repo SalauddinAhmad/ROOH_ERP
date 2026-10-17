@@ -1,3 +1,6 @@
+import { useEmployee } from "@/lib/session";
+import { RequirePerm } from "@/components/app/RequirePerm";
+import { TextArea } from "@/components/app/forms";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -14,7 +17,8 @@ export const Route = createFileRoute("/staff/fees/discount-assign")({
 });
 const schema = z.object({ typeName: v.req(60), applicableFor: v.req(60), mode: z.enum(["%", "Fixed"]), value: v.money(), confirm: confirmSchema });
 
-function DiscountAssignPage() {
+export function DiscountAssignPage({ recommendation = false }: { recommendation?: boolean }) {
+  const me = useEmployee();
   const dtypes = useFees((s) => s.discountTypes.map((d) => d.name));
   const ftypes = useFees((s) => s.feeTypes.filter((t) => t.approved).map((t) => t.name));
   const [cls, setCls] = useState(""), [sec, setSec] = useState("");
@@ -28,12 +32,15 @@ function DiscountAssignPage() {
     const d = parseForm(schema, e.currentTarget); if (!d) return;
     if (!picked.size) return void toast.error("Tick at least one student");
     if (d.value <= 0 || (d.mode === "%" && d.value > 100)) return void toast.error(d.mode === "%" ? "Percent must be 1–100" : "Amount must be more than 0");
-    const n = fees.assignDiscount([...picked], { typeName: d.typeName, applicableFor: d.applicableFor, mode: d.mode, value: Math.round(d.value) });
+    const detail = { typeName: d.typeName, applicableFor: d.applicableFor, mode: d.mode, value: Math.round(d.value) };
+    const result = fees.recommendDiscount([...picked], { ...detail, reason: String(new FormData(e.currentTarget).get("reason") ?? "Office recommendation") }, me?.id ?? "");
+    if ("error" in result) return void toast.error(result.error);
+    const n = result.count;
     toast.success(n ? `Discount sent for approval for ${n} students` : "These students already have this discount");
     navigate({ to: "/staff/fees/financial-aid" });
   };
   return (
-    <FeesPage title="Discount Assign" subtitle="Give a discount to one or many students. It applies after approval.">
+    <RequirePerm perm="fees.discount"><FeesPage title={recommendation ? "Discount Recommendations" : "Discount Assign"} subtitle="Give a discount to one or many students. It applies after approval.">
       <form onSubmit={submit} className="space-y-5" noValidate>
         <Card title="Discount">
           <FormGrid>
@@ -52,9 +59,10 @@ function DiscountAssignPage() {
               <span><b className="text-primary">{fullName(s)}</b><br /><span className="text-xs text-muted-foreground">{s.id} · {s.className}-{s.section}</span></span>
             </label>))}</div>
         </Card>
+        <TextArea label="Recommendation reason" name="reason" required />
         <ConfirmBox />
-        <SubmitBtn>Assign</SubmitBtn>
+        <SubmitBtn>Submit recommendation</SubmitBtn>
       </form>
-    </FeesPage>
+    </FeesPage></RequirePerm>
   );
 }
