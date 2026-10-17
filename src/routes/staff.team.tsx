@@ -76,6 +76,7 @@ function blank(id: string): Employee {
 
 function EmployeeDialog({ emp, isNew, allowSuper, onClose }: { emp: Employee; isNew: boolean; allowSuper: boolean; onClose: () => void }) {
   const [e, setE] = useState<Employee>(emp);
+  const employees = useHR((s) => s.employees);
   const [resp, setResp] = useState(emp.responsibilities.join("\n"));
   const set = <K extends keyof Employee>(k: K, v: Employee[K]) => setE((p) => ({ ...p, [k]: v }));
   const roles: Role[] = allowSuper ? ["super_admin", "hr_admin", "teacher", "accountant", "staff"] : ["hr_admin", "teacher", "accountant", "staff"];
@@ -83,7 +84,7 @@ function EmployeeDialog({ emp, isNew, allowSuper, onClose }: { emp: Employee; is
 
   const save = () => {
     const id = isNew ? (e.id.trim().toUpperCase() || hr.nextEmployeeId()) : e.id;
-    if (isNew && hr.get().employees.some((x) => x.id.toUpperCase() === id)) { toast.error(`Employee ID ${id} already exists`); return; }
+    if (isNew && employees.some((x) => x.id.toUpperCase() === id)) { toast.error(`Employee ID ${id} already exists`); return; }
     hr.upsertEmployee({ ...e, id, responsibilities: resp.split("\n").map((s) => s.trim()).filter(Boolean) });
     toast.success(isNew ? `${e.name} added (${id}) · default password 123456` : "Staff record updated");
     onClose();
