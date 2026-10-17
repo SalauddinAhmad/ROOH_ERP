@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ROLE_LABEL, attendanceLog, can, hr, useHR } from "@/lib/hr-store";
-import type { ChecklistItem, Employee, Role } from "@/lib/staff-data";
+import { blankProfile, type ChecklistItem, type Employee, type Role, type StaffProfile } from "@/lib/staff-data";
 
 export const Route = createFileRoute("/staff/team")({
   head: () => ({ meta: [{ title: "Staff Directory — ROOH Staff Workspace" }] }),
@@ -112,6 +112,9 @@ function EmployeeDialog({ emp, isNew, allowSuper, onClose }: { emp: Employee; is
             {e.role === "teacher" && <F label="Assigned class"><Input value={e.assignedClass ?? ""} onChange={(v) => set("assignedClass", v.target.value || undefined)} placeholder="Grade 4-A" className="h-11 rounded-xl" /></F>}
           </Section>
 
+          <ProfileSections p={e.profile ?? blankProfile()} onChange={(p) => set("profile", p)} />
+
+
           <Section title="Yearly leave allowance">
             {(Object.keys(e.leaveQuota) as (keyof Employee["leaveQuota"])[]).map((t) => (
               <F key={t} label={`${t} (days)`}><Input type="number" min={0} value={e.leaveQuota[t]} onChange={(v) => set("leaveQuota", { ...e.leaveQuota, [t]: Number(v.target.value) })} className="h-11 rounded-xl" /></F>
@@ -141,6 +144,102 @@ function EmployeeDialog({ emp, isNew, allowSuper, onClose }: { emp: Employee; is
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const BLOOD = ["", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+const STAGES: StaffProfile["stage"][] = ["Trainee", "Probation", "Permanent", "Contract"];
+
+function resizePhoto(file: File): Promise<string> {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = 240 / Math.max(img.width, img.height);
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * Math.min(1, s)); c.height = Math.round(img.height * Math.min(1, s));
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); res(c.toDataURL("image/jpeg", 0.82));
+    };
+    img.onerror = rej; img.src = URL.createObjectURL(file);
+  });
+}
+
+function ProfileSections({ p, onChange }: { p: StaffProfile; onChange: (p: StaffProfile) => void }) {
+  const u = <K extends keyof StaffProfile>(k: K, v: StaffProfile[K]) => onChange({ ...p, [k]: v });
+  const txt = (k: keyof StaffProfile, label: string, ph = "") => (
+    <F label={label}><Input value={p[k] as string} placeholder={ph} onChange={(v) => u(k, v.target.value as never)} className="h-11 rounded-xl" /></F>
+  );
+  const date = (k: keyof StaffProfile, label: string) => <DateField label={label} value={p[k] as string} onChange={(v) => u(k, v as never)} />;
+  const exp = (i: number, patch: Partial<StaffProfile["experience"][number]>) => u("experience", p.experience.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  return (
+    <>
+      <Section title="Office file">
+        <div className="flex items-center gap-4 sm:col-span-2">
+          <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl border bg-muted text-xs text-muted-foreground">
+            {p.photo ? <img src={p.photo} alt="Staff photo" className="size-full object-cover" /> : "No photo"}
+          </div>
+          <div className="space-y-2">
+            <Label className="text-xs">Staff photo (JPG/PNG)</Label>
+            <div className="flex gap-2">
+              <Input type="file" accept="image/png,image/jpeg" className="h-11 rounded-xl" onChange={async (v) => {
+                const f = v.target.files?.[0]; if (!f) return;
+                if (f.size > 5_000_000) return void toast.error("Photo must be under 5 MB");
+                try { u("photo", await resizePhoto(f)); } catch { toast.error("Could not read this image"); }
+              }} />
+              {p.photo && <Button variant="ghost" onClick={() => u("photo", "")}>Remove</Button>}
+            </div>
+          </div>
+        </div>
+        <F label="Title"><Sel value={p.title} options={["", "Mr.", "Ms.", "Mrs.", "Dr.", "Maulana", "Hafez", "Ustaz", "Ustaza"]} onChange={(v) => u("title", v)} /></F>
+        {txt("fileNo", "File number", "e.g. HR-2026-014")}
+        <F label="School / campus"><Sel value={p.campus} options={["Campus-1", "Old Campus"]} onChange={(v) => u("campus", v)} /></F>
+        {txt("subject", "Assigned subject", "e.g. Mathematics")}
+      </Section>
+
+      <Section title="Employment stage">
+        <F label="Current stage"><Sel value={p.stage} options={STAGES} onChange={(v) => u("stage", v as StaffProfile["stage"])} /></F>
+        {date("permanentOn", "Permanent from")}
+        {date("traineeFrom", "Trainee start")}
+        {date("traineeTo", "Trainee end")}
+        {date("probationFrom", "Probation start")}
+        {date("probationTo", "Probation end")}
+      </Section>
+
+      <Section title="Personal information">
+        <F label="Gender"><Sel value={p.gender} options={["", "Male", "Female"]} onChange={(v) => u("gender", v)} /></F>
+        {date("dob", "Date of birth")}
+        <F label="Blood group"><Sel value={p.bloodGroup} options={BLOOD} onChange={(v) => u("bloodGroup", v)} /></F>
+        <F label="Religion"><Sel value={p.religion} options={["", "Islam", "Hinduism", "Buddhism", "Christianity"]} onChange={(v) => u("religion", v)} /></F>
+        {txt("nationality", "Nationality")}
+        <F label="Marital status"><Sel value={p.marital} options={["", "Single", "Married", "Widowed", "Divorced"]} onChange={(v) => u("marital", v)} /></F>
+        {txt("nid", "NID number")}
+        {txt("birthCert", "Birth certificate number")}
+        <div className="sm:col-span-2">{txt("qualification", "Educational qualification", "e.g. M.A. in English, Dhaka University")}</div>
+        <F label="Present address"><Textarea value={p.presentAddress} onChange={(v) => u("presentAddress", v.target.value)} className="rounded-xl" /></F>
+        <F label="Permanent address"><Textarea value={p.permanentAddress} onChange={(v) => u("permanentAddress", v.target.value)} className="rounded-xl" /></F>
+      </Section>
+
+      <Section title="Guardian / emergency contact">
+        {txt("guardianName", "Guardian name")}
+        {txt("guardianRelation", "Relation", "e.g. Father, Spouse")}
+        {txt("guardianNid", "Guardian NID")}
+        {txt("guardianPhone", "Guardian phone")}
+      </Section>
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between"><h3 className="text-sm font-semibold text-primary">Previous work experience</h3>
+          <Button size="sm" variant="outline" className="rounded-lg" onClick={() => u("experience", [...p.experience, { org: "", position: "", from: "", to: "" }])}><Plus className="size-4" /> Add experience</Button></div>
+        {p.experience.length === 0 && <p className="text-xs text-muted-foreground">No previous institution added.</p>}
+        {p.experience.map((x, i) => (
+          <div key={i} className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_1fr_auto]">
+            <Input value={x.org} onChange={(v) => exp(i, { org: v.target.value })} placeholder="Institution" className="h-11 rounded-xl" />
+            <Input value={x.position} onChange={(v) => exp(i, { position: v.target.value })} placeholder="Position" className="h-11 rounded-xl" />
+            <Button variant="ghost" size="icon" onClick={() => u("experience", p.experience.filter((_, j) => j !== i))} aria-label="Remove experience"><Trash2 className="size-4" /></Button>
+            <DateField label="From" value={x.from} onChange={(v) => exp(i, { from: v })} />
+            <DateField label="To" value={x.to} onChange={(v) => exp(i, { to: v })} />
+          </div>
+        ))}
+        <F label="Special achievements"><Textarea value={p.achievements} onChange={(v) => u("achievements", v.target.value)} placeholder="Awards, certifications, Hifz completion…" className="rounded-xl" /></F>
+      </div>
+    </>
   );
 }
 
