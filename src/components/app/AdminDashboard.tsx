@@ -253,6 +253,45 @@ export function AdminDashboard() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
+        <Card title="Needs your attention" className="lg:col-span-2">
+          {attention.length === 0 ? (
+            <div className="flex items-center gap-3 py-6 text-sm text-muted-foreground">
+              <ClipboardCheck className="size-5 text-emerald-500" /> Everything is up to date — nothing waiting on you.
+            </div>
+          ) : (
+            <ul className="divide-y">
+              {attention.map((a) => (
+                <li key={a.label}>
+                  <Link to={a.to} className="flex items-center gap-3 py-3 text-sm transition hover:text-primary">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand/10 text-sm font-bold text-brand">{a.count}</span>
+                    <span className="min-w-0 flex-1 truncate">{a.label}</span>
+                    <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card title="Admission pipeline" link="/staff/front/leads">
+          <ul className="space-y-2.5 pt-1">
+            {pipeline.map((p) => (
+              <li key={p.stage}>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <span className="font-medium">{p.stage}</span>
+                  <span className="font-semibold text-primary">{p.count}</span>
+                </div>
+                <div className="h-2 rounded-full bg-muted/60">
+                  <div className={`h-2 rounded-full ${p.stage === "Admitted" ? "bg-emerald-500" : "bg-brand"}`} style={{ width: `${(p.count / maxPipe) * 100}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">{ls.due} follow-up{ls.due === 1 ? "" : "s"} due · {ls.conversion}% conversion</p>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Today's attendance" link="/staff/academics/attendance">
           {dow ? (
             <>
@@ -304,6 +343,24 @@ export function AdminDashboard() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
+        <Card title={`Fee collection — ${range.label}`} link="/staff/fees/collected" className="lg:col-span-2">
+          <div className="flex h-44 items-end gap-3 pt-2">
+            {months.map((m) => (
+              <div key={m.key} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
+                <p className="text-[11px] font-semibold text-primary">{m.total ? tk(m.total) : "—"}</p>
+                <div className="flex h-28 w-full items-end rounded-lg bg-muted/60">
+                  <div className="w-full rounded-lg bg-gradient-to-t from-primary to-brand transition-all" style={{ height: `${Math.max(m.total ? 6 : 2, (m.total / maxMonth) * 100)}%` }} />
+                </div>
+                <p className="truncate text-[11px] text-muted-foreground">{m.label}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <MiniCalendar items={calItems} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Class enrollment" link="/staff/admissions/student-admission">
           <ul className="space-y-2.5 pt-1">
             {enrollment.slice(0, 8).map((x) => (
@@ -333,63 +390,6 @@ export function AdminDashboard() {
             ))}
             {vouchers.length === 0 && <li className="py-4 text-center text-sm text-muted-foreground">No transactions yet</li>}
           </ul>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card title={`Fee collection — ${range.label}`} link="/staff/fees/collected" className="lg:col-span-2">
-          <div className="flex h-44 items-end gap-3 pt-2">
-            {months.map((m) => (
-              <div key={m.key} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
-                <p className="text-[11px] font-semibold text-primary">{m.total ? tk(m.total) : "—"}</p>
-                <div className="flex h-28 w-full items-end rounded-lg bg-muted/60">
-                  <div className="w-full rounded-lg bg-gradient-to-t from-primary to-brand transition-all" style={{ height: `${Math.max(m.total ? 6 : 2, (m.total / maxMonth) * 100)}%` }} />
-                </div>
-                <p className="truncate text-[11px] text-muted-foreground">{m.label}</p>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        <MiniCalendar items={calItems} />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card title="Needs your attention" className="lg:col-span-2">
-          {attention.length === 0 ? (
-            <div className="flex items-center gap-3 py-6 text-sm text-muted-foreground">
-              <ClipboardCheck className="size-5 text-emerald-500" /> Everything is up to date — nothing waiting on you.
-            </div>
-          ) : (
-            <ul className="divide-y">
-              {attention.map((a) => (
-                <li key={a.label}>
-                  <Link to={a.to} className="flex items-center gap-3 py-3 text-sm transition hover:text-primary">
-                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand/10 text-sm font-bold text-brand">{a.count}</span>
-                    <span className="min-w-0 flex-1 truncate">{a.label}</span>
-                    <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card title="Admission pipeline" link="/staff/front/leads">
-          <ul className="space-y-2.5 pt-1">
-            {pipeline.map((p) => (
-              <li key={p.stage}>
-                <div className="mb-1 flex items-center justify-between text-xs">
-                  <span className="font-medium">{p.stage}</span>
-                  <span className="font-semibold text-primary">{p.count}</span>
-                </div>
-                <div className="h-2 rounded-full bg-muted/60">
-                  <div className={`h-2 rounded-full ${p.stage === "Admitted" ? "bg-emerald-500" : "bg-brand"}`} style={{ width: `${(p.count / maxPipe) * 100}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">{ls.due} follow-up{ls.due === 1 ? "" : "s"} due · {ls.conversion}% conversion</p>
         </Card>
       </div>
 
