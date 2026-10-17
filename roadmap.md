@@ -67,6 +67,7 @@
 - [x] Safeguarding (DSL) case page: severity, actions, follow-up, close; Chairman metric links to it
 
 ## A-Z audit fixes (Oct 17)
+- [ ] Accounting follow-up: reconciliation, month-end closing, reports and discount recommendation access; Accountant deletion restriction; tests and live verification.
 - [x] Salary sheet: name column + header stay fixed while scrolling
 - [x] Attendance: weekend special-class override, "Rest present"
 - [x] Guardian app: fee popup → hideable reminder strip; bell shows count
