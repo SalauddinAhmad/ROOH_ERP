@@ -17,13 +17,19 @@ echo "==> Pulling latest code"
 git fetch origin main
 git reset --hard origin/main
 
+# Re-execute script if newly pulled so bash executes the new file cleanly from start
+if [ -z "${DEPLOY_REEXEC:-}" ]; then
+  export DEPLOY_REEXEC=1
+  exec bash "$0" "$@"
+fi
+
 echo "==> Installing packages"
 bun install --frozen-lockfile || bun install
 
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
 if [ -n "${DATABASE_URL:-}" ]; then
   echo "==> Database migrations"
-  bun run db:migrate || echo "⚠️ Database migration warning: PostgreSQL connection failed or database not ready. Continuing with deployment..."
+  bun run db:migrate || echo "⚠️ Database migration skipped (PostgreSQL not connected yet). Continuing with deployment..."
 fi
 
 echo "==> Building (node-server)"
