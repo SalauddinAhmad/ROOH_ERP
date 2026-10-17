@@ -2,7 +2,7 @@
 // grouped into 9 sections. Each section is guarded by one permission.
 // `built` points to a page that already exists in the new app.
 import {
-  Banknote, BookOpen, Building2, ClipboardList, GraduationCap, Landmark, PackageSearch, Settings, Users,
+  Banknote, BookOpen, Building2, ClipboardList, GraduationCap, Landmark, PackageSearch, Settings, Users, UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
 
@@ -19,6 +19,14 @@ export interface Section {
 const p = (...names: string[]): ModulePage[] => names.map((name) => ({ name }));
 
 export const SECTIONS = [
+  {
+    id: "canteen", label: "Canteen & Cafeteria", icon: UtensilsCrossed,
+    summary: "Counter sales, ID wallets, food stock, cash shifts and reports.",
+    menus: [
+      { name: "Counter", pages: [{ name: "Point of Sale", built: "/staff/canteen/pos" }, { name: "Sales & Refunds", built: "/staff/canteen/sales" }, { name: "Cash Shifts", built: "/staff/canteen/shifts" }] },
+      { name: "Management", pages: [{ name: "Menu Items", built: "/staff/canteen/items" }, { name: "Stock Movements", built: "/staff/canteen/stock" }, { name: "ID Wallets", built: "/staff/canteen/wallets" }, { name: "Canteen Reports", built: "/staff/canteen/reports" }] },
+    ],
+  },
   {
     id: "front-office", label: "Front Office", icon: ClipboardList,
     summary: "Visitors, complaints, post, contacts and school events.",
