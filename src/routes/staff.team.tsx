@@ -82,8 +82,10 @@ function EmployeeDialog({ emp, isNew, allowSuper, onClose }: { emp: Employee; is
   const [start = "08:00", end = "16:00"] = e.workingHours.split("-");
 
   const save = () => {
-    hr.upsertEmployee({ ...e, responsibilities: resp.split("\n").map((s) => s.trim()).filter(Boolean) });
-    toast.success(isNew ? `${e.name} added · default password 123456` : "Staff record updated");
+    const id = isNew ? (e.id.trim().toUpperCase() || hr.nextEmployeeId()) : e.id;
+    if (isNew && hr.get().employees.some((x) => x.id.toUpperCase() === id)) { toast.error(`Employee ID ${id} already exists`); return; }
+    hr.upsertEmployee({ ...e, id, responsibilities: resp.split("\n").map((s) => s.trim()).filter(Boolean) });
+    toast.success(isNew ? `${e.name} added (${id}) · default password 123456` : "Staff record updated");
     onClose();
   };
   const updDuty = (i: number, p: Partial<ChecklistItem>) => set("checklist", e.checklist.map((c, j) => (j === i ? { ...c, ...p } : c)));
@@ -94,7 +96,7 @@ function EmployeeDialog({ emp, isNew, allowSuper, onClose }: { emp: Employee; is
         <DialogHeader><DialogTitle className="text-primary">{isNew ? "Add staff" : `Edit ${emp.name}`}</DialogTitle></DialogHeader>
         <div className="space-y-6">
           <Section title="Basic information">
-            <F label="Employee ID"><Input value={e.id} disabled className="h-11 rounded-xl" /></F>
+            <F label={isNew ? "Employee ID (auto — editable)" : "Employee ID"}><Input value={e.id} disabled={!isNew} placeholder={hr.nextEmployeeId()} onChange={(v) => set("id", v.target.value)} className="h-11 rounded-xl" /></F>
             <F label="Full name"><Input value={e.name} onChange={(v) => set("name", v.target.value)} className="h-11 rounded-xl" /></F>
             <F label="Employee type"><Sel value={e.employeeType} options={TYPES} onChange={(v) => set("employeeType", v as Employee["employeeType"])} /></F>
             <F label="Access role"><Sel value={e.role} options={roles} labels={ROLE_LABEL} onChange={(v) => set("role", v as Role)} /></F>
