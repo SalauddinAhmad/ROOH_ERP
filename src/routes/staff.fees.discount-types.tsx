@@ -1,3 +1,5 @@
+import { useEmployee } from "@/lib/session";
+import { deletionCheck, can } from "@/lib/hr-store";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -14,6 +16,8 @@ export const Route = createFileRoute("/staff/fees/discount-types")({
 const schema = z.object({ name: v.req(60), confirm: confirmSchema });
 
 function DiscountTypesPage() {
+  const me = useEmployee();
+  const removable = !!me && !deletionCheck(me.id);
   const rows = useFees((s) => s.discountTypes);
   const used = useFees((s) => s.discounts);
   const [key, setKey] = useState(0);
@@ -36,7 +40,7 @@ function DiscountTypesPage() {
           <DataTable rowKey={(r) => r.id} rows={rows} cols={[
             { label: "Discount Type", cell: (r) => r.name, primary: true },
             { label: "Students", cell: (r) => used.filter((d) => d.typeName === r.name && d.status !== "Rejected").length },
-            { label: "Action", cell: (r) => <GhostBtn tone="danger" onClick={() => { const e = fees.removeDiscountType(r.id); if (e) toast.error(e); }}>Remove</GhostBtn> },
+            { label: "Action", cell: (r) => {removable && <GhostBtn tone="danger" onClick={() => { const e = fees.removeDiscountType(r.id, me?.id ?? ""); if (e) toast.error(e); }}>Remove</GhostBtn>} },
           ]} />
         </Card>
       </div>
