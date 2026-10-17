@@ -175,7 +175,7 @@ export function permsOf(e: Employee, s: State = load()): Permission[] {
 export const can = (e: Employee, p: Permission, s?: State) => permsOf(e, s).includes(p);
 /** Finance approval rule: needs finance.approve; Super Admin has no limit, others up to the Chairman-set limit. */
 export function approvalCheck(e: Employee, amount: number, s: State = load()): string | null {
-  if (!can(e, "finance.approve", s)) return "You do not have approval permission";
+  if (e.role === "accountant" || !can(e, "finance.approve", s)) return "You do not have approval permission";
   if (e.role !== "super_admin" && amount > s.financeLimit) return `Above your approval limit (৳${s.financeLimit.toLocaleString("en-IN")}) — Chairman must approve`;
   return null;
 }

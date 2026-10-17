@@ -12,7 +12,7 @@ import { fees, useFees } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/fees/financial-aid")({
-  head: () => ({ meta: [{ title: "Financial Aid — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Financial Aid — ROOH ERP" }, { name: "description", content: "Financial Aid in the ROOH International School workspace." }, { property: "og:title", content: "Financial Aid — ROOH ERP" }, { property: "og:description", content: "Financial Aid in the ROOH International School workspace." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: FinancialAidPage,
 });
 

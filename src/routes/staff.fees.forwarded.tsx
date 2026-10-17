@@ -11,7 +11,7 @@ import { balanceOf, fees, monthLabel, useFees } from "@/lib/fee-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/fees/forwarded")({
-  head: () => ({ meta: [{ title: "Forwarded Fees — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Forwarded Fees — ROOH ERP" }, { name: "description", content: "Forwarded Fees in the ROOH International School workspace." }, { property: "og:title", content: "Forwarded Fees — ROOH ERP" }, { property: "og:description", content: "Forwarded Fees in the ROOH International School workspace." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: ForwardedPage,
 });
 

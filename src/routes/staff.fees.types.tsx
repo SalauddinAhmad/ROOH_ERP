@@ -10,7 +10,7 @@ import { ConfirmBox, DataTable, Field, GhostBtn, SubmitBtn, confirmSchema, parse
 import { fees, useFees } from "@/lib/fee-store";
 
 export const Route = createFileRoute("/staff/fees/types")({
-  head: () => ({ meta: [{ title: "Fees Type — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Fees Type — ROOH ERP" }, { name: "description", content: "Fees Type in the ROOH International School workspace." }, { property: "og:title", content: "Fees Type — ROOH ERP" }, { property: "og:description", content: "Fees Type in the ROOH International School workspace." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: FeeTypesPage,
 });
 const schema = z.object({ name: v.req(60), confirm: confirmSchema });

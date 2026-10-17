@@ -12,6 +12,12 @@ async function setup() {
   return { ...store, ...hr };
 }
 describe("accounting controls", () => {
+  test("Accountant cannot approve even if approval permission is enabled", async () => {
+    const { hr, approvalCheck, getEmployee } = await setup();
+    hr.setRolePerm("accountant", "finance.approve", true);
+    const employee = getEmployee("EMP-014"); if (!employee) throw new Error("Missing accountant");
+    expect(approvalCheck(employee, 100)).not.toBeNull();
+  });
   test("Accountant cannot delete even if delete permission is granted", async () => {
     const { deletionCheck, hr } = await setup();
     hr.setRolePerm("accountant", "finance.delete", true);
