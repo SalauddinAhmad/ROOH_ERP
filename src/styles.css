@@ -117,7 +117,7 @@
 @page { size: A4; margin: 12mm; }
 @font-face {
   font-family: "ROOH Poppins";
-  src: url("/__l5e/assets-v1/e74ca678-d063-4c51-b97a-8cae4431f5d8/poppins-regular.ttf") format("truetype");
+  src: url("/poppins-regular.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
