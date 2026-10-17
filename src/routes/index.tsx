@@ -167,7 +167,7 @@ function LoginPage() {
         </div>
 
         <p className="mt-6 text-center text-[0.7rem] leading-relaxed text-cream/80 sm:text-xs">
-          ROOH International School · House 35, Road 05, Sector 13, Uttara, Dhaka
+          © {new Date().getFullYear()} ROOH International School · Powered by Pixobiz Digital
         </p>
       </div>
     </div>
