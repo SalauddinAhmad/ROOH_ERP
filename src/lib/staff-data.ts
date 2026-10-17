@@ -122,7 +122,7 @@ export const SEED_EMPLOYEES: Employee[] = [
   },
   {
     id: "EMP-014",
-    role: "staff",
+    role: "accountant",
     employeeType: "Admin",
     phone: "+880 1711-100014",
     email: "rafiqul@roohschool.edu.bd",

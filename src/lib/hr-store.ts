@@ -120,8 +120,13 @@ function load(): State {
   try {
     const raw = localStorage.getItem(KEY);
     state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
-    // Fill permissions for roles added after the user first saved (e.g. Accountant).
-    if (raw) state = { ...state!, rolePerms: { ...DEFAULT_ROLE_PERMS, ...state!.rolePerms } };
+    // Fill permissions for roles added after the user first saved (e.g. Accountant),
+    // and move the Accounts Officer onto the new accountant role.
+    if (raw) state = {
+      ...state!,
+      rolePerms: { ...DEFAULT_ROLE_PERMS, ...state!.rolePerms },
+      employees: state!.employees.map((e) => (e.id === "EMP-014" && e.role === "staff" ? { ...e, role: "accountant" } : e)),
+    };
     // Migrate the old placeholder branch address to the school's real location.
     const addr = seed().branches[0]!.address;
     if (state!.branches.some((b) => b.id === "BR-1" && b.address !== addr)) {
