@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { approvalCheck } from "./hr-store";
 import { SEED_EMPLOYEES, type Employee } from "./staff-data";
 
