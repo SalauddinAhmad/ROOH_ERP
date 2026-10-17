@@ -1,4 +1,5 @@
 import { UrgentNoticeAlert } from "@/components/app/workflow-ui";
+import { serverLogout } from "@/lib/auth.functions";
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { LayoutDashboard, ListChecks, Target, FolderDown, Clock, CalendarOff, School, Users, ClipboardCheck, ShieldCheck } from "lucide-react";
@@ -44,7 +45,7 @@ function StaffLayout() {
   const nav = NAV.filter((n) => (!n.perm || perms.includes(n.perm)) && !(isOwner && n.personal)).map((n) =>
     isOwner && n.group === "My work" ? { ...n, group: "Overview" } : n,
   );
-  const logout = () => { clearSession(); navigate({ to: "/", replace: true }); };
+  const logout = () => { clearSession(); void serverLogout().catch(() => {}); navigate({ to: "/", replace: true }); };
 
   return (
     <EmployeeContext.Provider value={emp}>
