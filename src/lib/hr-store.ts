@@ -13,6 +13,11 @@ export const PERMISSIONS = [
   { key: "staff.manage", label: "Add / edit staff and assign duties", group: "HR" },
   { key: "leave.approve", label: "Approve or reject leave requests", group: "HR" },
   { key: "fees.collect", label: "Collect fees & issue receipts", group: "Finance" },
+  { key: "finance.entry", label: "Enter income, expense & purchase bills", group: "Finance" },
+  { key: "finance.approve", label: "Approve finance entries (within approval limit)", group: "Finance" },
+  { key: "finance.close", label: "Cash book, reconciliation & month-end closing", group: "Finance" },
+  { key: "finance.reports", label: "Accounts reports & exports", group: "Finance" },
+  { key: "fees.discount", label: "Recommend fee discounts", group: "Finance" },
   { key: "roles.manage", label: "Change roles & permissions", group: "System" },
   { key: "module.front-office", label: "Front Office & events", group: "Sections" },
   { key: "module.students", label: "Admissions & student records", group: "Sections" },
@@ -30,6 +35,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   super_admin: "Super Admin",
   hr_admin: "HR / Admin",
   teacher: "Teacher",
+  head_accountant: "Senior Head Accountant",
   accountant: "Accountant",
   staff: "Staff",
 };
@@ -39,7 +45,8 @@ const DEFAULT_ROLE_PERMS: Record<Role, Permission[]> = {
   super_admin: ALL,
   hr_admin: ["students.view", "staff.view", "staff.manage", "leave.approve", "module.hr", "module.front-office"],
   teacher: ["class.manage", "marks.enter", "lesson.plan", "students.view", "module.academics", "module.exams"],
-  accountant: ["students.view", "fees.collect", "module.fees", "module.finance"],
+  head_accountant: ["students.view", "fees.collect", "finance.entry", "finance.approve", "finance.close", "finance.reports", "fees.discount", "module.fees", "module.finance", "module.operations", "module.hr"],
+  accountant: ["students.view", "fees.collect", "finance.entry", "module.fees", "module.finance"],
   staff: [],
 };
 
@@ -86,6 +93,8 @@ interface State {
   checkins: Record<string, CheckIn[]>; // by empId, today's/real check-ins
   classAttendance: Record<string, Record<string, "P" | "A" | "L">>; // `${class}|${date}` → studentId → mark
   homework: Record<string, Homework[]>; // by class
+  /** Highest amount (৳) a non-Super-Admin approver may approve; larger entries go to the Chairman. Set by the Chairman. */
+  financeLimit: number;
 }
 
 const KEY = "rooh-hr-store-v2";
@@ -96,6 +105,7 @@ const seed = (): State => ({
   branches: [{ id: "BR-1", name: "Main Campus", address: "House 35, Road 05, Sector 13, Uttara, Dhaka", buildings: [{ id: "BL-1", name: "Main Building" }] }],
   employees: SEED_EMPLOYEES,
   rolePerms: DEFAULT_ROLE_PERMS,
+  financeLimit: 25000,
   leaves: [
     { id: "L1", empId: "EMP-001", type: "Annual", from: daysAgo(40), to: daysAgo(38), days: 3, reason: "Family visit to Sylhet", contact: "+880 1711-100001", status: "Approved", appliedOn: daysAgo(45), decidedBy: "Sharmin Sultana" },
     { id: "L2", empId: "EMP-001", type: "Short", from: daysAgo(12), to: daysAgo(12), days: 1, reason: "Doctor's appointment", contact: "+880 1711-100001", status: "Approved", appliedOn: daysAgo(13), decidedBy: "Sharmin Sultana" },
@@ -124,7 +134,7 @@ function load(): State {
     // and move the Accounts Officer onto the new accountant role.
     if (raw) state = {
       ...state!,
-      rolePerms: { ...DEFAULT_ROLE_PERMS, ...state!.rolePerms },
+      rolePerms: { ...DEFAULT_ROLE_PERMS, ...state!.rolePerms, accountant: [...new Set([...(state!.rolePerms.accountant ?? DEFAULT_ROLE_PERMS.accountant), "finance.entry" as Permission])] },
       employees: state!.employees.map((e) => (e.id === "EMP-014" && e.role === "staff" ? { ...e, role: "accountant" } : e)),
     };
     // Migrate the old placeholder branch address to the school's real location.
@@ -162,6 +172,12 @@ export function permsOf(e: Employee, s: State = load()): Permission[] {
   return e.role === "super_admin" ? ALL : s.rolePerms[e.role] ?? [];
 }
 export const can = (e: Employee, p: Permission, s?: State) => permsOf(e, s).includes(p);
+/** Finance approval rule: needs finance.approve; Super Admin has no limit, others up to the Chairman-set limit. */
+export function approvalCheck(e: Employee, amount: number, s: State = load()): string | null {
+  if (!can(e, "finance.approve", s)) return "You do not have approval permission";
+  if (e.role !== "super_admin" && amount > s.financeLimit) return `Above your approval limit (৳${s.financeLimit.toLocaleString("en-IN")}) — Chairman must approve`;
+  return null;
+}
 
 export function leaveUsed(empId: string, leaves: LeaveRequest[]) {
   const used: Record<LeaveType, number> = { Annual: 0, Special: 0, Short: 0, Early: 0 };
@@ -237,6 +253,10 @@ export const hr = {
   },
   upsertEmployee(e: Employee) {
     set((s) => ({ ...s, employees: s.employees.some((x) => x.id === e.id) ? s.employees.map((x) => (x.id === e.id ? e : x)) : [...s.employees, e] }));
+  },
+  setFinanceLimit(n: number) {
+    if (!Number.isFinite(n) || n < 0) return;
+    set((s) => ({ ...s, financeLimit: Math.round(n) }));
   },
   setRolePerm(role: Role, p: Permission, on: boolean) {
     if (role === "super_admin") return;
