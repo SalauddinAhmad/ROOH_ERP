@@ -90,7 +90,7 @@ export function ReportCard({ student, term }: { student: StudentRec; term: strin
   const beh = ex.behaviour[rKey(term, student.className, student.section)]?.[student.id];
   const published = ex.published[rKey(term, student.className, student.section)];
   return (
-    <div className="break-inside-avoid overflow-hidden rounded-3xl border bg-card print:break-after-page">
+    <div className="report-card break-inside-avoid overflow-hidden rounded-3xl border bg-card print:break-after-page">
       <div className="flex flex-wrap items-center justify-between gap-3 bg-primary px-5 py-4 text-primary-foreground">
         <div><p className="text-xs font-semibold tracking-widest uppercase opacity-80">ROOH International School</p><p className="text-lg font-bold">{term} Report Card</p></div>
         <Pill tone={published ? "success" : "neutral"}>{published ? "Published" : "Draft"}</Pill>

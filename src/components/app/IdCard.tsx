@@ -38,7 +38,7 @@ export interface CardPerson { id: string; name: string; photo?: string | undefin
 export function IdCardPair({ p, terms, validity }: { p: CardPerson; terms: [string, string][]; validity?: string | undefined }) {
   const initials = p.name.split(" ").map((x) => x[0]).slice(0, 2).join("");
   return (
-    <div className="print-card flex flex-wrap justify-center gap-3">
+    <div className="print-card id-card-grid flex flex-wrap justify-center gap-3">
       <Side>
         <div className="flex h-[24mm] flex-col items-center justify-start bg-primary pt-2.5">
           <img src={SCHOOL.logo} alt={SCHOOL.name} className="h-7 w-auto object-contain brightness-0 invert" />

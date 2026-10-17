@@ -12,6 +12,7 @@ import { useEmployee } from "@/lib/session";
 import { useHR } from "@/lib/hr-store";
 import { CURRENT_SESSION, fullName, useStudents } from "@/lib/student-store";
 import { useFees } from "@/lib/fee-store";
+import { useOps } from "@/lib/ops-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { amountInWords, printPad } from "@/lib/print-pad";
 import {
@@ -388,6 +389,8 @@ export function PurchaseBillPage() {
   const [po, setPo] = useState(""), [sup, setSup] = useState(""), [contact, setContact] = useState(""), [billNo, setBillNo] = useState(""), [date, setDate] = useState(today()), [amount, setAmount] = useState("");
   const [notes, setNotes] = useState(""), [ai, setAi] = useState<BillCheckResult | null>(null), [head, setHead] = useState(""), [file, setFile] = useState<File | undefined>(undefined);
   const [payFrom, setPayFrom] = useState<Record<string, Account>>({});
+  const vendorList = useOps((s) => s.vendors), supplierList = useOps((s) => s.suppliers);
+  const vendors = useMemo(() => { const seen = new Set<string>(); return [...supplierList, ...vendorList].filter((x) => !seen.has(x.name) && seen.add(x.name)); }, [vendorList, supplierList]);
   const headNames = heads.filter((h) => h.active).map((h) => (h.parent ? `${h.parent} / ${h.name}` : h.name));
   const askCheck = () => {
     if (!sup.trim() && !notes.trim()) return void toast.error("Write the supplier or bill details first");
