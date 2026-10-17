@@ -67,6 +67,7 @@
 - [x] Safeguarding (DSL) case page: severity, actions, follow-up, close; Chairman metric links to it
 
 ## A-Z audit fixes (Oct 17)
+- [ ] Legacy ERP cutover request (Oct 17): transfer real student, staff, fees, attendance and results while preserving IDs and history. Blocked: verified full legacy export/backup, school VPS central database/API access, reconciled trial import and school approval before switching off the old ERP; never import live data into browser demo stores.
 - [x] Priority 1: User Settings controls staff credentials, roles and account availability; password reset, username login, disabled-session invalidation verified in signed-in UI.
 - [x] Priority 1: pending fee collections are separate from approved balances and reserve collectible dues; identified independent approval, guardian status and persistence verified; 87 tests pass.
 - Upcoming phase: complete HR fields, actual-attendance payroll, scoped grading, promotion history and separate admission attachments.
