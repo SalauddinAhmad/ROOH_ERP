@@ -40,7 +40,7 @@ function DiscountTypesPage() {
           <DataTable rowKey={(r) => r.id} rows={rows} cols={[
             { label: "Discount Type", cell: (r) => r.name, primary: true },
             { label: "Students", cell: (r) => used.filter((d) => d.typeName === r.name && d.status !== "Rejected").length },
-            { label: "Action", cell: (r) => {removable && <GhostBtn tone="danger" onClick={() => { const e = fees.removeDiscountType(r.id, me?.id ?? ""); if (e) toast.error(e); }}>Remove</GhostBtn>} },
+            { label: "Action", cell: (r) => removable ? <GhostBtn tone="danger" onClick={() => { const e = fees.removeDiscountType(r.id, me?.id ?? ""); if (e) toast.error(e); }}>Remove</GhostBtn> : null },
           ]} />
         </Card>
       </div>

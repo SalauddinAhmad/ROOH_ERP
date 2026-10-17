@@ -76,7 +76,7 @@ function load(): State {
   if (state) return state;
   if (typeof window === "undefined") return (SERVER ??= seed());
   try { const raw = localStorage.getItem(KEY); state = raw ? { ...seed(), ...JSON.parse(raw) } : seed(); } catch { state = seed(); }
-  return state;
+  return state ?? (state = seed());
 }
 function set(fn: (s: State) => State) {
   state = fn(load());

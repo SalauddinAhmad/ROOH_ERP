@@ -45,7 +45,7 @@ function ForwardedPage() {
           { label: "Amount", cell: (r) => taka(r.amount) },
           { label: "Due date", cell: (r) => fmtDate(r.dueDate) },
           { label: "Still due", cell: (r) => { const b = balanceOf(r, st); return b.due ? <b className="text-destructive">{taka(b.due)}</b> : <Pill tone="success">Paid</Pill>; } },
-          { label: "Action", cell: (r) => {removable && <GhostBtn tone="danger" onClick={() => { const e = fees.removeInvoice(r.id, me?.id ?? ""); if (e) toast.error(e); else toast.success("Fee removed"); }}>Remove</GhostBtn>} },
+          { label: "Action", cell: (r) => removable ? <GhostBtn tone="danger" onClick={() => { const e = fees.removeInvoice(r.id, me?.id ?? ""); if (e) toast.error(e); else toast.success("Fee removed"); }}>Remove</GhostBtn> : null },
         ]} />
       </Card>
     </FeesPage>

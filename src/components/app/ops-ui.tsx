@@ -156,7 +156,7 @@ export function DealPage({ kind }: { kind: Deal["kind"] }) {
             <Txt label="Price" type="number" value={String(l.price || "")} onChange={(v) => upd(i, { price: Math.max(0, Number(v) || 0) })} max={8} />
             <Txt label="Discount ৳" type="number" value={String(l.discount || "")} onChange={(v) => upd(i, { discount: Math.max(0, Number(v) || 0) })} max={8} />
             <label className={lbl}>Total<input readOnly value={taka(lineTotal(l))} className={`${inputCls} bg-muted ${kind === "Sale" && p && l.qty > p.qty ? "text-destructive" : ""}`} /></label>
-            <button type="button" aria-label="Remove item" disabled={lines.length === 1} onClick={() => setLines((x) => x.filter((_, j) => j !== i))} className={rmBtn}><Trash2 className="size-4" /></button>}
+            <button type="button" aria-label="Remove item" disabled={lines.length === 1} onClick={() => setLines((x) => x.filter((_, j) => j !== i))} className={rmBtn}><Trash2 className="size-4" /></button>
           </div>); })}</div>
         <button type="button" onClick={() => setLines((x) => (x.length >= 40 ? x : [...x, blankLine()]))} className={`${addBtn} mt-3`}><Plus className="size-4" />Add</button>
         <div className="mt-5 grid gap-3 sm:grid-cols-5">
@@ -244,7 +244,7 @@ export function MakeRequisitionPage() {
             <Txt label="Item" value={l.item} onChange={(v) => upd(i, { item: v })} max={80} /><Txt label="Item description" value={l.description} onChange={(v) => upd(i, { description: v })} />
             <Txt label="Quantity" type="number" value={String(l.qty || "")} onChange={(v) => upd(i, { qty: Math.max(0, Number(v) || 0) })} max={6} />
             <Sel label="Unit" value={l.unit} onChange={(v) => upd(i, { unit: v || "Piece" })} options={UNITS} placeholder="" />
-            <button type="button" aria-label="Remove item" disabled={lines.length === 1} onClick={() => setLines((x) => x.filter((_, j) => j !== i))} className={rmBtn}><Trash2 className="size-4" /></button>}
+            <button type="button" aria-label="Remove item" disabled={lines.length === 1} onClick={() => setLines((x) => x.filter((_, j) => j !== i))} className={rmBtn}><Trash2 className="size-4" /></button>
           </div>))}</div>
           <button type="button" onClick={() => setLines((x) => (x.length >= 30 ? x : [...x, blankReq()]))} className={`${addBtn} mt-3`}><Plus className="size-4" />Add more</button>
           <div className="mt-4 flex flex-wrap items-center gap-3"><Sure v={sure} set={setSure} /><button type="submit" className={btn}>Save & Submit</button></div>
@@ -467,7 +467,7 @@ export function MakeFrPage({ kind }: { kind: FR["kind"] }) {
             <Sel label="MOP" value={l.mop} onChange={(v) => upd(i, { mop: (v || "CHEQUE") as FrLine["mop"] })} options={["CHEQUE", "CASH"]} placeholder="" />
             <Txt label="Amount" type="number" value={String(l.amount || "")} onChange={(v) => upd(i, { amount: Math.max(0, Number(v) || 0) })} max={9} />
             <Txt label="Remark" value={l.remark} onChange={(v) => upd(i, { remark: v })} />
-            <button type="button" aria-label="Remove line" disabled={lines.length === 1} onClick={() => setLines((x) => x.filter((_, j) => j !== i))} className={rmBtn}><Trash2 className="size-4" /></button>}
+            <button type="button" aria-label="Remove line" disabled={lines.length === 1} onClick={() => setLines((x) => x.filter((_, j) => j !== i))} className={rmBtn}><Trash2 className="size-4" /></button>
           </div>))}</div>
         <button type="button" onClick={submit} className={`${btn} mt-4`}>Save & Submit</button>
       </Card>}
