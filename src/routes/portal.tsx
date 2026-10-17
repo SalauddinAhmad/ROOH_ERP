@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Home, BookOpen, Wallet, UserRound, Bell, AlertTriangle, Lock, CalendarDays, Trophy, Award, Newspaper, Info, ShieldCheck, FileText, Trash2 } from "lucide-react";
+import { Home, BookOpen, Wallet, UserRound, Bell, AlertTriangle, Lock, CalendarDays, Trophy, Award, Newspaper, Info, ShieldCheck, FileText, Trash2, UtensilsCrossed } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { clearSession, useStudent } from "@/lib/session";
@@ -19,6 +19,7 @@ const NAV: NavItem[] = [
   { to: "/portal/academics", label: "Academics", icon: BookOpen, group: "Main" },
   { to: "/portal/fees", label: "Fees", icon: Wallet, group: "Main" },
   { to: "/portal/calendar", label: "Calendar", icon: CalendarDays, group: "Main" },
+  { to: "/portal/canteen", label: "Canteen", icon: UtensilsCrossed, group: "School" },
   { to: "/portal/profile", label: "Profile", icon: UserRound, group: "Student" },
   { to: "/portal/results", label: "Results", icon: Trophy, group: "Student" },
   { to: "/portal/clubs", label: "ECA & Club", icon: Award, group: "School" },
@@ -34,13 +35,11 @@ function PortalLayout() {
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [popup, setPopup] = useState(false);
+  const [ribbon, setRibbon] = useState(false);
 
   useEffect(() => {
     if (student === null) navigate({ to: "/", replace: true });
-    if (student && feeSummary(student).due.length && !sessionStorage.getItem("fee-popup-" + student.id)) {
-      setPopup(true);
-      sessionStorage.setItem("fee-popup-" + student.id, "1");
-    }
+    if (student && feeSummary(student).due.length) setRibbon(!sessionStorage.getItem("fee-ribbon-" + student.id));
   }, [student, navigate]);
 
   if (!student) return <div className="grid min-h-screen place-items-center text-muted-foreground">Loading…</div>;
@@ -57,10 +56,18 @@ function PortalLayout() {
         actions={
           <button onClick={() => setPopup(fs.due.length > 0)} className="relative rounded-full p-2.5 hover:bg-muted" aria-label="Notifications">
             <Bell className="size-5 text-primary" />
-            {fs.due.length > 0 && <span className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-brand ring-2 ring-background" />}
+            {fs.due.length > 0 && <span className="absolute top-0.5 right-0.5 grid min-w-4 place-items-center rounded-full bg-brand px-1 text-[10px] font-bold text-brand-foreground ring-2 ring-background">{fs.due.length}</span>}
           </button>
         }
       >
+        {ribbon && !fs.locked && fs.due.length > 0 && (
+          <div role="status" className={`mb-4 flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3 text-sm ${fs.overdue.length ? "border-destructive/30 bg-destructive/10" : "border-brand/30 bg-brand-soft"}`}>
+            <AlertTriangle className={`size-5 shrink-0 ${fs.overdue.length ? "text-destructive" : "text-brand"}`} />
+            <p className="min-w-0 flex-1 text-primary"><b>{taka(fs.total)} fee due</b>{fs.nextDue && <span className="text-muted-foreground"> · please pay before {fmtDate(fs.nextDue.dueDate)}</span>}</p>
+            <Link to="/portal/fees" className="rounded-xl bg-brand px-3 py-1.5 text-xs font-semibold text-brand-foreground">Pay / details</Link>
+            <button type="button" onClick={() => { setRibbon(false); sessionStorage.setItem("fee-ribbon-" + student.id, "1"); }} className="rounded-lg px-2 py-1 text-xs text-muted-foreground hover:bg-muted" aria-label="Hide fee reminder">Hide</button>
+          </div>
+        )}
         {fs.locked && !onFees ? <LockedScreen total={fs.total} /> : <Outlet />}
       </AppShell>
 

@@ -1,5 +1,6 @@
 // Store & Operations pages: store/inventory, procurement chain and transport. Same blocks as every section.
 import { useMemo, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { AlertTriangle, Boxes, Bus, Pencil, Plus, ShoppingCart, Trash2, Truck, Wallet } from "lucide-react";
 import { ModulePage } from "./ModulePage";
@@ -11,7 +12,7 @@ import { EmpCell, empOptions } from "./hr-ui";
 import { StudentIdLink } from "./StudentId";
 import { Sel, Sure, Txt, btn, isApprover, lbl, ok, tone, useCampuses } from "./finance-ui";
 import { useEmployee } from "@/lib/session";
-import { useHR } from "@/lib/hr-store";
+import { deletionCheck, useHR } from "@/lib/hr-store";
 import { fullName, useStudents } from "@/lib/student-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { ACCOUNTS, type Account } from "@/lib/finance-store";
@@ -27,10 +28,12 @@ const rmBtn = "grid size-11 shrink-0 place-items-center rounded-xl text-destruct
 const addBtn = "inline-flex h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold text-primary hover:bg-muted";
 function useEmpName() { const e = useHR((s) => s.employees); return (id: string) => e.find((x) => x.id === id)?.name ?? (id || "—"); }
 function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
+  const me = useEmployee();
+  const removable = !!me && !deletionCheck(me.id);
   return (
     <span className="flex justify-end gap-1">
       <button type="button" onClick={onEdit} className="rounded-full p-2 hover:bg-muted" aria-label={`Edit ${name}`}><Pencil className="size-4" /></button>
-      <button type="button" onClick={() => { if (confirm(`Delete ${name}?`)) onDelete(); }} className="rounded-full p-2 text-destructive hover:bg-destructive/10" aria-label={`Delete ${name}`}><Trash2 className="size-4" /></button>
+      {removable && <button type="button" onClick={() => { if (confirm(`Delete ${name}?`)) onDelete(); }} className="rounded-full p-2 text-destructive hover:bg-destructive/10" aria-label={`Delete ${name}`}><Trash2 className="size-4" /></button>}
     </span>
   );
 }
@@ -42,6 +45,7 @@ const has = (q: string, ...f: (string | number)[]) => f.join(" ").toLowerCase().
 // ===================== Store: customers & vendors =====================
 const emptyParty: Omit<Party, "id"> = { name: "", address: "", deliveryAddress: "", mobile: "", whatsapp: "", district: "", email: "", policeStation: "", notes: "" };
 export function PartyPage({ kind }: { kind: "customers" | "vendors" }) {
+  const me = useEmployee();
   const list = useOps((s) => s[kind]);
   const [f, setF] = useState(emptyParty), [q, setQ] = useState(""), [editId, setEdit] = useState("");
   const up = (k: keyof typeof emptyParty) => (v: string) => setF((x) => ({ ...x, [k]: v }));
@@ -64,7 +68,7 @@ export function PartyPage({ kind }: { kind: "customers" | "vendors" }) {
         <DataTable rowKey={(p) => p.id} rows={list.filter((p) => has(q, p.name, p.mobile, p.district))} cols={[
           { label: "Name", cell: (p) => <span><b className="text-primary">{p.name}</b><span className="block font-mono text-xs text-muted-foreground">{p.id}</span></span>, primary: true },
           { label: "Mobile", cell: (p) => p.mobile }, { label: "Address", cell: (p) => p.address || "—" }, { label: "District", cell: (p) => p.district || "—" }, { label: "Email", cell: (p) => p.email || "—" },
-          { label: "", cell: (p) => <RowActions name={p.name} onEdit={() => { const { id, ...rest } = p; setF({ ...emptyParty, ...rest }); setEdit(id); window.scrollTo({ top: 0, behavior: "smooth" }); }} onDelete={() => { if (ok(ops.removeParty(kind, p.id), `${noun} deleted`) && editId === p.id) { setEdit(""); setF(emptyParty); } }} /> },
+          { label: "", cell: (p) => <RowActions name={p.name} onEdit={() => { const { id, ...rest } = p; setF({ ...emptyParty, ...rest }); setEdit(id); window.scrollTo({ top: 0, behavior: "smooth" }); }} onDelete={() => { if (ok(ops.removeParty(kind, p.id, me?.id ?? ""), `${noun} deleted`) && editId === p.id) { setEdit(""); setF(emptyParty); } }} /> },
         ]} />
       </Card>
     </OpsPage>
@@ -73,6 +77,7 @@ export function PartyPage({ kind }: { kind: "customers" | "vendors" }) {
 
 // ===================== Store: products =====================
 export function ProductInfoPage() {
+  const me = useEmployee();
   const list = useOps((s) => s.products);
   const [name, setName] = useState(""), [desc, setDesc] = useState(""), [sell, setSell] = useState(""), [reorder, setReorder] = useState("10"), [q, setQ] = useState(""), [editId, setEdit] = useState("");
   const reset = () => { setName(""); setDesc(""); setSell(""); setReorder("10"); setEdit(""); };
@@ -89,7 +94,7 @@ export function ProductInfoPage() {
           { label: "Description", cell: (p) => p.description || "—" },
           { label: "Selling price", cell: (p) => taka(p.sell) }, { label: "Re-order", cell: (p) => p.reorder },
           { label: "Stock", cell: (p) => <Pill tone={p.qty <= p.reorder ? "danger" : "success"}>{p.qty}</Pill> },
-          { label: "", cell: (p) => <RowActions name={p.name} onEdit={() => { setEdit(p.id); setName(p.name); setDesc(p.description); setSell(String(p.sell)); setReorder(String(p.reorder)); window.scrollTo({ top: 0, behavior: "smooth" }); }} onDelete={() => { if (ok(ops.removeProduct(p.id), "Product deleted") && editId === p.id) reset(); }} /> },
+          { label: "", cell: (p) => <RowActions name={p.name} onEdit={() => { setEdit(p.id); setName(p.name); setDesc(p.description); setSell(String(p.sell)); setReorder(String(p.reorder)); window.scrollTo({ top: 0, behavior: "smooth" }); }} onDelete={() => { if (ok(ops.removeProduct(p.id, me?.id ?? ""), "Product deleted") && editId === p.id) reset(); }} /> },
         ]} />
       </Card>
     </OpsPage>
@@ -257,6 +262,7 @@ export function RequisitionListPage() {
       {cur && <Card title={`${cur.id} · ${cur.location}`} action={<GhostBtn onClick={() => setOpen(null)}>Close</GhostBtn>}>
         <DataTable rowKey={(l) => l.item + l.description} rows={cur.lines} cols={[{ label: "Item", cell: (l) => <b className="text-primary">{l.item}</b>, primary: true }, { label: "Description", cell: (l) => l.description || "—" }, { label: "Quantity", cell: (l) => `${l.qty} ${l.unit}` }]} />
         {cur.file && <p className="mt-2 text-xs text-muted-foreground">Document: {cur.file.name}</p>}
+        <ReqStepper reqId={cur.id} status={cur.status} />
       </Card>}
       <Card action={<span className="flex gap-2"><FilterSelect value={st} onChange={setSt} options={["Pending", "Approved", "Rejected", "CS Done", "Ordered"]} placeholder="All status" /><Search q={q} setQ={setQ} /></span>}>
         <DataTable rowKey={(r) => r.id} rows={list.filter((r) => (!st || r.status === st) && has(q, r.id, r.requester, r.location))} cols={[
@@ -271,7 +277,43 @@ export function RequisitionListPage() {
     </OpsPage>
   );
 }
+/** Requisition → CS → PO → FR → SP progress with a direct link to the next step. */
+function ReqStepper({ reqId, status }: { reqId: string; status: string }) {
+  const s = useOps((x) => x);
+  const cs = s.cs.find((c) => c.reqId === reqId && c.status !== "Rejected");
+  const po = s.pos.find((p) => p.reqId === reqId);
+  const fr = s.frs.find((f) => f.kind === "FR" && f.reqId === reqId && f.status !== "Rejected");
+  const sp = s.frs.find((f) => f.kind === "SP" && f.reqId === reqId && f.status !== "Rejected");
+  const steps = [
+    { label: "Requisition", done: status !== "Pending" && status !== "Rejected" },
+    { label: "Comparative statement", done: cs?.status === "Approved", to: "/staff/ops/cs-generate" as const },
+    { label: "Purchase order", done: !!po, to: "/staff/ops/order" as const },
+    { label: "Fund requisition", done: fr?.status === "Approved", to: "/staff/ops/fr" as const },
+    { label: "Supplier payment", done: sp?.status === "Approved", to: "/staff/ops/sp" as const },
+  ];
+  const next = status === "Rejected" ? -1 : steps.findIndex((x) => !x.done);
+  const nx = next > 0 ? steps[next] : undefined;
+  return (
+    <div className="mt-4 rounded-2xl border bg-secondary/30 p-3">
+      <ol className="flex flex-wrap items-center gap-2 text-xs">
+        {steps.map((x, i) => (
+          <li key={x.label} className="flex items-center gap-2">
+            <span className={`grid size-6 place-items-center rounded-full font-bold ${x.done ? "bg-success text-background" : i === next ? "bg-brand text-brand-foreground" : "bg-muted text-muted-foreground"}`}>{x.done ? "✓" : i + 1}</span>
+            <span className={x.done || i === next ? "font-semibold text-primary" : "text-muted-foreground"}>{x.label}</span>
+            {i < steps.length - 1 && <span className="text-muted-foreground">›</span>}
+          </li>
+        ))}
+      </ol>
+      {status === "Rejected" ? <p className="mt-2 text-xs text-destructive">Rejected — the chain stops here.</p>
+        : next === 0 ? <p className="mt-2 text-xs text-muted-foreground">Waiting for approval of the requisition.</p>
+        : nx?.to ? <Link to={nx.to} className="mt-3 inline-flex h-10 items-center rounded-xl bg-brand px-4 text-xs font-semibold text-brand-foreground">Go to next step: {nx.label} →</Link>
+        : next === -1 ? <p className="mt-2 text-xs font-semibold text-success">All steps complete.</p> : null}
+    </div>
+  );
+}
+
 export function SuppliersPage() {
+  const me = useEmployee();
   const list = useOps((s) => s.suppliers);
   const blank = { category: "", name: "", phone: "", email: "", location: "", poc: "", pocPhone: "" };
   const [f, setF] = useState(blank), [q, setQ] = useState(""), [editId, setEdit] = useState("");
@@ -286,7 +328,7 @@ export function SuppliersPage() {
       <Card title={`Suppliers (${list.length})`} action={<Search q={q} setQ={setQ} />}><DataTable rowKey={(s) => s.id} rows={list.filter((s) => has(q, s.name, s.category, s.location))} cols={[
         { label: "Supplier", cell: (s) => <span><b className="text-primary">{s.name}</b><span className="block text-xs text-muted-foreground">{s.category || "—"}</span></span>, primary: true },
         { label: "Phone", cell: (s) => s.phone }, { label: "Location", cell: (s) => s.location || "—" }, { label: "POC", cell: (s) => (s.poc ? `${s.poc} · ${s.pocPhone}` : "—") },
-        { label: "", cell: (s) => <RowActions name={s.name} onEdit={() => { const { id, ...rest } = s; setF(rest); setEdit(id); window.scrollTo({ top: 0, behavior: "smooth" }); }} onDelete={() => { if (ok(ops.removeSupplier(s.id), "Supplier deleted") && editId === s.id) { setEdit(""); setF(blank); } }} /> },
+        { label: "", cell: (s) => <RowActions name={s.name} onEdit={() => { const { id, ...rest } = s; setF(rest); setEdit(id); window.scrollTo({ top: 0, behavior: "smooth" }); }} onDelete={() => { if (ok(ops.removeSupplier(s.id, me?.id ?? ""), "Supplier deleted") && editId === s.id) { setEdit(""); setF(blank); } }} /> },
       ]} /></Card>
     </OpsPage>
   );

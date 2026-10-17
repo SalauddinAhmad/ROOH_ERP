@@ -13,7 +13,19 @@ export const PERMISSIONS = [
   { key: "staff.manage", label: "Add / edit staff and assign duties", group: "HR" },
   { key: "leave.approve", label: "Approve or reject leave requests", group: "HR" },
   { key: "fees.collect", label: "Collect fees & issue receipts", group: "Finance" },
+  { key: "finance.entry", label: "Enter income, expense & purchase bills", group: "Finance" },
+  { key: "finance.approve", label: "Approve finance entries (within approval limit)", group: "Finance" },
+  { key: "finance.close", label: "Cash book, reconciliation & month-end closing", group: "Finance" },
+  { key: "finance.delete", label: "Remove unposted accounts records", group: "Finance" },
+  { key: "finance.reports", label: "Accounts reports & exports", group: "Finance" },
+  { key: "fees.discount", label: "Recommend fee discounts", group: "Finance" },
   { key: "roles.manage", label: "Change roles & permissions", group: "System" },
+  { key: "canteen.sell", label: "Canteen POS & cash shifts", group: "Canteen" },
+  { key: "canteen.stock", label: "Canteen menu & stock movements", group: "Canteen" },
+  { key: "canteen.wallet", label: "Canteen wallet recharge & controls", group: "Canteen" },
+  { key: "canteen.refund", label: "Approve canteen refunds", group: "Canteen" },
+  { key: "canteen.reports", label: "Canteen reports & reconciliation", group: "Canteen" },
+  { key: "module.canteen", label: "Canteen & cafeteria", group: "Sections" },
   { key: "module.front-office", label: "Front Office & events", group: "Sections" },
   { key: "module.students", label: "Admissions & student records", group: "Sections" },
   { key: "module.academics", label: "Academics (classes, routines, Hifz, library)", group: "Sections" },
@@ -30,6 +42,8 @@ export const ROLE_LABEL: Record<Role, string> = {
   super_admin: "Super Admin",
   hr_admin: "HR / Admin",
   teacher: "Teacher",
+  head_accountant: "Senior Head Accountant",
+  accountant: "Accountant",
   staff: "Staff",
 };
 
@@ -38,6 +52,8 @@ const DEFAULT_ROLE_PERMS: Record<Role, Permission[]> = {
   super_admin: ALL,
   hr_admin: ["students.view", "staff.view", "staff.manage", "leave.approve", "module.hr", "module.front-office"],
   teacher: ["class.manage", "marks.enter", "lesson.plan", "students.view", "module.academics", "module.exams"],
+  head_accountant: ["students.view", "fees.collect", "finance.entry", "finance.approve", "finance.close", "finance.reports", "finance.delete", "fees.discount", "module.fees", "module.finance", "module.operations", "module.hr"],
+  accountant: ["students.view", "fees.collect", "finance.entry", "module.fees", "module.finance"],
   staff: [],
 };
 
@@ -84,6 +100,8 @@ interface State {
   checkins: Record<string, CheckIn[]>; // by empId, today's/real check-ins
   classAttendance: Record<string, Record<string, "P" | "A" | "L">>; // `${class}|${date}` → studentId → mark
   homework: Record<string, Homework[]>; // by class
+  /** Highest amount (৳) a non-Super-Admin approver may approve; larger entries go to the Chairman. Set by the Chairman. */
+  financeLimit: number;
 }
 
 const KEY = "rooh-hr-store-v2";
@@ -94,6 +112,7 @@ const seed = (): State => ({
   branches: [{ id: "BR-1", name: "Main Campus", address: "House 35, Road 05, Sector 13, Uttara, Dhaka", buildings: [{ id: "BL-1", name: "Main Building" }] }],
   employees: SEED_EMPLOYEES,
   rolePerms: DEFAULT_ROLE_PERMS,
+  financeLimit: 25000,
   leaves: [
     { id: "L1", empId: "EMP-001", type: "Annual", from: daysAgo(40), to: daysAgo(38), days: 3, reason: "Family visit to Sylhet", contact: "+880 1711-100001", status: "Approved", appliedOn: daysAgo(45), decidedBy: "Sharmin Sultana" },
     { id: "L2", empId: "EMP-001", type: "Short", from: daysAgo(12), to: daysAgo(12), days: 1, reason: "Doctor's appointment", contact: "+880 1711-100001", status: "Approved", appliedOn: daysAgo(13), decidedBy: "Sharmin Sultana" },
@@ -118,6 +137,13 @@ function load(): State {
   try {
     const raw = localStorage.getItem(KEY);
     state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
+    // Fill permissions for roles added after the user first saved (e.g. Accountant),
+    // and move the Accounts Officer onto the new accountant role.
+    if (raw) state = {
+      ...state!,
+      rolePerms: { ...DEFAULT_ROLE_PERMS, ...state!.rolePerms, accountant: [...new Set([...(state!.rolePerms.accountant ?? DEFAULT_ROLE_PERMS.accountant), "finance.entry" as Permission])] },
+      employees: state!.employees.map((e) => (e.id === "EMP-014" && e.role === "staff" ? { ...e, role: "accountant" } : e)),
+    };
     // Migrate the old placeholder branch address to the school's real location.
     const addr = seed().branches[0]!.address;
     if (state!.branches.some((b) => b.id === "BR-1" && b.address !== addr)) {
@@ -134,7 +160,12 @@ function set(fn: (s: State) => State) {
   listeners.forEach((l) => l());
 }
 const SERVER_STATE = seed();
-const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  const refresh = (event: StorageEvent) => { if (event.key === KEY) { state = null; listeners.forEach((notify) => notify()); } };
+  window.addEventListener?.("storage", refresh);
+  return () => { listeners.delete(l); window.removeEventListener?.("storage", refresh); };
+};
 export function useHR<T>(select: (s: State) => T): T {
   // Subscribe to the whole (immutable) state, then select — keeps snapshots stable.
   const s = useSyncExternalStore(subscribe, load, () => SERVER_STATE);
@@ -143,8 +174,27 @@ export function useHR<T>(select: (s: State) => T): T {
 export const getHR = () => load();
 
 // ---------- Queries ----------
-export function findEmployee(id: string, password: string) {
-  return load().employees.find((e) => e.id.toLowerCase() === id.trim().toLowerCase() && e.password === password) ?? null;
+const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+async function derivePassword(password: string, salt: Uint8Array<ArrayBuffer>) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  return hex(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 210000 }, key, 256)));
+}
+export async function hashStaffPassword(password: string) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return `pbkdf2:${hex(salt)}:${await derivePassword(password, salt)}`;
+}
+export async function findEmployee(id: string, password: string) {
+  const employee = load().employees.find((e) => e.id.toLowerCase() === id.trim().toLowerCase());
+  if (!employee || employee.loginActive === false || !password) return null;
+  if (employee.passwordHash) {
+    const [scheme, saltHex, expected] = employee.passwordHash.split(":");
+    if (scheme !== "pbkdf2" || !saltHex || !expected || !/^[a-f0-9]{32}$/.test(saltHex)) return null;
+    const salt = new Uint8Array(saltHex.match(/../g)?.map((part) => parseInt(part, 16)) ?? []);
+    if (await derivePassword(password, salt) !== expected) return null;
+  } else if (employee.password !== password) return null;
+  // Re-check after asynchronous hashing: an account may have changed in the meantime.
+  const current = getEmployee(employee.id);
+  return current && current.loginActive !== false && current.authVersion === employee.authVersion ? current : null;
 }
 export function getEmployee(id: string) {
   return load().employees.find((e) => e.id === id) ?? null;
@@ -152,7 +202,20 @@ export function getEmployee(id: string) {
 export function permsOf(e: Employee, s: State = load()): Permission[] {
   return e.role === "super_admin" ? ALL : s.rolePerms[e.role] ?? [];
 }
-export const can = (e: Employee, p: Permission, s?: State) => permsOf(e, s).includes(p);
+export const can = (e: Employee, p: Permission, s?: State) => e.loginActive !== false && permsOf(e, s).includes(p);
+/** Finance approval rule: needs finance.approve; Super Admin has no limit, others up to the Chairman-set limit. */
+export function approvalCheck(e: Employee, amount: number, s: State = load()): string | null {
+  if (e.role === "accountant" || !can(e, "finance.approve", s)) return "You do not have approval permission";
+  if (e.role !== "super_admin" && amount > s.financeLimit) return `Above your approval limit (৳${s.financeLimit.toLocaleString("en-IN")}) — Chairman must approve`;
+  return null;
+}
+
+/** Demo policy only; the school's authenticated API must enforce this independently. */
+export function deletionCheck(byId: string): string | null {
+  const employee = getEmployee(byId);
+  if (!employee || employee.role === "accountant" || !can(employee, "finance.delete")) return "You do not have permission to delete accounts records";
+  return null;
+}
 
 export function leaveUsed(empId: string, leaves: LeaveRequest[]) {
   const used: Record<LeaveType, number> = { Annual: 0, Special: 0, Short: 0, Early: 0 };
@@ -229,6 +292,10 @@ export const hr = {
   upsertEmployee(e: Employee) {
     set((s) => ({ ...s, employees: s.employees.some((x) => x.id === e.id) ? s.employees.map((x) => (x.id === e.id ? e : x)) : [...s.employees, e] }));
   },
+  setFinanceLimit(n: number) {
+    if (!Number.isFinite(n) || n < 0) return;
+    set((s) => ({ ...s, financeLimit: Math.round(n) }));
+  },
   setRolePerm(role: Role, p: Permission, on: boolean) {
     if (role === "super_admin") return;
     set((s) => ({ ...s, rolePerms: { ...s.rolePerms, [role]: on ? [...new Set([...s.rolePerms[role], p])] : s.rolePerms[role].filter((x) => x !== p) } }));
@@ -251,3 +318,6 @@ export const CLASS_ROSTER: Record<string, { id: string; name: string; roll: numb
     "Ayaan Rahman", "Zara Chowdhury", "Ibrahim Khan", "Nafisa Islam", "Rayan Ahmed", "Aisha Siddiqua", "Yusuf Hasan", "Tasnim Akter", "Arham Hossain", "Mehreen Kabir", "Omar Faruk", "Labiba Noor",
   ].map((name, i) => ({ id: `RIS-4A-${String(i + 1).padStart(2, "0")}`, name, roll: i + 1 })),
 };
+
+/** Test helper: reset browser demo records. */
+export function __resetHR() { state = null; if (typeof localStorage !== "undefined") localStorage.removeItem(KEY); }

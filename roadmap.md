@@ -65,3 +65,21 @@
 - [x] Purchase Bill check — rules only (suggest head, summary, missing details); no AI, no API key, runs offline
 - [x] Urgent notices play an alert tone + toast once per notice for staff in that role
 - [x] Safeguarding (DSL) case page: severity, actions, follow-up, close; Chairman metric links to it
+
+## A-Z audit fixes (Oct 17)
+- [x] Canteen demo: seven staff pages + guardian history; cash / Student & Employee ID wallets, menu, stock movements, recharge controls, receipts, independent refunds, shifts and pending Accounts settlement. Signed-in recharge → sale → student history → close → settlement → reload and mobile layout verified; 109 tests passed. Illustrative menu only; real school-server storage / payments and store-stock synchronisation remain blocked by the production cutover dependency.
+- [ ] Legacy ERP cutover request (Oct 17): transfer real student, staff, fees, attendance and results while preserving IDs and history. Source: school office records and school-authorized exports, not dependent on old vendor; collection checklist in docs/migration-school-data.md. Blocked: actual school-supplied files, school VPS central database/API access, reconciled trial import and school approval before switching off the old ERP; never import live data into browser demo stores.
+- [x] Priority 1: User Settings controls staff credentials, roles and account availability; password reset, username login, disabled-session invalidation verified in signed-in UI.
+- [x] Priority 1: pending fee collections are separate from approved balances and reserve collectible dues; identified independent approval, guardian status and persistence verified; 87 tests pass.
+- [x] Old-ERP gaps: full staff HR file (photo, title, file no, campus, stages, personal/NID/blood, addresses, guardian, experience), class-specific grading with ranges/remarks, half-day and joining-date salary deduction, salary comparison breakdown, duplicate-promotion block, separate admission test image + PDF.
+- [ ] Staff CSV import and real biometric attendance for payroll (blocked: school staff file and attendance device export).
+- [ ] School sign-off: result formula, payroll deduction and approval/access policies (blocked: school-approved examples and rules).
+- [ ] Production cutover: school's VPS database, server-side authentication/permissions, backup restore drill and reconciled legacy-data import (blocked: school server access and legacy export; backend remains last).
+- [x] Accounting follow-up: reconciliation, month-end closing, saved reports and discount recommendation pages; Accountant approval/deletion restrictions. Store tests passed; signed-in Senior Head Accountant reconciliation → close → reload, recommendation → Financial Aid and Accountant denied access/actions verified. Production enforcement remains part of school-server backend work.
+- [x] Salary sheet: name column + header stay fixed while scrolling
+- [x] Attendance: weekend special-class override, "Rest present"
+- [x] Guardian app: fee popup → hideable reminder strip; bell shows count
+- [x] Admission form: auto-saved draft with Restore/Discard
+- [x] Cash book: Opening + In − Out = Closing cards
+- [x] Requisition: 5-step progress bar with next-step button
+- [ ] Multi-computer sync (blocked: central server database — backend done last)

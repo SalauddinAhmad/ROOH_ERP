@@ -18,6 +18,7 @@ import { Route as PortalAcademicsRouteImport } from './routes/portal.academics'
 import { Route as PortalAccountDeleteRouteImport } from './routes/portal.account-delete'
 import { Route as PortalAttendanceRouteImport } from './routes/portal.attendance'
 import { Route as PortalCalendarRouteImport } from './routes/portal.calendar'
+import { Route as PortalCanteenRouteImport } from './routes/portal.canteen'
 import { Route as PortalClassTestsRouteImport } from './routes/portal.class-tests'
 import { Route as PortalClassworkRouteImport } from './routes/portal.classwork'
 import { Route as PortalClubsRouteImport } from './routes/portal.clubs'
@@ -83,6 +84,13 @@ import { Route as StaffAcademicsSubstituteRouteImport } from './routes/staff.aca
 import { Route as StaffAcademicsTeacherRoutineRouteImport } from './routes/staff.academics.teacher-routine'
 import { Route as StaffAcademicsTermProjectRouteImport } from './routes/staff.academics.term-project'
 import { Route as StaffAcademicsWeeklyScheduleRouteImport } from './routes/staff.academics.weekly-schedule'
+import { Route as StaffCanteenItemsRouteImport } from './routes/staff.canteen.items'
+import { Route as StaffCanteenPosRouteImport } from './routes/staff.canteen.pos'
+import { Route as StaffCanteenReportsRouteImport } from './routes/staff.canteen.reports'
+import { Route as StaffCanteenSalesRouteImport } from './routes/staff.canteen.sales'
+import { Route as StaffCanteenShiftsRouteImport } from './routes/staff.canteen.shifts'
+import { Route as StaffCanteenStockRouteImport } from './routes/staff.canteen.stock'
+import { Route as StaffCanteenWalletsRouteImport } from './routes/staff.canteen.wallets'
 import { Route as StaffExamsAdmissionAdmitCardRouteImport } from './routes/staff.exams.admission-admit-card'
 import { Route as StaffExamsAdmitCardRouteImport } from './routes/staff.exams.admit-card'
 import { Route as StaffExamsClassPerformanceRouteImport } from './routes/staff.exams.class-performance'
@@ -101,6 +109,7 @@ import { Route as StaffFeesApprovalRouteImport } from './routes/staff.fees.appro
 import { Route as StaffFeesCollectRouteImport } from './routes/staff.fees.collect'
 import { Route as StaffFeesCollectedRouteImport } from './routes/staff.fees.collected'
 import { Route as StaffFeesDiscountAssignRouteImport } from './routes/staff.fees.discount-assign'
+import { Route as StaffFeesDiscountRecommendationsRouteImport } from './routes/staff.fees.discount-recommendations'
 import { Route as StaffFeesDiscountTypesRouteImport } from './routes/staff.fees.discount-types'
 import { Route as StaffFeesDueReportRouteImport } from './routes/staff.fees.due-report'
 import { Route as StaffFeesDuesForwardRouteImport } from './routes/staff.fees.dues-forward'
@@ -128,8 +137,11 @@ import { Route as StaffFinanceKarzApprovalRouteImport } from './routes/staff.fin
 import { Route as StaffFinanceKarzManagementRouteImport } from './routes/staff.finance.karz-management'
 import { Route as StaffFinanceKarzRequestRouteImport } from './routes/staff.finance.karz-request'
 import { Route as StaffFinanceMakeBudgetRouteImport } from './routes/staff.finance.make-budget'
+import { Route as StaffFinanceMonthEndRouteImport } from './routes/staff.finance.month-end'
 import { Route as StaffFinancePettyCashRouteImport } from './routes/staff.finance.petty-cash'
 import { Route as StaffFinancePurchaseBillsRouteImport } from './routes/staff.finance.purchase-bills'
+import { Route as StaffFinanceReconciliationRouteImport } from './routes/staff.finance.reconciliation'
+import { Route as StaffFinanceReportsRouteImport } from './routes/staff.finance.reports'
 import { Route as StaffFinanceStudentIncomeRouteImport } from './routes/staff.finance.student-income'
 import { Route as StaffFinanceSummaryRouteImport } from './routes/staff.finance.summary'
 import { Route as StaffFinanceTransactionsRouteImport } from './routes/staff.finance.transactions'
@@ -285,6 +297,11 @@ const PortalAttendanceRoute = PortalAttendanceRouteImport.update({
 const PortalCalendarRoute = PortalCalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalCanteenRoute = PortalCanteenRouteImport.update({
+  id: '/canteen',
+  path: '/canteen',
   getParentRoute: () => PortalRoute,
 } as any)
 const PortalClassTestsRoute = PortalClassTestsRouteImport.update({
@@ -644,6 +661,41 @@ const StaffAcademicsWeeklyScheduleRoute =
     path: '/academics/weekly-schedule',
     getParentRoute: () => StaffRoute,
   } as any)
+const StaffCanteenItemsRoute = StaffCanteenItemsRouteImport.update({
+  id: '/canteen/items',
+  path: '/canteen/items',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffCanteenPosRoute = StaffCanteenPosRouteImport.update({
+  id: '/canteen/pos',
+  path: '/canteen/pos',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffCanteenReportsRoute = StaffCanteenReportsRouteImport.update({
+  id: '/canteen/reports',
+  path: '/canteen/reports',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffCanteenSalesRoute = StaffCanteenSalesRouteImport.update({
+  id: '/canteen/sales',
+  path: '/canteen/sales',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffCanteenShiftsRoute = StaffCanteenShiftsRouteImport.update({
+  id: '/canteen/shifts',
+  path: '/canteen/shifts',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffCanteenStockRoute = StaffCanteenStockRouteImport.update({
+  id: '/canteen/stock',
+  path: '/canteen/stock',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffCanteenWalletsRoute = StaffCanteenWalletsRouteImport.update({
+  id: '/canteen/wallets',
+  path: '/canteen/wallets',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffExamsAdmissionAdmitCardRoute =
   StaffExamsAdmissionAdmitCardRouteImport.update({
     id: '/exams/admission-admit-card',
@@ -738,6 +790,12 @@ const StaffFeesDiscountAssignRoute = StaffFeesDiscountAssignRouteImport.update({
   path: '/fees/discount-assign',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffFeesDiscountRecommendationsRoute =
+  StaffFeesDiscountRecommendationsRouteImport.update({
+    id: '/fees/discount-recommendations',
+    path: '/fees/discount-recommendations',
+    getParentRoute: () => StaffRoute,
+  } as any)
 const StaffFeesDiscountTypesRoute = StaffFeesDiscountTypesRouteImport.update({
   id: '/fees/discount-types',
   path: '/fees/discount-types',
@@ -879,6 +937,11 @@ const StaffFinanceMakeBudgetRoute = StaffFinanceMakeBudgetRouteImport.update({
   path: '/finance/make-budget',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffFinanceMonthEndRoute = StaffFinanceMonthEndRouteImport.update({
+  id: '/finance/month-end',
+  path: '/finance/month-end',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffFinancePettyCashRoute = StaffFinancePettyCashRouteImport.update({
   id: '/finance/petty-cash',
   path: '/finance/petty-cash',
@@ -890,6 +953,17 @@ const StaffFinancePurchaseBillsRoute =
     path: '/finance/purchase-bills',
     getParentRoute: () => StaffRoute,
   } as any)
+const StaffFinanceReconciliationRoute =
+  StaffFinanceReconciliationRouteImport.update({
+    id: '/finance/reconciliation',
+    path: '/finance/reconciliation',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffFinanceReportsRoute = StaffFinanceReportsRouteImport.update({
+  id: '/finance/reports',
+  path: '/finance/reports',
+  getParentRoute: () => StaffRoute,
+} as any)
 const StaffFinanceStudentIncomeRoute =
   StaffFinanceStudentIncomeRouteImport.update({
     id: '/finance/student-income',
@@ -1468,6 +1542,7 @@ export interface FileRoutesByFullPath {
   '/portal/account-delete': typeof PortalAccountDeleteRoute
   '/portal/attendance': typeof PortalAttendanceRoute
   '/portal/calendar': typeof PortalCalendarRoute
+  '/portal/canteen': typeof PortalCanteenRoute
   '/portal/class-tests': typeof PortalClassTestsRoute
   '/portal/classwork': typeof PortalClassworkRoute
   '/portal/clubs': typeof PortalClubsRoute
@@ -1534,6 +1609,13 @@ export interface FileRoutesByFullPath {
   '/staff/academics/teacher-routine': typeof StaffAcademicsTeacherRoutineRoute
   '/staff/academics/term-project': typeof StaffAcademicsTermProjectRoute
   '/staff/academics/weekly-schedule': typeof StaffAcademicsWeeklyScheduleRoute
+  '/staff/canteen/items': typeof StaffCanteenItemsRoute
+  '/staff/canteen/pos': typeof StaffCanteenPosRoute
+  '/staff/canteen/reports': typeof StaffCanteenReportsRoute
+  '/staff/canteen/sales': typeof StaffCanteenSalesRoute
+  '/staff/canteen/shifts': typeof StaffCanteenShiftsRoute
+  '/staff/canteen/stock': typeof StaffCanteenStockRoute
+  '/staff/canteen/wallets': typeof StaffCanteenWalletsRoute
   '/staff/exams/admission-admit-card': typeof StaffExamsAdmissionAdmitCardRoute
   '/staff/exams/admit-card': typeof StaffExamsAdmitCardRoute
   '/staff/exams/class-performance': typeof StaffExamsClassPerformanceRoute
@@ -1552,6 +1634,7 @@ export interface FileRoutesByFullPath {
   '/staff/fees/collect': typeof StaffFeesCollectRoute
   '/staff/fees/collected': typeof StaffFeesCollectedRoute
   '/staff/fees/discount-assign': typeof StaffFeesDiscountAssignRoute
+  '/staff/fees/discount-recommendations': typeof StaffFeesDiscountRecommendationsRoute
   '/staff/fees/discount-types': typeof StaffFeesDiscountTypesRoute
   '/staff/fees/due-report': typeof StaffFeesDueReportRoute
   '/staff/fees/dues-forward': typeof StaffFeesDuesForwardRoute
@@ -1579,8 +1662,11 @@ export interface FileRoutesByFullPath {
   '/staff/finance/karz-management': typeof StaffFinanceKarzManagementRoute
   '/staff/finance/karz-request': typeof StaffFinanceKarzRequestRoute
   '/staff/finance/make-budget': typeof StaffFinanceMakeBudgetRoute
+  '/staff/finance/month-end': typeof StaffFinanceMonthEndRoute
   '/staff/finance/petty-cash': typeof StaffFinancePettyCashRoute
   '/staff/finance/purchase-bills': typeof StaffFinancePurchaseBillsRoute
+  '/staff/finance/reconciliation': typeof StaffFinanceReconciliationRoute
+  '/staff/finance/reports': typeof StaffFinanceReportsRoute
   '/staff/finance/student-income': typeof StaffFinanceStudentIncomeRoute
   '/staff/finance/summary': typeof StaffFinanceSummaryRoute
   '/staff/finance/transactions': typeof StaffFinanceTransactionsRoute
@@ -1700,6 +1786,7 @@ export interface FileRoutesByTo {
   '/portal/account-delete': typeof PortalAccountDeleteRoute
   '/portal/attendance': typeof PortalAttendanceRoute
   '/portal/calendar': typeof PortalCalendarRoute
+  '/portal/canteen': typeof PortalCanteenRoute
   '/portal/class-tests': typeof PortalClassTestsRoute
   '/portal/classwork': typeof PortalClassworkRoute
   '/portal/clubs': typeof PortalClubsRoute
@@ -1766,6 +1853,13 @@ export interface FileRoutesByTo {
   '/staff/academics/teacher-routine': typeof StaffAcademicsTeacherRoutineRoute
   '/staff/academics/term-project': typeof StaffAcademicsTermProjectRoute
   '/staff/academics/weekly-schedule': typeof StaffAcademicsWeeklyScheduleRoute
+  '/staff/canteen/items': typeof StaffCanteenItemsRoute
+  '/staff/canteen/pos': typeof StaffCanteenPosRoute
+  '/staff/canteen/reports': typeof StaffCanteenReportsRoute
+  '/staff/canteen/sales': typeof StaffCanteenSalesRoute
+  '/staff/canteen/shifts': typeof StaffCanteenShiftsRoute
+  '/staff/canteen/stock': typeof StaffCanteenStockRoute
+  '/staff/canteen/wallets': typeof StaffCanteenWalletsRoute
   '/staff/exams/admission-admit-card': typeof StaffExamsAdmissionAdmitCardRoute
   '/staff/exams/admit-card': typeof StaffExamsAdmitCardRoute
   '/staff/exams/class-performance': typeof StaffExamsClassPerformanceRoute
@@ -1784,6 +1878,7 @@ export interface FileRoutesByTo {
   '/staff/fees/collect': typeof StaffFeesCollectRoute
   '/staff/fees/collected': typeof StaffFeesCollectedRoute
   '/staff/fees/discount-assign': typeof StaffFeesDiscountAssignRoute
+  '/staff/fees/discount-recommendations': typeof StaffFeesDiscountRecommendationsRoute
   '/staff/fees/discount-types': typeof StaffFeesDiscountTypesRoute
   '/staff/fees/due-report': typeof StaffFeesDueReportRoute
   '/staff/fees/dues-forward': typeof StaffFeesDuesForwardRoute
@@ -1811,8 +1906,11 @@ export interface FileRoutesByTo {
   '/staff/finance/karz-management': typeof StaffFinanceKarzManagementRoute
   '/staff/finance/karz-request': typeof StaffFinanceKarzRequestRoute
   '/staff/finance/make-budget': typeof StaffFinanceMakeBudgetRoute
+  '/staff/finance/month-end': typeof StaffFinanceMonthEndRoute
   '/staff/finance/petty-cash': typeof StaffFinancePettyCashRoute
   '/staff/finance/purchase-bills': typeof StaffFinancePurchaseBillsRoute
+  '/staff/finance/reconciliation': typeof StaffFinanceReconciliationRoute
+  '/staff/finance/reports': typeof StaffFinanceReportsRoute
   '/staff/finance/student-income': typeof StaffFinanceStudentIncomeRoute
   '/staff/finance/summary': typeof StaffFinanceSummaryRoute
   '/staff/finance/transactions': typeof StaffFinanceTransactionsRoute
@@ -1935,6 +2033,7 @@ export interface FileRoutesById {
   '/portal/account-delete': typeof PortalAccountDeleteRoute
   '/portal/attendance': typeof PortalAttendanceRoute
   '/portal/calendar': typeof PortalCalendarRoute
+  '/portal/canteen': typeof PortalCanteenRoute
   '/portal/class-tests': typeof PortalClassTestsRoute
   '/portal/classwork': typeof PortalClassworkRoute
   '/portal/clubs': typeof PortalClubsRoute
@@ -2001,6 +2100,13 @@ export interface FileRoutesById {
   '/staff/academics/teacher-routine': typeof StaffAcademicsTeacherRoutineRoute
   '/staff/academics/term-project': typeof StaffAcademicsTermProjectRoute
   '/staff/academics/weekly-schedule': typeof StaffAcademicsWeeklyScheduleRoute
+  '/staff/canteen/items': typeof StaffCanteenItemsRoute
+  '/staff/canteen/pos': typeof StaffCanteenPosRoute
+  '/staff/canteen/reports': typeof StaffCanteenReportsRoute
+  '/staff/canteen/sales': typeof StaffCanteenSalesRoute
+  '/staff/canteen/shifts': typeof StaffCanteenShiftsRoute
+  '/staff/canteen/stock': typeof StaffCanteenStockRoute
+  '/staff/canteen/wallets': typeof StaffCanteenWalletsRoute
   '/staff/exams/admission-admit-card': typeof StaffExamsAdmissionAdmitCardRoute
   '/staff/exams/admit-card': typeof StaffExamsAdmitCardRoute
   '/staff/exams/class-performance': typeof StaffExamsClassPerformanceRoute
@@ -2019,6 +2125,7 @@ export interface FileRoutesById {
   '/staff/fees/collect': typeof StaffFeesCollectRoute
   '/staff/fees/collected': typeof StaffFeesCollectedRoute
   '/staff/fees/discount-assign': typeof StaffFeesDiscountAssignRoute
+  '/staff/fees/discount-recommendations': typeof StaffFeesDiscountRecommendationsRoute
   '/staff/fees/discount-types': typeof StaffFeesDiscountTypesRoute
   '/staff/fees/due-report': typeof StaffFeesDueReportRoute
   '/staff/fees/dues-forward': typeof StaffFeesDuesForwardRoute
@@ -2046,8 +2153,11 @@ export interface FileRoutesById {
   '/staff/finance/karz-management': typeof StaffFinanceKarzManagementRoute
   '/staff/finance/karz-request': typeof StaffFinanceKarzRequestRoute
   '/staff/finance/make-budget': typeof StaffFinanceMakeBudgetRoute
+  '/staff/finance/month-end': typeof StaffFinanceMonthEndRoute
   '/staff/finance/petty-cash': typeof StaffFinancePettyCashRoute
   '/staff/finance/purchase-bills': typeof StaffFinancePurchaseBillsRoute
+  '/staff/finance/reconciliation': typeof StaffFinanceReconciliationRoute
+  '/staff/finance/reports': typeof StaffFinanceReportsRoute
   '/staff/finance/student-income': typeof StaffFinanceStudentIncomeRoute
   '/staff/finance/summary': typeof StaffFinanceSummaryRoute
   '/staff/finance/transactions': typeof StaffFinanceTransactionsRoute
@@ -2171,6 +2281,7 @@ export interface FileRouteTypes {
     | '/portal/account-delete'
     | '/portal/attendance'
     | '/portal/calendar'
+    | '/portal/canteen'
     | '/portal/class-tests'
     | '/portal/classwork'
     | '/portal/clubs'
@@ -2237,6 +2348,13 @@ export interface FileRouteTypes {
     | '/staff/academics/teacher-routine'
     | '/staff/academics/term-project'
     | '/staff/academics/weekly-schedule'
+    | '/staff/canteen/items'
+    | '/staff/canteen/pos'
+    | '/staff/canteen/reports'
+    | '/staff/canteen/sales'
+    | '/staff/canteen/shifts'
+    | '/staff/canteen/stock'
+    | '/staff/canteen/wallets'
     | '/staff/exams/admission-admit-card'
     | '/staff/exams/admit-card'
     | '/staff/exams/class-performance'
@@ -2255,6 +2373,7 @@ export interface FileRouteTypes {
     | '/staff/fees/collect'
     | '/staff/fees/collected'
     | '/staff/fees/discount-assign'
+    | '/staff/fees/discount-recommendations'
     | '/staff/fees/discount-types'
     | '/staff/fees/due-report'
     | '/staff/fees/dues-forward'
@@ -2282,8 +2401,11 @@ export interface FileRouteTypes {
     | '/staff/finance/karz-management'
     | '/staff/finance/karz-request'
     | '/staff/finance/make-budget'
+    | '/staff/finance/month-end'
     | '/staff/finance/petty-cash'
     | '/staff/finance/purchase-bills'
+    | '/staff/finance/reconciliation'
+    | '/staff/finance/reports'
     | '/staff/finance/student-income'
     | '/staff/finance/summary'
     | '/staff/finance/transactions'
@@ -2403,6 +2525,7 @@ export interface FileRouteTypes {
     | '/portal/account-delete'
     | '/portal/attendance'
     | '/portal/calendar'
+    | '/portal/canteen'
     | '/portal/class-tests'
     | '/portal/classwork'
     | '/portal/clubs'
@@ -2469,6 +2592,13 @@ export interface FileRouteTypes {
     | '/staff/academics/teacher-routine'
     | '/staff/academics/term-project'
     | '/staff/academics/weekly-schedule'
+    | '/staff/canteen/items'
+    | '/staff/canteen/pos'
+    | '/staff/canteen/reports'
+    | '/staff/canteen/sales'
+    | '/staff/canteen/shifts'
+    | '/staff/canteen/stock'
+    | '/staff/canteen/wallets'
     | '/staff/exams/admission-admit-card'
     | '/staff/exams/admit-card'
     | '/staff/exams/class-performance'
@@ -2487,6 +2617,7 @@ export interface FileRouteTypes {
     | '/staff/fees/collect'
     | '/staff/fees/collected'
     | '/staff/fees/discount-assign'
+    | '/staff/fees/discount-recommendations'
     | '/staff/fees/discount-types'
     | '/staff/fees/due-report'
     | '/staff/fees/dues-forward'
@@ -2514,8 +2645,11 @@ export interface FileRouteTypes {
     | '/staff/finance/karz-management'
     | '/staff/finance/karz-request'
     | '/staff/finance/make-budget'
+    | '/staff/finance/month-end'
     | '/staff/finance/petty-cash'
     | '/staff/finance/purchase-bills'
+    | '/staff/finance/reconciliation'
+    | '/staff/finance/reports'
     | '/staff/finance/student-income'
     | '/staff/finance/summary'
     | '/staff/finance/transactions'
@@ -2637,6 +2771,7 @@ export interface FileRouteTypes {
     | '/portal/account-delete'
     | '/portal/attendance'
     | '/portal/calendar'
+    | '/portal/canteen'
     | '/portal/class-tests'
     | '/portal/classwork'
     | '/portal/clubs'
@@ -2703,6 +2838,13 @@ export interface FileRouteTypes {
     | '/staff/academics/teacher-routine'
     | '/staff/academics/term-project'
     | '/staff/academics/weekly-schedule'
+    | '/staff/canteen/items'
+    | '/staff/canteen/pos'
+    | '/staff/canteen/reports'
+    | '/staff/canteen/sales'
+    | '/staff/canteen/shifts'
+    | '/staff/canteen/stock'
+    | '/staff/canteen/wallets'
     | '/staff/exams/admission-admit-card'
     | '/staff/exams/admit-card'
     | '/staff/exams/class-performance'
@@ -2721,6 +2863,7 @@ export interface FileRouteTypes {
     | '/staff/fees/collect'
     | '/staff/fees/collected'
     | '/staff/fees/discount-assign'
+    | '/staff/fees/discount-recommendations'
     | '/staff/fees/discount-types'
     | '/staff/fees/due-report'
     | '/staff/fees/dues-forward'
@@ -2748,8 +2891,11 @@ export interface FileRouteTypes {
     | '/staff/finance/karz-management'
     | '/staff/finance/karz-request'
     | '/staff/finance/make-budget'
+    | '/staff/finance/month-end'
     | '/staff/finance/petty-cash'
     | '/staff/finance/purchase-bills'
+    | '/staff/finance/reconciliation'
+    | '/staff/finance/reports'
     | '/staff/finance/student-income'
     | '/staff/finance/summary'
     | '/staff/finance/transactions'
@@ -2932,6 +3078,13 @@ declare module '@tanstack/react-router' {
       path: '/calendar'
       fullPath: '/portal/calendar'
       preLoaderRoute: typeof PortalCalendarRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/canteen': {
+      id: '/portal/canteen'
+      path: '/canteen'
+      fullPath: '/portal/canteen'
+      preLoaderRoute: typeof PortalCanteenRouteImport
       parentRoute: typeof PortalRoute
     }
     '/portal/class-tests': {
@@ -3389,6 +3542,55 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffAcademicsWeeklyScheduleRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/canteen/items': {
+      id: '/staff/canteen/items'
+      path: '/canteen/items'
+      fullPath: '/staff/canteen/items'
+      preLoaderRoute: typeof StaffCanteenItemsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/canteen/pos': {
+      id: '/staff/canteen/pos'
+      path: '/canteen/pos'
+      fullPath: '/staff/canteen/pos'
+      preLoaderRoute: typeof StaffCanteenPosRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/canteen/reports': {
+      id: '/staff/canteen/reports'
+      path: '/canteen/reports'
+      fullPath: '/staff/canteen/reports'
+      preLoaderRoute: typeof StaffCanteenReportsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/canteen/sales': {
+      id: '/staff/canteen/sales'
+      path: '/canteen/sales'
+      fullPath: '/staff/canteen/sales'
+      preLoaderRoute: typeof StaffCanteenSalesRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/canteen/shifts': {
+      id: '/staff/canteen/shifts'
+      path: '/canteen/shifts'
+      fullPath: '/staff/canteen/shifts'
+      preLoaderRoute: typeof StaffCanteenShiftsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/canteen/stock': {
+      id: '/staff/canteen/stock'
+      path: '/canteen/stock'
+      fullPath: '/staff/canteen/stock'
+      preLoaderRoute: typeof StaffCanteenStockRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/canteen/wallets': {
+      id: '/staff/canteen/wallets'
+      path: '/canteen/wallets'
+      fullPath: '/staff/canteen/wallets'
+      preLoaderRoute: typeof StaffCanteenWalletsRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/exams/admission-admit-card': {
       id: '/staff/exams/admission-admit-card'
       path: '/exams/admission-admit-card'
@@ -3513,6 +3715,13 @@ declare module '@tanstack/react-router' {
       path: '/fees/discount-assign'
       fullPath: '/staff/fees/discount-assign'
       preLoaderRoute: typeof StaffFeesDiscountAssignRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/fees/discount-recommendations': {
+      id: '/staff/fees/discount-recommendations'
+      path: '/fees/discount-recommendations'
+      fullPath: '/staff/fees/discount-recommendations'
+      preLoaderRoute: typeof StaffFeesDiscountRecommendationsRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/fees/discount-types': {
@@ -3704,6 +3913,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffFinanceMakeBudgetRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/staff/finance/month-end': {
+      id: '/staff/finance/month-end'
+      path: '/finance/month-end'
+      fullPath: '/staff/finance/month-end'
+      preLoaderRoute: typeof StaffFinanceMonthEndRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/staff/finance/petty-cash': {
       id: '/staff/finance/petty-cash'
       path: '/finance/petty-cash'
@@ -3716,6 +3932,20 @@ declare module '@tanstack/react-router' {
       path: '/finance/purchase-bills'
       fullPath: '/staff/finance/purchase-bills'
       preLoaderRoute: typeof StaffFinancePurchaseBillsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/reconciliation': {
+      id: '/staff/finance/reconciliation'
+      path: '/finance/reconciliation'
+      fullPath: '/staff/finance/reconciliation'
+      preLoaderRoute: typeof StaffFinanceReconciliationRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/finance/reports': {
+      id: '/staff/finance/reports'
+      path: '/finance/reports'
+      fullPath: '/staff/finance/reports'
+      preLoaderRoute: typeof StaffFinanceReportsRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/finance/student-income': {
@@ -4504,6 +4734,7 @@ interface PortalRouteChildren {
   PortalAccountDeleteRoute: typeof PortalAccountDeleteRoute
   PortalAttendanceRoute: typeof PortalAttendanceRoute
   PortalCalendarRoute: typeof PortalCalendarRoute
+  PortalCanteenRoute: typeof PortalCanteenRoute
   PortalClassTestsRoute: typeof PortalClassTestsRoute
   PortalClassworkRoute: typeof PortalClassworkRoute
   PortalClubsRoute: typeof PortalClubsRoute
@@ -4528,6 +4759,7 @@ const PortalRouteChildren: PortalRouteChildren = {
   PortalAccountDeleteRoute: PortalAccountDeleteRoute,
   PortalAttendanceRoute: PortalAttendanceRoute,
   PortalCalendarRoute: PortalCalendarRoute,
+  PortalCanteenRoute: PortalCanteenRoute,
   PortalClassTestsRoute: PortalClassTestsRoute,
   PortalClassworkRoute: PortalClassworkRoute,
   PortalClubsRoute: PortalClubsRoute,
@@ -4600,6 +4832,13 @@ interface StaffRouteChildren {
   StaffAcademicsTeacherRoutineRoute: typeof StaffAcademicsTeacherRoutineRoute
   StaffAcademicsTermProjectRoute: typeof StaffAcademicsTermProjectRoute
   StaffAcademicsWeeklyScheduleRoute: typeof StaffAcademicsWeeklyScheduleRoute
+  StaffCanteenItemsRoute: typeof StaffCanteenItemsRoute
+  StaffCanteenPosRoute: typeof StaffCanteenPosRoute
+  StaffCanteenReportsRoute: typeof StaffCanteenReportsRoute
+  StaffCanteenSalesRoute: typeof StaffCanteenSalesRoute
+  StaffCanteenShiftsRoute: typeof StaffCanteenShiftsRoute
+  StaffCanteenStockRoute: typeof StaffCanteenStockRoute
+  StaffCanteenWalletsRoute: typeof StaffCanteenWalletsRoute
   StaffExamsAdmissionAdmitCardRoute: typeof StaffExamsAdmissionAdmitCardRoute
   StaffExamsAdmitCardRoute: typeof StaffExamsAdmitCardRoute
   StaffExamsClassPerformanceRoute: typeof StaffExamsClassPerformanceRoute
@@ -4618,6 +4857,7 @@ interface StaffRouteChildren {
   StaffFeesCollectRoute: typeof StaffFeesCollectRoute
   StaffFeesCollectedRoute: typeof StaffFeesCollectedRoute
   StaffFeesDiscountAssignRoute: typeof StaffFeesDiscountAssignRoute
+  StaffFeesDiscountRecommendationsRoute: typeof StaffFeesDiscountRecommendationsRoute
   StaffFeesDiscountTypesRoute: typeof StaffFeesDiscountTypesRoute
   StaffFeesDueReportRoute: typeof StaffFeesDueReportRoute
   StaffFeesDuesForwardRoute: typeof StaffFeesDuesForwardRoute
@@ -4645,8 +4885,11 @@ interface StaffRouteChildren {
   StaffFinanceKarzManagementRoute: typeof StaffFinanceKarzManagementRoute
   StaffFinanceKarzRequestRoute: typeof StaffFinanceKarzRequestRoute
   StaffFinanceMakeBudgetRoute: typeof StaffFinanceMakeBudgetRoute
+  StaffFinanceMonthEndRoute: typeof StaffFinanceMonthEndRoute
   StaffFinancePettyCashRoute: typeof StaffFinancePettyCashRoute
   StaffFinancePurchaseBillsRoute: typeof StaffFinancePurchaseBillsRoute
+  StaffFinanceReconciliationRoute: typeof StaffFinanceReconciliationRoute
+  StaffFinanceReportsRoute: typeof StaffFinanceReportsRoute
   StaffFinanceStudentIncomeRoute: typeof StaffFinanceStudentIncomeRoute
   StaffFinanceSummaryRoute: typeof StaffFinanceSummaryRoute
   StaffFinanceTransactionsRoute: typeof StaffFinanceTransactionsRoute
@@ -4814,6 +5057,13 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffAcademicsTeacherRoutineRoute: StaffAcademicsTeacherRoutineRoute,
   StaffAcademicsTermProjectRoute: StaffAcademicsTermProjectRoute,
   StaffAcademicsWeeklyScheduleRoute: StaffAcademicsWeeklyScheduleRoute,
+  StaffCanteenItemsRoute: StaffCanteenItemsRoute,
+  StaffCanteenPosRoute: StaffCanteenPosRoute,
+  StaffCanteenReportsRoute: StaffCanteenReportsRoute,
+  StaffCanteenSalesRoute: StaffCanteenSalesRoute,
+  StaffCanteenShiftsRoute: StaffCanteenShiftsRoute,
+  StaffCanteenStockRoute: StaffCanteenStockRoute,
+  StaffCanteenWalletsRoute: StaffCanteenWalletsRoute,
   StaffExamsAdmissionAdmitCardRoute: StaffExamsAdmissionAdmitCardRoute,
   StaffExamsAdmitCardRoute: StaffExamsAdmitCardRoute,
   StaffExamsClassPerformanceRoute: StaffExamsClassPerformanceRoute,
@@ -4832,6 +5082,7 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffFeesCollectRoute: StaffFeesCollectRoute,
   StaffFeesCollectedRoute: StaffFeesCollectedRoute,
   StaffFeesDiscountAssignRoute: StaffFeesDiscountAssignRoute,
+  StaffFeesDiscountRecommendationsRoute: StaffFeesDiscountRecommendationsRoute,
   StaffFeesDiscountTypesRoute: StaffFeesDiscountTypesRoute,
   StaffFeesDueReportRoute: StaffFeesDueReportRoute,
   StaffFeesDuesForwardRoute: StaffFeesDuesForwardRoute,
@@ -4859,8 +5110,11 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffFinanceKarzManagementRoute: StaffFinanceKarzManagementRoute,
   StaffFinanceKarzRequestRoute: StaffFinanceKarzRequestRoute,
   StaffFinanceMakeBudgetRoute: StaffFinanceMakeBudgetRoute,
+  StaffFinanceMonthEndRoute: StaffFinanceMonthEndRoute,
   StaffFinancePettyCashRoute: StaffFinancePettyCashRoute,
   StaffFinancePurchaseBillsRoute: StaffFinancePurchaseBillsRoute,
+  StaffFinanceReconciliationRoute: StaffFinanceReconciliationRoute,
+  StaffFinanceReportsRoute: StaffFinanceReportsRoute,
   StaffFinanceStudentIncomeRoute: StaffFinanceStudentIncomeRoute,
   StaffFinanceSummaryRoute: StaffFinanceSummaryRoute,
   StaffFinanceTransactionsRoute: StaffFinanceTransactionsRoute,

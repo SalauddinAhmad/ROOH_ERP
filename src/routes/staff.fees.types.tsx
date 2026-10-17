@@ -1,3 +1,5 @@
+import { useEmployee } from "@/lib/session";
+import { deletionCheck, can } from "@/lib/hr-store";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -8,12 +10,14 @@ import { ConfirmBox, DataTable, Field, GhostBtn, SubmitBtn, confirmSchema, parse
 import { fees, useFees } from "@/lib/fee-store";
 
 export const Route = createFileRoute("/staff/fees/types")({
-  head: () => ({ meta: [{ title: "Fees Type — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Fees Type — ROOH ERP" }, { name: "description", content: "Fees Type in the ROOH International School workspace." }, { property: "og:title", content: "Fees Type — ROOH ERP" }, { property: "og:description", content: "Fees Type in the ROOH International School workspace." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: FeeTypesPage,
 });
 const schema = z.object({ name: v.req(60), confirm: confirmSchema });
 
 function FeeTypesPage() {
+  const me = useEmployee();
+  const removable = !!me && !deletionCheck(me.id);
   const rows = useFees((s) => s.feeTypes);
   const [key, setKey] = useState(0);
   const add = (e: FormEvent<HTMLFormElement>) => {
@@ -36,7 +40,7 @@ function FeeTypesPage() {
             { label: "Fee ID", cell: (r) => r.id },
             { label: "Fee Type", cell: (r) => r.name, primary: true },
             { label: "Approval Status", cell: (r) => <Pill tone={r.approved ? "success" : "brand"}>{r.approved ? "Approved" : "Pending"}</Pill> },
-            { label: "Action", cell: (r) => <div className="flex gap-2">{!r.approved && <GhostBtn tone="success" onClick={() => fees.approveFeeType(r.id)}>Approve</GhostBtn>}<GhostBtn tone="danger" onClick={() => { const e = fees.removeFeeType(r.id); if (e) toast.error(e); }}>Remove</GhostBtn></div> },
+            { label: "Action", cell: (r) => <div className="flex gap-2">{!r.approved && <GhostBtn tone="success" onClick={() => fees.approveFeeType(r.id)}>Approve</GhostBtn>}{removable && <GhostBtn tone="danger" onClick={() => { const e = fees.removeFeeType(r.id, me?.id ?? ""); if (e) toast.error(e); }}>Remove</GhostBtn>}</div> },
           ]} />
         </Card>
       </div>

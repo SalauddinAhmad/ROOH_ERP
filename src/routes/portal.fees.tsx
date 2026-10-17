@@ -5,7 +5,7 @@ import { Card } from "@/components/app/ui";
 import { feeSummary, fmtDate, SCHOOL_SETTINGS, taka } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/portal/fees")({
-  head: () => ({ meta: [{ title: "Fees — ROOH Student Portal" }] }),
+  head: () => ({ meta: [{ title: "Fees — ROOH Student Portal" }, { name: "description", content: "View ROOH school fee dues, approved payments and collections awaiting approval." }, { property: "og:title", content: "Fees — ROOH Student Portal" }, { property: "og:description", content: "Student fee history and payment status for ROOH School." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: FeesPage,
 });
 
@@ -45,7 +45,7 @@ function FeesPage() {
           </div>
           <p className="mt-4 flex items-start gap-2 rounded-xl bg-brand-soft p-3 text-xs text-accent-foreground">
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            Access is paused {SCHOOL_SETTINGS.feeLockGraceDays} days after a due date passes. It reopens automatically once your payment is recorded. Online payment is coming soon.
+            Access is paused {s.graceDays ?? SCHOOL_SETTINGS.feeLockGraceDays} days after a due date passes. It reopens once all overdue fees are covered by approved payments.
           </p>
         </Card>
       )}
@@ -62,8 +62,9 @@ function FeesPage() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{f.month} · {f.type}</p>
                   <p className="text-xs text-muted-foreground">
-                    {f.status === "paid" ? `Paid ${fmtDate(f.paidOn!)} · ${f.receiptNo}` : `Due ${fmtDate(f.dueDate)}`}
+                    {f.status === "paid" ? `Paid ${f.paidOn ? fmtDate(f.paidOn) : ""} · ${f.receiptNo ?? "—"}` : `Due ${fmtDate(f.dueDate)}`}
                   </p>
+                  {!!f.pendingAmount && <p className="text-xs font-medium text-brand-ink">Awaiting approval · {taka(f.pendingAmount)}</p>}
                 </div>
                 <div className="text-right">
                   <p className="font-semibold">{taka(f.amount)}</p>

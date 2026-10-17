@@ -1,4 +1,5 @@
 # Module stores
+- Canteen sales, ID-wallet entries, finished-food stock movements, independent refunds and shifts live in `canteen-store.ts`; balances derive from entries and sales snapshot prices/costs. Why: school-server operations must be atomic and access checked; prepaid deposits are liabilities, not food revenue.
 
 - Fee setup, forwarded fees (invoices), payments, discounts live in `src/lib/fee-store.ts`; dues/discount maths only in its `balanceOf()`/`studentDues()`; shared fee UI in `src/components/app/fees-ui.tsx`. Why: one money rule for every fee page; the real server must apply the same maths and approvals.
 - Academics data (classes/sections, subjects, routine, attendance, HW/CW/CT/projects, diary, lesson plans, substitutes) lives only in `src/lib/academic-store.ts`; shared Academics UI (class picker, TaskPage, mark sheet) in `src/components/app/academics-ui.tsx`. Why: one rule set for teacher clashes, marks and attendance; the real server must enforce the same checks.

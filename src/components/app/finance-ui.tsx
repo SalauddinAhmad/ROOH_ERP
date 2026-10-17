@@ -9,9 +9,10 @@ import { DateField } from "./DateField";
 import { EmpCell, empOptions } from "./hr-ui";
 import { StudentIdLink } from "./StudentId";
 import { useEmployee } from "@/lib/session";
-import { useHR } from "@/lib/hr-store";
+import { approvalCheck, can as can_, useHR } from "@/lib/hr-store";
 import { CURRENT_SESSION, fullName, useStudents } from "@/lib/student-store";
 import { useFees } from "@/lib/fee-store";
+import { useOps } from "@/lib/ops-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { amountInWords, printPad } from "@/lib/print-pad";
 import {
@@ -173,8 +174,14 @@ function printVoucher(kind: "incomes" | "expenses", r: Income | Expense, nm: (id
 function ApproveTable<T extends Income | Expense>({ kind, rows }: { kind: "incomes" | "expenses"; rows: T[] }) {
   const me = useEmployee(), emps = useHR((s) => s.employees);
   const nm = (id: string) => emps.find((e) => e.id === id)?.name ?? id;
-  const can = isApprover(me?.role);
-  const decide = (id: string, s: "Approved" | "Rejected") => me && ok(finance.decide(kind, id, s, me.id), s);
+  useHR((s) => s.financeLimit);
+  const can = !!me && can_(me, "finance.approve");
+  const decide = (r: T, s: "Approved" | "Rejected") => {
+    if (!me) return;
+    const block = s === "Approved" ? approvalCheck(me, r.amount) : null;
+    if (block) { toast.error(block); return; }
+    ok(finance.decide(kind, r.id, s, me.id), s);
+  };
   return (
     <DataTable rowKey={(r) => r.id} rows={rows} empty="Nothing waiting" cols={[
       { label: "Entry", cell: (r) => <span><b className="text-primary">{"head" in r ? (r as Expense).subHead || r.head : ""}</b><span className="block text-xs text-muted-foreground">{"kind" in r ? `${(r as Income).kind}${(r as Income).studentId ? ` · ${(r as Income).studentId}` : ""}` : `To ${(r as Expense).to}`} · {r.id}</span></span>, primary: true },
@@ -183,7 +190,7 @@ function ApproveTable<T extends Income | Expense>({ kind, rows }: { kind: "incom
       { label: "Amount", cell: (r) => <b>{taka(r.amount)}</b> }, { label: "Entered by", cell: (r) => nm(r.byId) },
       { label: "Approve", cell: (r) => r.status !== "Pending" ? <span><Pill tone={tone(r.status)}>{r.status}</Pill><span className="block text-xs text-muted-foreground">{nm(r.checkedBy)}</span></span>
         : !can ? <Pill>Pending</Pill> : r.byId === me?.id ? <span className="text-xs text-muted-foreground">Needs another approver</span>
-        : <span className="flex gap-1"><GhostBtn tone="success" onClick={() => decide(r.id, "Approved")}>Approve</GhostBtn><GhostBtn tone="danger" onClick={() => decide(r.id, "Rejected")}>Reject</GhostBtn></span> },
+        : <span className="flex gap-1"><GhostBtn tone="success" onClick={() => decide(r, "Approved")}>Approve</GhostBtn><GhostBtn tone="danger" onClick={() => decide(r, "Rejected")}>Reject</GhostBtn></span> },
       { label: "Voucher", cell: (r) => <GhostBtn onClick={() => printVoucher(kind, r, nm)}>Print</GhostBtn> },
     ]} />
   );
@@ -268,9 +275,14 @@ export function TransferPage() {
 function LedgerTable({ rows, opening }: { rows: LedgerRow[]; opening: number }) {
   let bal = opening;
   const withBal = rows.map((r) => ({ ...r, bal: (bal += r.inAmt - r.outAmt) }));
+  const cin = rows.reduce((a, r) => a + r.inAmt, 0), cout = rows.reduce((a, r) => a + r.outAmt, 0);
   return (
     <>
-      <p className="mb-2 text-sm text-muted-foreground">Opening balance <b className="text-primary">{taka(opening)}</b></p>
+      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {([["Opening balance", opening, "text-primary"], ["Cash in (+)", cin, "text-success"], ["Cash out (−)", cout, "text-destructive"], ["Closing balance (=)", bal, "text-brand"]] as const).map(([k, v, c]) => (
+          <div key={k} className="rounded-2xl border bg-secondary/30 p-3"><p className="text-xs text-muted-foreground">{k}</p><p className={`mt-1 text-lg font-bold ${c}`}>{taka(v)}</p></div>
+        ))}
+      </div>
       <DataTable rowKey={(r) => `${r.ref}-${r.account}-${r.inAmt}-${r.outAmt}`} rows={withBal} empty="No transaction in this period" cols={[
         { label: "Date", cell: (r) => fmtDate(r.date) }, { label: "Payment ID", cell: (r) => <span className="font-mono text-xs">{r.ref}</span> },
         { label: "Particular", cell: (r) => <span><b className="text-primary">{r.particular}</b><span className="block text-xs text-muted-foreground">{r.source} · {r.account}</span></span>, primary: true },
@@ -383,6 +395,8 @@ export function PurchaseBillPage() {
   const [po, setPo] = useState(""), [sup, setSup] = useState(""), [contact, setContact] = useState(""), [billNo, setBillNo] = useState(""), [date, setDate] = useState(today()), [amount, setAmount] = useState("");
   const [notes, setNotes] = useState(""), [ai, setAi] = useState<BillCheckResult | null>(null), [head, setHead] = useState(""), [file, setFile] = useState<File | undefined>(undefined);
   const [payFrom, setPayFrom] = useState<Record<string, Account>>({});
+  const vendorList = useOps((s) => s.vendors), supplierList = useOps((s) => s.suppliers);
+  const vendors = useMemo(() => { const seen = new Set<string>(); return [...supplierList, ...vendorList].filter((x) => !seen.has(x.name) && seen.add(x.name)); }, [vendorList, supplierList]);
   const headNames = heads.filter((h) => h.active).map((h) => (h.parent ? `${h.parent} / ${h.name}` : h.name));
   const askCheck = () => {
     if (!sup.trim() && !notes.trim()) return void toast.error("Write the supplier or bill details first");
@@ -399,7 +413,9 @@ export function PurchaseBillPage() {
   return (
     <FinancePage title="Purchase Bill" subtitle="Supplier bills against purchase orders. Paying a bill deducts it from the chosen account.">
       <Card title="Upload bill"><form onSubmit={submit} className="space-y-4"><div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <Txt label="PO number" value={po} onChange={setPo} max={30} /><Txt label="Supplier name *" value={sup} onChange={setSup} /><Txt label="Contact" value={contact} onChange={setContact} max={11} placeholder="01XXXXXXXXX" />
+        <Txt label="PO number" value={po} onChange={setPo} max={30} />
+        <label className={lbl}>Supplier name *<input list="bill-suppliers" value={sup} placeholder="Type to pick a saved vendor" onChange={(e) => { const v = e.target.value.slice(0, 120); setSup(v); const m = vendors.find((x) => x.name === v); if (m && !contact && "phone" in m) setContact(String(m.phone)); }} className={inputCls} /><datalist id="bill-suppliers">{vendors.map((x) => <option key={x.id} value={x.name} />)}</datalist></label>
+        <Txt label="Contact" value={contact} onChange={setContact} max={11} placeholder="01XXXXXXXXX" />
         <Txt label="Bill number *" value={billNo} onChange={setBillNo} max={30} /><DateField label="Bill date" value={date} onChange={setDate} /><Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={10} />
         <label className={lbl}>Bill image<input name="bill" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? undefined)} className={`${inputCls} py-2`} /></label>
         <label className={lbl}>Expense head<select value={head} onChange={(e) => setHead(e.target.value)} className={inputCls}><option value="">— Choose —</option>{headNames.map((h) => <option key={h}>{h}</option>)}</select></label>

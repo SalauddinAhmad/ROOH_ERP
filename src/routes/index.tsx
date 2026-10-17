@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { guardians } from "@/lib/guardian-store";
 import { findEmployee } from "@/lib/hr-store";
+import { getSettings } from "@/lib/settings-store";
 import { saveSession, saveStaffSession } from "@/lib/session";
-import { Brand } from "@/components/app/Brand";
+import { Brand, PoweredBy } from "@/components/app/Brand";
 import loginArt from "@/assets/login-illustration.png";
 
 export const Route = createFileRoute("/")({
@@ -55,7 +56,8 @@ function LoginPage() {
         saveSession(pending.studentId);
         return void navigate({ to: "/portal" });
       }
-      const emp = findEmployee(id.trim(), pw);
+      const account = getSettings().users.find((u) => u.empId.toLowerCase() === id.trim().toLowerCase() || u.username.toLowerCase() === id.trim().toLowerCase());
+      const emp = account?.active === false ? null : await findEmployee(account?.empId ?? id.trim(), pw);
       if (emp) { saveStaffSession(emp.id); return void navigate({ to: "/staff" }); }
       const r = await guardians.signIn(id.trim(), pw);
       if ("error" in r) return setErr(/locked|try again in/i.test(r.error) ? r.error : "ID or password is incorrect.");
@@ -166,9 +168,15 @@ function LoginPage() {
           </div>
         </div>
 
-        <p className="mt-6 text-center text-[0.7rem] leading-relaxed text-cream/80 sm:text-xs">
-          ROOH International School · House 35, Road 05, Sector 13, Uttara, Dhaka
-        </p>
+        <div className="mt-7 flex flex-col items-center gap-2.5">
+          <div className="flex items-center gap-3 text-cream/40" aria-hidden>
+            <span className="h-px w-10 bg-gradient-to-r from-transparent to-cream/40" />
+            <span className="size-1.5 rotate-45 bg-brand" />
+            <span className="h-px w-10 bg-gradient-to-l from-transparent to-cream/40" />
+          </div>
+          <PoweredBy variant="dark" className="backdrop-blur-md" />
+          <p className="text-[0.65rem] tracking-wide text-cream/45">© {new Date().getFullYear()} ROOH International School · All rights reserved</p>
+        </div>
       </div>
     </div>
   );

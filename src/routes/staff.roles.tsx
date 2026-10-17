@@ -12,17 +12,18 @@ export const Route = createFileRoute("/staff/roles")({
   component: () => <RequirePerm perm="roles.manage"><Roles /></RequirePerm>,
 });
 
-const ROLES: Role[] = ["super_admin", "hr_admin", "teacher", "staff"];
+const ROLES: Role[] = ["super_admin", "hr_admin", "teacher", "head_accountant", "accountant", "staff"];
 
 function Roles() {
   const rolePerms = useHR((s) => s.rolePerms);
   const employees = useHR((s) => s.employees);
+  const limit = useHR((s) => s.financeLimit);
   const groups = [...new Set(PERMISSIONS.map((p) => p.group))];
 
   return (
     <div className="space-y-5">
       <PageHeader title="Roles & access" subtitle="Choose what each role can see and do. Super Admin always has full access." />
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         {ROLES.map((r) => (
           <div key={r} className="rounded-2xl border bg-card p-4 shadow-soft">
             <p className="text-xs text-muted-foreground">{ROLE_LABEL[r]}</p>
@@ -31,6 +32,13 @@ function Roles() {
           </div>
         ))}
       </section>
+      <Card title="Finance approval limit">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="text-muted-foreground">Anyone with "Approve finance entries" (e.g. Senior Head Accountant) may approve up to</span>
+          <span className="flex items-center gap-1 font-semibold text-primary">৳<input type="number" min={0} step={1000} value={limit} onChange={(e) => hr.setFinanceLimit(Number(e.target.value))} aria-label="Finance approval limit" className="h-10 w-32 rounded-xl border bg-background px-3 text-sm" /></span>
+          <span className="text-muted-foreground">— larger entries need the Chairman (Super Admin). Entries can never be approved by the person who made them.</span>
+        </div>
+      </Card>
       <Card>
         <div className="-mx-5 overflow-x-auto px-5">
           <table className="w-full min-w-[620px] text-sm">
@@ -40,7 +48,7 @@ function Roles() {
             <tbody>
               {groups.map((g) => (
                 <Fragment key={g}>
-                  <tr><td colSpan={5} className="pt-5 pb-1 text-[11px] font-semibold tracking-wide text-brand uppercase">{g}</td></tr>
+                  <tr><td colSpan={7} className="pt-5 pb-1 text-[11px] font-semibold tracking-wide text-brand uppercase">{g}</td></tr>
                   {PERMISSIONS.filter((p) => p.group === g).map((p) => (
                     <tr key={p.key} className="border-t">
                       <td className="py-3">{p.label}</td>

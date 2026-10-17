@@ -117,7 +117,7 @@
 @page { size: A4; margin: 12mm; }
 @font-face {
   font-family: "ROOH Poppins";
-  src: url("/__l5e/assets-v1/e74ca678-d063-4c51-b97a-8cae4431f5d8/poppins-regular.ttf") format("truetype");
+  src: url("/poppins-regular.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -150,6 +150,11 @@
   main section, main [class*="shadow"] { box-shadow: none !important; }
   .print-card { break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .print-sheet { break-after: page; }
+  @page { size: A4; margin: 8mm; }
+  .report-card table td, .report-card table th { padding-top: 2px; padding-bottom: 2px; font-size: 9pt; }
+  .report-card { font-size: 9.5pt; }
+  .id-card-grid { display: grid !important; grid-template-columns: repeat(3, 54mm); gap: 4mm; justify-content: center; }
+  .id-card-grid > :nth-child(9n) { break-after: page; }
   main { max-width: none !important; padding: 0 !important; }
   main section { box-shadow: none !important; break-inside: avoid; }
   .student-record-header { break-inside: avoid; }

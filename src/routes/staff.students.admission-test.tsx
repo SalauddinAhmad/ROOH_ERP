@@ -38,12 +38,17 @@ function TestPage() {
     if (!subjects.length || subjects.some((s) => !subjectSchema.safeParse(s).success)) return void toast.error("Check the subject marks — each needs a name, and obtained marks cannot exceed total");
     const img = readFile(form, "sheetImg", ["image"]); if (img === false) return;
     const pdf = readFile(form, "sheetPdf", ["pdf"]); if (pdf === false) return;
-    const meta = pdf ?? img;
-    const input = form.elements.namedItem(pdf ? "sheetPdf" : "sheetImg");
-    const file = input instanceof HTMLInputElement ? input.files?.[0] : undefined;
-    const dataUrl = meta && file ? await readDataUrl(file) : undefined;
-    const sheet = meta ? { ...meta, dataUrl: safeDataUrl(dataUrl) ? dataUrl : undefined } : undefined;
-    students.saveTest(d.formNo, { date: d.date, subjects, sheet, approvedClass: d.approvedClass, coordComment: d.coordComment, arabicComment: d.arabicComment, supervisorComment: d.supervisorComment }, d.decision === "Eligible");
+    // Image and PDF are kept as two separate attachments (old ERP had both controls).
+    const attach = async (meta: typeof img, name: string) => {
+      if (!meta) return undefined;
+      const input = form.elements.namedItem(name);
+      const file = input instanceof HTMLInputElement ? input.files?.[0] : undefined;
+      const dataUrl = file ? await readDataUrl(file) : undefined;
+      return { ...meta, dataUrl: safeDataUrl(dataUrl) ? dataUrl : undefined };
+    };
+    const sheet = (await attach(img, "sheetImg")) ?? sel?.test?.sheet;
+    const sheetPdf = (await attach(pdf, "sheetPdf")) ?? sel?.test?.sheetPdf;
+    students.saveTest(d.formNo, { date: d.date, subjects, sheet, sheetPdf, approvedClass: d.approvedClass, coordComment: d.coordComment, arabicComment: d.arabicComment, supervisorComment: d.supervisorComment }, d.decision === "Eligible");
     toast.success(`Result saved — ${d.decision}`);
     setFormNo("");
   };
@@ -96,7 +101,7 @@ function TestPage() {
           { label: "Session", cell: (r) => r.session },
           { label: "Obtain Marks", cell: (r) => { const t = testTotal(r.test); return t ? `${t.got}/${t.of}` : "—"; } },
           { label: "Comments", cell: (r) => <span className="line-clamp-1 max-w-48">{r.test?.supervisorComment || r.test?.coordComment || "—"}</span> },
-          { label: "Test Sheet", cell: (r) => r.test?.sheet ? <FileChip f={r.test.sheet} /> : "—" },
+          { label: "Test Sheet", cell: (r) => r.test?.sheet || r.test?.sheetPdf ? <div className="flex flex-wrap gap-1">{r.test.sheet && <FileChip f={r.test.sheet} />}{r.test.sheetPdf && <FileChip f={r.test.sheetPdf} />}</div> : "—" },
           { label: "Status", cell: (r) => <Pill tone={statusTone(r.status)}>{r.status}</Pill> },
         ]} />
       </Card>

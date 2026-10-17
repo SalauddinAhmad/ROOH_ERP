@@ -2,7 +2,7 @@
 // grouped into 9 sections. Each section is guarded by one permission.
 // `built` points to a page that already exists in the new app.
 import {
-  Banknote, BookOpen, Building2, ClipboardList, GraduationCap, Landmark, PackageSearch, Settings, Users,
+  Banknote, BookOpen, Building2, ClipboardList, GraduationCap, Landmark, PackageSearch, Settings, Users, UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
 
@@ -64,7 +64,7 @@ export const SECTIONS = [
     summary: "Fee setup, monthly forwarding, collection, receipts, dues and discounts.",
     menus: [
       { name: "Fees Collection", pages: [{ name: "Fees Type", built: "/staff/fees/types" }, { name: "Fees Info", built: "/staff/fees/info" }, { name: "Extra Facilities Info", built: "/staff/fees/facilities" }, { name: "Fees Forward", built: "/staff/fees/forward" }, { name: "Dues Fees Forward", built: "/staff/fees/dues-forward" }, { name: "Forwarded Fees", built: "/staff/fees/forwarded" }, { name: "Extra Fees Forward", built: "/staff/fees/extra-forward" }, { name: "Extra Fee List", built: "/staff/fees/extra-list" }, { name: "Collect Fees", built: "/staff/fees/collect" }, { name: "Fees Approval", built: "/staff/fees/approval" }, { name: "Collected Fees", built: "/staff/fees/collected" }, { name: "Quick Collection", built: "/staff/fees/quick" }, { name: "Payment Receipt", built: "/staff/fees/receipt" }, { name: "Fees Due Report", built: "/staff/fees/due-report" }, { name: "Fees & SMS Settings", built: "/staff/fees/settings" }] },
-      { name: "Fees Discount", pages: [{ name: "Discount Type", built: "/staff/fees/discount-types" }, { name: "Discount Assign", built: "/staff/fees/discount-assign" }, { name: "Financial Aid", built: "/staff/fees/financial-aid" }] },
+      { name: "Fees Discount", pages: [{ name: "Discount Recommendations", built: "/staff/fees/discount-recommendations" }, { name: "Discount Type", built: "/staff/fees/discount-types" }, { name: "Discount Assign", built: "/staff/fees/discount-assign" }, { name: "Financial Aid", built: "/staff/fees/financial-aid" }] },
     ],
   },
   {
@@ -73,6 +73,7 @@ export const SECTIONS = [
     menus: [
       { name: "Income", pages: [{ name: "Student Income", built: "/staff/finance/student-income" }, { name: "General Income", built: "/staff/finance/general-income" }, { name: "Income Head", built: "/staff/finance/income-heads" }, { name: "Approve Income", built: "/staff/finance/approve-income" }] },
       { name: "Expenses", pages: [{ name: "Add Expense", built: "/staff/finance/add-expense" }, { name: "Expense Head", built: "/staff/finance/expense-heads" }, { name: "Approve Expense", built: "/staff/finance/approve-expense" }] },
+      { name: "Closing & Reports", pages: [{ name: "Cash & Bank Reconciliation", built: "/staff/finance/reconciliation" }, { name: "Month-end Closing", built: "/staff/finance/month-end" }, { name: "Accounts Reports", built: "/staff/finance/reports" }] },
       { name: "Accounts", pages: [{ name: "Petty Cash Settlement", built: "/staff/finance/petty-cash" }, { name: "Purchase Bill", built: "/staff/finance/purchase-bills" }, { name: "Amount Transfer", built: "/staff/finance/transfer" }, { name: "Transaction Accounts", built: "/staff/finance/accounts" }, { name: "Transaction Reports", built: "/staff/finance/transactions" }, { name: "Transaction Summary Report", built: "/staff/finance/summary" }, { name: "Daily Transaction Report", built: "/staff/finance/daily" }] },
       { name: "Budget", pages: [{ name: "Budget List", built: "/staff/finance/budgets" }, { name: "Make Budget", built: "/staff/finance/make-budget" }] },
       { name: "Karz e Hassana", pages: [{ name: "Karz Request", built: "/staff/finance/karz-request" }, { name: "Karz Approval", built: "/staff/finance/karz-approval" }, { name: "Karz Management", built: "/staff/finance/karz-management" }] },
@@ -99,6 +100,14 @@ export const SECTIONS = [
       { name: "Recruitment", pages: [{ name: "Recruitment Request", built: "/staff/hr/recruit-requests" }, { name: "Recruitment Applicant List", built: "/staff/hr/recruit-applicants" }, { name: "Applicant Evaluation", built: "/staff/hr/recruit-evaluation" }, { name: "CV Bank", built: "/staff/hr/cv-bank" }] },
       { name: "Workflow & JD Tasks", pages: [{ name: "My Day", built: "/staff/workflow/my-day" }, { name: "Review Queue", built: "/staff/workflow/review" }, { name: "Requests", built: "/staff/workflow/requests" }, { name: "Principal Dashboard", built: "/staff/workflow/principal" }, { name: "Posts & JD Tasks", built: "/staff/workflow/roles" }, { name: "Safeguarding (DSL)", built: "/staff/workflow/safeguarding" }, { name: "Audit Log", built: "/staff/workflow/audit" }] },
       { name: "Daily Task", pages: [{ name: "Add Task", built: "/staff/hr/task-add" }, { name: "Task View", built: "/staff/hr/task-view" }, { name: "Task Management", built: "/staff/hr/task-management" }, { name: "Daily Checklist", built: "/staff/checklist" }] },
+    ],
+  },
+  {
+    id: "canteen", label: "Canteen & Cafeteria", icon: UtensilsCrossed,
+    summary: "Counter sales, ID wallets, food stock, cash shifts and reports.",
+    menus: [
+      { name: "Counter", pages: [{ name: "Point of Sale", built: "/staff/canteen/pos" }, { name: "Sales & Refunds", built: "/staff/canteen/sales" }, { name: "Cash Shifts", built: "/staff/canteen/shifts" }] },
+      { name: "Management", pages: [{ name: "Menu Items", built: "/staff/canteen/items" }, { name: "Stock Movements", built: "/staff/canteen/stock" }, { name: "ID Wallets", built: "/staff/canteen/wallets" }, { name: "Canteen Reports", built: "/staff/canteen/reports" }] },
     ],
   },
   {

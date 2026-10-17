@@ -2,6 +2,8 @@
 // Replace with the school's own API; the server must re-validate everything and enforce `module.fees`.
 import { useSyncExternalStore } from "react";
 import { getStudents } from "./student-store";
+import { approvalCheck, deletionCheck, can, getEmployee } from "./hr-store";
+import { closedDate } from "./finance-store";
 
 export const PAY_MODES = ["Cash", "Bank", "bKash", "Nagad", "Other"] as const;
 export type Approval = "Pending" | "Approved" | "Rejected";
@@ -15,10 +17,10 @@ export type InvoiceKind = "Regular" | "Dues" | "Extra";
 /** One forwarded fee for one student for one month. */
 export interface Invoice { id: string; studentId: string; month: string; typeName: string; description: string; amount: number; dueDate: string; kind: InvoiceKind; createdOn: string }
 export interface PaymentLine { invoiceId: string; amount: number }
-export interface Payment { id: string; receiptNo: string; studentId: string; date: string; mode: string; reference: string; lines: PaymentLine[]; total: number; collectedBy: string; status: Approval; note: string }
+export interface Payment { id: string; receiptNo: string; studentId: string; date: string; mode: string; reference: string; lines: PaymentLine[]; total: number; collectedBy: string; collectedById?: string | undefined; decidedBy?: string | undefined; decidedOn?: string | undefined; status: Approval; note: string }
 export interface DiscountType { id: string; name: string }
 /** Financial aid: a discount on one fee type for one student. */
-export interface Discount { id: string; studentId: string; typeName: string; applicableFor: string; mode: "%" | "Fixed"; value: number; status: Approval; createdOn: string }
+export interface Discount { id: string; studentId: string; typeName: string; applicableFor: string; mode: "%" | "Fixed"; value: number; status: Approval; createdOn: string; recommendedBy?: string; reason?: string }
 
 interface State {
   feeTypes: FeeType[]; feeInfos: FeeInfo[]; facilities: Facility[]; members: FacilityMember[];
@@ -109,19 +111,23 @@ export function discountOn(inv: Invoice, s: State = load()) {
   return s.discounts.filter((d) => d.status === "Approved" && d.studentId === inv.studentId && d.applicableFor === inv.typeName)
     .reduce((a, d) => a + (d.mode === "%" ? Math.round((inv.amount * d.value) / 100) : d.value), 0);
 }
-/** Paid = every non-rejected payment line (pending ones still need approval). */
-export function paidOn(invId: string, s: State = load(), approvedOnly = false) {
+/** Paid balances use approved collections only. The explicit false option includes reservations. */
+export function paidOn(invId: string, s: State = load(), approvedOnly = true) {
   return s.payments.filter((p) => (approvedOnly ? p.status === "Approved" : p.status !== "Rejected")).flatMap((p) => p.lines).filter((l) => l.invoiceId === invId).reduce((a, l) => a + l.amount, 0);
+}
+export function pendingOn(invId: string, s: State = load()) {
+  return s.payments.filter((p) => p.status === "Pending").flatMap((p) => p.lines).filter((l) => l.invoiceId === invId).reduce((a, l) => a + l.amount, 0);
 }
 export function balanceOf(inv: Invoice, s: State = load()) {
   const net = Math.max(0, inv.amount - discountOn(inv, s));
   const paid = paidOn(inv.id, s);
-  return { net, paid, discount: inv.amount - net, due: Math.max(0, net - paid) };
+  const pending = pendingOn(inv.id, s);
+  return { net, paid, pending, collectible: Math.max(0, net - paid - pending), discount: inv.amount - net, due: Math.max(0, net - paid) };
 }
 export function studentDues(studentId: string, s: State = load()) {
   const rows = s.invoices.filter((i) => i.studentId === studentId).map((i) => ({ inv: i, ...balanceOf(i, s) })).sort((a, b) => a.inv.month.localeCompare(b.inv.month));
   const open = rows.filter((r) => r.due > 0);
-  const lastPay = s.payments.filter((p) => p.studentId === studentId && p.status !== "Rejected").sort((a, b) => b.date.localeCompare(a.date))[0];
+  const lastPay = s.payments.filter((p) => p.studentId === studentId && p.status === "Approved").sort((a, b) => b.date.localeCompare(a.date))[0];
   return { rows, open, due: open.reduce((a, r) => a + r.due, 0), months: [...new Set(open.map((r) => r.inv.month))], lastPay };
 }
 /** Guardian-app view of a student's forwarded fees (same maths as staff pages). */
@@ -129,9 +135,9 @@ export function portalFeeItems(studentId: string, s: State = load()) {
   const today = iso();
   return s.invoices.filter((i) => i.studentId === studentId).map((inv) => {
     const b = balanceOf(inv, s);
-    const pay = s.payments.filter((p) => p.status !== "Rejected" && p.lines.some((l) => l.invoiceId === inv.id)).sort((a, z) => z.date.localeCompare(a.date))[0];
+    const pay = s.payments.filter((p) => p.status === "Approved" && p.lines.some((l) => l.invoiceId === inv.id)).sort((a, z) => z.date.localeCompare(a.date))[0];
     const status = b.due === 0 ? ("paid" as const) : inv.dueDate > today && inv.month > thisMonth() ? ("upcoming" as const) : ("due" as const);
-    return { id: inv.id, month: monthLabel(inv.month), type: inv.typeName + (b.discount ? " (after discount)" : ""), amount: b.due === 0 ? b.net : b.due, dueDate: inv.dueDate, status, paidOn: pay?.date, receiptNo: pay ? pay.receiptNo + (pay.status === "Pending" ? " (awaiting approval)" : "") : undefined };
+    return { id: inv.id, month: monthLabel(inv.month), type: inv.typeName + (b.discount ? " (after discount)" : ""), amount: b.due === 0 ? b.net : b.due, dueDate: inv.dueDate, status, pendingAmount: b.pending, approvedAmount: b.paid, paidOn: pay?.date, receiptNo: pay?.receiptNo };
   });
 }
 export const smsText = (t: string, v: Record<string, string>) => t.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? "");
@@ -145,7 +151,8 @@ export const fees = {
     set((s) => ({ ...s, feeTypes: [...s.feeTypes, { id: uid("FT-"), name, approved: false }] })); return null;
   },
   approveFeeType(id: string) { set((s) => ({ ...s, feeTypes: s.feeTypes.map((t) => (t.id === id ? { ...t, approved: true } : t)) })); },
-  removeFeeType(id: string) {
+  removeFeeType(id: string, byId: string) {
+    const denied = deletionCheck(byId); if (denied) return denied;
     const t = load().feeTypes.find((x) => x.id === id);
     if (t && load().feeInfos.some((f) => f.typeName === t.name)) return "Fee amounts still use this type";
     set((s) => ({ ...s, feeTypes: s.feeTypes.filter((x) => x.id !== id) })); return null;
@@ -171,33 +178,71 @@ export const fees = {
     if (add.length) set((s) => ({ ...s, invoices: [...s.invoices, ...add] }));
     return add.length;
   },
-  removeInvoice(id: string) {
-    if (paidOn(id) > 0) return "Money was already collected against this fee";
+  removeInvoice(id: string, byId: string) {
+    const denied = deletionCheck(byId); if (denied) return denied;
+    const invoice = load().invoices.find((i) => i.id === id);
+    if (invoice && closedDate(`${invoice.month}-01`)) return "This accounting period is closed";
+    if (paidOn(id, load(), false) > 0) return "Money was already collected against this fee";
     set((s) => ({ ...s, invoices: s.invoices.filter((i) => i.id !== id) })); return null;
   },
   collect(p: Omit<Payment, "id" | "receiptNo" | "total" | "status">) {
     const s = load();
+    const collector = p.collectedById ? getEmployee(p.collectedById) : null;
+    if (!collector || !can(collector, "fees.collect")) return { error: "You do not have fee collection permission" };
+    if (closedDate(p.date)) return { error: "This accounting period is closed" };
+    if (p.lines.some((l) => !Number.isFinite(l.amount) || l.amount < 0)) return { error: "Enter valid collection amounts" };
     const lines = p.lines.filter((l) => l.amount > 0);
+    if (new Set(lines.map((l) => l.invoiceId)).size !== lines.length) return { error: "Duplicate fee lines are not allowed" };
     if (!lines.length) return { error: "Enter an amount to collect" };
     for (const l of lines) {
       const inv = s.invoices.find((i) => i.id === l.invoiceId);
       if (!inv || inv.studentId !== p.studentId) return { error: "Unknown fee line" };
-      if (l.amount > balanceOf(inv, s).due) return { error: `${inv.typeName} (${monthLabel(inv.month)}) is more than the amount due` };
+      if (l.amount > balanceOf(inv, s).collectible) return { error: `${inv.typeName} (${monthLabel(inv.month)}) exceeds the available due after pending collections` };
     }
     const seq = s.receiptSeq + 1;
-    const pay: Payment = { ...p, lines, id: uid("PY-"), receiptNo: `RCT-${new Date().getFullYear()}-${String(seq).padStart(4, "0")}`, total: lines.reduce((a, l) => a + l.amount, 0), status: "Pending" };
+    const pay: Payment = { ...p, collectedBy: collector.name, collectedById: collector.id, decidedBy: undefined, decidedOn: undefined, lines, id: uid("PY-"), receiptNo: `RCT-${new Date().getFullYear()}-${String(seq).padStart(4, "0")}`, total: lines.reduce((a, l) => a + l.amount, 0), status: "Pending" };
     set((x) => ({ ...x, payments: [pay, ...x.payments], receiptSeq: seq }));
     return { payment: pay };
   },
-  decidePayment(id: string, status: "Approved" | "Rejected") { set((s) => ({ ...s, payments: s.payments.map((p) => (p.id === id && p.status === "Pending" ? { ...p, status } : p)) })); },
+  paymentDecisionCheck(id: string, byId: string): string | null {
+    const payment = load().payments.find((p) => p.id === id), employee = getEmployee(byId);
+    if (!payment || payment.status !== "Pending") return "This payment is already decided or missing";
+    if (!employee) return "Unknown approver";
+    const denied = approvalCheck(employee, payment.total); if (denied) return denied;
+    if (closedDate(payment.date)) return "This accounting period is closed";
+    if (!payment.collectedById) return "Collector Employee ID is missing; this legacy collection must be reviewed before approval";
+    if (payment.collectedById === byId) return "Another approver must decide your collection";
+    return null;
+  },
+  decidePayment(id: string, status: "Approved" | "Rejected", byId: string): string | null {
+    const denied = fees.paymentDecisionCheck(id, byId); if (denied) return denied;
+    if (status === "Approved") {
+      const payment = load().payments.find((p) => p.id === id);
+      if (!payment) return "Payment not found";
+      for (const line of payment.lines) {
+        const invoice = load().invoices.find((i) => i.id === line.invoiceId && i.studentId === payment.studentId);
+        if (!invoice || line.amount > balanceOf(invoice).due) return "Collection exceeds the current approved balance; review this payment";
+      }
+    }
+    set((s) => ({ ...s, payments: s.payments.map((p) => (p.id === id ? { ...p, status, decidedBy: byId, decidedOn: new Date().toISOString() } : p)) })); return null;
+  },
   addDiscountType(name: string) {
     if (load().discountTypes.some((t) => t.name.toLowerCase() === name.toLowerCase())) return "This discount type already exists";
     set((s) => ({ ...s, discountTypes: [...s.discountTypes, { id: uid("DT-"), name }] })); return null;
   },
-  removeDiscountType(id: string) {
+  removeDiscountType(id: string, byId: string) {
+    const denied = deletionCheck(byId); if (denied) return denied;
     const t = load().discountTypes.find((x) => x.id === id);
     if (t && load().discounts.some((d) => d.typeName === t.name)) return "Students still have this discount";
     set((s) => ({ ...s, discountTypes: s.discountTypes.filter((x) => x.id !== id) })); return null;
+  },
+  recommendDiscount(studentIds: string[], d: Omit<Discount, "id" | "studentId" | "status" | "createdOn">, byId: string) {
+    const employee = getEmployee(byId);
+    if (!employee || !can(employee, "fees.discount")) return { error: "You do not have discount recommendation permission" };
+    if (!d.reason?.trim()) return { error: "A recommendation reason is required" };
+    if (!Number.isFinite(d.value) || d.value <= 0 || (d.mode === "%" && d.value > 100)) return { error: "Enter a valid discount amount" };
+    if (!studentIds.length || studentIds.some((id) => !getStudents().students.some((s) => s.id === id))) return { error: "Choose valid students" };
+    return { count: fees.assignDiscount(studentIds, { ...d, recommendedBy: byId }) };
   },
   assignDiscount(studentIds: string[], d: Omit<Discount, "id" | "studentId" | "status" | "createdOn">) {
     const have = load().discounts;
@@ -206,7 +251,20 @@ export const fees = {
     if (add.length) set((s) => ({ ...s, discounts: [...add, ...s.discounts] }));
     return add.length;
   },
-  decideDiscount(id: string, status: "Approved" | "Rejected") { set((s) => ({ ...s, discounts: s.discounts.map((d) => (d.id === id ? { ...d, status } : d)) })); },
+  decideDiscount(id: string, status: "Approved" | "Rejected", byId: string) {
+    const employee = getEmployee(byId), row = load().discounts.find((d) => d.id === id);
+    if (employee?.role !== "super_admin") return "Only the Chairman may decide this recommendation";
+    if (!row || row.status !== "Pending") return "This recommendation is already decided";
+    if (row.recommendedBy === byId) return "Another approver must decide your recommendation";
+    set((s) => ({ ...s, discounts: s.discounts.map((d) => (d.id === id ? { ...d, status } : d)) })); return null;
+  },
   saveSettings(patch: Partial<FeeSettings>) { set((s) => ({ ...s, settings: { ...s.settings, ...patch } })); },
-  removeDiscount(id: string) { set((s) => ({ ...s, discounts: s.discounts.filter((d) => d.id !== id) })); },
+  removeDiscount(id: string, byId: string) {
+    const denied = deletionCheck(byId); if (denied) return denied;
+    const row = load().discounts.find((d) => d.id === id);
+    if (!row || row.status === "Approved") return "Approved discounts cannot be removed";
+    set((s) => ({ ...s, discounts: s.discounts.filter((d) => d.id !== id) })); return null;
+  },
 };
+
+export function __resetFees() { state = null; SERVER_STATE = null; if (typeof localStorage !== "undefined") localStorage.removeItem(KEY); }

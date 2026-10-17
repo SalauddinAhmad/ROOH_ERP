@@ -13,7 +13,7 @@ export interface Kpi {
   weight: number; // % of total score
   score: number; // 0–100 this month
 }
-export type Role = "super_admin" | "hr_admin" | "teacher" | "staff";
+export type Role = "super_admin" | "hr_admin" | "teacher" | "head_accountant" | "accountant" | "staff";
 export type LeaveType = "Annual" | "Special" | "Short" | "Early";
 export interface Employee {
   id: string;
@@ -26,6 +26,10 @@ export interface Employee {
   leaveQuota: Record<LeaveType, number>;
   assignedClass?: string | undefined;
   password: string;
+  /** Demo credential only; production uses the school's authenticated API. */
+  passwordHash?: string | undefined;
+  loginActive?: boolean;
+  authVersion?: number;
   name: string;
   designation: string;
   department: string;
@@ -37,7 +41,28 @@ export interface Employee {
   kpis: Kpi[];
   /** Daily checklist completion % for the last days (oldest first). */
   history: number[];
+  /** Full HR file from the old ERP Employee Add form. */
+  profile?: StaffProfile | undefined;
 }
+
+export interface WorkExperience { org: string; position: string; from: string; to: string }
+export interface StaffProfile {
+  title: string; fileNo: string; campus: string; subject: string;
+  stage: "Trainee" | "Probation" | "Permanent" | "Contract";
+  traineeFrom: string; traineeTo: string; probationFrom: string; probationTo: string; permanentOn: string;
+  photo: string; gender: string; dob: string; bloodGroup: string; religion: string; nationality: string; marital: string;
+  nid: string; birthCert: string; qualification: string;
+  presentAddress: string; permanentAddress: string;
+  guardianName: string; guardianRelation: string; guardianNid: string; guardianPhone: string;
+  experience: WorkExperience[]; achievements: string;
+}
+export const blankProfile = (): StaffProfile => ({
+  title: "", fileNo: "", campus: "Campus-1", subject: "", stage: "Probation",
+  traineeFrom: "", traineeTo: "", probationFrom: "", probationTo: "", permanentOn: "",
+  photo: "", gender: "", dob: "", bloodGroup: "", religion: "", nationality: "Bangladeshi", marital: "",
+  nid: "", birthCert: "", qualification: "", presentAddress: "", permanentAddress: "",
+  guardianName: "", guardianRelation: "", guardianNid: "", guardianPhone: "", experience: [], achievements: "",
+});
 
 export const SEED_EMPLOYEES: Employee[] = [
   {
@@ -122,7 +147,7 @@ export const SEED_EMPLOYEES: Employee[] = [
   },
   {
     id: "EMP-014",
-    role: "staff",
+    role: "accountant",
     employeeType: "Admin",
     phone: "+880 1711-100014",
     email: "rafiqul@roohschool.edu.bd",

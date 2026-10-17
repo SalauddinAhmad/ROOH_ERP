@@ -8,13 +8,16 @@ import { DataTable, FilterSelect, GhostBtn } from "@/components/app/forms";
 import { fullName, useStudents } from "@/lib/student-store";
 import { fees, studentDues, useFees, type Payment } from "@/lib/fee-store";
 import { fmtDate, taka } from "@/lib/portal-data";
+import { useEmployeeCtx } from "@/components/app/context";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/staff/fees/approval")({
-  head: () => ({ meta: [{ title: "Fees Approval — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Fees Approval — ROOH ERP" }, { name: "description", content: "Review and independently approve ROOH school fee collections." }, { property: "og:title", content: "Fees Approval — ROOH ERP" }, { property: "og:description", content: "Fee collection review and approval for ROOH School." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: ApprovalPage,
 });
 
 function ApprovalPage() {
+  const me = useEmployeeCtx();
   const st = useFees((s) => s);
   const studs = useStudents((s) => s.students);
   const [status, setStatus] = useState("Pending");
@@ -22,22 +25,34 @@ function ApprovalPage() {
   if (view) return <FeesPage title="Receipt"><Receipt p={st.payments.find((p) => p.id === view.id) ?? view} onBack={() => setView(null)} /></FeesPage>;
   const rows = st.payments.filter((p) => !status || p.status === status);
   const pending = st.payments.filter((p) => p.status === "Pending");
-  const approveAll = () => { pending.forEach((p) => fees.decidePayment(p.id, "Approved")); toast.success(`${pending.length} payments approved`); };
+  const eligible = pending.filter((p) => !fees.paymentDecisionCheck(p.id, me?.id ?? ""));
+  const decide = (id: string, next: "Approved" | "Rejected") => {
+    const error = fees.decidePayment(id, next, me?.id ?? "");
+    if (error) toast.error(error); else toast.success(`Payment ${next.toLowerCase()}`);
+  };
+  const approveAll = () => {
+    if (!confirm(`Approve ${eligible.length} eligible payments?`)) return;
+    let count = 0; const errors: string[] = [];
+    eligible.forEach((p) => { const error = fees.decidePayment(p.id, "Approved", me?.id ?? ""); if (error) errors.push(error); else count++; });
+    if (count) toast.success(`${count} payments approved`);
+    if (errors.length) toast.error(`${errors.length} not approved: ${errors[0]}`);
+  };
   const stu = (id: string) => studs.find((x) => x.id === id);
   return (
-    <FeesPage title="Fees Approval" subtitle="Check each collection against the cash or bank record, then approve." action={<button onClick={approveAll} disabled={!pending.length} className="h-11 rounded-xl bg-brand px-5 text-sm font-semibold text-brand-foreground disabled:opacity-50">Approve Fees ({pending.length})</button>}>
+    <FeesPage title="Fees Approval" subtitle="Check each collection against the cash or bank record, then approve." action={<Button onClick={approveAll} disabled={!eligible.length} className="h-11 rounded-xl bg-brand px-5 text-sm font-semibold text-brand-foreground">Approve Fees ({eligible.length})</Button>}>
       <Card title={`${rows.length} payments`}>
         <div className="mb-3"><FilterSelect value={status} onChange={setStatus} options={["Pending", "Approved", "Rejected"]} placeholder="Any status" /></div>
         <DataTable rowKey={(r) => r.id} rows={rows} empty="No payments waiting" cols={[
           { label: "Student ID", cell: (r) => <StudentIdLink id={r.studentId} /> },
           { label: "Student Name", cell: (r) => { const s = stu(r.studentId); return s ? fullName(s) : "—"; }, primary: true },
-          { label: "Total Payable", cell: (r) => taka(r.total + studentDues(r.studentId, st).due) },
-          { label: "Paid", cell: (r) => <b>{taka(r.total)}</b> },
+          { label: "Current Due", cell: (r) => taka(studentDues(r.studentId, st).due) },
+          { label: "Collected", cell: (r) => <b>{taka(r.total)}</b> },
           { label: "Mode", cell: (r) => r.reference ? `${r.mode} · ${r.reference}` : r.mode },
           { label: "Payment Date", cell: (r) => fmtDate(r.date) },
           { label: "Collected By", cell: (r) => r.collectedBy },
           { label: "Status", cell: (r) => <Pill tone={approvalTone(r.status)}>{r.status}</Pill> },
-          { label: "Action", cell: (r) => <div className="flex gap-2"><GhostBtn onClick={() => setView(r)}>Receipt</GhostBtn>{r.status === "Pending" && <><GhostBtn tone="success" onClick={() => fees.decidePayment(r.id, "Approved")}>Approve</GhostBtn><GhostBtn tone="danger" onClick={() => fees.decidePayment(r.id, "Rejected")}>Reject</GhostBtn></>}</div> },
+          { label: "Decided By", cell: (r) => r.decidedBy ?? "—" },
+          { label: "Action", cell: (r) => { const denied = r.status === "Pending" ? fees.paymentDecisionCheck(r.id, me?.id ?? "") : null; return <div className="flex flex-wrap gap-2"><GhostBtn onClick={() => setView(r)}>Receipt</GhostBtn>{r.status === "Pending" && (denied ? <span className="max-w-52 text-xs text-muted-foreground">{denied}</span> : <><GhostBtn tone="success" onClick={() => decide(r.id, "Approved")}>Approve</GhostBtn><GhostBtn tone="danger" onClick={() => decide(r.id, "Rejected")}>Reject</GhostBtn></>)}</div>; } },
         ]} />
       </Card>
     </FeesPage>

@@ -20,6 +20,7 @@ import { useSpr } from "@/lib/spr-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { ReportCard } from "@/components/app/exams-ui";
 import { useExams } from "@/lib/exam-store";
+import { CanteenStudentRecord } from "@/components/app/canteen-ui";
 
 export const Route = createFileRoute("/staff/student/$id")({
   head: ({ params }) => ({ meta: [
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/staff/student/$id")({
   component: StudentRecordPage,
 });
 
-const TABS = ["Overview", "Admission", "Fees", "Attendance", "Academics", "Exams & Results", "Hifz & Arabic", "Clubs & Library", "Records"] as const;
+const TABS = ["Overview", "Admission", "Fees", "Canteen", "Attendance", "Academics", "Exams & Results", "Hifz & Arabic", "Clubs & Library", "Records"] as const;
 type Tab = (typeof TABS)[number];
 
 function StudentRecordPage() {
@@ -133,6 +134,7 @@ function StudentRecordPage() {
           {TABS.map((t) => <Button type="button" key={t} role="tab" id={`student-tab-${t}`} aria-controls="student-record-content" aria-selected={tab === t} onClick={() => setTab(t)} variant={tab === t ? "default" : "ghost"} className="h-11 shrink-0 rounded-xl px-5">{t}</Button>)}
         </div>
         <div id="student-record-content" role="tabpanel" aria-labelledby={`student-tab-${tab}`} className="space-y-5">
+        {tab === "Canteen" && <CanteenStudentRecord id={id} />}
         {tab === "Overview" && (
           <div className="grid gap-6 lg:grid-cols-2">
             <Card title="Student & Guardian Profile" className="p-6 sm:p-8">
@@ -150,7 +152,7 @@ function StudentRecordPage() {
         {tab === "Admission" && <div className="grid gap-5 lg:grid-cols-2">
           <Card title="Admission registry"><KV rows={[["Student ID", s.id], ["Form number", s.fromForm || "Not recorded"], ["Session", s.session], ["Branch / building", campus(s.branchId, s.buildingId)], ["Birth certificate", s.birthCert || "Not recorded"], ["Application date", applicant ? fmtDate(applicant.submittedOn) : "Not recorded"], ["Application status", applicant?.status || "Not recorded"], ["Class applied for", applicant?.classFor || "Not recorded"], ["Form purchased", soldForm ? fmtDate(soldForm.soldDate) : "Not recorded"], ["Form price", soldForm ? taka(soldForm.price) : "Not recorded"], ["Form payment mode", soldForm?.paymentMode || "Not recorded"]]} /></Card>
           <Card title="Personal, family & school details"><ProfileView e={extra} flags={flags} current={currentSchool} previous={previous} placeOfBirth={profile?.placeOfBirth ?? applicant?.placeOfBirth} passport={profile?.passport ?? applicant?.passport} /></Card>
-          <Card title="Admission assessment" className="lg:col-span-2">{applicant?.test ? <div className="space-y-4"><KV rows={[["Assessment date", fmtDate(applicant.test.date)], ["Approved class", applicant.test.approvedClass], ["Coordinator comment", applicant.test.coordComment || "Not recorded"], ["Arabic comment", applicant.test.arabicComment || "Not recorded"], ["Supervisor comment", applicant.test.supervisorComment || "Not recorded"], ["Test sheet", applicant.test.sheet?.name || "Not recorded"]]} /><DataTable rows={applicant.test.subjects} rowKey={(r) => r.name} cols={[{ label: "Subject", cell: (r) => r.name, primary: true }, { label: "Obtained", cell: (r) => r.obtained }, { label: "Full marks", cell: (r) => r.total }]} /></div> : <Empty />}</Card>
+          <Card title="Admission assessment" className="lg:col-span-2">{applicant?.test ? <div className="space-y-4"><KV rows={[["Assessment date", fmtDate(applicant.test.date)], ["Approved class", applicant.test.approvedClass], ["Coordinator comment", applicant.test.coordComment || "Not recorded"], ["Arabic comment", applicant.test.arabicComment || "Not recorded"], ["Supervisor comment", applicant.test.supervisorComment || "Not recorded"], ["Test sheet (image)", applicant.test.sheet?.name || "Not recorded"], ["Test sheet (PDF)", applicant.test.sheetPdf?.name || "Not recorded"]]} /><DataTable rows={applicant.test.subjects} rowKey={(r) => r.name} cols={[{ label: "Subject", cell: (r) => r.name, primary: true }, { label: "Obtained", cell: (r) => r.obtained }, { label: "Full marks", cell: (r) => r.total }]} /></div> : <Empty />}</Card>
         </div>}
 
         {tab === "Fees" && (
@@ -179,6 +181,8 @@ function StudentRecordPage() {
                 <DataTable rowKey={(d) => d.id} rows={discounts} empty="No discounts" cols={[
                   { label: "Type", cell: (d) => <b className="text-primary">{d.typeName}</b>, primary: true },
                   { label: "On", cell: (d) => d.applicableFor }, { label: "Value", cell: (d) => d.mode === "%" ? `${d.value}%` : taka(d.value) },
+                  { label: "Recommended by", cell: (d) => d.recommendedBy ?? "—" },
+                  { label: "Reason", cell: (d) => d.reason ?? "—" },
                   { label: "Status", cell: (d) => <Pill tone={d.status === "Approved" ? "success" : "brand"}>{d.status}</Pill> },
                 ]} />
               </Card>
