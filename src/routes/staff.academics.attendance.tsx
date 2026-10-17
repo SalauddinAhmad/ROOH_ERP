@@ -24,13 +24,14 @@ function AttendancePage() {
   const students = useClassStudents(pick.cls, pick.sec);
   const key = `${classKey(pick.cls, pick.sec)}|${date}`;
   const saved = useAcademics((s) => s.attendance[key]);
+  const [special, setSpecial] = useState(false);
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   useEffect(() => { setMarks(getAcademics().attendance[key] ?? {}); }, [key]);
   const st = attendanceStats(marks);
   const all = (m: Mark) => setMarks(Object.fromEntries(students.map((s) => [s.id, m])));
   const save = () => {
     if (date > today()) return void toast.error("Attendance can’t be taken for a future date");
-    if (!dayOf(date)) return void toast.error("That day is a weekend (Fri/Sat)");
+    if (!dayOf(date) && !special) return void toast.error("That day is a weekend (Fri/Sat) — tick “Special class day” to take attendance");
     const missing = students.filter((s) => !marks[s.id]).length;
     if (missing) return void toast.error(`${missing} student(s) not marked yet`);
     academics.saveAttendance(key, marks);
@@ -41,6 +42,7 @@ function AttendancePage() {
     <AcademicsPage title="Student Attendance" subtitle="Tap a student to mark present, late or absent.">
       <Card><div className="space-y-2">
         <div className="grid gap-2 sm:grid-cols-3"><FilterSelect value={term} onChange={setTerm} options={TERMS} placeholder="Select term" /><DateField label="" value={date} onChange={setDate} /></div>
+        {!dayOf(date) && <label className="flex items-center gap-2 rounded-xl border border-brand/30 bg-brand-soft px-3 py-2 text-sm text-primary"><input type="checkbox" checked={special} onChange={(e) => setSpecial(e.target.checked)} className="size-4 accent-brand" /> Weekend — this is a special class day, allow attendance</label>}
         {pick.ui}
       </div></Card>
       {!pick.ready ? <PickFirst /> : (
@@ -51,7 +53,7 @@ function AttendancePage() {
             <StatCard icon={UserX} label="Absent" value={String(st.a)} tone="danger" />
             <StatCard icon={CheckCheck} label="Attendance" value={`${st.pct}%`} sub={saved ? "Saved" : "Not saved yet"} />
           </div>
-          <Card title={`${pick.cls} - ${pick.sec} · ${students.length} students`} action={<div className="flex gap-1"><GhostBtn tone="success" onClick={() => all("P")}>All present</GhostBtn><GhostBtn onClick={() => setMarks({})}>Clear</GhostBtn></div>}>
+          <Card title={`${pick.cls} - ${pick.sec} · ${students.length} students`} action={<div className="flex gap-1"><GhostBtn tone="success" onClick={() => all("P")}>All present</GhostBtn><GhostBtn onClick={() => setMarks((x) => Object.fromEntries(students.map((s) => [s.id, x[s.id] ?? "P"])))}>Rest present</GhostBtn><GhostBtn onClick={() => setMarks({})}>Clear</GhostBtn></div>}>
             {!students.length ? <p className="py-6 text-center text-sm text-muted-foreground">No active students in this class.</p> : (
               <ul className="grid gap-2 sm:grid-cols-2">
                 {students.map((s) => (
