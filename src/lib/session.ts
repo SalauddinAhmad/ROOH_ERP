@@ -7,6 +7,7 @@ import { portalFeeItems, useFees } from "./fee-store";
 import { fullName, useStudents } from "./student-store";
 import { classKey, useAcademics, type Mark } from "./academic-store";
 import { canUsePortal } from "./guardian-store";
+import { useSettings } from "./settings-store";
 
 const KEY = "rooh-portal-student";
 const STAFF_KEY = "rooh-staff-employee";
@@ -76,7 +77,8 @@ export function useEmployee(): Employee | null | undefined {
   useEffect(() => setId(localStorage.getItem(STAFF_KEY)), []);
   // Subscribe to the store so edits made by HR/Admin show up immediately.
   const emp = useHR((s) => (id ? s.employees.find((e) => e.id === id) ?? null : null));
-  const valid = emp && emp.loginActive !== false && Number(localStorage.getItem(STAFF_VERSION_KEY) ?? 0) === (emp.authVersion ?? 0);
+  const account = useSettings((s) => s.users.find((u) => u.empId === id));
+  const valid = emp && account?.active !== false && emp.loginActive !== false && Number(localStorage.getItem(STAFF_VERSION_KEY) ?? 0) === (emp.authVersion ?? 0);
   useEffect(() => {
     if (id && !valid) { localStorage.removeItem(STAFF_KEY); localStorage.removeItem(STAFF_VERSION_KEY); setId(null); }
   }, [id, valid]);
