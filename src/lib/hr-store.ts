@@ -30,6 +30,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   super_admin: "Super Admin",
   hr_admin: "HR / Admin",
   teacher: "Teacher",
+  accountant: "Accountant",
   staff: "Staff",
 };
 
@@ -38,6 +39,7 @@ const DEFAULT_ROLE_PERMS: Record<Role, Permission[]> = {
   super_admin: ALL,
   hr_admin: ["students.view", "staff.view", "staff.manage", "leave.approve", "module.hr", "module.front-office"],
   teacher: ["class.manage", "marks.enter", "lesson.plan", "students.view", "module.academics", "module.exams"],
+  accountant: ["students.view", "fees.collect", "module.fees", "module.finance"],
   staff: [],
 };
 
@@ -118,6 +120,8 @@ function load(): State {
   try {
     const raw = localStorage.getItem(KEY);
     state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
+    // Fill permissions for roles added after the user first saved (e.g. Accountant).
+    if (raw) state = { ...state!, rolePerms: { ...DEFAULT_ROLE_PERMS, ...state!.rolePerms } };
     // Migrate the old placeholder branch address to the school's real location.
     const addr = seed().branches[0]!.address;
     if (state!.branches.some((b) => b.id === "BR-1" && b.address !== addr)) {

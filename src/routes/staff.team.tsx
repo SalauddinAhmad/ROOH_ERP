@@ -78,7 +78,7 @@ function EmployeeDialog({ emp, isNew, allowSuper, onClose }: { emp: Employee; is
   const [e, setE] = useState<Employee>(emp);
   const [resp, setResp] = useState(emp.responsibilities.join("\n"));
   const set = <K extends keyof Employee>(k: K, v: Employee[K]) => setE((p) => ({ ...p, [k]: v }));
-  const roles: Role[] = allowSuper ? ["super_admin", "hr_admin", "teacher", "staff"] : ["hr_admin", "teacher", "staff"];
+  const roles: Role[] = allowSuper ? ["super_admin", "hr_admin", "teacher", "accountant", "staff"] : ["hr_admin", "teacher", "accountant", "staff"];
   const [start = "08:00", end = "16:00"] = e.workingHours.split("-");
 
   const save = () => {

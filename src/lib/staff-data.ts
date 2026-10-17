@@ -13,7 +13,7 @@ export interface Kpi {
   weight: number; // % of total score
   score: number; // 0–100 this month
 }
-export type Role = "super_admin" | "hr_admin" | "teacher" | "staff";
+export type Role = "super_admin" | "hr_admin" | "teacher" | "accountant" | "staff";
 export type LeaveType = "Annual" | "Special" | "Short" | "Early";
 export interface Employee {
   id: string;
