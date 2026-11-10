@@ -74,3 +74,6 @@ Deploy happens only by pushing to `main`; never run `deploy.sh` manually without
 
 ## 12. Could not verify in this review
 Live VPS state (DB contents, cron run results, firewall), GitHub sync status, whether any staff DB login exists, dependency advisories, and old-ERP fields not captured by the scan.
+
+
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run). Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

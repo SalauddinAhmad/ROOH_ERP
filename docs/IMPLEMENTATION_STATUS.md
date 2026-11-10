@@ -51,3 +51,6 @@ Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass. 246 route fil
 | B6 attendance, exams/results | Pending |
 | B7 HR/payroll, ops, canteen, rest | Pending |
 | B8 restore drill + offsite encrypted backup | Pending |
+
+
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run). Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

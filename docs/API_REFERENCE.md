@@ -43,3 +43,6 @@ Verified 10 Nov 2026. The server surface is deliberately small: **3 server funct
 | HR/payroll, ops, canteen, remaining stores | B7 |
 | Backup download / restore tooling | B8 |
 Rules for new endpoints: zod-validate input, verify session + permission server-side, run money writes in `db.transaction`, write `audit_log`, return no secrets.
+
+
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run). Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
