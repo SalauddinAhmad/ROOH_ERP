@@ -73,3 +73,6 @@ Never introduce: another router (react-router-dom), Next.js/Express, Supabase/Lo
 - `deploy.sh`, CI workflow, applied migrations, `.env`.
 - Removing the demo login fallback — only after all staff exist in the `employees` table (B3).
 - Switching off the old ERP — school sign-off only.
+
+
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run). Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
