@@ -1,0 +1,53 @@
+# Implementation Status — verified 10 Nov 2026
+
+Legend: **V** fully implemented & verified (tests or recorded click-test) · **I** implemented, not fully verified · **P** partial · **D** frontend demo only (browser storage) · **M** backend migration pending · **N** not implemented · **B** blocked by external requirement.
+
+Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass. 246 route files. DB health `ok` on VPS (from user screenshots, not re-checked here).
+
+| Feature | Status | Evidence / note |
+|---|---|---|
+| Login page (Student/Staff), branding, PoweredBy | V | `src/routes/index.tsx`, Playwright checks earlier |
+| Staff server login, PBKDF2, cookie session, rate limit | I | `auth.server.ts`; 2 unit tests; not exercised against live DB in this review |
+| Server session enforcement on staff pages | N | `serverMe` unused; layout trusts localStorage |
+| Server-side permissions | N | only `RequirePerm` in browser — B3 |
+| Demo login fallback | D | still active; demo password in `staff-data.ts` |
+| Admissions & Students (17 pages), leads, CSV import | D/M | `student-store`, `lead-store` (5 tests) |
+| Student master record page | I | `staff.student.$id.tsx` |
+| Fees (17 pages), maker–checker, grace lock | V (logic) / D | 12 fee tests |
+| Real SMS | B | provider + `SMS_API_KEY` |
+| Academics (classes, routine, attendance, HW, diary, plans) | D | no academic-store tests |
+| Hifz/Arabic SPR, ECA, Library | D | 2 spr tests |
+| Exams & Results, class grading | V (grading) / D | 4 exam tests |
+| HR & Payroll (29 pages), payslip maths | I / D | no payroll tests |
+| HR Evaluation, Recruitment, Daily Task | I / D | no talent tests |
+| Finance & Accounts, reconciliation, month close | V (logic) / D | 12 finance tests |
+| Purchase-bill checker | V | 12 bill-check tests |
+| Store & Ops, procurement chain, transport | V (core) / D | 4 ops tests |
+| Front Office (8 pages) | V / D | 7 tests |
+| Settings, user logins | V / D | 14 tests |
+| Academic Calendar | I / D | no tests |
+| Guardian portal + OTP | V (logic) / D | 5 guardian tests; OTP not truly sent |
+| Workflow engine (R1) | V / D | 14 workflow tests |
+| Canteen POS/wallet | V / D | 18 tests |
+| Thermal 58/80 mm receipt layout | N | |
+| Staff bulk CSV import | N/B | needs staff file |
+| Biometric attendance → payroll | B | device export |
+| Multi-computer sync | M | all stores browser-only |
+| DB schema + migration + health | V | `schema.ts`, `0000_init.sql`, `/api/health` |
+| Nightly backup | I | cron set up on VPS; restore drill not done |
+| Restore drill / offsite copy | N | B8 |
+| Real data migration from old ERP | B | school files + sign-off (`docs/migration-school-data.md`) |
+| Deploy pipeline with rollback | I | `deploy.sh`; succeeded per screenshots |
+| Policy sign-off (results, payroll, approvals) | B | school |
+
+## Phases
+| Phase | Status |
+|---|---|
+| B1 schema/migrations/health | Done |
+| B2 server staff login | Code done; first DB login via CLI |
+| B3 server permissions + all staff in DB + remove demo login | Next |
+| B4 students & guardians on server (login + OTP) | Pending |
+| B5 fees + append-only ledger on server | Pending |
+| B6 attendance, exams/results | Pending |
+| B7 HR/payroll, ops, canteen, rest | Pending |
+| B8 restore drill + offsite encrypted backup | Pending |
