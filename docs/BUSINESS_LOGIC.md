@@ -1,0 +1,79 @@
+# Business Logic — ROOH School ERP
+
+Rules as implemented in the browser stores (verified by reading code and the 111 Vitest tests). The real server must apply the **same** rules — reuse the functions, do not rewrite them.
+
+## 1. Student admission & lifecycle — `student-store.ts`, `lead-store.ts`, `AdmissionExtras.tsx`
+- Lead (Facebook/CSV/manual, deduped) → call/message timeline → Applicant → Student ID.
+- Admission captures school history, guardian, blood group, Yes/No extras; admission-test image/PDF attached (metadata/data URL only).
+- Draft autosave on admission form.
+- Lifecycle: active → promotion (duplicate promotion blocked) → TC/exit; history kept, never deleted.
+- Full record page `staff.student.$id.tsx` aggregates every store by Student ID.
+
+## 2. Fees and dues — `fee-store.ts`
+- Fee setup (heads, class amounts) → **forward** creates invoices per student/month.
+- Discounts apply inside `balanceOf()`; recommendations ≥20% need Principal/Chairman.
+- `balanceOf()` / `studentDues()` are the only dues maths. **Only approved payments reduce due.**
+- Pending payments **reserve** the collectible amount: a second collection cannot exceed `due − pending`.
+- Guardian lock: `feeSummary()` locks the portal when dues are older than admin-set grace days (settings).
+- Invoice with pending money cannot be deleted. Duplicate lines and non-finite amounts rejected.
+
+## 3. Payment collection & maker–checker — `fee-store.ts`
+- Collector must be an identified Employee ID with collect permission (display names ignored).
+- Status pending → approved | rejected; a decided payment is immutable.
+- Approver must differ from collector (Chairman included). Accountant can never approve.
+- Senior Head Accountant approves up to the Chairman-set limit (default ৳25,000); above → Chairman. Super Admin no limit.
+- Rejection restores availability; the invoice stays unpaid.
+
+## 4. Financial ledger — `finance-store.ts`
+- Cash book = `ledger()` = approved fee payments + approved finance entries. Nothing else.
+- Income/expense heads, transfers, petty cash, purchase bills, budgets, Karz-e-Hassana (approval order enforced).
+- No overdraw of an account. 4-signature vouchers for expense/income/purchase/petty cash.
+- Reconciliation keeps discrepancies; month-end snapshot uses ledger totals; Accountant cannot close the month or delete (`hr-store.deletionCheck`).
+- Ops purchases and canteen settlements enter as **pending** entries (canteen as cash clearing).
+- Purchase-bill checker (`bill-check.ts`) is advisory, offline keywords only.
+
+## 5. Exams & grading — `exam-store.ts`
+- `termResult()` applies report weights; `gradeOf()` uses the class's own scale else the global default.
+- Grade bands: upper limit derived from next band; duplicate names and inverted points rejected.
+- Behaviour, publishing, promotion eligibility, temporary passes, schedules, admit cards.
+- **Pending:** school sign-off on result formula.
+
+## 6. Attendance — `academic-store.ts`, `hr-store.ts`, `payroll-store.ts`
+- Student attendance per class/period; weekend override; "Mark rest present".
+- Absence reason tracking is partial. Staff check-ins in hr-store; HR corrections in payroll-store.
+- Biometric device import **not implemented** (blocked on device export).
+
+## 7. HR & payroll — `hr-store.ts`, `payroll-store.ts`, `talent-store.ts`
+- Roles: super_admin (MD, multiple), head_accountant, accountant, HR/admin, teacher, staff. `permsOf()` drives access.
+- Employee ID auto-generated (next EMP-nnn), editable only on create, unique.
+- `payslipOf()` = pay profile + allowances − deductions, half-day/pay proration, overtime; `aitOf()` tax.
+- Salary run → salary sheet, payslip, bank list, settlement. Resignation flow, letters, increments.
+- Evaluation: no self-evaluation, one per month (`evalScore`); recruitment `applicantScore`.
+- **Pending:** school sign-off on deductions.
+
+## 8. Store & procurement — `ops-store.ts`
+- Requisition → CS → PO → FR → SP strict order; payment limits by role.
+- Stock changes only via `saveDeal()`; no negative stock; audit trail; transport routes/assignments.
+
+## 9. Canteen POS & wallet — `canteen-store.ts`
+- Hybrid: cash or ID wallet (Student ID or Employee ID wallets separate). Walk-in = cash with blank ID.
+- Cash shift must be open to sell; cash received ≥ total; change returned.
+- Wallet: balance derives from entries; frozen wallet blocks spend; daily limit exact; blocked items apply.
+- Deposits are **liabilities**, not revenue. Sales snapshot price/cost.
+- Stock: no oversell (duplicate cart rows counted), waste cannot go negative, physical counts.
+- Refund: collector cannot approve own; approval reverses wallet once and optionally restocks.
+- Shift reconciliation separates float, deposits and sales.
+
+## 10. Guardian portal — `guardian-store.ts`, `portal-data.ts`
+- Login: office-set password (hashed in browser) + SMS code (6-digit, 10 min); 5 fails → 5-minute lock.
+- Without an SMS provider, codes go to an in-browser outbox only — **not real verification**.
+- Fees from `portalFeeItems()`; calendar via `forGuardian()`; canteen history; delete-account requests.
+
+## 11. Workflow engine — `workflow-store.ts`
+- Roles/assignments, JD task templates; tasks carry separate task/ack/approval status.
+- Never auto-approve; evidence before submit; `is_overdue` flag; restricted incidents.
+- Attendance/diary saves auto-complete My Day tasks but still require review.
+- Append-only audit (in browser storage — tamperable).
+
+
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run). Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
