@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/button";
 import { StudentPhoto } from "@/components/app/StudentPhoto";
 import { Receipt } from "@/components/app/fees-ui";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useHR } from "@/lib/hr-store";
+import { permsOf, useHR } from "@/lib/hr-store";
+import { useEmployeeCtx } from "@/components/app/context";
 import { ProfileView, SchoolList } from "@/components/app/AdmissionExtras";
 import { DataTable, useCampusName } from "@/components/app/forms";
-import { ageOf, fullName, useStudents } from "@/lib/student-store";
+import { ageOf, fullName, recordTabs, studentRecordAccess, useStudents } from "@/lib/student-store";
 import { monthLabel, studentDues, useFees, type Payment } from "@/lib/fee-store";
 import { useFinance } from "@/lib/finance-store";
 import { useOps } from "@/lib/ops-store";
@@ -50,9 +51,16 @@ function StudentRecordPage() {
   const hr = useHR((state) => state);
   const teacherName = (teacherId: string) => hr.employees.find((e) => e.id === teacherId)?.name || "Not assigned";
   const s = sst.students.find((x) => x.id === id);
+  // Record access: full (module.students) or class-only for a teacher; money hidden from class access.
+  const emp = useEmployeeCtx();
+  const perms = permsOf(emp, { rolePerms: hr.rolePerms } as never);
+  const access = s ? studentRecordAccess(emp, perms, s) : "none";
+  const money = access === "full";
+  const cash = (n: number) => (money ? taka(n) : "—");
+  const tabs = recordTabs(TABS, access);
 
   if (!s) return (
-    <RequirePerm perm="module.students">
+    <RequirePerm allow={perms.includes("module.students")}>
       <Card><p className="py-10 text-center text-sm text-muted-foreground">No student found with ID <b className="text-primary">{id}</b>.</p></Card>
     </RequirePerm>
   );
@@ -93,7 +101,7 @@ function StudentRecordPage() {
   const weekly = ast.weekly.filter((w) => w.className === s.className && w.section === s.section);
   const routine = ast.routine[classKey(s.className, s.section)];
   const lifecycle = [
-    ...(soldForm ? [{ key: "form", date: soldForm.soldDate, title: "Admission form purchased", detail: `${soldForm.formNo} · ${taka(soldForm.price)} · ${soldForm.paymentMode}` }] : []),
+    ...(soldForm ? [{ key: "form", date: soldForm.soldDate, title: "Admission form purchased", detail: `${soldForm.formNo} · ${cash(soldForm.price)} · ${soldForm.paymentMode}` }] : []),
     ...(applicant ? [{ key: "application", date: applicant.submittedOn, title: "Application submitted", detail: `${applicant.formNo} · ${applicant.classFor}` }] : []),
     ...(applicant?.test ? [{ key: "test", date: applicant.test.date, title: "Admission assessment", detail: `Approved class: ${applicant.test.approvedClass || "Not recorded"}` }] : []),
     { key: "admission", date: s.admittedOn, title: "Student admitted", detail: s.id },
@@ -103,7 +111,7 @@ function StudentRecordPage() {
 
 
   return (
-    <RequirePerm perm="module.students">
+    <RequirePerm allow={access !== "none"}>
       <div className="space-y-5">
         <Link to="/staff/students/list" className="inline-flex items-center gap-1 text-xs font-semibold text-brand print:hidden"><ChevronLeft className="size-4" /> Student Details</Link>
 
@@ -124,14 +132,14 @@ function StudentRecordPage() {
         </section>
 
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatCard icon={Wallet} label="Fees due" value={taka(dues.due)} sub={dues.months.length ? dues.months.map(monthLabel).join(", ") : "All clear"} tone={dues.due ? "danger" : "success"} />
+          {money && <StatCard icon={Wallet} label="Fees due" value={cash(dues.due)} sub={dues.months.length ? dues.months.map(monthLabel).join(", ") : "All clear"} tone={dues.due ? "danger" : "success"} />}
           <StatCard icon={CalendarCheck} label="Attendance" value={att.length ? `${Math.round((present / att.length) * 100)}%` : "—"} sub={`${att.length} days recorded`} tone="brand" />
           <StatCard icon={BookOpen} label="Marks recorded" value={String(marks.length)} sub="HW · CW · CT · Projects" />
           <StatCard icon={Sparkles} label="Halaqa & clubs" value={String(halaqas.length + clubs.length)} />
         </div>
 
         <div className="flex gap-1 overflow-x-auto rounded-2xl border bg-card p-1.5 shadow-soft print:hidden" role="tablist" aria-label="Student record sections">
-          {TABS.map((t) => <Button type="button" key={t} role="tab" id={`student-tab-${t}`} aria-controls="student-record-content" aria-selected={tab === t} onClick={() => setTab(t)} variant={tab === t ? "default" : "ghost"} className="h-11 shrink-0 rounded-xl px-5">{t}</Button>)}
+          {tabs.map((t) => <Button type="button" key={t} role="tab" id={`student-tab-${t}`} aria-controls="student-record-content" aria-selected={tab === t} onClick={() => setTab(t)} variant={tab === t ? "default" : "ghost"} className="h-11 shrink-0 rounded-xl px-5">{t}</Button>)}
         </div>
         <div id="student-record-content" role="tabpanel" aria-labelledby={`student-tab-${tab}`} className="space-y-5">
         {tab === "Canteen" && <CanteenStudentRecord id={id} />}
@@ -233,9 +241,9 @@ function StudentRecordPage() {
               <DataTable rowKey={(i) => i.id} rows={loans} empty="No books borrowed" cols={[
                 { label: "Item", cell: (i) => <b className="text-primary">{item(i.itemId)}</b>, primary: true },
                 { label: "Quantity", cell: (i) => i.qty }, { label: "Issued", cell: (i) => fmtDate(i.issueDate) }, { label: "Return date", cell: (i) => i.returnedOn ? fmtDate(i.returnedOn) : "Not returned" },
-                { label: "Status", cell: (i) => i.returnedOn ? <Pill tone="success">Returned{i.fine ? ` · fine ${taka(i.fine)}` : ""}</Pill> : <Pill tone="danger">Due {fmtDate(i.dueDate)}</Pill> },
+                { label: "Status", cell: (i) => i.returnedOn ? <Pill tone="success">Returned{i.fine ? ` · fine ${cash(i.fine)}` : ""}</Pill> : <Pill tone="danger">Due {fmtDate(i.dueDate)}</Pill> },
               ]} />
-              {buys.length > 0 && <p className="mt-3 text-sm text-muted-foreground">Bought {buys.length} item(s) · {taka(buys.reduce((a, b) => a + b.amount, 0))}</p>}
+              {buys.length > 0 && <p className="mt-3 text-sm text-muted-foreground">Bought {buys.length} item(s) · {cash(buys.reduce((a, b) => a + b.amount, 0))}</p>}
             </Card>
           </div>
         )}
@@ -274,7 +282,7 @@ function StudentRecordPage() {
           </div>
         </>}
         {tab === "Hifz & Arabic" && <Card title="Term & monthly targets"><DataTable rows={targets} rowKey={(t) => `${t.program}-${t.halaqaId}-${t.period}`} cols={[{ label: "Program", cell: (t) => t.program }, { label: "Halaqa", cell: (t) => pst.halaqas.find((h) => h.id === t.halaqaId)?.number || t.halaqaId }, { label: "Period", cell: (t) => t.period.replace("term:", "").replace("month:", "") }, { label: "Target", cell: (t) => t.target, primary: true }]} /></Card>}
-        {tab === "Clubs & Library" && <Card title="Library purchases"><DataTable rows={buys} rowKey={(b) => b.id} cols={[{ label: "Date", cell: (b) => fmtDate(b.date) }, { label: "Item", cell: (b) => item(b.itemId), primary: true }, { label: "Quantity", cell: (b) => b.qty }, { label: "Amount", cell: (b) => taka(b.amount) }]} /></Card>}
+        {tab === "Clubs & Library" && <Card title="Library purchases"><DataTable rows={buys} rowKey={(b) => b.id} cols={[{ label: "Date", cell: (b) => fmtDate(b.date) }, { label: "Item", cell: (b) => item(b.itemId), primary: true }, { label: "Quantity", cell: (b) => b.qty }, { label: "Amount", cell: (b) => cash(b.amount) }]} /></Card>}
         {tab === "Records" && <Card title="Admission-to-exit timeline"><Journey rows={lifecycle} /></Card>}
         </div>
         {tab === "Overview" && <Card title={`Siblings in school (${siblings.length})`}>

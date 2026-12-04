@@ -49,7 +49,7 @@ function StaffLayout() {
 
   return (
     <EmployeeContext.Provider value={emp}>
-      <AppShell nav={nav} user={{ name: emp.name, subtitle: `${ROLE_LABEL[emp.role]} · ${emp.designation} · ${emp.id}` }} onLogout={logout} actions={perms.includes("module.students") ? <StudentIdSearch /> : undefined}>
+      <AppShell nav={nav} user={{ name: emp.name, subtitle: `${ROLE_LABEL[emp.role]} · ${emp.designation} · ${emp.id}` }} onLogout={logout} actions={perms.includes("module.students") || (emp.role === "teacher" && perms.includes("students.view")) ? <StudentIdSearch /> : undefined}>
         <UrgentNoticeAlert empId={emp.id} />
         <Outlet />
       </AppShell>

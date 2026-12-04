@@ -126,6 +126,30 @@ export const getStudents = () => load();
 
 // ---------- Helpers ----------
 export const fullName = (p: { firstName: string; lastName: string }) => `${p.firstName} ${p.lastName}`.trim();
+
+// ---------- Who may open a student record ----------
+export type RecordAccess = "full" | "class" | "none";
+/**
+ * Full record for anyone with module.students. A teacher with students.view sees
+ * only students of their own class (assignedClass, e.g. "Grade 4-A") and never the money tabs.
+ */
+export function studentRecordAccess(
+  e: { role: string; assignedClass?: string | undefined },
+  perms: readonly string[],
+  rec: { className: string; section: string },
+): RecordAccess {
+  if (perms.includes("module.students")) return "full";
+  const cls = e.assignedClass ?? "";
+  const at = cls.lastIndexOf("-");
+  const own = at > 0 && cls.slice(0, at) === rec.className && cls.slice(at + 1) === rec.section;
+  if (e.role === "teacher" && perms.includes("students.view") && own) return "class";
+  return "none";
+}
+/** Tabs that show money; hidden from class access. */
+export const MONEY_TABS: readonly string[] = ["Fees", "Canteen"];
+export function recordTabs<T extends string>(tabs: readonly T[], access: RecordAccess): T[] {
+  return access === "class" ? tabs.filter((t) => !MONEY_TABS.includes(t)) : [...tabs];
+}
 export const ageOf = (dob: string) => {
   if (!dob) return "";
   const d = new Date(dob), n = new Date();

@@ -27,6 +27,17 @@ Severity: **C** critical before real data · **H** high · **M** medium · **L**
 | D6 | H | Schema covers ~13 entities; most module data has no table yet |
 | D7 | H | Restore from backup never tested; no offsite copy |
 
+## Fixed on feature/teacher-record-access (5 Dec 2026)
+| # | Was | Now |
+|---|---|---|
+| F1 | Teachers could not open any student record; `students.view` was granted but never checked | A teacher with `students.view` opens records of their own class only (`studentRecordAccess` in `student-store.ts`). Fees and Canteen tabs are hidden for this access. Money amounts shown as "—". |
+| F2 | Admin dashboard links pointed to `/staff/admissions/*`, which do not exist | Now `/staff/students/applicants` and `/staff/students/admit`. |
+
+## Open (found in the same review)
+- O1 | M | `students.view` is also held by HR and accountant roles, but they still get no record. Decide whether they should. Today only Super Admin (`module.students`) and teachers (own class) can open a record.
+- O2 | H | My Class (`staff.class.tsx`) uses `CLASS_ROSTER` with IDs like `RIS-4A-01`, saves to the HR store, and no portal or student page reads it. Attendance and homework entered there never reach guardians. Needs a fix that uses real Student IDs and the academic store.
+- O3 | M | The record access check runs in the browser only (same as S1). The school server must check the same rule.
+
 ## Functionality gaps
 Thermal receipt layout; staff CSV import; biometric attendance; real SMS; multi-computer sync; real data migration; absence reason tracker (partial); fee advance wallet; CSV row-level error report; policy sign-offs.
 
