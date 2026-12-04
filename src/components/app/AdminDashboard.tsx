@@ -181,12 +181,12 @@ export function AdminDashboard() {
     { label: "Leave requests to decide", count: pendingLeave.length, to: "/staff/leave-requests" },
     { label: "Lead follow-ups due today or earlier", count: ls.due, to: "/staff/front/leads" },
     { label: "Open complaints", count: openComplaints, to: "/staff/front/complaints" },
-    { label: "Admission applications pending", count: pendingApplicants, to: "/staff/admissions/applicant-list" },
+    { label: "Admission applications pending", count: pendingApplicants, to: "/staff/students/applicants" },
   ].filter((a) => a.count > 0);
 
   const quick = [
     { label: "Collect fee", to: "/staff/fees/collect", icon: Receipt },
-    { label: "New student", to: "/staff/admissions/student-admission", icon: UserPlus },
+    { label: "New student", to: "/staff/students/admit", icon: UserPlus },
     { label: "Add lead", to: "/staff/front/leads", icon: PhoneCall },
     { label: "Add expense", to: "/staff/finance/add-expense", icon: Wallet },
   ];
@@ -298,7 +298,7 @@ export function AdminDashboard() {
               <p className="py-10 text-center text-sm text-muted-foreground">Weekend — no classes today</p>
             )}
           </Card>
-          <Card title="Class enrollment" link="/staff/admissions/student-admission">
+          <Card title="Class enrollment" link="/staff/students/admit">
             <ul className="space-y-2.5 pt-1">
               {enrollment.slice(0, 8).map((x) => (
                 <li key={x.cls}>

@@ -21,7 +21,8 @@ Blocked on school: data files, staff list, biometric export, SMS provider, leave
 Not built: thermal receipt, staff CSV import, biometric import, fee advance wallet, CSV row error report, full absence-reason tracking.
 
 ## Found while preparing this skill (not fixed)
-- `students.view` is never checked; the student record and header search need `module.students`, so teachers cannot open student records.
+- Fixed on feature/teacher-record-access: teachers open their own class's records; admin dashboard links corrected.
+- `students.view` is held by HR and accountant roles but gives no record access (see KNOWN_ISSUES O1).
 - `staff.class.tsx` (My Class) uses a demo roster with `RIS-4A-01` style IDs and writes to the HR store, which no portal or student page reads.
 - `AdminDashboard.tsx` links to `/staff/admissions/applicant-list` and `/staff/admissions/student-admission` (3 places: attention list, "New student", "Class enrollment" link). No such routes exist; the real ones are `/staff/students/applicants` and `/staff/students/admit`.
 - Docs mismatch: `docs/requirements.md` mentions Node API + Nginx + Capacitor (original plan); actual is TanStack Start + Caddy, no Capacitor yet.

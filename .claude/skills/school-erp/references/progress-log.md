@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-05 — Teachers open their own class's student records; money tabs hidden for them; admin dashboard links fixed.
+- Pending: My Class demo roster IDs (O2); students.view for HR and accountants (O1); server-side record check (O3).
+- Checks: vitest 15 files, 117 tests pass (baseline 14/111); tsc --noEmit exit 0; vite build node-server exit 0; browser check as EMP-001 and EMP-000.
+
 ## 2026-12-05 — Fixed module registry generation to work without installed packages.
 - Checks: sync.py run, --check and stop hook tried locally.
 

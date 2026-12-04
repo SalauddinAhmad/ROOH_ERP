@@ -83,6 +83,6 @@ Sidebar: Main (Home, Academics, Fees, Calendar) · School (Canteen, ECA & Club, 
 Overdue beyond grace days locks everything except Fees. A guardian sees **only** that one student. Never show staff meetings, other students, or staff data.
 
 ## 10. Gaps found (verify before relying; fix only with approval)
-- `students.view` is granted to teachers, HR and accountants but **no route or component checks it**. The student record `/staff/student/$id` and header search require `module.students`, so by default only Super Admin can open them.
+- Teachers with `students.view` can open records of their own class only (`studentRecordAccess` in `student-store.ts`); Fees and Canteen tabs are hidden for them. HR and accountant roles hold `students.view` but still get no record (open question O1 in `docs/KNOWN_ISSUES.md`).
 - `staff.class.tsx` uses a separate demo roster `CLASS_ROSTER` with IDs like `RIS-4A-01`, which do not match real Student IDs, and saves to the HR store. No portal or student page reads it, so attendance and homework entered in My Class never reach guardians. This breaks the "Student ID is the master key" rule. The Academics section pages use real student records.
 - All of the above gating is browser-side only.
