@@ -33,3 +33,6 @@
 - User Settings updates the HR employee's single credential, role and account-state source; staff sessions carry its credential revision, and changed credentials are salted PBKDF2 demo hashes. Why: disabling/resetting accounts must also invalidate Employee-ID login and existing browser sessions; the school server must replace this demo boundary.
 - Fee balances and guardian access count approved collections only; pending collections reserve collectible amounts, and decisions require the collector's Employee ID and an independent permitted approver. Why: fee dues, receipts and finance ledger must agree without duplicate collection or self-approval; the school API must enforce these rules atomically.
 - Central data: PostgreSQL via Drizzle; schema only in `src/lib/db/schema.ts`, connection in `src/lib/db/client.server.ts`, migrations in `drizzle/`. Why: one typed schema; stores move to the server module by module.
+
+## School ERP skill (read first, update last)
+Before any work read `.claude/skills/school-erp/SKILL.md` and `references/progress-log.md`. Keep branding, colors, fonts and UI as described there. After any code change follow its "After every task" steps.
