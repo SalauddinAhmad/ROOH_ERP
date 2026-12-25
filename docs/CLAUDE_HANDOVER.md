@@ -3,13 +3,25 @@
 From: Lovable agent (senior architect role) · To: Claude Code · Date: 10 Nov 2026
 Read with: `CLAUDE.md`, `AGENTS.md`, `src/lib/AGENTS.md`, `docs/PROJECT_MASTER_BLUEPRINT.md`, and the other files in `docs/`.
 
+## 0. Continue here (updated 25 Dec 2026)
+Written so that a new PC or a new Claude account can continue from this repository alone. PC setup: `docs/NEW_PC_SETUP.md`.
+
+- **Master repository:** `SalauddinAhmad/ROOH_ERP`. The auto-sync from `academy-anchor-hub` is turned off; do not enable it again without the owner's approval.
+- **Working branch:** `chore/dev-setup`, until it is merged into `main`. A fresh clone opens `main`, so check `git branch -a` first. Merging or pushing to `main` deploys the live site and needs the owner's approval.
+- **Where the work stopped:** the newest entry in `.claude/skills/school-erp/references/progress-log.md`.
+- **Next steps:** (1) connect to the VPS over SSH and look at the app, database, backups and firewall read-only; (2) B3, section 6 below.
+- **SSH:** make the key on the PC in use and give the owner only the public key to add. Private keys and passwords never go into chat, the repository or the docs. Take a backup and ask before any change on the live server or database.
+- **Working with the owner:** reply in Bengali script. UI text stays English. Do not change design or branding.
+- **Windows PC:** use `python`, not `python3` (it may be only the Microsoft Store stub). Typecheck with `bunx tsc --noEmit`; `tsgo` is not installed. There is no local database: `/api/health` says `not-configured` and login uses the demo accounts. The first click after a cold `bun run dev` can be lost while Vite reloads.
+- **Before you stop:** update the skill (its "After every task" steps), then commit and push the branch. Chat history and Claude's local memory do not move to another PC or account.
+
 ## 1. What the project does
 A full school ERP for ROOH International School replacing an old vendor ERP: admissions, fees, academics, exams, HR/payroll, finance, store/procurement, front office, canteen POS, workflow engine, and a mobile-like guardian portal. Student ID is the master key for everything.
 
 ## 2. What is built
 - 246 routes: every one of the 189 old-ERP pages has an equivalent, plus canteen, workflow, guardian portal, purchase-bill checker.
-- Business rules in 17 module stores, 111 passing Vitest tests on the most sensitive maths (fees, finance, canteen, workflow, settings).
-- PostgreSQL 17 on the VPS, Drizzle schema + first migration, health route, nightly backups.
+- Business rules in 17 module stores, 117 passing Vitest tests on the most sensitive maths (fees, finance, canteen, workflow, settings).
+- PostgreSQL 17 on the VPS, Drizzle schema + first migration, health route, nightly backup job (set up according to the blueprint; whether it still runs is not confirmed).
 - Server-side staff login (hashed passwords, HttpOnly session, DB rate limit).
 - Safe deploy pipeline with build verification and rollback.
 
@@ -50,7 +62,7 @@ TanStack Start + node-server; self-hosted Postgres; store-per-module rules; Stud
 bun install
 bun run dev                 # local dev (vite)
 bunx vitest run             # all tests (do not use `bun test`)
-bunx tsgo --noEmit          # typecheck
+bunx tsc --noEmit          # typecheck
 bun run db:generate         # after schema edits (needs DATABASE_URL for migrate)
 NITRO_PRESET=node-server bunx vite build   # production-like build → .output/
 ```
@@ -76,4 +88,4 @@ Deploy happens only by pushing to `main`; never run `deploy.sh` manually without
 Live VPS state (DB contents, cron run results, firewall), GitHub sync status, whether any staff DB login exists, dependency advisories, and old-ERP fields not captured by the scan.
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run). Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 117/117. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

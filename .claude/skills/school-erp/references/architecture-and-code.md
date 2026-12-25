@@ -69,4 +69,4 @@ Text IDs; money `numeric`; forward-only migrations (`bun run db:generate`); neve
 Extract pure rule functions → new migration → server functions with `requireStaff(perm)` + zod + transaction + audit row → switch hook to TanStack Query → keep browser store until verified. Money: `db.transaction`, `SELECT … FOR UPDATE` in fixed order, idempotency key, conditional `UPDATE … WHERE status='pending'`, DB CHECK collector ≠ approver, append-only triggers.
 
 ## Testing
-`bunx vitest run` (node environment, `src/**/*.test.ts`). Stores are tested with an in-memory `localStorage` stub and `__reset*()` helpers; import modules dynamically after stubbing. Typecheck `bunx tsgo --noEmit`. Build check `NITRO_PRESET=node-server bunx vite build`.
+`bunx vitest run` (node environment, `src/**/*.test.ts`). Stores are tested with an in-memory `localStorage` stub and `__reset*()` helpers; import modules dynamically after stubbing. Typecheck `bunx tsc --noEmit`. Files are LF everywhere (`.gitattributes`), also on Windows. Build check `NITRO_PRESET=node-server bunx vite build`.

@@ -1,9 +1,12 @@
-# Status and known issues (as of 5 Dec 2026)
+# Status and known issues (as of 25 Dec 2026)
+
+## Owner goal (25 Dec 2026)
+The ERP runs on the school's Hostinger VPS, every module is connected to the others, and all data and permissions are handled securely on the server. Steps B3–B8 below lead there. Work continues in `ROOH_ERP`, not in a new repository.
 
 ## What is true
 - Frontend screens exist for all 189 old-ERP pages plus canteen, workflow, guardian portal (246 route files).
 - Business rules work **inside one browser** (localStorage). No multi-computer sync.
-- Only staff login/session uses PostgreSQL. 111 tests / 14 files passed on 5 Dec 2026 (local copy).
+- Only staff login/session uses PostgreSQL. 117 tests / 15 files passed on 25 Dec 2026 (local copy).
 - **Not production-grade.** Never describe it as finished or "100%".
 
 ## Critical gaps
@@ -24,9 +27,7 @@ Not built: thermal receipt, staff CSV import, biometric import, fee advance wall
 - Fixed on feature/teacher-record-access: teachers open their own class's records; admin dashboard links corrected.
 - `students.view` is held by HR and accountant roles but gives no record access (see KNOWN_ISSUES O1).
 - `staff.class.tsx` (My Class) uses a demo roster with `RIS-4A-01` style IDs and writes to the HR store, which no portal or student page reads.
-- `AdminDashboard.tsx` links to `/staff/admissions/applicant-list` and `/staff/admissions/student-admission` (3 places: attention list, "New student", "Class enrollment" link). No such routes exist; the real ones are `/staff/students/applicants` and `/staff/students/admit`.
 - Docs mismatch: `docs/requirements.md` mentions Node API + Nginx + Capacitor (original plan); actual is TanStack Start + Caddy, no Capacitor yet.
-- `README.md` is the old Lovable boilerplate (mentions npm).
 - `docs/design-guide.md` is shorter than the real UI; where they differ follow the code.
 - Accounts helpline number in `portal-data.ts` is a placeholder.
 

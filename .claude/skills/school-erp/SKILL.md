@@ -45,7 +45,7 @@ This skill is a living record. Before you finish any task that changed the proje
 1. Update the reference that your change affects (design, layout, components, roles, rules, architecture, status). Remove statements that stopped being true.
 2. From the repository root run:
    `python3 .claude/skills/school-erp/scripts/sync.py --log "what was done" --pending "what is left" --tests "what ran and the result"`
-   It refreshes the code snapshots, the module registry and `auto-facts.md`, and adds a progress entry.
+   On Windows write `python` instead of `python3`. It refreshes the code snapshots, the module registry and `auto-facts.md`, and adds a progress entry.
 3. Commit the skill changes together with the code (only when the owner allows commits; pushing `main` deploys the live site).
 
 `.claude/settings.json` runs a Stop hook that asks for this update when the code changed without it. It needs Python 3 and works in Claude Code; other tools must follow the three steps themselves.
@@ -57,7 +57,7 @@ At the start of a task read `references/progress-log.md` to see where work stopp
 1. Read the reference that matches the task (table below). For any UI work read `design-system.md` and `layout-and-screens.md` first, and look at the screenshots in `assets/screenshots/`.
 2. Find the closest existing page and copy its structure. A new page should be a sibling of an old one, not a new invention.
 3. Ask the owner before changing files, installing, committing, pushing or deploying if their standing rules require it. A push to `main` deploys the live site.
-4. Run `bunx vitest run` before and after (baseline: 14 files, 111 tests pass). Not `bun test`. Typecheck with `bunx tsgo --noEmit`.
+4. Run `bunx vitest run` before and after (baseline: 15 files, 117 tests pass). Not `bun test`. Typecheck with `bunx tsc --noEmit`.
 5. Any changed rule (price, limit, permission, approval, date) gets a test with concrete values.
 6. Check the UI at **1440px and 390px**.
 7. Report exactly which files changed and which checks really ran. Say plainly that module data is still browser-only when it matters (see `status-and-known-issues.md`).

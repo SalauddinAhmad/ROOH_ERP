@@ -3,8 +3,11 @@
 Server addresses, credentials and secrets are deliberately not in this skill. Read the repo docs (`docs/PROJECT_MASTER_BLUEPRINT.md`, `docs/backend.md`) or ask the owner.
 
 ## Repository and hosting
-- GitHub: `SalauddinAhmad/ROOH_ERP`, branch `main`. Connected to Lovable: commits sync back; **never** force-push or rewrite pushed history.
+- GitHub: `SalauddinAhmad/ROOH_ERP`, branch `main`. Lovable works on a different repository, `academy-anchor-hub`; the two no longer exchange commits (see "Upstream auto-sync"). **Never** force-push or rewrite pushed history.
 - Live: https://portal.roohschool.edu.bd — school VPS, Caddy 2 (auto HTTPS) → Node server on 127.0.0.1:3000 (systemd `rooh-erp`) → PostgreSQL 17 in Docker, firewalled.
+
+## New PC or new Claude account
+The repository is enough to continue: `docs/NEW_PC_SETUP.md` (owner, Bengali) and section 0 of `docs/CLAUDE_HANDOVER.md` (Claude). Keep section 0 current when the working branch or next step changes. Anything worth remembering goes into the repository, not into chat or local memory.
 
 ## Deploy = push to `main`
 `.github/workflows/deploy.yml` → SSH → `deploy.sh`: `git reset --hard origin/main` → install → migrations → build with `NITRO_PRESET=node-server` → verify server/CSS/JS/logo → keep old hashed assets → restart → health check → rollback on failure.
@@ -12,8 +15,8 @@ Server addresses, credentials and secrets are deliberately not in this skill. Re
 - Missing node-server preset once broke the live site (unstyled pages).
 - Local edits on the VPS are wiped by the reset.
 
-## Upstream auto-sync (important)
-`.github/workflows/sync-from-academy.yml` runs every 15 minutes: merges `SalauddinAhmad/academy-anchor-hub` `main` into this repo with **`-X theirs`** (upstream wins conflicts) and pushes. Work done only in ROOH_ERP can be overwritten where upstream changed the same lines. Before important changes, ask the owner which repository is the master.
+## Upstream auto-sync (turned off 25 Dec 2026)
+`ROOH_ERP` is the master repository. The workflow `.github/workflows/sync-from-academy.yml` is disabled in GitHub Actions, at the owner's decision; the file is still in the repo. When it ran, it merged `SalauddinAhmad/academy-anchor-hub` `main` into this repo with **`-X theirs`** (upstream wins conflicts) and pushed, so it could overwrite work done here. On 25 Dec 2026 upstream had no commit missing here. Do not enable it again without the owner's approval. Changes made in `academy-anchor-hub` (Lovable) no longer arrive here.
 
 ## Security rules
 - Never commit secrets; `.env` only on the server (chmod 600). SMS key only `SMS_API_KEY`.

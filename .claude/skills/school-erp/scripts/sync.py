@@ -83,7 +83,7 @@ def snapshots():
             text = redact(text)
         out = SKILL / "assets" / "source" / dest
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(text, encoding="utf-8")
+        out.write_bytes(text.encode("utf-8"))
     return missing
 
 
@@ -112,7 +112,7 @@ def modules():
         source = (ROOT / "src/lib/modules.ts").read_text(encoding="utf-8")
         source = re.sub(r'import\s*\{([^}]*)\}\s*from\s*"lucide-react";', stub_icons, source)
         copy = pathlib.Path(tmp) / "modules.ts"
-        copy.write_text(source, encoding="utf-8")
+        copy.write_bytes(source.encode("utf-8"))
         script.write_text(GEN.replace("__SRC__", json.dumps(str(copy)))
                           .replace("__OUT__", json.dumps(str(MODULES))), encoding="utf-8")
         run = subprocess.run([bun, str(script)], cwd=ROOT, capture_output=True, text=True)
@@ -126,11 +126,11 @@ def facts(today):
     schema = ROOT / "src/lib/db/schema.ts"
     tables = len(re.findall(r"pgTable\(", schema.read_text(encoding="utf-8"))) if schema.exists() else 0
     migrations = sorted(p.name for p in (ROOT / "drizzle").glob("*.sql"))
-    FACTS.write_text(
+    FACTS.write_bytes((
         f"# Auto facts\n\nWritten by `scripts/sync.py` on {today}. Do not edit by hand.\n\n"
         f"- Route files: {len(routes)}\n- Stores ({len(stores)}): {', '.join(stores)}\n"
         f"- Test files: {len(tests)}\n- Database tables: {tables}\n- Migrations: {', '.join(migrations) or 'none'}\n"
-        f"- Fingerprint: `{fingerprint()}`\n", encoding="utf-8")
+        f"- Fingerprint: `{fingerprint()}`\n").encode("utf-8"))
 
 
 def main():
@@ -154,7 +154,7 @@ def main():
     entry += f"- Pending: {a.pending.strip()}\n" if a.pending else ""
     entry += f"- Checks: {a.tests.strip()}\n" if a.tests else "- Checks: none reported\n"
     old = LOG.read_text(encoding="utf-8") if LOG.exists() else "# Progress log\n\nNewest first.\n\n<!-- entries -->\n"
-    LOG.write_text(old.replace("<!-- entries -->\n", f"<!-- entries -->\n\n{entry}", 1), encoding="utf-8")
+    LOG.write_bytes(old.replace("<!-- entries -->\n", f"<!-- entries -->\n\n{entry}", 1).encode("utf-8"))
     facts(today)
     for m in missing:
         print("Missing source, snapshot kept as before:", m)

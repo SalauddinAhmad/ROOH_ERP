@@ -215,7 +215,7 @@ deploy.sh            atomic build + health check + rollback
 bun install
 bun run dev                 # local preview
 bunx vitest run             # all tests must pass
-bunx tsgo --noEmit          # typecheck
+bunx tsc --noEmit          # typecheck
 # DB (needs DATABASE_URL)
 bunx drizzle-kit generate   # after editing src/lib/db/schema.ts
 bunx drizzle-kit migrate

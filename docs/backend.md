@@ -1,5 +1,7 @@
 # Backend — Step 1: central PostgreSQL (school VPS)
 
+> **The live server differs from this original plan.** The setup and backup commands below assume PostgreSQL installed with apt and a database named `rooh_erp_prod`. The live server is recorded as a Docker container with other names and another port: see section 5 of `PROJECT_MASTER_BLUEPRINT.md`. Do not run these commands on the live server without checking it first.
+
 ## One-time VPS setup (Ubuntu 24.04)
 ```bash
 apt install -y postgresql

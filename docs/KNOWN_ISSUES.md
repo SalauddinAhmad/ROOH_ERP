@@ -33,10 +33,20 @@ Severity: **C** critical before real data · **H** high · **M** medium · **L**
 | F1 | Teachers could not open any student record; `students.view` was granted but never checked | A teacher with `students.view` opens records of their own class only (`studentRecordAccess` in `student-store.ts`). Fees and Canteen tabs are hidden for this access. Money amounts shown as "—". |
 | F2 | Admin dashboard links pointed to `/staff/admissions/*`, which do not exist | Now `/staff/students/applicants` and `/staff/students/admit`. |
 
-## Open (found in the same review)
+## Fixed on chore/dev-setup (25 Dec 2026)
+| # | Was | Now |
+|---|---|---|
+| F3 | Windows checkouts got CRLF files, giving about 19,000 lint errors | `.gitattributes` keeps LF in every checkout |
+| F4 | The skill's Stop hook called `python3` only and never ran on a Windows PC without it | Falls back to `python` |
+| F5 | `AdminDashboard.tsx` used `emerald-500` in two places | Uses the `success` token |
+| F6 | `CLAUDE.md` and `SKILL.md` gave an old test baseline and a typecheck command that is not installed | 15 files / 117 tests, `bunx tsc --noEmit` |
+| F7 | `.gitignore` did not cover `.env`; `README.md` was Lovable boilerplate; a new PC or account had no guide | `.env` ignored, `README.md` rewritten, `docs/NEW_PC_SETUP.md` added |
+
+## Open (O1–O3 found 5 Dec 2026, O7 found 25 Dec 2026)
 - O1 | M | `students.view` is also held by HR and accountant roles, but they still get no record. Decide whether they should. Today only Super Admin (`module.students`) and teachers (own class) can open a record.
 - O2 | H | My Class (`staff.class.tsx`) uses `CLASS_ROSTER` with IDs like `RIS-4A-01`, saves to the HR store, and no portal or student page reads it. Attendance and homework entered there never reach guardians. Needs a fix that uses real Student IDs and the academic store.
 - O3 | M | The record access check runs in the browser only (same as S1). The school server must check the same rule.
+- O7 | L | ESLint still reports Prettier formatting differences in `src` (about 6,400 on 25 Dec 2026). The Windows line-ending errors are gone (see F3). No other rule reports an error.
 
 ## Functionality gaps
 Thermal receipt layout; staff CSV import; biometric attendance; real SMS; multi-computer sync; real data migration; absence reason tracker (partial); fee advance wallet; CSV row-level error report; policy sign-offs.
@@ -57,9 +67,9 @@ Thermal receipt layout; staff CSV import; biometric attendance; real SMS; multi-
 - DB container is mapped to a random host port; `.env` must match it after container recreation.
 
 ## Doc vs code contradictions
-- Blueprint says "~110 tests" → actual 111.
+- Blueprint says "~110 tests" → actual 117 in 15 files (25 Dec 2026).
 - Blueprint/roadmap mark sections "done" — true for UI and browser logic, **not** for server persistence.
 - Schema comment on `fee_payments` claims a DB check that does not exist (D1).
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run). Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 117/117. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

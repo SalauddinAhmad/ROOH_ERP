@@ -325,7 +325,7 @@ export function AdminDashboard() {
         <Card title="Needs your attention" className="lg:col-span-2">
           {attention.length === 0 ? (
             <div className="flex items-center gap-3 py-6 text-sm text-muted-foreground">
-              <ClipboardCheck className="size-5 text-emerald-500" /> Everything is up to date — nothing waiting on you.
+              <ClipboardCheck className="size-5 text-success" /> Everything is up to date — nothing waiting on you.
             </div>
           ) : (
             <ul className="divide-y">
@@ -351,7 +351,7 @@ export function AdminDashboard() {
                   <span className="font-semibold text-primary">{p.count}</span>
                 </div>
                 <div className="h-2 rounded-full bg-muted/60">
-                  <div className={`h-2 rounded-full ${p.stage === "Admitted" ? "bg-emerald-500" : "bg-brand"}`} style={{ width: `${(p.count / maxPipe) * 100}%` }} />
+                  <div className={`h-2 rounded-full ${p.stage === "Admitted" ? "bg-success" : "bg-brand"}`} style={{ width: `${(p.count / maxPipe) * 100}%` }} />
                 </div>
               </li>
             ))}
