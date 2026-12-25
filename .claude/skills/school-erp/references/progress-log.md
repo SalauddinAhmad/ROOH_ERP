@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-25 — Setup guide corrected after a test from GitHub: clone chore/dev-setup directly, because switching from main leaves CRLF files on Windows.
+- Pending: Owner decision on merging chore/dev-setup into main (this deploys the live site); VPS access over SSH, read-only look first; B3 server login and permissions; about 6,400 Prettier formatting differences.
+- Checks: Fresh clone from GitHub on the same PC: bun install, vitest 15 files / 117 tests, tsc and the node-server build all pass, home page 200. A clean Windows PC was not tested.
+
 ## 2026-12-25 — Repository made self-sufficient for a new PC or a new Claude account: docs/NEW_PC_SETUP.md, new README and docs index, CLAUDE_HANDOVER section 0, .env ignored, skill scripts write LF and name the right python command on Windows. Dev-setup work committed on chore/dev-setup.
 - Pending: Owner decision on merging chore/dev-setup into main (this deploys the live site); VPS access over SSH, read-only look first; B3 server login and permissions; about 6,400 Prettier formatting differences.
 - Checks: vitest 15 files, 117 tests pass; tsc --noEmit exit 0; docs checked by three independent agents (cold start, facts, secrets); dashboard success color checked in a browser.

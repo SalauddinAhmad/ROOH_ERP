@@ -7,7 +7,7 @@ Read with: `CLAUDE.md`, `AGENTS.md`, `src/lib/AGENTS.md`, `docs/PROJECT_MASTER_B
 Written so that a new PC or a new Claude account can continue from this repository alone. PC setup: `docs/NEW_PC_SETUP.md`.
 
 - **Master repository:** `SalauddinAhmad/ROOH_ERP`. The auto-sync from `academy-anchor-hub` is turned off; do not enable it again without the owner's approval.
-- **Working branch:** `chore/dev-setup`, until it is merged into `main`. A fresh clone opens `main`, so check `git branch -a` first. Merging or pushing to `main` deploys the live site and needs the owner's approval.
+- **Working branch:** `chore/dev-setup`, until it is merged into `main`. A plain clone opens `main`, so clone with `-b chore/dev-setup`: switching from `main` afterwards leaves CRLF files on Windows, because `main` has no `.gitattributes` yet. Merging or pushing to `main` deploys the live site and needs the owner's approval.
 - **Where the work stopped:** the newest entry in `.claude/skills/school-erp/references/progress-log.md`.
 - **Next steps:** (1) connect to the VPS over SSH and look at the app, database, backups and firewall read-only; (2) B3, section 6 below.
 - **SSH:** make the key on the PC in use and give the owner only the public key to add. Private keys and passwords never go into chat, the repository or the docs. Take a backup and ask before any change on the live server or database.

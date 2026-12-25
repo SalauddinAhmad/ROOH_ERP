@@ -36,21 +36,20 @@ gh auth login
 GitHub.com → HTTPS → browser দিয়ে login। Repo private, তাই যে GitHub অ্যাকাউন্টের অনুমতি আছে সেটি দিয়েই login করতে হবে।
 
 ```powershell
-gh repo clone SalauddinAhmad/ROOH_ERP "$HOME\Documents\ROOH_ERP"
+gh repo clone SalauddinAhmad/ROOH_ERP "$HOME\Documents\ROOH_ERP" -- -b chore/dev-setup
 ```
+
+শেষের `-- -b chore/dev-setup` বাদ দেবেন না। বাদ দিলে `main` নামে, যেটি live site-এর branch, আর Windows-এ ফাইলের line ending-ও ভুল থাকে।
+
+`Remote branch chore/dev-setup not found` দেখালে branch-টি `main`-এ merge হয়ে মুছে গেছে; তখন ওই শেষ অংশ ছাড়া clone করুন। নতুন কাজের আগে Claude নতুন branch খুলবে।
 
 **পিসিতে আগে থেকে পুরোনো কপি থাকলে সেটি মুছবেন না, তার ওপর clone-ও করবেন না।** সেখানে GitHub-এ না পাঠানো কাজ থাকতে পারে। নতুন ফোল্ডারে clone করুন, তারপর Claude-কে পুরোনো ফোল্ডারটি মিলিয়ে দেখতে বলুন।
 
-চলমান কাজের branch-এ যান। এটি না করলে `main` খোলা থাকে, আর সেটি live site-এর branch:
+এরপর ওই ফোল্ডারে যান:
 
 ```powershell
 cd "$HOME\Documents\ROOH_ERP"
 ```
-```powershell
-git switch chore/dev-setup
-```
-
-`invalid reference` দেখালে branch-টি `main`-এ merge হয়ে মুছে গেছে; তখন `main`-ই সবশেষ কপি। নতুন কাজের আগে Claude নতুন branch খুলবে।
 
 Commit-এ আপনার নাম বসাতে নতুন পিসিতে একবার (নিজের নাম ও GitHub-এর email দিন):
 

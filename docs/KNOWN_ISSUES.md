@@ -36,7 +36,7 @@ Severity: **C** critical before real data · **H** high · **M** medium · **L**
 ## Fixed on chore/dev-setup (25 Dec 2026)
 | # | Was | Now |
 |---|---|---|
-| F3 | Windows checkouts got CRLF files, giving about 19,000 lint errors | `.gitattributes` keeps LF in every checkout |
+| F3 | Windows checkouts got CRLF files, giving about 19,000 lint errors | `.gitattributes` keeps LF when this branch is cloned directly. A clone of `main` that is switched later keeps CRLF until the branch is merged |
 | F4 | The skill's Stop hook called `python3` only and never ran on a Windows PC without it | Falls back to `python` |
 | F5 | `AdminDashboard.tsx` used `emerald-500` in two places | Uses the `success` token |
 | F6 | `CLAUDE.md` and `SKILL.md` gave an old test baseline and a typecheck command that is not installed | 15 files / 117 tests, `bunx tsc --noEmit` |
