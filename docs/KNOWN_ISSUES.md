@@ -121,9 +121,9 @@ Thermal receipt layout; staff CSV import page (the command `scripts/staff-import
 - DB container is mapped to a random host port; `.env` must match it after container recreation.
 
 ## Doc vs code contradictions
-- Blueprint says "~110 tests" → actual 232 in 33 files (25 Dec 2026).
+- Blueprint says "~110 tests" → actual 247 in 33 files (25 Dec 2026).
 - Blueprint/roadmap mark sections "done" — true for UI and browser logic, **not** for server persistence.
 - Schema comment on `fee_payments` claims a DB check that does not exist (D1).
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 232/232. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 247/247. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

@@ -6,7 +6,7 @@ The ERP runs on the school's Hostinger VPS, every module is connected to the oth
 ## What is true
 - Frontend screens exist for all 189 old-ERP pages plus canteen, workflow, guardian portal (246 route files).
 - Business rules work **inside one browser** (localStorage). No multi-computer sync.
-- Only staff login/session uses PostgreSQL. 232 tests / 33 files passed on 25 Dec 2026 (local copy).
+- Only staff login/session uses PostgreSQL. 247 tests / 33 files passed on 25 Dec 2026 (local copy).
 - **Not production-grade.** Never describe it as finished or "100%".
 
 ## Critical gaps

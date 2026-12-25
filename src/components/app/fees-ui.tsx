@@ -33,6 +33,7 @@ import {
   type InvoiceKind,
   type Payment,
 } from "@/lib/fee-store";
+import { closedDate } from "@/lib/finance-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { thisMonth, today } from "@/lib/dates";
 
@@ -405,6 +406,7 @@ export function ForwardForm({ kind }: { kind: InvoiceKind }) {
     );
     if (!d) return;
     if (d.amount <= 0) return void toast.error("Amount must be more than 0");
+    if (closedDate(`${d.month}-01`)) return void toast.error("This accounting period is closed");
     const targets =
       kind === "Extra"
         ? studs.filter(

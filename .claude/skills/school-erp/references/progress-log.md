@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-25 — Second review of the change, five faults fixed: calendar archive kept on save, audience text with class lists and ranges, clear message for a closed month in fee forward, true safety-report message, a section of another session can be deleted; a try without a server login is no longer counted
+- Pending: Owner's decisions A1-A21 in docs/KNOWN_ISSUES.md; try staff login and import on a real PostgreSQL; real staff list, then remove the demo login; B4-B8 move module data to the server
+- Checks: 33 files, 247 tests passed; tsc and lint clean; production build ok; touched pages opened at 1440 and 390 px
+
 ## 2026-12-25 — Full code check: 17 stores share one save tool; Dhaka dates, record numbers, CSV and downloads in shared files; decisions cannot be made twice or by the asker; login limit and security headers; facility amount change needs approval again; Front Office lists fit a phone; coding rules in docs/CODE_STANDARD.md, enforced by lint and 'bun run check'
 - Pending: Owner's decisions A1-A21 in docs/KNOWN_ISSUES.md; try staff login and import on a real PostgreSQL; real staff list, then remove the demo login; B4-B8 move module data to the server
 - Checks: 33 files, 232 tests passed; tsc and lint clean; production build ok; 217 staff and 22 portal pages opened at 1440 and 390 px

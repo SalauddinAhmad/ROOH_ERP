@@ -64,4 +64,4 @@ Office sets password (≥6, not one repeated digit). 5 wrong tries → 5-minute 
 ## Other
 Settings: one active session; unique usernames; one login per employee; non-overlapping attendance periods; last school cannot be removed; password reset revokes sessions.
 Front office: venue clash blocking; postal reference unique per direction; SMS is only queued, never sent from the browser.
-Calendar kinds: Holiday, Exam, Event, Tour, Meeting (own entries + front-office events + weekly meetings).
+Calendar kinds: Holiday, Exam, Event, Tour, Meeting (own entries + front-office events + weekly meetings). The audience text decides which guardians see an entry: "Playgroup", "Grade 1, 2 and 3", "Grades 1-5" and "Early Years" are understood; text that names no class and no families stays hidden from guardians.

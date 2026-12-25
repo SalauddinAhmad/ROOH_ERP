@@ -363,7 +363,7 @@ export const academics = {
         (l as { className: string; section: string }[]).some(used),
       ) ||
       Object.keys(s0.attendance).some((a) => a.startsWith(k)) ||
-      getStudents().students.some(used)
+      getStudents().students.some((x) => x.session === c.session && used(x))
     )
       return "This class has students or records (attendance, class work, diary…) — cannot delete";
     store.set((s) => archiveRow(s, "sections", id));

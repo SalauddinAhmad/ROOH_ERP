@@ -35,7 +35,7 @@ export function planStaffImport(
   if (
     csv
       .replace(/^\uFEFF/, "")
-      .replace(/(^|[,\t\r\n])"(?:[^"]|"")*"(?=[,\t\r\n]|$)/g, "$1")
+      .replace(/(^|[,;\t\r\n])"(?:[^"]|"")*"(?=[,;\t\r\n]|$)/g, "$1")
       .includes('"')
   )
     return {

@@ -98,10 +98,11 @@ export async function staffLogin(
       sql`lower(${employees.employeeId}) = ${ident} or lower(${employees.username}) = ${ident}`,
     )
     .limit(1);
-  // Counted per person: the Employee ID and the username share one set of tries.
-  const attempt = await reserveAttempt(emp ? emp.employeeId.toLowerCase() : ident, ip);
   // "no-account" sends the caller to the demo login; it goes away together with that login.
+  // It is not counted, or a person who used the demo login could not use a new password at once.
   if (!emp?.passwordHash) return { status: "no-account" };
+  // Counted per person: the Employee ID and the username share one set of tries.
+  const attempt = await reserveAttempt(emp.employeeId.toLowerCase(), ip);
   if (attempt === null)
     return { status: "error", message: `Too many attempts. Try again in ${WINDOW_MIN} minutes.` };
 

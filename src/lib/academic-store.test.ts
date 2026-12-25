@@ -28,6 +28,10 @@ describe("classes and subjects", () => {
     )!;
     expect(academics.removeSection(used.id)).not.toBeNull();
     expect(getAcademics().sections).toContainEqual(used);
+    // The same class added for another session by mistake has no students, so it can go.
+    academics.addSection({ ...used, session: "2030-2031" });
+    const mistake = getAcademics().sections.find((c) => c.session === "2030-2031")!;
+    expect(academics.removeSection(mistake.id)).toBeNull();
   });
 });
 

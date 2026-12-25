@@ -269,7 +269,7 @@ export function ConcernButton() {
             className={`${btn} bg-destructive text-destructive-foreground`}
             onClick={() => {
               const r = createRequest("incident", e.id, { details, accusedId: accused });
-              ok(r, "Reported. The DSL and Chairman have been alerted.");
+              ok(r, "Reported. The people responsible for child safety have been alerted.");
               if (!r) {
                 setDetails("");
                 setAccused("");

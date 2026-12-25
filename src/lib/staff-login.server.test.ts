@@ -120,10 +120,10 @@ describe("staffLogin", () => {
       });
     }
   });
-  it("writes down tries for an unknown ID", async () => {
+  it("does not count a try for someone without a server login", async () => {
     account = null;
     expect(await login("EMP-999", "x")).toEqual({ status: "no-account" });
-    expect(attempts).toMatchObject([{ identifier: "emp-999", ok: false }]);
+    expect(attempts).toEqual([]);
   });
 });
 

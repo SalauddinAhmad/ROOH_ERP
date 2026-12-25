@@ -69,7 +69,7 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 ## 10. Guardian portal — `guardian-store.ts`, `portal-data.ts`
 - Login: office-set password (hashed in browser) + SMS code (6-digit, 10 min); 5 fails → 5-minute lock.
 - Without an SMS provider, codes go to an in-browser outbox only — **not real verification**.
-- Fees from `portalFeeItems()`; calendar via `forGuardian()`; canteen history; delete-account requests.
+- Fees from `portalFeeItems()`; calendar via `forGuardian()` (class names, lists and ranges in the audience text limit an entry to those classes); canteen history; delete-account requests.
 
 ## 11. Workflow engine — `workflow-store.ts`
 - Roles/assignments, JD task templates; tasks carry separate task/ack/approval status.
@@ -79,4 +79,4 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 - Append-only audit (in browser storage — tamperable).
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 232/232. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 247/247. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

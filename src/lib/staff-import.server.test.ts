@@ -27,6 +27,11 @@ describe("staff list import", () => {
       },
     ]);
   });
+  it("reads a list saved with semicolons, also when a name holds one", () => {
+    const p = planStaffImport('employee_id;name;role\nEMP-051;"Rahim; Uddin";teacher', db);
+    expect(p.errors).toEqual([]);
+    expect(p.add).toMatchObject([{ employeeId: "EMP-051", name: "Rahim; Uddin" }]);
+  });
   it("adds nobody when one row is wrong, and names the row", () => {
     const p = planStaffImport(H + "EMP-050,A,teacher,,,\nEMP-051,B,principal,,,\n", db);
     expect(p.add).toEqual([]);

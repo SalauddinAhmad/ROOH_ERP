@@ -10,9 +10,9 @@ Verified 10 Nov 2026. The server surface is deliberately small: **3 server funct
 - **Input (zod):** `{ id: string ≤100, password: string ≤200 }` — id = Employee ID or username (case-insensitive).
 - **Logic (`staffLogin` in `auth.server.ts`):**
   1. If `DATABASE_URL` unset → `{status:"no-account"}`.
-  2. Count failed `login_attempts` for identifier in last 15 min; ≥5 → error "Too many attempts".
-  3. Find employee; no row or no hash → `no-account` (no attempt recorded).
-  4. Verify `login_active`, `status='active'`, PBKDF2 password; insert attempt row.
+  2. Find employee; no row or no hash → `no-account` (no attempt recorded).
+  3. Under a database lock per person: the last 5 `login_attempts` within 15 min all failed → error "Too many attempts"; otherwise insert this attempt as failed.
+  4. Verify PBKDF2 password, `login_active` and `status='active'`; on success mark the attempt as ok.
   5. On success insert `auth_sessions` (SHA-256 of 32-byte token, 7 days) and set cookie `rooh_sid` (HttpOnly, SameSite=Lax, Secure when `x-forwarded-proto` https).
 - **Response:** `{status:"ok", employee:{employeeId,name,role}}` | `{status:"no-account"}` | `{status:"error", message}`.
 - **Errors:** any exception is logged and returned as `no-account` → the login page then **falls back to browser demo login** (the submit handler in `src/routes/index.tsx`).
@@ -55,4 +55,4 @@ Verified 10 Nov 2026. The server surface is deliberately small: **3 server funct
 Rules for new endpoints: zod-validate input, verify session + permission server-side, run money writes in `db.transaction`, write `audit_log`, return no secrets.
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 232/232. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 247/247. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
