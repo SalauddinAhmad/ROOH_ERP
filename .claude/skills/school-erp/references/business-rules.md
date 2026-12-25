@@ -15,7 +15,7 @@ Other keys: roles.manage, canteen.sell/stock/wallet/refund/reports, module.cante
 
 Hard limits: accountant can **never** approve or delete or close a month, even if the permission is switched on. Non-super-admin approval limit default **৳25,000** (`financeLimit`, set by Chairman); above it → Chairman. Managing Director cannot be disabled or demoted.
 
-Leave types: Annual, Special, Short, Early (per-employee quota; default new staff 14/5/6/6).
+Leave types: Annual, Special, Short, Early (per-employee quota; default new staff 14/5/6/6). Used days are counted per calendar year (the year the leave starts in); approval is refused when too few days are left.
 
 ## Admissions and students
 Lead (manual / Facebook / CSV, BD phone normalised, deduped, formulas stripped) → call/message timeline → applicant (sold form → admission form → test) → Eligible → Admitted with Student ID. Statuses Active/Alumni. Promotion blocks duplicates. TC and exit keep history. Classes: PG, Nursery, KG, Grade 1–10; sections A/B/C. PG–KG = "Early Years", rest "Primary School". Subjects and routine Sunday–Thursday.
@@ -28,6 +28,7 @@ Lead (manual / Facebook / CSV, BD phone normalised, deduped, formulas stripped) 
 - Decision: approver ≠ collector; limit rules apply; decided payment is immutable.
 - Invoice with any collected money cannot be deleted.
 - Discounts: recommendation needs `fees.discount` and a reason; only Chairman decides; not own recommendation; approved discounts cannot be removed. Workflow policy threshold **20%** (above → Chairman, within → Principal).
+- Facility prices need approval; changing the amount of an approved facility sends it back to approval.
 - Grace days default **5** (admin setting). `feeSummary()` locks the portal when any due is older than due date + grace.
 - SMS providers selectable; API key only as server env `SMS_API_KEY`.
 
@@ -55,7 +56,7 @@ Requisition → CS → PO → FR → SP in order; payment limits by role; stock 
 Cash or ID wallet (student and employee wallets separate); walk-in = cash; open cash shift required; cash received ≥ total; no oversell (duplicate cart rows counted); waste cannot go negative; recharge references unique; freeze, daily limit (exact) and blocked items apply; deposits are liabilities; full refunds only, requester/cashier cannot approve, wallet reversed once, optional restock; shift expected = opening + cash sales + recharges − cash refunds; settlement goes to Finance as pending cash clearing.
 
 ## Workflow engine (`workflow-store.ts`)
-Posts: Chairman, Principal, Section Head, Head of Hifz, Residential Supervisor, Admin Officer, Accounts Officer, Parent Service Lead, Class/Subject/Hifz Teacher, Quality Reviewer. Three separate statuses (task, acknowledgement, approval). No auto-approve; required evidence before submit; blocked needs reason and who was told; return/reject need comment; changing an approved payload re-opens approval; leave > 3 days → Chairman; restricted incidents hidden from the accused; only DSL updates safeguarding cases; ending a post keeps history and hands over open tasks; attendance/diary auto-submit tasks but still need review; audit append-only.
+Posts: Chairman, Principal, Section Head, Head of Hifz, Residential Supervisor, Admin Officer, Accounts Officer, Parent Service Lead, Class/Subject/Hifz Teacher, Quality Reviewer. Three separate statuses (task, acknowledgement, approval). A safety concern about the safeguarding lead goes only to the Chairman; the accused person cannot see or update it. No auto-approve; required evidence before submit; blocked needs reason and who was told; return/reject need comment; changing an approved payload re-opens approval; leave > 3 days → Chairman; restricted incidents hidden from the accused; only DSL updates safeguarding cases; ending a post keeps history and hands over open tasks; attendance/diary auto-submit tasks but still need review; audit append-only.
 
 ## Guardian login (`guardian-store.ts`)
 Office sets password (≥6, not one repeated digit). 5 wrong tries → 5-minute lock. SMS code 6 digits, 10 minutes, only when an SMS provider is connected. Delete-account request: one pending at a time; approval closes login only. Demo hashing happens in the browser — the server must replace it.

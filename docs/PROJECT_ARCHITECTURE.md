@@ -25,6 +25,11 @@ Cron 03:00 pg_dump | gzip → /var/backups/rooh (30 days)
 | `src/routes/__root.tsx` | HTML shell, head, global providers |
 | `src/routes/staff.tsx`, `portal.tsx` | Layouts (render `<Outlet />`), session guard, logout |
 | `src/lib/*-store.ts` | One store per module: state, validation, maths, permission checks (demo) |
+| `src/lib/browser-store.ts` | `createBrowserStore`: the one way a store saves in the browser, shared by all tabs |
+| `src/lib/dates.ts`, `record-ids.ts`, `archive.ts`, `csv.ts`, `download.ts` | Dhaka dates, record numbers, hiding records, CSV, file download |
+| `src/lib/security-headers.ts` | Security headers that `src/server.ts` adds to every answer |
+| `src/lib/db/error-message.server.ts` | Database errors without passwords or addresses |
+| `src/lib/test-helpers.ts` | Clean storage for tests |
 | `src/lib/*.test.ts` | Vitest tests for stores and auth |
 | `src/lib/db/schema.ts` | Drizzle schema (13 tables) |
 | `src/lib/db/client.server.ts` | Lazy postgres.js pool from `DATABASE_URL` |
@@ -88,4 +93,4 @@ Reuse the pure rule functions; do not rewrite them.
 | `settings-store` | hr | sessions, prefixes, user logins |
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 143/143. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 232/232. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

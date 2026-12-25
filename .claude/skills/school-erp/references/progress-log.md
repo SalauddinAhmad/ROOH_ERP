@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-25 — Full code check: 17 stores share one save tool; Dhaka dates, record numbers, CSV and downloads in shared files; decisions cannot be made twice or by the asker; login limit and security headers; facility amount change needs approval again; Front Office lists fit a phone; coding rules in docs/CODE_STANDARD.md, enforced by lint and 'bun run check'
+- Pending: Owner's decisions A1-A21 in docs/KNOWN_ISSUES.md; try staff login and import on a real PostgreSQL; real staff list, then remove the demo login; B4-B8 move module data to the server
+- Checks: 33 files, 232 tests passed; tsc and lint clean; production build ok; 217 staff and 22 portal pages opened at 1440 and 390 px
+
 ## 2026-12-25 — Mac setup guide corrected. B3 code: requireStaff(perm) middleware, server logins re-checked on open and focus, tabs follow the current login, staff list import command, safer staff-login command, no NaN for new staff.
 - Pending: B3: load the real staff list on the VPS, then remove the demo login with approval. Login and import not yet tried on a real PostgreSQL; the Mac guide not yet tried on a Mac. Merge chore/dev-setup to main (deploys) needs approval.
 - Checks: vitest 18 files / 143 tests pass; tsc clean; production build ok; browser check of guardian login, demo login, two tabs, server down.

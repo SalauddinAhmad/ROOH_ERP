@@ -8,6 +8,7 @@
 | [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | Feature-by-feature status |
 | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Security, database and functional gaps |
 | [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md) | How the code is organised |
+| [CODE_STANDARD.md](CODE_STANDARD.md) | How code is written, checked and tested here |
 | [BUSINESS_LOGIC.md](BUSINESS_LOGIC.md) | Fee, finance, exam, payroll and approval rules |
 | [DATABASE_REFERENCE.md](DATABASE_REFERENCE.md) | Tables and columns |
 | [API_REFERENCE.md](API_REFERENCE.md) | Server functions and API routes |

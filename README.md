@@ -10,6 +10,7 @@ This repository is the master copy. A new PC or a new Claude account needs only 
 |---|---|
 | Setting up a new PC or a new Claude account | [docs/NEW_PC_SETUP.md](docs/NEW_PC_SETUP.md) (Bengali) |
 | Claude or another AI | [CLAUDE.md](CLAUDE.md) → [docs/CLAUDE_HANDOVER.md](docs/CLAUDE_HANDOVER.md) → [the school-erp skill](.claude/skills/school-erp/SKILL.md) and its [progress log](.claude/skills/school-erp/references/progress-log.md) |
+| A developer | [docs/CODE_STANDARD.md](docs/CODE_STANDARD.md), then [docs/PROJECT_ARCHITECTURE.md](docs/PROJECT_ARCHITECTURE.md) |
 | Looking for a document | [docs/README.md](docs/README.md) |
 
 ## Run it
@@ -23,6 +24,7 @@ bun run dev --port 8080 --strictPort
 
 | Check | Command |
 |---|---|
+| Everything below except the build | `bun run check` |
 | Tests | `bunx vitest run` (not `bun test`) |
 | Typecheck | `bunx tsc --noEmit` |
 | Production build | `NITRO_PRESET=node-server bunx vite build` (PowerShell: `$env:NITRO_PRESET='node-server'; bunx vite build`) |

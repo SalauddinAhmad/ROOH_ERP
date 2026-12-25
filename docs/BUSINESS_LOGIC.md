@@ -11,6 +11,7 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 
 ## 2. Fees and dues — `fee-store.ts`
 - Fee setup (heads, class amounts) → **forward** creates invoices per student/month.
+- Facility prices need approval. Changing the amount of an approved facility sends it back to approval.
 - Discounts apply inside `balanceOf()`; recommendations ≥20% need Principal/Chairman.
 - `balanceOf()` / `studentDues()` are the only dues maths. **Only approved payments reduce due.**
 - Pending payments **reserve** the collectible amount: a second collection cannot exceed `due − pending`.
@@ -48,6 +49,7 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 - Employee ID auto-generated (next EMP-nnn), editable only on create, unique.
 - `payslipOf()` = pay profile + allowances − deductions, half-day/pay proration, overtime; `aitOf()` tax.
 - Salary run → salary sheet, payslip, bank list, settlement. Resignation flow, letters, increments.
+- Leave left = yearly quota − approved days of the calendar year the leave starts in (`leaveLeft`); approval is refused when too few days are left.
 - Evaluation: no self-evaluation, one per month (`evalScore`); recruitment `applicantScore`.
 - **Pending:** school sign-off on deductions.
 
@@ -72,8 +74,9 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 ## 11. Workflow engine — `workflow-store.ts`
 - Roles/assignments, JD task templates; tasks carry separate task/ack/approval status.
 - Never auto-approve; evidence before submit; `is_overdue` flag; restricted incidents.
+- A safety concern about the safeguarding lead goes to the Chairman, not to the lead.
 - Attendance/diary saves auto-complete My Day tasks but still require review.
 - Append-only audit (in browser storage — tamperable).
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 143/143. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 232/232. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

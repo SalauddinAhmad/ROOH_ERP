@@ -47,12 +47,58 @@ Severity: **C** critical before real data · **H** high · **M** medium · **L**
 | F11 | Signing out or changing user in one tab left the old person's staff panel open in other tabs | Every staff tab follows the login stored in the browser; an old tab can no longer end a newer login |
 | F12 | `staff-login.ts` reset the role to Staff when it was not typed, and `emp-050` made a second person beside `EMP-050` | A password reset keeps name and role; IDs and usernames are matched without regard to capitals |
 | F13 | A new staff member with no checklist or work history saw "NaN%" on the home page | Empty lists show 0% or a dash |
+| F14 | 17 stores each had their own copy of the save code; a full browser storage lost data without a word | One `browser-store.ts` for all, with a message when saving fails and live updates between tabs |
+| F15 | Dates came from UTC, so before 6 a.m. in Dhaka a record got yesterday's date | `dates.ts` uses Dhaka time everywhere |
+| F16 | Record numbers came from the list length and could repeat | `record-ids.ts` |
+| F17 | Leave, exit, transfer certificate, lesson plan, pass, evaluation and resignation could be decided twice, or by the person who asked | Refused in the store, with tests |
+| F18 | Leave left was not counted per year, so an employee could get more than the yearly days | Counted per year and refused when used up |
+| F19 | A safety report about the safeguarding lead went to that same person | Goes to the Chairman, and the lead is not told |
+| F20 | Changing the amount of an approved facility kept the approval | A new amount waits for approval again |
+| F21 | Bills and purchases could be added to a month that was already closed | Refused |
+| F22 | The guardian calendar matched class names loosely and showed other classes' events | Exact match, meetings never shown |
+| F23 | Wrong passwords sent at the same moment could pass the limit of 5 | Counted under a database lock. Not yet tried on a real PostgreSQL |
+| F24 | The server sent no security headers; database errors could show connection details | `security-headers.ts` and `safeDbMessage` |
 
-## Open (O1–O3 found 5 Dec 2026, O7–O8 found 25 Dec 2026)
+## Waiting for the owner's decision (found 25 Dec 2026)
+The code was left as it is, because `CLAUDE.md` asks for approval for these rules and files.
+
+**Deploy files**
+| # | Sev | Issue |
+|---|---|---|
+| A1 | H | `deploy.sh`: when the build fails, the old version is not put back |
+| A2 | H | `deploy.sh`: a failed database migration is hidden and the deploy goes on |
+| A3 | H | The deploy workflow does not run tests, typecheck or lint first |
+| A4 | M | The retired sync workflow still has its 15-minute schedule in the file. It is switched off on GitHub only |
+| A5 | L | Old asset files pile up on the server; the health check ignores `PORT` from `.env` |
+
+**Money**
+| # | Sev | Issue |
+|---|---|---|
+| A6 | H | Salary increment: the maker can approve their own, and the month it starts from is ignored |
+| A7 | H | Salary: an employee who joins mid-month, or later, gets the full month. Leave that runs into the next month is deducted wrongly. A run for a future month is possible |
+| A8 | H | Payroll number boxes drop the decimal point: 1500.50 becomes 150050 |
+| A9 | H | The duplicate check for fees includes the description, so the same fee with another description is billed twice |
+| A10 | H | A new discount also changes old, paid invoices |
+| A11 | H | Bills, transfers, petty cash and karz payments need no second person |
+| A12 | M | A canteen shift with a cash difference can never be settled; a rejected settlement gets stuck; the daily limit depends on the order of entries |
+| A13 | M | The due report leaves out students who left the school with dues |
+| A14 | M | Fee targets in the manual form ignore the campus |
+
+**Exams, HR and approvals**
+| # | Sev | Issue |
+|---|---|---|
+| A15 | H | Exam marks have no session in their key, so next year's marks would replace this year's |
+| A16 | M | The result treats a class without subjects, or an exam weight of zero, as a normal result |
+| A17 | H | An HR admin can give themselves the head accountant role; a principal can decide their own warning |
+| A18 | M | When two people hold a role, only the first gets the tasks; some tasks are submitted automatically; a returned request cannot be corrected |
+| A19 | M | Decide who approves exits, transfer certificates, lesson plans and exam passes, and whether class teachers may change photos |
+| A20 | M | Student IDs typed in small letters are not recognised everywhere |
+| A21 | M | After the demo login is removed, an unknown ID must get the same answer as a wrong password |
+
+## Open (O1–O3 found 5 Dec 2026, O8 found 25 Dec 2026)
 - O1 | M | `students.view` is also held by HR and accountant roles, but they still get no record. Decide whether they should. Today only Super Admin (`module.students`) and teachers (own class) can open a record.
 - O2 | H | My Class (`staff.class.tsx`) uses `CLASS_ROSTER` with IDs like `RIS-4A-01`, saves to the HR store, and no portal or student page reads it. Attendance and homework entered there never reach guardians. Needs a fix that uses real Student IDs and the academic store.
 - O3 | M | The record access check runs in the browser only (same as S1). The school server must check the same rule.
-- O7 | L | ESLint still reports Prettier formatting differences in `src` (about 6,400 on 25 Dec 2026). The Windows line-ending errors are gone (see F3). No other rule reports an error.
 - O8 | L | A staff member with no KPIs yet is rated "Unsatisfactory" (`kpiRating(0)`). HR should decide what to show before the first KPI is set; scoring rules need approval.
 
 ## Functionality gaps
@@ -60,7 +106,8 @@ Thermal receipt layout; staff CSV import page (the command `scripts/staff-import
 
 ## Technical debt
 - `bun test` fails (Vitest-only APIs like `vi.resetModules`); use `bunx vitest run`. Make `package.json test` the only documented command.
-- No tests for academic, payroll, talent, calendar, student stores.
+- Four UI files are over 1,300 lines (`ops-ui`, `finance-ui`, `workflow-ui`, `talent-ui`). Split them when the module moves to the server.
+- 30 files in `components/ui/` and the packages `@hookform/resolvers` and `date-fns` are not used.
 - Large stores (`workflow-store.ts` 34 KB) mix state, rules and permissions; extract pure rule functions when moving to server.
 - Attachments/photos stored as data URLs in localStorage → quota limits (~5 MB).
 
@@ -74,9 +121,9 @@ Thermal receipt layout; staff CSV import page (the command `scripts/staff-import
 - DB container is mapped to a random host port; `.env` must match it after container recreation.
 
 ## Doc vs code contradictions
-- Blueprint says "~110 tests" → actual 143 in 18 files (25 Dec 2026).
+- Blueprint says "~110 tests" → actual 232 in 33 files (25 Dec 2026).
 - Blueprint/roadmap mark sections "done" — true for UI and browser logic, **not** for server persistence.
 - Schema comment on `fee_payments` claims a DB check that does not exist (D1).
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 143/143. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 232/232. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
