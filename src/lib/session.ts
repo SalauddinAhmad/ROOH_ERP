@@ -2,31 +2,70 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Student } from "./portal-data";
 import type { Employee } from "./staff-data";
-import { getEmployee, useHR } from "./hr-store";
+import { getEmployee, hr, useHR } from "./hr-store";
 import { portalFeeItems, useFees } from "./fee-store";
 import { fullName, useStudents } from "./student-store";
 import { classKey, useAcademics, type Mark } from "./academic-store";
 import { canUsePortal } from "./guardian-store";
-import { useSettings } from "./settings-store";
+import { getSettings, useSettings } from "./settings-store";
+import type { StaffIdentity } from "./auth.server";
 
 const KEY = "rooh-portal-student";
 const STAFF_KEY = "rooh-staff-employee";
 const STAFF_VERSION_KEY = "rooh-staff-session-version";
+/** Set when the central server made this login; demo logins do not have it. */
+const STAFF_SERVER_KEY = "rooh-staff-server-login";
 
+const clearStaffKeys = () => { for (const k of [STAFF_KEY, STAFF_VERSION_KEY, STAFF_SERVER_KEY]) localStorage.removeItem(k); };
+
+/** Guardian login. One browser holds one login, so an earlier staff login ends. */
 export function saveSession(id: string) {
+  clearStaffKeys();
   localStorage.setItem(KEY, id);
 }
-export function saveStaffSession(id: string) {
+/** False when this login is turned off in this browser. */
+export function saveStaffSession(id: string): boolean {
   const employee = getEmployee(id);
-  if (!employee || employee.loginActive === false) return;
+  if (!employee || employee.loginActive === false || getSettings().users.find((u) => u.empId === id)?.active === false) return false;
   localStorage.removeItem(KEY);
   localStorage.setItem(STAFF_KEY, id);
   localStorage.setItem(STAFF_VERSION_KEY, String(employee.authVersion ?? 0));
+  localStorage.removeItem(STAFF_SERVER_KEY);
+  return true;
+}
+/** Login made by the central server: also covers staff this browser has never seen. */
+export function saveServerStaffSession(employee: StaffIdentity): boolean {
+  hr.syncServerStaff(employee);
+  if (!saveStaffSession(employee.employeeId)) return false;
+  localStorage.setItem(STAFF_SERVER_KEY, "1");
+  return true;
+}
+export const isServerSession = () => localStorage.getItem(STAFF_SERVER_KEY) === "1";
+/** Browser storage is shared by all tabs: another tab may have signed out or signed in as someone else. */
+export const ownsStaffSession = (id: string) => localStorage.getItem(STAFF_KEY) === id;
+/** Ends this person's login only; a newer login made in another tab is left alone. */
+export function endStaffSession(id: string) {
+  if (ownsStaffSession(id)) clearStaffKeys();
+}
+export type ServerSession = { status: "ok"; employee: StaffIdentity } | { status: "signed-out" | "no-db" | "error" };
+/** A server login ends when the server no longer knows it, or knows someone else. An outage does not end it. */
+export const serverSessionEnded = (me: ServerSession, employeeId: string) =>
+  me.status === "signed-out" || (me.status === "ok" && me.employee.employeeId !== employeeId);
+/** Applies the server's answer to this tab's login. Returns false when the tab must go back to the login page. */
+export function applyServerCheck(me: ServerSession, id: string): boolean {
+  if (!ownsStaffSession(id)) return false;
+  if (!isServerSession()) {
+    // Server logins made before the mark existed get it here; a demo login stays as it is.
+    if (me.status !== "ok" || me.employee.employeeId !== id) return true;
+    localStorage.setItem(STAFF_SERVER_KEY, "1");
+  }
+  if (serverSessionEnded(me, id)) { endStaffSession(id); return false; }
+  if (me.status === "ok") hr.syncServerStaff(me.employee);
+  return true;
 }
 export function clearSession() {
   localStorage.removeItem(KEY);
-  localStorage.removeItem(STAFF_KEY);
-  localStorage.removeItem(STAFF_VERSION_KEY);
+  clearStaffKeys();
 }
 
 /**
@@ -80,8 +119,16 @@ export function useEmployee(): Employee | null | undefined {
   const account = useSettings((s) => s.users.find((u) => u.empId === id));
   const valid = emp && account?.active !== false && emp.loginActive !== false && Number(localStorage.getItem(STAFF_VERSION_KEY) ?? 0) === (emp.authVersion ?? 0);
   useEffect(() => {
-    if (id && !valid) { localStorage.removeItem(STAFF_KEY); localStorage.removeItem(STAFF_VERSION_KEY); setId(null); }
+    if (id && !valid) { endStaffSession(id); setId(null); }
   }, [id, valid]);
+  // Signed out, or signed in as someone else, in another tab: this tab must not stay open as the old person.
+  useEffect(() => {
+    if (!id) return;
+    const leave = () => { if (!ownsStaffSession(id)) setId(null); };
+    window.addEventListener("storage", leave);
+    window.addEventListener("focus", leave);
+    return () => { window.removeEventListener("storage", leave); window.removeEventListener("focus", leave); };
+  }, [id]);
   return id === undefined ? undefined : valid ? emp : null;
 }
 

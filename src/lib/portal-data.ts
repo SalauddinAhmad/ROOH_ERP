@@ -165,4 +165,4 @@ export function feeSummary(s: Student) {
 
 export const taka = (n: number) => "৳" + n.toLocaleString("en-IN");
 export const fmtDate = (d: string) =>
-  new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  !d ? "—" : new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });

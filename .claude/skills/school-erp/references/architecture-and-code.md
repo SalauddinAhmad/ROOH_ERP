@@ -57,9 +57,9 @@ Dependencies: hr → permissions for all; student → everything by studentId; f
 6. Add a Vitest test with concrete values; add one rule line to `src/lib/AGENTS.md` for a new store.
 
 ## Auth
-Server (staff only): PBKDF2-SHA256 210k (`auth.server.ts`), cookie `rooh_sid` HttpOnly SameSite=Lax, 7 days, SHA-256 token hash in `auth_sessions`, `authVersion` invalidation, 5 fails/15 min. RPCs: `serverStaffLogin`, `serverMe`, `serverLogout`. CSRF middleware in `start.ts`. Only server route: `GET /api/health`.
-Browser: `session.ts` keys `rooh-portal-student`, `rooh-staff-employee`, `rooh-staff-session-version`.
-CLI: `bun scripts/staff-login.ts EMP-ID "Name" role`.
+Server (staff only): PBKDF2-SHA256 210k (`auth.server.ts`), cookie `rooh_sid` HttpOnly SameSite=Lax, 7 days, SHA-256 token hash in `auth_sessions`, `authVersion` invalidation, 5 fails/15 min. RPCs: `serverStaffLogin`, `serverMe`, `serverLogout`. Every new server function with school data uses `.middleware([requireStaff(perm)])` from `src/lib/require-staff.ts`. CSRF middleware in `start.ts`. Only server route: `GET /api/health`.
+Browser: `session.ts` keys `rooh-portal-student`, `rooh-staff-employee`, `rooh-staff-session-version`, `rooh-staff-server-login` (login made by the server; checked with `serverMe` on opening and focus).
+CLI: `bun scripts/staff-login.ts EMP-ID "Name" role` (ID alone = password reset); staff list: `bun scripts/staff-import.ts staff.csv [--apply]`.
 
 ## Database (`src/lib/db/schema.ts`, 13 tables)
 branches, academic_sessions, employees, students, guardian_logins, auth_sessions, login_attempts, attendance, fee_invoices, fee_payments, exam_marks, finance_ledger, audit_log.

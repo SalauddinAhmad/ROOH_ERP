@@ -137,12 +137,13 @@ function load(): State {
   try {
     const raw = localStorage.getItem(KEY);
     state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
+    const beforeAccountantRole = !state!.rolePerms.accountant;
     // Fill permissions for roles added after the user first saved (e.g. Accountant),
-    // and move the Accounts Officer onto the new accountant role.
+    // and move the Accounts Officer onto the new accountant role (once; later role changes stay).
     if (raw) state = {
       ...state!,
       rolePerms: { ...DEFAULT_ROLE_PERMS, ...state!.rolePerms, accountant: [...new Set([...(state!.rolePerms.accountant ?? DEFAULT_ROLE_PERMS.accountant), "finance.entry" as Permission])] },
-      employees: state!.employees.map((e) => (e.id === "EMP-014" && e.role === "staff" ? { ...e, role: "accountant" } : e)),
+      employees: state!.employees.map((e) => (beforeAccountantRole && e.id === "EMP-014" && e.role === "staff" ? { ...e, role: "accountant" } : e)),
     };
     // Migrate the old placeholder branch address to the school's real location.
     const addr = seed().branches[0]!.address;
@@ -202,6 +203,12 @@ export function getEmployee(id: string) {
 export function permsOf(e: Employee, s: State = load()): Permission[] {
   return e.role === "super_admin" ? ALL : s.rolePerms[e.role] ?? [];
 }
+/** Server-side permission rule: the role from the central database with the standard role permissions.
+ *  Changes made on the Roles page live in one browser only and never widen access on the server. */
+export function serverPermsOf(role: string): Permission[] {
+  return isRole(role) ? DEFAULT_ROLE_PERMS[role] : [];
+}
+export const isRole = (role: string): role is Role => Object.hasOwn(ROLE_LABEL, role);
 export const can = (e: Employee, p: Permission, s?: State) => e.loginActive !== false && permsOf(e, s).includes(p);
 /** Finance approval rule: needs finance.approve; Super Admin has no limit, others up to the Chairman-set limit. */
 export function approvalCheck(e: Employee, amount: number, s: State = load()): string | null {
@@ -291,6 +298,21 @@ export const hr = {
   },
   upsertEmployee(e: Employee) {
     set((s) => ({ ...s, employees: s.employees.some((x) => x.id === e.id) ? s.employees.map((x) => (x.id === e.id ? e : x)) : [...s.employees, e] }));
+  },
+  /** After a central-server login: add a member of staff this browser does not know yet, and let the server's name and role win.
+   *  An unknown role gets the lowest access. A login turned off in this browser stays off. */
+  syncServerStaff(srv: { employeeId: string; name: string; role: string }) {
+    const role: Role = isRole(srv.role) ? srv.role : "staff";
+    // The login page does not listen for changes from other tabs, so read the newest copy before writing.
+    if (typeof window !== "undefined") state = null;
+    const known = getEmployee(srv.employeeId);
+    if (known) { if (known.role !== role || known.name !== srv.name) hr.upsertEmployee({ ...known, role, name: srv.name }); return; }
+    hr.upsertEmployee({
+      id: srv.employeeId, name: srv.name, role, designation: ROLE_LABEL[role], password: "", loginActive: true,
+      employeeType: role === "teacher" ? "Academic" : "Admin", phone: "", email: "", workingHours: "08:00-16:00",
+      leaveQuota: { Annual: 14, Special: 5, Short: 6, Early: 6 }, department: "", reportsTo: "", joined: "",
+      jobSummary: "", responsibilities: [], checklist: [], kpis: [], history: [],
+    });
   },
   setFinanceLimit(n: number) {
     if (!Number.isFinite(n) || n < 0) return;

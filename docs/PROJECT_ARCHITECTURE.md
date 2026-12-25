@@ -28,7 +28,8 @@ Cron 03:00 pg_dump | gzip → /var/backups/rooh (30 days)
 | `src/lib/*.test.ts` | Vitest tests for stores and auth |
 | `src/lib/db/schema.ts` | Drizzle schema (13 tables) |
 | `src/lib/db/client.server.ts` | Lazy postgres.js pool from `DATABASE_URL` |
-| `src/lib/auth.server.ts` | Server password hashing, login, session lookup |
+| `src/lib/auth.server.ts` | Server password hashing, login, session lookup, access rule (`checkStaff`) |
+| `src/lib/require-staff.ts` | `requireStaff(perm?)`: gate for every server function with school data |
 | `src/lib/auth.functions.ts` | `serverStaffLogin`, `serverMe`, `serverLogout` RPCs |
 | `src/lib/session.ts` | Browser session (localStorage keys for student/staff id + authVersion) |
 | `src/lib/portal-data.ts` | Guardian portal data facade (swap point for server API) |
@@ -39,6 +40,7 @@ Cron 03:00 pg_dump | gzip → /var/backups/rooh (30 days)
 | `src/components/ui/` | shadcn primitives |
 | `drizzle/` | SQL migrations (`0000_init.sql`) + meta |
 | `scripts/staff-login.ts` | VPS CLI: create/reset a staff DB login |
+| `scripts/staff-import.ts`, `src/lib/staff-import.server.ts` | VPS CLI: load the staff list from CSV, and its rules |
 | `deploy.sh`, `.github/workflows/deploy.yml` | Deployment |
 | `docs/` | Requirements, old-ERP scan, guides, this handover set |
 
@@ -86,4 +88,4 @@ Reuse the pure rule functions; do not rewrite them.
 | `settings-store` | hr | sessions, prefixes, user logins |
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 117/117. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 143/143. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

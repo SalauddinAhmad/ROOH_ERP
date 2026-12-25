@@ -21,7 +21,8 @@ function PersonalHome() {
   const e = useEmployeeCtx();
   const { pct, doneCount } = useChecklist(e);
   const kpi = kpiTotal(e);
-  const avg = Math.round(e.history.reduce((a, b) => a + b, 0) / e.history.length);
+  // New staff have no history yet.
+  const avg = e.history.length ? `${Math.round(e.history.reduce((a, b) => a + b, 0) / e.history.length)}%` : "—";
 
   return (
     <div className="space-y-5">
@@ -42,7 +43,7 @@ function PersonalHome() {
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon={ListChecks} label="Today" value={`${pct}%`} sub="Checklist done" tone={pct === 100 ? "success" : "brand"} />
-        <StatCard icon={CalendarDays} label="Last 10 days" value={`${avg}%`} sub="Average completion" />
+        <StatCard icon={CalendarDays} label="Last 10 days" value={avg} sub="Average completion" />
         <StatCard icon={Target} label="KPI score" value={String(kpi)} sub={kpiRating(kpi)} />
         <StatCard icon={UserCheck} label="Responsibilities" value={String(e.responsibilities.length)} sub="In your job description" />
       </section>

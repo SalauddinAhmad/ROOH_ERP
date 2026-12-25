@@ -57,7 +57,7 @@ Never introduce: another router (react-router-dom), Next.js/Express, Supabase/Lo
 - `/api/*` routes are public: return no private data without verifying the caller.
 
 ## 7. Testing requirements
-- Run `bunx vitest run` before and after every change (baseline: 15 files / 117 tests pass).
+- Run `bunx vitest run` before and after every change (baseline: 18 files / 143 tests pass).
 - Any changed rule (price, limit, permission, approval, date) gets a test next to its store with concrete values.
 - Server code: add tests in `src/lib/*.server.test.ts` without needing a live DB where possible.
 
@@ -75,7 +75,7 @@ Never introduce: another router (react-router-dom), Next.js/Express, Supabase/Lo
 - Switching off the old ERP — school sign-off only.
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 117/117. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 143/143. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
 
 ## School ERP skill (read first, update last)
 The project skill `.claude/skills/school-erp/` holds the design system, role views, rules and progress log. Use it for every task, and finish each code change with its "After every task" steps (`python3 .claude/skills/school-erp/scripts/sync.py --log "..."`; on Windows `python`).

@@ -35,3 +35,4 @@ echo '0 3 * * * postgres pg_dump rooh_erp_prod | gzip > /var/backups/rooh/rooh-$
 Create/reset a login on the VPS (password typed at prompt):
 `cd /var/www/rooh-erp/app && set -a && . ./.env && set +a && bun scripts/staff-login.ts EMP-000 "Munaem Billah" super_admin`
 Login checks the database first (HttpOnly cookie, 5 wrong tries = 15 min lock); IDs not in the database still use the demo login.
+Load the staff list (CSV without passwords; checks only until `--apply` is added): `bun scripts/staff-import.ts /path/outside/git/staff.csv`. Details in `API_REFERENCE.md`.

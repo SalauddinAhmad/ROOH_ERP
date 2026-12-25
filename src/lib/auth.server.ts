@@ -4,6 +4,7 @@
 import { and, eq, gt, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import { authSessions, employees, loginAttempts } from "./db/schema";
+import { serverPermsOf, type Permission } from "./hr-store";
 
 export const SESSION_COOKIE = "rooh_sid";
 export const SESSION_DAYS = 7;
@@ -82,6 +83,15 @@ export async function staffFromToken(token: string | undefined): Promise<StaffId
     .limit(1);
   if (!row || row.v !== row.sv || !row.active || row.status !== "active") return null;
   return { employeeId: row.employeeId, name: row.name, role: row.role };
+}
+
+export type StaffAccess = { ok: true; staff: StaffIdentity } | { ok: false; status: 401 | 403; message: string };
+/** The rule behind requireStaff(): a valid session first, then the permission of the role stored in the database. */
+export async function checkStaff(token: string | undefined, perm?: Permission): Promise<StaffAccess> {
+  const staff = await staffFromToken(token);
+  if (!staff) return { ok: false, status: 401, message: "Please sign in again." };
+  if (perm && !serverPermsOf(staff.role).includes(perm)) return { ok: false, status: 403, message: "You do not have permission for this." };
+  return { ok: true, staff };
 }
 
 export async function endSession(token: string | undefined) {

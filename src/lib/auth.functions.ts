@@ -28,11 +28,18 @@ export const serverStaffLogin = createServerFn({ method: "POST" })
     }
   });
 
+/** Tells "signed out" apart from "no database" and "database down", so an outage never signs staff out. */
 export const serverMe = createServerFn({ method: "GET" }).handler(async () => {
   const { dbConfigured } = await import("./db/client.server");
-  if (!dbConfigured()) return null;
+  if (!dbConfigured()) return { status: "no-db" as const };
   const { staffFromToken, SESSION_COOKIE } = await import("./auth.server");
-  try { return await staffFromToken(getCookie(SESSION_COOKIE)); } catch { return null; }
+  try {
+    const employee = await staffFromToken(getCookie(SESSION_COOKIE));
+    return employee ? { status: "ok" as const, employee } : { status: "signed-out" as const };
+  } catch (e) {
+    console.error("[auth] session check failed", e);
+    return { status: "error" as const };
+  }
 });
 
 export const serverLogout = createServerFn({ method: "POST" }).handler(async () => {

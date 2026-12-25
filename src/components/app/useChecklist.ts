@@ -17,6 +17,7 @@ export function useChecklist(emp: Employee) {
     });
   };
   const doneCount = emp.checklist.filter((c) => subs[c.id]?.done).length;
-  const pct = Math.round((doneCount / emp.checklist.length) * 100);
+  // New staff have no checklist yet.
+  const pct = emp.checklist.length ? Math.round((doneCount / emp.checklist.length) * 100) : 0;
   return { subs, update, doneCount, pct, date };
 }

@@ -2,7 +2,44 @@
 
 **GitHub-এর `SalauddinAhmad/ROOH_ERP` repo-ই মূল কপি, কোনো পিসি নয়।** কোড, নিয়ম, ডিজাইন, কাজের ইতিহাস ও Claude-এর নির্দেশনা সব এখানে আছে। তাই পিসি বা Claude অ্যাকাউন্ট বদলালে শুধু এই repo নিলেই কাজ আগের জায়গা থেকে চলে।
 
-## ১. একবারের সেটআপ (Windows)
+## ১. একবারের সেটআপ
+
+মূল পিসি **Mac**, তাই Mac-এর ধাপ আগে। Windows হলে নিচের Windows অংশ দেখুন। ২ থেকে ৮ নম্বর অংশ দুটোর জন্যই এক; যেখানে আলাদা, সেখানে লেখা আছে।
+
+### Mac
+
+নতুন (Apple chip) ও পুরোনো (Intel) দুই ধরনের Mac-এই এই ধাপগুলো এক। আগে পর্দার বাঁ দিকের উপরে Apple মেনু → **About This Mac**-এ দেখুন macOS **13.5 বা তার পরের** কি না। পুরোনো হলে আগে Software Update করুন; তার বেশি না উঠলে থামুন এবং Claude-কে জানান।
+
+Terminal খুলুন: `Cmd + Space` চেপে `Terminal` লিখে Enter।
+
+1. Git ও Python (Apple-এর নিজের tool)। একটি window এলে **Install** চাপুন এবং শেষ হওয়া পর্যন্ত অপেক্ষা করুন। "already installed" লেখা এলে ঠিক আছে।
+
+   ```sh
+   xcode-select --install
+   ```
+
+2. Node.js: [nodejs.org/en/download](https://nodejs.org/en/download) থেকে **LTS**-এর macOS installer (`.pkg`) নামিয়ে চালান।
+3. GitHub CLI: [github.com/cli/cli/releases/latest](https://github.com/cli/cli/releases/latest) পাতার নিচে **Assets** খুলে যে ফাইলের নামের শেষে `macOS_universal.pkg`, সেটি নামিয়ে চালান। ফাইলটিতে Apple-এর signature নেই, তাই Mac প্রথমবার আটকাতে পারে। তখন System Settings → Privacy & Security → নিচে এই ফাইলের পাশে **Open Anyway**। এটি শুধু ওই পাতা থেকে নামানো এই একটি ফাইলের জন্যই করবেন।
+4. Bun। প্রথম command-টি বাদ দেবেন না; নতুন Mac-এ ওই ফাইল থাকে না, আর না থাকলে `bun` পরে খুঁজে পাওয়া যায় না:
+
+   ```sh
+   touch ~/.zshrc
+   ```
+   ```sh
+   curl -fsSL https://bun.sh/install | bash
+   ```
+
+5. Claude app: [claude.com/download](https://claude.com/download)।
+
+এরপর Terminal পুরো বন্ধ করে (`Cmd + Q`) আবার খুলুন, না হলে নতুন command পাওয়া যাবে না। সব বসেছে কি না দেখুন; পাঁচটিতেই version লেখা আসা উচিত:
+
+```sh
+git --version; python3 --version; node --version; gh --version; bun --version
+```
+
+`command not found: bun` এলে ৪ নম্বরের দুটি command আবার চালিয়ে Terminal বন্ধ করে খুলুন।
+
+### Windows
 
 PowerShell খুলে একটি একটি করে চালান:
 
@@ -25,19 +62,25 @@ winget install --id Python.Python.3.12 -e
 winget install --id Anthropic.Claude -e
 ```
 
-এরপর PowerShell বন্ধ করে আবার খুলুন, না হলে নতুন command পাওয়া যাবে না। Python লাগে শুধু Claude-এর skill আপডেটের জন্য।
+এরপর PowerShell বন্ধ করে আবার খুলুন, না হলে নতুন command পাওয়া যাবে না।
+
+Python লাগে শুধু Claude-এর skill আপডেটের জন্য। Mac-এ command-টির নাম `python3`, Windows-এ `python`।
 
 ## ২. GitHub-এ login ও repo নামানো
 
-```powershell
+এই অংশের command Mac ও Windows-এ হুবহু এক।
+
+```sh
 gh auth login
 ```
 
-GitHub.com → HTTPS → browser দিয়ে login। Repo private, তাই যে GitHub অ্যাকাউন্টের অনুমতি আছে সেটি দিয়েই login করতে হবে।
+GitHub.com → HTTPS → "Authenticate Git with your GitHub credentials?" এলে **Yes** → browser দিয়ে login। Repo private, তাই যে GitHub অ্যাকাউন্টের অনুমতি আছে সেটি দিয়েই login করতে হবে।
 
-```powershell
-gh repo clone SalauddinAhmad/ROOH_ERP "$HOME\Documents\ROOH_ERP" -- -b chore/dev-setup
+```sh
+gh repo clone SalauddinAhmad/ROOH_ERP "$HOME/Developer/ROOH_ERP" -- -b chore/dev-setup
 ```
+
+ফোল্ডারটি `Documents`-এ রাখবেন না। Mac-এ iCloud, Windows-এ OneDrive `Documents` নিজে থেকে sync করতে পারে, আর তাতে হাজার হাজার ছোট ফাইলের project নষ্ট বা খুব ধীর হয়। Sync হবে শুধু GitHub দিয়ে।
 
 শেষের `-- -b chore/dev-setup` বাদ দেবেন না। বাদ দিলে `main` নামে, যেটি live site-এর branch, আর Windows-এ ফাইলের line ending-ও ভুল থাকে।
 
@@ -47,16 +90,16 @@ gh repo clone SalauddinAhmad/ROOH_ERP "$HOME\Documents\ROOH_ERP" -- -b chore/dev
 
 এরপর ওই ফোল্ডারে যান:
 
-```powershell
-cd "$HOME\Documents\ROOH_ERP"
+```sh
+cd "$HOME/Developer/ROOH_ERP"
 ```
 
 Commit-এ আপনার নাম বসাতে নতুন পিসিতে একবার (নিজের নাম ও GitHub-এর email দিন):
 
-```powershell
+```sh
 git config --global user.name "আপনার নাম"
 ```
-```powershell
+```sh
 git config --global user.email "আপনার GitHub email"
 ```
 
@@ -68,10 +111,10 @@ git config --global user.email "আপনার GitHub email"
 
 ## ৪. চালানো ও পরীক্ষা
 
-```powershell
+```sh
 bun install
 ```
-```powershell
+```sh
 bun run dev --port 8080 --strictPort
 ```
 
@@ -81,7 +124,7 @@ Browser-এ `http://localhost:8080` খুলুন। পরীক্ষার 
 |---|---|
 | টেস্ট | `bunx vitest run` (`bun test` নয়) |
 | Type পরীক্ষা | `bunx tsc --noEmit` |
-| Skill ঠিক আছে কি না | `python .claude/skills/school-erp/scripts/sync.py --check` |
+| Skill ঠিক আছে কি না | `python3 .claude/skills/school-erp/scripts/sync.py --check` (Windows-এ `python`) |
 
 নিজের পিসিতে database লাগে না। `/api/health`-এ `not-configured` দেখালে সেটি স্বাভাবিক; তখন demo login চলে। Server চালুর পর প্রথম click কাজ না করলে আবার click করুন।
 
