@@ -3,16 +3,37 @@ import { beforeEach, describe, expect, it } from "vitest";
 const mem = new Map<string, string>();
 Object.assign(globalThis, {
   window: globalThis,
-  localStorage: { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) },
+  localStorage: {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => void mem.set(k, v),
+    removeItem: (k: string) => void mem.delete(k),
+  },
 });
 const { __resetSettings, settings } = await import("./settings-store");
 const { __resetHR, findEmployee, getEmployee, hr, permsOf } = await import("./hr-store");
-const { applyServerCheck, clearSession, endStaffSession, isServerSession, ownsStaffSession, saveServerStaffSession, saveSession, saveStaffSession, serverSessionEnded, staffSessionValid } = await import("./session");
-beforeEach(() => { mem.clear(); __resetSettings(); __resetHR(); });
+const {
+  applyServerCheck,
+  clearSession,
+  endStaffSession,
+  isServerSession,
+  ownsStaffSession,
+  saveServerStaffSession,
+  saveSession,
+  saveStaffSession,
+  serverSessionEnded,
+  staffSessionValid,
+} = await import("./session");
+beforeEach(() => {
+  mem.clear();
+  __resetSettings();
+  __resetHR();
+});
 
 describe("staff login made by the central server", () => {
   it("lets in staff this browser has never seen, without a demo password", async () => {
-    expect(saveServerStaffSession({ employeeId: "EMP-900", name: "New Teacher", role: "teacher" })).toBe(true);
+    expect(
+      saveServerStaffSession({ employeeId: "EMP-900", name: "New Teacher", role: "teacher" }),
+    ).toBe(true);
     expect(staffSessionValid("EMP-900")).toBe(true);
     expect(isServerSession()).toBe(true);
     expect(getEmployee("EMP-900")).toMatchObject({ name: "New Teacher", role: "teacher" });
@@ -27,14 +48,18 @@ describe("staff login made by the central server", () => {
   });
   it("keeps a login that was turned off in this browser off", () => {
     expect(settings.toggleUser("EMP-001")).toBeNull();
-    expect(saveServerStaffSession({ employeeId: "EMP-001", name: "x", role: "teacher" })).toBe(false);
+    expect(saveServerStaffSession({ employeeId: "EMP-001", name: "x", role: "teacher" })).toBe(
+      false,
+    );
     expect(isServerSession()).toBe(false);
   });
   it("demo login and sign out drop the server mark", () => {
     const me = { employeeId: "EMP-001", name: "x", role: "teacher" };
-    saveServerStaffSession(me); saveStaffSession("EMP-000");
+    saveServerStaffSession(me);
+    saveStaffSession("EMP-000");
     expect(isServerSession()).toBe(false);
-    saveServerStaffSession(me); clearSession();
+    saveServerStaffSession(me);
+    clearSession();
     expect(isServerSession()).toBe(false);
   });
   it("ends only when the server says so, never because of an outage", () => {
@@ -46,8 +71,10 @@ describe("staff login made by the central server", () => {
     expect(serverSessionEnded({ status: "no-db" }, "EMP-001")).toBe(false);
   });
   it("an old tab never ends the login another person made later", () => {
-    const a = { employeeId: "EMP-001", name: "A", role: "teacher" }, b = { employeeId: "EMP-900", name: "B", role: "teacher" };
-    saveServerStaffSession(a); saveServerStaffSession(b);
+    const a = { employeeId: "EMP-001", name: "A", role: "teacher" },
+      b = { employeeId: "EMP-900", name: "B", role: "teacher" };
+    saveServerStaffSession(a);
+    saveServerStaffSession(b);
     expect(applyServerCheck({ status: "ok", employee: b }, "EMP-001")).toBe(false);
     expect(applyServerCheck({ status: "signed-out" }, "EMP-001")).toBe(false);
     endStaffSession("EMP-001");
@@ -59,9 +86,15 @@ describe("staff login made by the central server", () => {
   });
   it("leaves a demo login alone, and marks a server login made before the mark existed", () => {
     saveStaffSession("EMP-001");
-    for (const status of ["no-db", "signed-out", "error"] as const) expect(applyServerCheck({ status }, "EMP-001")).toBe(true);
+    for (const status of ["no-db", "signed-out", "error"] as const)
+      expect(applyServerCheck({ status }, "EMP-001")).toBe(true);
     expect(isServerSession()).toBe(false);
-    expect(applyServerCheck({ status: "ok", employee: { employeeId: "EMP-001", name: "A", role: "teacher" } }, "EMP-001")).toBe(true);
+    expect(
+      applyServerCheck(
+        { status: "ok", employee: { employeeId: "EMP-001", name: "A", role: "teacher" } },
+        "EMP-001",
+      ),
+    ).toBe(true);
     expect(isServerSession()).toBe(true);
   });
   it("a guardian login ends the staff login in this browser", () => {

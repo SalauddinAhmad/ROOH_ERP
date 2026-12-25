@@ -1,7 +1,15 @@
 // Finance & Accounts pages (income, expenses, accounts, budget, Karz-e-Hassana). Same blocks as every section.
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ArrowDownLeft, ArrowUpRight, Banknote, Landmark, Plus, Trash2, Wallet } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Banknote,
+  Landmark,
+  Plus,
+  Trash2,
+  Wallet,
+} from "lucide-react";
 import { ModulePage } from "./ModulePage";
 import { Card, Pill, StatCard } from "./ui";
 import { DataTable, FilterSelect, GhostBtn, PrintBtn, inputCls } from "./forms";
@@ -16,71 +24,274 @@ import { useOps } from "@/lib/ops-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { amountInWords, printPad } from "@/lib/print-pad";
 import {
-  ACCOUNTS, KARZ_STEPS, budgetTotal, finance, karzPaid, karzStatus, karzStepOf, ledger, pettySpent, today, useFinance,
-  type Account, type BudgetLine, type Karz, type Expense, type Income, type LedgerRow,
+  ACCOUNTS,
+  KARZ_STEPS,
+  budgetTotal,
+  finance,
+  karzPaid,
+  karzStatus,
+  karzStepOf,
+  ledger,
+  pettySpent,
+  today,
+  useFinance,
+  type Account,
+  type BudgetLine,
+  type Karz,
+  type Expense,
+  type Income,
+  type LedgerRow,
 } from "@/lib/finance-store";
 import { checkBill, type BillCheckResult } from "@/lib/bill-check";
 
-export function FinancePage(props: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode }) {
-  return <ModulePage perm="module.finance" section="finance" sectionLabel="Finance & Accounts" {...props} />;
+export function FinancePage(props: {
+  title: string;
+  subtitle?: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <ModulePage
+      perm="module.finance"
+      section="finance"
+      sectionLabel="Finance & Accounts"
+      {...props}
+    />
+  );
 }
 export const lbl = "block space-y-1.5 text-xs font-semibold text-muted-foreground";
-export const btn = "h-12 rounded-xl bg-brand px-6 text-sm font-semibold text-brand-foreground transition hover:opacity-90 disabled:opacity-50";
-export const tone = (s: string) => (["Approved", "Paid", "Closed", "Settled"].includes(s) ? "success" : ["Rejected"].includes(s) ? "danger" : ["Running", "Submitted"].includes(s) ? "info" : "brand") as "success" | "danger" | "info" | "brand";
-export const ok = (r: { ok: boolean; error?: string }, msg: string) => { if (!r.ok) { toast.error(r.error ?? "Could not save"); return false; } toast.success(msg); return true; };
+export const btn =
+  "h-12 rounded-xl bg-brand px-6 text-sm font-semibold text-brand-foreground transition hover:opacity-90 disabled:opacity-50";
+export const tone = (s: string) =>
+  (["Approved", "Paid", "Closed", "Settled"].includes(s)
+    ? "success"
+    : ["Rejected"].includes(s)
+      ? "danger"
+      : ["Running", "Submitted"].includes(s)
+        ? "info"
+        : "brand") as "success" | "danger" | "info" | "brand";
+export const ok = (r: { ok: boolean; error?: string }, msg: string) => {
+  if (!r.ok) {
+    toast.error(r.error ?? "Could not save");
+    return false;
+  }
+  toast.success(msg);
+  return true;
+};
 const firstOfMonth = () => today().slice(0, 8) + "01";
 
-export function Sel({ label, value, onChange, options, placeholder = "Select" }: { label: string; value: string; onChange: (v: string) => void; options: readonly (string | { value: string; label: string })[]; placeholder?: string }) {
+export function Sel({
+  label,
+  value,
+  onChange,
+  options,
+  placeholder = "Select",
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: readonly (string | { value: string; label: string })[];
+  placeholder?: string;
+}) {
   return (
-    <label className={lbl}>{label}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={inputCls} aria-label={label}>
+    <label className={lbl}>
+      {label}
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={inputCls}
+        aria-label={label}
+      >
         {placeholder && <option value="">{placeholder}</option>}
-        {options.map((o) => typeof o === "string" ? <option key={o}>{o}</option> : <option key={o.value} value={o.value}>{o.label}</option>)}
+        {options.map((o) =>
+          typeof o === "string" ? (
+            <option key={o}>{o}</option>
+          ) : (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ),
+        )}
       </select>
     </label>
   );
 }
-export function Txt({ label, value, onChange, max = 120, type = "text", placeholder }: { label: string; value: string; onChange: (v: string) => void; max?: number; type?: string; placeholder?: string }) {
-  return <label className={lbl}>{label}<input type={type} inputMode={type === "number" ? "decimal" : undefined} min={type === "number" ? 0 : undefined} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value.slice(0, max))} className={inputCls} /></label>;
+export function Txt({
+  label,
+  value,
+  onChange,
+  max = 120,
+  type = "text",
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  max?: number;
+  type?: string;
+  placeholder?: string;
+}) {
+  return (
+    <label className={lbl}>
+      {label}
+      <input
+        type={type}
+        inputMode={type === "number" ? "decimal" : undefined}
+        min={type === "number" ? 0 : undefined}
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value.slice(0, max))}
+        className={inputCls}
+      />
+    </label>
+  );
 }
 export function Sure({ v, set }: { v: boolean; set: (b: boolean) => void }) {
-  return <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={v} onChange={(e) => set(e.target.checked)} className="size-5 accent-[var(--color-brand)]" />Are you sure to submit?</label>;
+  return (
+    <label className="flex min-h-11 items-center gap-3 text-sm">
+      <input
+        type="checkbox"
+        checked={v}
+        onChange={(e) => set(e.target.checked)}
+        className="size-5 accent-[var(--color-brand)]"
+      />
+      Are you sure to submit?
+    </label>
+  );
 }
-function Range({ from, to, setFrom, setTo, children }: { from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void; children?: ReactNode }) {
-  return <div className="grid gap-3 sm:grid-cols-4 print:hidden"><DateField label="From" value={from} onChange={setFrom} /><DateField label="To" value={to} onChange={setTo} />{children}</div>;
+function Range({
+  from,
+  to,
+  setFrom,
+  setTo,
+  children,
+}: {
+  from: string;
+  to: string;
+  setFrom: (v: string) => void;
+  setTo: (v: string) => void;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-4 print:hidden">
+      <DateField label="From" value={from} onChange={setFrom} />
+      <DateField label="To" value={to} onChange={setTo} />
+      {children}
+    </div>
+  );
 }
 export function useCampuses() {
   const b = useHR((s) => s.branches);
-  return b.flatMap((x) => x.buildings.length > 1 ? x.buildings.map((bl) => `${x.name} · ${bl.name}`) : [x.name]);
+  return b.flatMap((x) =>
+    x.buildings.length > 1 ? x.buildings.map((bl) => `${x.name} · ${bl.name}`) : [x.name],
+  );
 }
 export const isApprover = (role?: string) => role === "super_admin";
 
 /** Balance cards for Cash / Bank / Other. */
 export function BalanceCards() {
-  const f = useFinance((s) => s), pays = useFees((s) => s.payments);
+  const f = useFinance((s) => s),
+    pays = useFees((s) => s.payments);
   const rows = useMemo(() => ledger(f, pays), [f, pays]);
-  const bal = (a: Account) => rows.filter((r) => r.account === a).reduce((b, r) => b + r.inAmt - r.outAmt, f.opening[a]);
+  const bal = (a: Account) =>
+    rows.filter((r) => r.account === a).reduce((b, r) => b + r.inAmt - r.outAmt, f.opening[a]);
   const icons = { Cash: Wallet, Bank: Landmark, Other: Banknote } as const;
-  return <div className="grid gap-3 sm:grid-cols-3">{ACCOUNTS.map((a) => <StatCard key={a} icon={icons[a]} label={`${a} balance`} value={taka(bal(a))} tone={a === "Cash" ? "brand" : "default"} />)}</div>;
+  return (
+    <div className="grid gap-3 sm:grid-cols-3">
+      {ACCOUNTS.map((a) => (
+        <StatCard
+          key={a}
+          icon={icons[a]}
+          label={`${a} balance`}
+          value={taka(bal(a))}
+          tone={a === "Cash" ? "brand" : "default"}
+        />
+      ))}
+    </div>
+  );
 }
 
 // ===================== Heads =====================
 export function IncomeHeadsPage() {
   const heads = useFinance((s) => s.incomeHeads);
-  const [name, setName] = useState(""), [type, setType] = useState(""), [price, setPrice] = useState(""), [sure, setSure] = useState(false);
+  const [name, setName] = useState(""),
+    [type, setType] = useState(""),
+    [price, setPrice] = useState(""),
+    [sure, setSure] = useState(false);
   const add = () => {
     if (!name.trim() || !type) return void toast.error("Write the head name and choose its type");
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    if (ok(finance.addIncomeHead({ name: name.trim(), type: type as "Student" | "General", price: Math.max(0, Number(price) || 0) }), "Income head added")) { setName(""); setPrice(""); setSure(false); }
+    if (
+      ok(
+        finance.addIncomeHead({
+          name: name.trim(),
+          type: type as "Student" | "General",
+          price: Math.max(0, Number(price) || 0),
+        }),
+        "Income head added",
+      )
+    ) {
+      setName("");
+      setPrice("");
+      setSure(false);
+    }
   };
   return (
-    <FinancePage title="Income Head" subtitle="Categories for money the school receives. Student heads can carry a default price.">
-      <Card title="Add income head"><div className="space-y-4"><div className="grid gap-3 sm:grid-cols-3"><Txt label="Income head *" value={name} onChange={setName} max={60} /><Sel label="Income type *" value={type} onChange={setType} options={["Student", "General"]} /><Txt label="Default price (৳)" type="number" value={price} onChange={setPrice} max={8} /></div><Sure v={sure} set={setSure} /><button type="button" onClick={add} className={btn}>Add</button></div></Card>
-      <Card title={`Income heads (${heads.length})`}><DataTable rowKey={(h) => h.id} rows={heads} cols={[
-        { label: "Head", cell: (h) => <b className="text-primary">{h.name}</b>, primary: true }, { label: "Type", cell: (h) => h.type },
-        { label: "Default price", cell: (h) => (h.price ? taka(h.price) : "—") }, { label: "Status", cell: (h) => <Pill tone={h.active ? "success" : "neutral"}>{h.active ? "Active" : "Inactive"}</Pill> },
-        { label: "Action", cell: (h) => <GhostBtn onClick={() => finance.toggleIncomeHead(h.id)}>{h.active ? "Deactivate" : "Activate"}</GhostBtn> },
-      ]} /></Card>
+    <FinancePage
+      title="Income Head"
+      subtitle="Categories for money the school receives. Student heads can carry a default price."
+    >
+      <Card title="Add income head">
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Txt label="Income head *" value={name} onChange={setName} max={60} />
+            <Sel
+              label="Income type *"
+              value={type}
+              onChange={setType}
+              options={["Student", "General"]}
+            />
+            <Txt
+              label="Default price (৳)"
+              type="number"
+              value={price}
+              onChange={setPrice}
+              max={8}
+            />
+          </div>
+          <Sure v={sure} set={setSure} />
+          <button type="button" onClick={add} className={btn}>
+            Add
+          </button>
+        </div>
+      </Card>
+      <Card title={`Income heads (${heads.length})`}>
+        <DataTable
+          rowKey={(h) => h.id}
+          rows={heads}
+          cols={[
+            { label: "Head", cell: (h) => <b className="text-primary">{h.name}</b>, primary: true },
+            { label: "Type", cell: (h) => h.type },
+            { label: "Default price", cell: (h) => (h.price ? taka(h.price) : "—") },
+            {
+              label: "Status",
+              cell: (h) => (
+                <Pill tone={h.active ? "success" : "neutral"}>
+                  {h.active ? "Active" : "Inactive"}
+                </Pill>
+              ),
+            },
+            {
+              label: "Action",
+              cell: (h) => (
+                <GhostBtn onClick={() => finance.toggleIncomeHead(h.id)}>
+                  {h.active ? "Deactivate" : "Activate"}
+                </GhostBtn>
+              ),
+            },
+          ]}
+        />
+      </Card>
     </FinancePage>
   );
 }
@@ -88,35 +299,133 @@ export function IncomeHeadsPage() {
 export function ExpenseHeadsPage() {
   const heads = useFinance((s) => s.expenseHeads);
   const parents = heads.filter((h) => !h.parent).map((h) => h.name);
-  const [name, setName] = useState(""), [isSub, setSub] = useState(false), [parent, setParent] = useState(""), [type, setType] = useState(""), [sure, setSure] = useState(false);
+  const [name, setName] = useState(""),
+    [isSub, setSub] = useState(false),
+    [parent, setParent] = useState(""),
+    [type, setType] = useState(""),
+    [sure, setSure] = useState(false);
   const add = () => {
-    if (!name.trim() || !type || (isSub && !parent)) return void toast.error("Fill head name, type and parent head");
+    if (!name.trim() || !type || (isSub && !parent))
+      return void toast.error("Fill head name, type and parent head");
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    if (ok(finance.addExpenseHead({ name: name.trim(), parent: isSub ? parent : "", type: type as "OPEX" | "CAPEX" }), "Expense head added")) { setName(""); setSure(false); }
+    if (
+      ok(
+        finance.addExpenseHead({
+          name: name.trim(),
+          parent: isSub ? parent : "",
+          type: type as "OPEX" | "CAPEX",
+        }),
+        "Expense head added",
+      )
+    ) {
+      setName("");
+      setSure(false);
+    }
   };
   return (
-    <FinancePage title="Expense Head" subtitle="OPEX = running costs, CAPEX = assets. Sub-heads sit under a parent head.">
-      <Card title="Add expense head"><div className="space-y-4"><div className="grid gap-3 sm:grid-cols-3"><Txt label="Expense head *" value={name} onChange={setName} max={60} /><Sel label="Expense type *" value={type} onChange={setType} options={["OPEX", "CAPEX"]} />{isSub && <Sel label="Parent head *" value={parent} onChange={setParent} options={parents} />}</div>
-        <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={isSub} onChange={(e) => setSub(e.target.checked)} className="size-5 accent-[var(--color-brand)]" />Add as sub expense head</label><Sure v={sure} set={setSure} /><button type="button" onClick={add} className={btn}>Add</button></div></Card>
-      <Card title={`Expense heads (${heads.length})`}><DataTable rowKey={(h) => h.id} rows={[...heads].sort((a, b) => (a.parent || a.name).localeCompare(b.parent || b.name) || a.parent.length - b.parent.length)} cols={[
-        { label: "Head", cell: (h) => <b className={h.parent ? "pl-4 text-muted-foreground" : "text-primary"}>{h.parent ? `↳ ${h.name}` : h.name}</b>, primary: true }, { label: "Parent", cell: (h) => h.parent || "—" },
-        { label: "Type", cell: (h) => <Pill tone={h.type === "CAPEX" ? "info" : "neutral"}>{h.type}</Pill> }, { label: "Status", cell: (h) => <Pill tone={h.active ? "success" : "neutral"}>{h.active ? "Active" : "Inactive"}</Pill> },
-        { label: "Action", cell: (h) => <GhostBtn onClick={() => finance.toggleExpenseHead(h.id)}>{h.active ? "Deactivate" : "Activate"}</GhostBtn> },
-      ]} /></Card>
+    <FinancePage
+      title="Expense Head"
+      subtitle="OPEX = running costs, CAPEX = assets. Sub-heads sit under a parent head."
+    >
+      <Card title="Add expense head">
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Txt label="Expense head *" value={name} onChange={setName} max={60} />
+            <Sel
+              label="Expense type *"
+              value={type}
+              onChange={setType}
+              options={["OPEX", "CAPEX"]}
+            />
+            {isSub && (
+              <Sel label="Parent head *" value={parent} onChange={setParent} options={parents} />
+            )}
+          </div>
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={isSub}
+              onChange={(e) => setSub(e.target.checked)}
+              className="size-5 accent-[var(--color-brand)]"
+            />
+            Add as sub expense head
+          </label>
+          <Sure v={sure} set={setSure} />
+          <button type="button" onClick={add} className={btn}>
+            Add
+          </button>
+        </div>
+      </Card>
+      <Card title={`Expense heads (${heads.length})`}>
+        <DataTable
+          rowKey={(h) => h.id}
+          rows={[...heads].sort(
+            (a, b) =>
+              (a.parent || a.name).localeCompare(b.parent || b.name) ||
+              a.parent.length - b.parent.length,
+          )}
+          cols={[
+            {
+              label: "Head",
+              cell: (h) => (
+                <b className={h.parent ? "pl-4 text-muted-foreground" : "text-primary"}>
+                  {h.parent ? `↳ ${h.name}` : h.name}
+                </b>
+              ),
+              primary: true,
+            },
+            { label: "Parent", cell: (h) => h.parent || "—" },
+            {
+              label: "Type",
+              cell: (h) => <Pill tone={h.type === "CAPEX" ? "info" : "neutral"}>{h.type}</Pill>,
+            },
+            {
+              label: "Status",
+              cell: (h) => (
+                <Pill tone={h.active ? "success" : "neutral"}>
+                  {h.active ? "Active" : "Inactive"}
+                </Pill>
+              ),
+            },
+            {
+              label: "Action",
+              cell: (h) => (
+                <GhostBtn onClick={() => finance.toggleExpenseHead(h.id)}>
+                  {h.active ? "Deactivate" : "Activate"}
+                </GhostBtn>
+              ),
+            },
+          ]}
+        />
+      </Card>
     </FinancePage>
   );
 }
 
 // ===================== Income =====================
 export function IncomeEntryPage({ kind }: { kind: "Student" | "General" }) {
-  const me = useEmployee(), campuses = useCampuses();
+  const me = useEmployee(),
+    campuses = useCampuses();
   const heads = useFinance((s) => s.incomeHeads).filter((h) => h.type === kind && h.active);
   const list = useFinance((s) => s.incomes).filter((i) => i.kind === kind);
   const students = useStudents((s) => s.students);
-  const [date, setDate] = useState(today()), [head, setHead] = useState(""), [sid, setSid] = useState(""), [qty, setQty] = useState("1"), [amount, setAmount] = useState("");
-  const [account, setAccount] = useState<string>("Cash"), [campus, setCampus] = useState(campuses[0] ?? ""), [note, setNote] = useState(""), [by, setBy] = useState(""), [sure, setSure] = useState(false), [q, setQ] = useState("");
+  const [date, setDate] = useState(today()),
+    [head, setHead] = useState(""),
+    [sid, setSid] = useState(""),
+    [qty, setQty] = useState("1"),
+    [amount, setAmount] = useState("");
+  const [account, setAccount] = useState<string>("Cash"),
+    [campus, setCampus] = useState(campuses[0] ?? ""),
+    [note, setNote] = useState(""),
+    [by, setBy] = useState(""),
+    [sure, setSure] = useState(false),
+    [q, setQ] = useState("");
   const stu = students.find((s) => s.id === sid.trim().toUpperCase());
-  const pickHead = (h: string) => { setHead(h); const p = heads.find((x) => x.name === h)?.price; if (p) setAmount(String(p * (Number(qty) || 1))); };
+  const pickHead = (h: string) => {
+    setHead(h);
+    const p = heads.find((x) => x.name === h)?.price;
+    if (p) setAmount(String(p * (Number(qty) || 1)));
+  };
   const submit = () => {
     if (!me) return;
     if (!head || !account) return void toast.error("Choose income head and payment mode");
@@ -124,75 +433,251 @@ export function IncomeEntryPage({ kind }: { kind: "Student" | "General" }) {
     const n = Number(qty);
     if (!Number.isInteger(n) || n < 1) return void toast.error("Quantity must be 1 or more");
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    if (ok(finance.addIncome({ kind, date, head, studentId: stu?.id ?? "", qty: n, amount: Number(amount), account: account as Account, campus, note: note.trim(), receivedBy: by.trim() || me.name, byId: me.id }), "Income added — waiting for approval")) { setSid(""); setAmount(""); setNote(""); setSure(false); }
+    if (
+      ok(
+        finance.addIncome({
+          kind,
+          date,
+          head,
+          studentId: stu?.id ?? "",
+          qty: n,
+          amount: Number(amount),
+          account: account as Account,
+          campus,
+          note: note.trim(),
+          receivedBy: by.trim() || me.name,
+          byId: me.id,
+        }),
+        "Income added — waiting for approval",
+      )
+    ) {
+      setSid("");
+      setAmount("");
+      setNote("");
+      setSure(false);
+    }
   };
-  const rows = list.filter((i) => `${i.id} ${i.head} ${i.studentId} ${i.note}`.toLowerCase().includes(q.toLowerCase()));
+  const rows = list.filter((i) =>
+    `${i.id} ${i.head} ${i.studentId} ${i.note}`.toLowerCase().includes(q.toLowerCase()),
+  );
   return (
-    <FinancePage title={kind === "Student" ? "Student Income" : "General Income"} subtitle={kind === "Student" ? "Diary, ID card, cap and other items sold to a student — saved on the Student ID." : "Donations, rent and other income not tied to a student."}>
-      <Card title="Add income"><div className="space-y-4"><div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <DateField label="Date" value={date} onChange={setDate} />
-        <Sel label="Income head *" value={head} onChange={pickHead} options={heads.map((h) => h.name)} />
-        {kind === "Student" && <label className={lbl}>Student ID *<input value={sid} onChange={(e) => setSid(e.target.value.slice(0, 20))} placeholder="RIS-2026-001" className={`${inputCls} font-mono uppercase`} />{sid && <span className={stu ? "text-success" : "text-destructive"}>{stu ? `${fullName(stu)} · ${stu.className} ${stu.section}` : "No student with this ID"}</span>}</label>}
-        {kind === "Student" && <Txt label="Qty" type="number" value={qty} onChange={setQty} max={4} />}
-        {kind === "General" && <Txt label="Received by" value={by} onChange={setBy} />}
-        <Sel label="Payment mode *" value={account} onChange={setAccount} options={ACCOUNTS} placeholder="" />
-        <Sel label="Campus" value={campus} onChange={setCampus} options={campuses} placeholder="" />
-        <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={10} />
-        <Txt label="Note" value={note} onChange={setNote} />
-      </div><Sure v={sure} set={setSure} /><button type="button" onClick={submit} className={btn}>Add</button></div></Card>
-      <Card title={`Entries (${rows.length})`} action={<input value={q} onChange={(e) => setQ(e.target.value.slice(0, 40))} placeholder="Search…" aria-label="Search income" className={`${inputCls} w-48`} />}>
-        <DataTable rowKey={(i) => i.id} rows={rows} cols={[
-          { label: "Head", cell: (i) => <span><b className="text-primary">{i.head}</b><span className="block font-mono text-xs text-muted-foreground">{i.id}</span></span>, primary: true },
-          ...(kind === "Student" ? [{ label: "Student ID", cell: (i: Income) => <StudentIdLink id={i.studentId} /> }, { label: "Qty", cell: (i: Income) => i.qty }] : [{ label: "Received by", cell: (i: Income) => i.receivedBy }]),
-          { label: "Date", cell: (i) => fmtDate(i.date) }, { label: "Campus", cell: (i) => i.campus }, { label: "Mode", cell: (i) => i.account },
-          { label: "Amount", cell: (i) => <b>{taka(i.amount)}</b> }, { label: "Status", cell: (i) => <Pill tone={tone(i.status)}>{i.status}</Pill> },
-        ]} />
+    <FinancePage
+      title={kind === "Student" ? "Student Income" : "General Income"}
+      subtitle={
+        kind === "Student"
+          ? "Diary, ID card, cap and other items sold to a student — saved on the Student ID."
+          : "Donations, rent and other income not tied to a student."
+      }
+    >
+      <Card title="Add income">
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <DateField label="Date" value={date} onChange={setDate} />
+            <Sel
+              label="Income head *"
+              value={head}
+              onChange={pickHead}
+              options={heads.map((h) => h.name)}
+            />
+            {kind === "Student" && (
+              <label className={lbl}>
+                Student ID *
+                <input
+                  value={sid}
+                  onChange={(e) => setSid(e.target.value.slice(0, 20))}
+                  placeholder="RIS-2026-001"
+                  className={`${inputCls} font-mono uppercase`}
+                />
+                {sid && (
+                  <span className={stu ? "text-success" : "text-destructive"}>
+                    {stu
+                      ? `${fullName(stu)} · ${stu.className} ${stu.section}`
+                      : "No student with this ID"}
+                  </span>
+                )}
+              </label>
+            )}
+            {kind === "Student" && (
+              <Txt label="Qty" type="number" value={qty} onChange={setQty} max={4} />
+            )}
+            {kind === "General" && <Txt label="Received by" value={by} onChange={setBy} />}
+            <Sel
+              label="Payment mode *"
+              value={account}
+              onChange={setAccount}
+              options={ACCOUNTS}
+              placeholder=""
+            />
+            <Sel
+              label="Campus"
+              value={campus}
+              onChange={setCampus}
+              options={campuses}
+              placeholder=""
+            />
+            <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={10} />
+            <Txt label="Note" value={note} onChange={setNote} />
+          </div>
+          <Sure v={sure} set={setSure} />
+          <button type="button" onClick={submit} className={btn}>
+            Add
+          </button>
+        </div>
+      </Card>
+      <Card
+        title={`Entries (${rows.length})`}
+        action={
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value.slice(0, 40))}
+            placeholder="Search…"
+            aria-label="Search income"
+            className={`${inputCls} w-48`}
+          />
+        }
+      >
+        <DataTable
+          rowKey={(i) => i.id}
+          rows={rows}
+          cols={[
+            {
+              label: "Head",
+              cell: (i) => (
+                <span>
+                  <b className="text-primary">{i.head}</b>
+                  <span className="block font-mono text-xs text-muted-foreground">{i.id}</span>
+                </span>
+              ),
+              primary: true,
+            },
+            ...(kind === "Student"
+              ? [
+                  { label: "Student ID", cell: (i: Income) => <StudentIdLink id={i.studentId} /> },
+                  { label: "Qty", cell: (i: Income) => i.qty },
+                ]
+              : [{ label: "Received by", cell: (i: Income) => i.receivedBy }]),
+            { label: "Date", cell: (i) => fmtDate(i.date) },
+            { label: "Campus", cell: (i) => i.campus },
+            { label: "Mode", cell: (i) => i.account },
+            { label: "Amount", cell: (i) => <b>{taka(i.amount)}</b> },
+            { label: "Status", cell: (i) => <Pill tone={tone(i.status)}>{i.status}</Pill> },
+          ]}
+        />
       </Card>
     </FinancePage>
   );
 }
 
 /** Official 4-signature voucher on the school pad (Prepared / Checked / Verified / Approved). */
-function printVoucher(kind: "incomes" | "expenses", r: Income | Expense, nm: (id: string) => string) {
-  const ex = kind === "expenses" ? (r as Expense) : null, inc = kind === "incomes" ? (r as Income) : null;
+function printVoucher(
+  kind: "incomes" | "expenses",
+  r: Income | Expense,
+  nm: (id: string) => string,
+) {
+  const ex = kind === "expenses" ? (r as Expense) : null,
+    inc = kind === "incomes" ? (r as Income) : null;
   printPad({
     title: ex ? "Expense / Payment Voucher" : "Income / Receipt Voucher",
     subtitle: `Voucher No: ${r.id} · Date: ${fmtDate(r.date)}`,
-    tables: [[
-      ["Field", "Details"],
-      ["Head", ex ? `${ex.head}${ex.subHead ? ` / ${ex.subHead}` : ""}` : inc!.head],
-      [ex ? "Paid to" : "Received from", ex ? ex.to : inc!.studentId || inc!.receivedBy || "—"],
-      ["Description", (ex ? ex.description : inc!.note) || "—"],
-      ["Campus", r.campus], ["Payment mode", r.account],
-      ["Amount", taka(r.amount)], ["In words", amountInWords(r.amount)],
-      ["Status", r.status], ["Entered by", nm(r.byId)],
-    ]],
+    tables: [
+      [
+        ["Field", "Details"],
+        ["Head", ex ? `${ex.head}${ex.subHead ? ` / ${ex.subHead}` : ""}` : inc!.head],
+        [ex ? "Paid to" : "Received from", ex ? ex.to : inc!.studentId || inc!.receivedBy || "—"],
+        ["Description", (ex ? ex.description : inc!.note) || "—"],
+        ["Campus", r.campus],
+        ["Payment mode", r.account],
+        ["Amount", taka(r.amount)],
+        ["In words", amountInWords(r.amount)],
+        ["Status", r.status],
+        ["Entered by", nm(r.byId)],
+      ],
+    ],
     signatures: ["Prepared By", "Checked By", "Verified By (Principal)", "Approved By (MD)"],
   });
 }
 
-function ApproveTable<T extends Income | Expense>({ kind, rows }: { kind: "incomes" | "expenses"; rows: T[] }) {
-  const me = useEmployee(), emps = useHR((s) => s.employees);
+function ApproveTable<T extends Income | Expense>({
+  kind,
+  rows,
+}: {
+  kind: "incomes" | "expenses";
+  rows: T[];
+}) {
+  const me = useEmployee(),
+    emps = useHR((s) => s.employees);
   const nm = (id: string) => emps.find((e) => e.id === id)?.name ?? id;
   useHR((s) => s.financeLimit);
   const can = !!me && can_(me, "finance.approve");
   const decide = (r: T, s: "Approved" | "Rejected") => {
     if (!me) return;
     const block = s === "Approved" ? approvalCheck(me, r.amount) : null;
-    if (block) { toast.error(block); return; }
+    if (block) {
+      toast.error(block);
+      return;
+    }
     ok(finance.decide(kind, r.id, s, me.id), s);
   };
   return (
-    <DataTable rowKey={(r) => r.id} rows={rows} empty="Nothing waiting" cols={[
-      { label: "Entry", cell: (r) => <span><b className="text-primary">{"head" in r ? (r as Expense).subHead || r.head : ""}</b><span className="block text-xs text-muted-foreground">{"kind" in r ? `${(r as Income).kind}${(r as Income).studentId ? ` · ${(r as Income).studentId}` : ""}` : `To ${(r as Expense).to}`} · {r.id}</span></span>, primary: true },
-      { label: "Description", cell: (r) => ("description" in r ? (r as Expense).description : (r as Income).note) || "—" },
-      { label: "Date", cell: (r) => fmtDate(r.date) }, { label: "Campus", cell: (r) => r.campus }, { label: "Mode", cell: (r) => r.account },
-      { label: "Amount", cell: (r) => <b>{taka(r.amount)}</b> }, { label: "Entered by", cell: (r) => nm(r.byId) },
-      { label: "Approve", cell: (r) => r.status !== "Pending" ? <span><Pill tone={tone(r.status)}>{r.status}</Pill><span className="block text-xs text-muted-foreground">{nm(r.checkedBy)}</span></span>
-        : !can ? <Pill>Pending</Pill> : r.byId === me?.id ? <span className="text-xs text-muted-foreground">Needs another approver</span>
-        : <span className="flex gap-1"><GhostBtn tone="success" onClick={() => decide(r, "Approved")}>Approve</GhostBtn><GhostBtn tone="danger" onClick={() => decide(r, "Rejected")}>Reject</GhostBtn></span> },
-      { label: "Voucher", cell: (r) => <GhostBtn onClick={() => printVoucher(kind, r, nm)}>Print</GhostBtn> },
-    ]} />
+    <DataTable
+      rowKey={(r) => r.id}
+      rows={rows}
+      empty="Nothing waiting"
+      cols={[
+        {
+          label: "Entry",
+          cell: (r) => (
+            <span>
+              <b className="text-primary">{"head" in r ? (r as Expense).subHead || r.head : ""}</b>
+              <span className="block text-xs text-muted-foreground">
+                {"kind" in r
+                  ? `${(r as Income).kind}${(r as Income).studentId ? ` · ${(r as Income).studentId}` : ""}`
+                  : `To ${(r as Expense).to}`}{" "}
+                · {r.id}
+              </span>
+            </span>
+          ),
+          primary: true,
+        },
+        {
+          label: "Description",
+          cell: (r) =>
+            ("description" in r ? (r as Expense).description : (r as Income).note) || "—",
+        },
+        { label: "Date", cell: (r) => fmtDate(r.date) },
+        { label: "Campus", cell: (r) => r.campus },
+        { label: "Mode", cell: (r) => r.account },
+        { label: "Amount", cell: (r) => <b>{taka(r.amount)}</b> },
+        { label: "Entered by", cell: (r) => nm(r.byId) },
+        {
+          label: "Approve",
+          cell: (r) =>
+            r.status !== "Pending" ? (
+              <span>
+                <Pill tone={tone(r.status)}>{r.status}</Pill>
+                <span className="block text-xs text-muted-foreground">{nm(r.checkedBy)}</span>
+              </span>
+            ) : !can ? (
+              <Pill>Pending</Pill>
+            ) : r.byId === me?.id ? (
+              <span className="text-xs text-muted-foreground">Needs another approver</span>
+            ) : (
+              <span className="flex gap-1">
+                <GhostBtn tone="success" onClick={() => decide(r, "Approved")}>
+                  Approve
+                </GhostBtn>
+                <GhostBtn tone="danger" onClick={() => decide(r, "Rejected")}>
+                  Reject
+                </GhostBtn>
+              </span>
+            ),
+        },
+        {
+          label: "Voucher",
+          cell: (r) => <GhostBtn onClick={() => printVoucher(kind, r, nm)}>Print</GhostBtn>,
+        },
+      ]}
+    />
   );
 }
 export function ApprovePage({ kind }: { kind: "incomes" | "expenses" }) {
@@ -201,49 +686,176 @@ export function ApprovePage({ kind }: { kind: "incomes" | "expenses" }) {
   const rows = all.filter((r) => !status || r.status === status);
   const pending = all.filter((r) => r.status === "Pending");
   return (
-    <FinancePage title={kind === "incomes" ? "Approve Income" : "Approve Expense"} subtitle="Maker–checker: money enters the books only after someone other than the entry person approves it.">
-      <div className="grid gap-3 sm:grid-cols-2"><StatCard icon={kind === "incomes" ? ArrowDownLeft : ArrowUpRight} label="Waiting for approval" value={String(pending.length)} tone="brand" /><StatCard icon={Wallet} label="Waiting amount" value={taka(pending.reduce((a, r) => a + r.amount, 0))} /></div>
-      <Card title="Entries" action={<FilterSelect value={status} onChange={setStatus} options={["Pending", "Approved", "Rejected"]} placeholder="All status" />}><ApproveTable kind={kind} rows={rows} /></Card>
+    <FinancePage
+      title={kind === "incomes" ? "Approve Income" : "Approve Expense"}
+      subtitle="Maker–checker: money enters the books only after someone other than the entry person approves it."
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <StatCard
+          icon={kind === "incomes" ? ArrowDownLeft : ArrowUpRight}
+          label="Waiting for approval"
+          value={String(pending.length)}
+          tone="brand"
+        />
+        <StatCard
+          icon={Wallet}
+          label="Waiting amount"
+          value={taka(pending.reduce((a, r) => a + r.amount, 0))}
+        />
+      </div>
+      <Card
+        title="Entries"
+        action={
+          <FilterSelect
+            value={status}
+            onChange={setStatus}
+            options={["Pending", "Approved", "Rejected"]}
+            placeholder="All status"
+          />
+        }
+      >
+        <ApproveTable kind={kind} rows={rows} />
+      </Card>
     </FinancePage>
   );
 }
 
 // ===================== Expenses =====================
 export function AddExpensePage() {
-  const me = useEmployee(), campuses = useCampuses();
+  const me = useEmployee(),
+    campuses = useCampuses();
   const heads = useFinance((s) => s.expenseHeads).filter((h) => h.active);
   const list = useFinance((s) => s.expenses);
-  const [date, setDate] = useState(today()), [head, setHead] = useState(""), [sub, setSub] = useState(""), [type, setType] = useState(""), [to, setTo] = useState("");
-  const [campus, setCampus] = useState(campuses[0] ?? ""), [account, setAccount] = useState(""), [desc, setDesc] = useState(""), [amount, setAmount] = useState(""), [sure, setSure] = useState(false);
-  const [fHead, setFHead] = useState(""), [from, setFrom] = useState(firstOfMonth()), [toD, setToD] = useState(today());
+  const [date, setDate] = useState(today()),
+    [head, setHead] = useState(""),
+    [sub, setSub] = useState(""),
+    [type, setType] = useState(""),
+    [to, setTo] = useState("");
+  const [campus, setCampus] = useState(campuses[0] ?? ""),
+    [account, setAccount] = useState(""),
+    [desc, setDesc] = useState(""),
+    [amount, setAmount] = useState(""),
+    [sure, setSure] = useState(false);
+  const [fHead, setFHead] = useState(""),
+    [from, setFrom] = useState(firstOfMonth()),
+    [toD, setToD] = useState(today());
   const subs = heads.filter((h) => h.parent === head).map((h) => h.name);
   const submit = () => {
     if (!me) return;
-    if (!head || !to.trim() || !account) return void toast.error("Choose expense head, payment mode and who it was paid to");
+    if (!head || !to.trim() || !account)
+      return void toast.error("Choose expense head, payment mode and who it was paid to");
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    if (ok(finance.addExpense({ date, head, subHead: sub, type: type.trim(), to: to.trim(), campus, account: account as Account, description: desc.trim(), amount: Number(amount), byId: me.id }), "Expense added — waiting for approval")) { setAmount(""); setDesc(""); setTo(""); setSure(false); }
+    if (
+      ok(
+        finance.addExpense({
+          date,
+          head,
+          subHead: sub,
+          type: type.trim(),
+          to: to.trim(),
+          campus,
+          account: account as Account,
+          description: desc.trim(),
+          amount: Number(amount),
+          byId: me.id,
+        }),
+        "Expense added — waiting for approval",
+      )
+    ) {
+      setAmount("");
+      setDesc("");
+      setTo("");
+      setSure(false);
+    }
   };
   const rows = list.filter((e) => (!fHead || e.head === fHead) && e.date >= from && e.date <= toD);
   return (
-    <FinancePage title="Add Expense" subtitle="Every payment the school makes. It is deducted from the account after approval.">
-      <Card title="New expense"><div className="space-y-4"><div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <DateField label="Date" value={date} onChange={setDate} />
-        <Sel label="Expense head *" value={head} onChange={(v) => { setHead(v); setSub(""); }} options={heads.filter((h) => !h.parent).map((h) => h.name)} />
-        <Sel label="Sub expense head" value={sub} onChange={setSub} options={subs} placeholder={subs.length ? "Select" : "No sub head"} />
-        <Txt label="Expense type" value={type} onChange={setType} placeholder="e.g. Monthly bill" />
-        <Txt label="Expense to *" value={to} onChange={setTo} placeholder="Paid to" />
-        <Sel label="Campus" value={campus} onChange={setCampus} options={campuses} placeholder="" />
-        <Sel label="Payment mode *" value={account} onChange={setAccount} options={ACCOUNTS} />
-        <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={10} />
-      </div><Txt label="Description" value={desc} onChange={setDesc} max={200} /><Sure v={sure} set={setSure} /><button type="button" onClick={submit} className={btn}>Add</button></div></Card>
+    <FinancePage
+      title="Add Expense"
+      subtitle="Every payment the school makes. It is deducted from the account after approval."
+    >
+      <Card title="New expense">
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <DateField label="Date" value={date} onChange={setDate} />
+            <Sel
+              label="Expense head *"
+              value={head}
+              onChange={(v) => {
+                setHead(v);
+                setSub("");
+              }}
+              options={heads.filter((h) => !h.parent).map((h) => h.name)}
+            />
+            <Sel
+              label="Sub expense head"
+              value={sub}
+              onChange={setSub}
+              options={subs}
+              placeholder={subs.length ? "Select" : "No sub head"}
+            />
+            <Txt
+              label="Expense type"
+              value={type}
+              onChange={setType}
+              placeholder="e.g. Monthly bill"
+            />
+            <Txt label="Expense to *" value={to} onChange={setTo} placeholder="Paid to" />
+            <Sel
+              label="Campus"
+              value={campus}
+              onChange={setCampus}
+              options={campuses}
+              placeholder=""
+            />
+            <Sel label="Payment mode *" value={account} onChange={setAccount} options={ACCOUNTS} />
+            <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={10} />
+          </div>
+          <Txt label="Description" value={desc} onChange={setDesc} max={200} />
+          <Sure v={sure} set={setSure} />
+          <button type="button" onClick={submit} className={btn}>
+            Add
+          </button>
+        </div>
+      </Card>
       <Card title={`Expenses (${rows.length}) · ${taka(rows.reduce((a, e) => a + e.amount, 0))}`}>
-        <div className="mb-3"><Range from={from} to={toD} setFrom={setFrom} setTo={setToD}><label className={lbl}>Head<FilterSelect value={fHead} onChange={setFHead} options={heads.filter((h) => !h.parent).map((h) => h.name)} placeholder="All expense heads" /></label></Range></div>
-        <DataTable rowKey={(e) => e.id} rows={rows} cols={[
-          { label: "Head", cell: (e) => <span><b className="text-primary">{e.head}</b><span className="block text-xs text-muted-foreground">{e.subHead || "—"}</span></span>, primary: true },
-          { label: "Expense to", cell: (e) => e.to }, { label: "Type", cell: (e) => e.type || "—" }, { label: "Description", cell: (e) => e.description || "—" },
-          { label: "Date", cell: (e) => fmtDate(e.date) }, { label: "Campus", cell: (e) => e.campus }, { label: "Amount", cell: (e) => <b>{taka(e.amount)}</b> }, { label: "Mode", cell: (e) => e.account },
-          { label: "Status", cell: (e) => <Pill tone={tone(e.status)}>{e.status}</Pill> },
-        ]} />
+        <div className="mb-3">
+          <Range from={from} to={toD} setFrom={setFrom} setTo={setToD}>
+            <label className={lbl}>
+              Head
+              <FilterSelect
+                value={fHead}
+                onChange={setFHead}
+                options={heads.filter((h) => !h.parent).map((h) => h.name)}
+                placeholder="All expense heads"
+              />
+            </label>
+          </Range>
+        </div>
+        <DataTable
+          rowKey={(e) => e.id}
+          rows={rows}
+          cols={[
+            {
+              label: "Head",
+              cell: (e) => (
+                <span>
+                  <b className="text-primary">{e.head}</b>
+                  <span className="block text-xs text-muted-foreground">{e.subHead || "—"}</span>
+                </span>
+              ),
+              primary: true,
+            },
+            { label: "Expense to", cell: (e) => e.to },
+            { label: "Type", cell: (e) => e.type || "—" },
+            { label: "Description", cell: (e) => e.description || "—" },
+            { label: "Date", cell: (e) => fmtDate(e.date) },
+            { label: "Campus", cell: (e) => e.campus },
+            { label: "Amount", cell: (e) => <b>{taka(e.amount)}</b> },
+            { label: "Mode", cell: (e) => e.account },
+            { label: "Status", cell: (e) => <Pill tone={tone(e.status)}>{e.status}</Pill> },
+          ]}
+        />
       </Card>
     </FinancePage>
   );
@@ -251,23 +863,81 @@ export function AddExpensePage() {
 
 // ===================== Accounts =====================
 export function TransferPage() {
-  const me = useEmployee(), list = useFinance((s) => s.transfers);
-  const [date, setDate] = useState(today()), [from, setFrom] = useState(""), [to, setTo] = useState(""), [amount, setAmount] = useState(""), [note, setNote] = useState(""), [sure, setSure] = useState(false);
-  const [f1, setF1] = useState(firstOfMonth()), [f2, setF2] = useState(today());
+  const me = useEmployee(),
+    list = useFinance((s) => s.transfers);
+  const [date, setDate] = useState(today()),
+    [from, setFrom] = useState(""),
+    [to, setTo] = useState(""),
+    [amount, setAmount] = useState(""),
+    [note, setNote] = useState(""),
+    [sure, setSure] = useState(false);
+  const [f1, setF1] = useState(firstOfMonth()),
+    [f2, setF2] = useState(today());
   const submit = () => {
     if (!me) return;
     if (!from || !to) return void toast.error("Choose both accounts");
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    if (ok(finance.addTransfer({ date, from: from as Account, to: to as Account, amount: Number(amount), note: note.trim(), byId: me.id }), "Amount transferred")) { setAmount(""); setNote(""); setSure(false); }
+    if (
+      ok(
+        finance.addTransfer({
+          date,
+          from: from as Account,
+          to: to as Account,
+          amount: Number(amount),
+          note: note.trim(),
+          byId: me.id,
+        }),
+        "Amount transferred",
+      )
+    ) {
+      setAmount("");
+      setNote("");
+      setSure(false);
+    }
   };
   const rows = list.filter((t) => t.date >= f1 && t.date <= f2);
   return (
-    <FinancePage title="Amount Transfer" subtitle="Move money between Cash, Bank and Other. A transfer cannot exceed the balance.">
+    <FinancePage
+      title="Amount Transfer"
+      subtitle="Move money between Cash, Bank and Other. A transfer cannot exceed the balance."
+    >
       <BalanceCards />
-      <Card title="New transfer"><div className="space-y-4"><div className="grid gap-3 sm:grid-cols-4"><DateField label="Transfer date *" value={date} onChange={setDate} /><Sel label="Transfer from *" value={from} onChange={setFrom} options={ACCOUNTS} /><Sel label="Transfer to *" value={to} onChange={setTo} options={ACCOUNTS.filter((a) => a !== from)} /><Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={10} /></div><Txt label="Note" value={note} onChange={setNote} /><Sure v={sure} set={setSure} /><button type="button" onClick={submit} className={btn}>Submit</button></div></Card>
-      <Card title="Transfers"><div className="mb-3"><Range from={f1} to={f2} setFrom={setF1} setTo={setF2} /></div><DataTable rowKey={(t) => t.id} rows={rows} cols={[
-        { label: "Date", cell: (t) => fmtDate(t.date), primary: true }, { label: "Transfer from", cell: (t) => t.from }, { label: "Transfer to", cell: (t) => t.to }, { label: "Amount", cell: (t) => <b>{taka(t.amount)}</b> }, { label: "Note", cell: (t) => t.note || "—" },
-      ]} /></Card>
+      <Card title="New transfer">
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <DateField label="Transfer date *" value={date} onChange={setDate} />
+            <Sel label="Transfer from *" value={from} onChange={setFrom} options={ACCOUNTS} />
+            <Sel
+              label="Transfer to *"
+              value={to}
+              onChange={setTo}
+              options={ACCOUNTS.filter((a) => a !== from)}
+            />
+            <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={10} />
+          </div>
+          <Txt label="Note" value={note} onChange={setNote} />
+          <Sure v={sure} set={setSure} />
+          <button type="button" onClick={submit} className={btn}>
+            Submit
+          </button>
+        </div>
+      </Card>
+      <Card title="Transfers">
+        <div className="mb-3">
+          <Range from={f1} to={f2} setFrom={setF1} setTo={setF2} />
+        </div>
+        <DataTable
+          rowKey={(t) => t.id}
+          rows={rows}
+          cols={[
+            { label: "Date", cell: (t) => fmtDate(t.date), primary: true },
+            { label: "Transfer from", cell: (t) => t.from },
+            { label: "Transfer to", cell: (t) => t.to },
+            { label: "Amount", cell: (t) => <b>{taka(t.amount)}</b> },
+            { label: "Note", cell: (t) => t.note || "—" },
+          ]}
+        />
+      </Card>
     </FinancePage>
   );
 }
@@ -275,38 +945,106 @@ export function TransferPage() {
 function LedgerTable({ rows, opening }: { rows: LedgerRow[]; opening: number }) {
   let bal = opening;
   const withBal = rows.map((r) => ({ ...r, bal: (bal += r.inAmt - r.outAmt) }));
-  const cin = rows.reduce((a, r) => a + r.inAmt, 0), cout = rows.reduce((a, r) => a + r.outAmt, 0);
+  const cin = rows.reduce((a, r) => a + r.inAmt, 0),
+    cout = rows.reduce((a, r) => a + r.outAmt, 0);
   return (
     <>
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {([["Opening balance", opening, "text-primary"], ["Cash in (+)", cin, "text-success"], ["Cash out (−)", cout, "text-destructive"], ["Closing balance (=)", bal, "text-brand"]] as const).map(([k, v, c]) => (
-          <div key={k} className="rounded-2xl border bg-secondary/30 p-3"><p className="text-xs text-muted-foreground">{k}</p><p className={`mt-1 text-lg font-bold ${c}`}>{taka(v)}</p></div>
+        {(
+          [
+            ["Opening balance", opening, "text-primary"],
+            ["Cash in (+)", cin, "text-success"],
+            ["Cash out (−)", cout, "text-destructive"],
+            ["Closing balance (=)", bal, "text-brand"],
+          ] as const
+        ).map(([k, v, c]) => (
+          <div key={k} className="rounded-2xl border bg-secondary/30 p-3">
+            <p className="text-xs text-muted-foreground">{k}</p>
+            <p className={`mt-1 text-lg font-bold ${c}`}>{taka(v)}</p>
+          </div>
         ))}
       </div>
-      <DataTable rowKey={(r) => `${r.ref}-${r.account}-${r.inAmt}-${r.outAmt}`} rows={withBal} empty="No transaction in this period" cols={[
-        { label: "Date", cell: (r) => fmtDate(r.date) }, { label: "Payment ID", cell: (r) => <span className="font-mono text-xs">{r.ref}</span> },
-        { label: "Particular", cell: (r) => <span><b className="text-primary">{r.particular}</b><span className="block text-xs text-muted-foreground">{r.source} · {r.account}</span></span>, primary: true },
-        { label: "Debit (in)", cell: (r) => (r.inAmt ? <span className="text-success">{taka(r.inAmt)}</span> : "—") },
-        { label: "Credit (out)", cell: (r) => (r.outAmt ? <span className="text-destructive">{taka(r.outAmt)}</span> : "—") },
-        { label: "Balance", cell: (r) => <b>{taka(r.bal)}</b> },
-      ]} />
-      <p className="mt-2 text-right text-sm">Closing balance <b className="text-lg text-brand">{taka(bal)}</b></p>
+      <DataTable
+        rowKey={(r) => `${r.ref}-${r.account}-${r.inAmt}-${r.outAmt}`}
+        rows={withBal}
+        empty="No transaction in this period"
+        cols={[
+          { label: "Date", cell: (r) => fmtDate(r.date) },
+          { label: "Payment ID", cell: (r) => <span className="font-mono text-xs">{r.ref}</span> },
+          {
+            label: "Particular",
+            cell: (r) => (
+              <span>
+                <b className="text-primary">{r.particular}</b>
+                <span className="block text-xs text-muted-foreground">
+                  {r.source} · {r.account}
+                </span>
+              </span>
+            ),
+            primary: true,
+          },
+          {
+            label: "Debit (in)",
+            cell: (r) => (r.inAmt ? <span className="text-success">{taka(r.inAmt)}</span> : "—"),
+          },
+          {
+            label: "Credit (out)",
+            cell: (r) =>
+              r.outAmt ? <span className="text-destructive">{taka(r.outAmt)}</span> : "—",
+          },
+          { label: "Balance", cell: (r) => <b>{taka(r.bal)}</b> },
+        ]}
+      />
+      <p className="mt-2 text-right text-sm">
+        Closing balance <b className="text-lg text-brand">{taka(bal)}</b>
+      </p>
     </>
   );
 }
-function useLedger() { const f = useFinance((s) => s), pays = useFees((s) => s.payments); return { f, rows: useMemo(() => ledger(f, pays), [f, pays]) }; }
+function useLedger() {
+  const f = useFinance((s) => s),
+    pays = useFees((s) => s.payments);
+  return { f, rows: useMemo(() => ledger(f, pays), [f, pays]) };
+}
 
 export function AccountsPage({ daily }: { daily?: boolean }) {
   const { f, rows } = useLedger();
-  const [acc, setAcc] = useState<Account>("Cash"), [from, setFrom] = useState(daily ? today() : firstOfMonth()), [to, setTo] = useState(today());
+  const [acc, setAcc] = useState<Account>("Cash"),
+    [from, setFrom] = useState(daily ? today() : firstOfMonth()),
+    [to, setTo] = useState(today());
   const mine = rows.filter((r) => r.account === acc);
-  const opening = mine.filter((r) => r.date < from).reduce((b, r) => b + r.inAmt - r.outAmt, f.opening[acc]);
+  const opening = mine
+    .filter((r) => r.date < from)
+    .reduce((b, r) => b + r.inAmt - r.outAmt, f.opening[acc]);
   return (
-    <FinancePage title={daily ? "Daily Transaction Report" : "Transaction Accounts"} subtitle={daily ? "Day book: every approved movement for the chosen day(s), per account." : "Cash book per account with running balance. Includes approved fees, income, expenses, transfers, bills, petty cash and Karz."} action={<PrintBtn />}>
+    <FinancePage
+      title={daily ? "Daily Transaction Report" : "Transaction Accounts"}
+      subtitle={
+        daily
+          ? "Day book: every approved movement for the chosen day(s), per account."
+          : "Cash book per account with running balance. Includes approved fees, income, expenses, transfers, bills, petty cash and Karz."
+      }
+      action={<PrintBtn />}
+    >
       <BalanceCards />
       <Card>
-        <div className="mb-4 flex flex-wrap gap-2 print:hidden" role="tablist">{ACCOUNTS.map((a) => <button key={a} type="button" role="tab" aria-selected={acc === a} onClick={() => setAcc(a)} className={`h-11 rounded-xl px-5 text-sm font-semibold ${acc === a ? "bg-primary text-primary-foreground" : "border text-primary hover:bg-muted"}`}>{daily ? `${a} Transactions` : a}</button>)}</div>
-        <div className="mb-4"><Range from={from} to={to} setFrom={setFrom} setTo={setTo} /></div>
+        <div className="mb-4 flex flex-wrap gap-2 print:hidden" role="tablist">
+          {ACCOUNTS.map((a) => (
+            <button
+              key={a}
+              type="button"
+              role="tab"
+              aria-selected={acc === a}
+              onClick={() => setAcc(a)}
+              className={`h-11 rounded-xl px-5 text-sm font-semibold ${acc === a ? "bg-primary text-primary-foreground" : "border text-primary hover:bg-muted"}`}
+            >
+              {daily ? `${a} Transactions` : a}
+            </button>
+          ))}
+        </div>
+        <div className="mb-4">
+          <Range from={from} to={to} setFrom={setFrom} setTo={setTo} />
+        </div>
         <LedgerTable rows={mine.filter((r) => r.date >= from && r.date <= to)} opening={opening} />
       </Card>
     </FinancePage>
@@ -314,20 +1052,62 @@ export function AccountsPage({ daily }: { daily?: boolean }) {
 }
 
 export function FeeTransactionsPage() {
-  const pays = useFees((s) => s.payments), invoices = useFees((s) => s.invoices), types = useFees((s) => s.feeTypes);
-  const [from, setFrom] = useState(firstOfMonth()), [to, setTo] = useState(today()), [type, setType] = useState("");
-  const rows = pays.filter((p) => p.status === "Approved" && p.date >= from && p.date <= to).flatMap((p) => p.lines.map((l, i) => ({ p, l, i, inv: invoices.find((x) => x.id === l.invoiceId) })))
+  const pays = useFees((s) => s.payments),
+    invoices = useFees((s) => s.invoices),
+    types = useFees((s) => s.feeTypes);
+  const [from, setFrom] = useState(firstOfMonth()),
+    [to, setTo] = useState(today()),
+    [type, setType] = useState("");
+  const rows = pays
+    .filter((p) => p.status === "Approved" && p.date >= from && p.date <= to)
+    .flatMap((p) =>
+      p.lines.map((l, i) => ({ p, l, i, inv: invoices.find((x) => x.id === l.invoiceId) })),
+    )
     .filter((r) => !type || r.inv?.typeName === type);
   return (
-    <FinancePage title="Transaction Reports" subtitle="Approved fee collections by date and fee type." action={<PrintBtn />}>
+    <FinancePage
+      title="Transaction Reports"
+      subtitle="Approved fee collections by date and fee type."
+      action={<PrintBtn />}
+    >
       <Card>
-        <div className="mb-4"><Range from={from} to={to} setFrom={setFrom} setTo={setTo}><label className={lbl}>Fee type<FilterSelect value={type} onChange={setType} options={types.map((t) => t.name)} placeholder="All fee types" /></label></Range></div>
-        <DataTable rowKey={(r) => `${r.p.id}-${r.i}`} rows={rows} empty="No collection in this period" cols={[
-          { label: "Payment date", cell: (r) => fmtDate(r.p.date) }, { label: "Payment ID", cell: (r) => <span className="font-mono text-xs">{r.p.receiptNo}</span> },
-          { label: "Student ID", cell: (r) => <StudentIdLink id={r.p.studentId} />, primary: true }, { label: "Fee type", cell: (r) => r.inv?.typeName ?? "—" },
-          { label: "Mode", cell: (r) => r.p.mode }, { label: "Paid amount", cell: (r) => <b>{taka(r.l.amount)}</b> },
-        ]} />
-        <p className="mt-3 text-right text-sm">Total <b className="text-lg text-brand">{taka(rows.reduce((a, r) => a + r.l.amount, 0))}</b></p>
+        <div className="mb-4">
+          <Range from={from} to={to} setFrom={setFrom} setTo={setTo}>
+            <label className={lbl}>
+              Fee type
+              <FilterSelect
+                value={type}
+                onChange={setType}
+                options={types.map((t) => t.name)}
+                placeholder="All fee types"
+              />
+            </label>
+          </Range>
+        </div>
+        <DataTable
+          rowKey={(r) => `${r.p.id}-${r.i}`}
+          rows={rows}
+          empty="No collection in this period"
+          cols={[
+            { label: "Payment date", cell: (r) => fmtDate(r.p.date) },
+            {
+              label: "Payment ID",
+              cell: (r) => <span className="font-mono text-xs">{r.p.receiptNo}</span>,
+            },
+            {
+              label: "Student ID",
+              cell: (r) => <StudentIdLink id={r.p.studentId} />,
+              primary: true,
+            },
+            { label: "Fee type", cell: (r) => r.inv?.typeName ?? "—" },
+            { label: "Mode", cell: (r) => r.p.mode },
+            { label: "Paid amount", cell: (r) => <b>{taka(r.l.amount)}</b> },
+          ]}
+        />
+        <p className="mt-3 text-right text-sm">
+          Total{" "}
+          <b className="text-lg text-brand">{taka(rows.reduce((a, r) => a + r.l.amount, 0))}</b>
+        </p>
       </Card>
     </FinancePage>
   );
@@ -335,112 +1115,533 @@ export function FeeTransactionsPage() {
 
 export function SummaryReportPage() {
   const { f, rows } = useLedger();
-  const invoices = useFees((s) => s.invoices), pays = useFees((s) => s.payments);
-  const [from, setFrom] = useState(firstOfMonth()), [to, setTo] = useState(today());
+  const invoices = useFees((s) => s.invoices),
+    pays = useFees((s) => s.payments);
+  const [from, setFrom] = useState(firstOfMonth()),
+    [to, setTo] = useState(today());
   const inRange = (d: string) => d >= from && d <= to;
-  const receipts = new Map<string, number>(), payments = new Map<string, number>();
+  const receipts = new Map<string, number>(),
+    payments = new Map<string, number>();
   const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);
-  pays.filter((p) => p.status === "Approved" && inRange(p.date)).forEach((p) => p.lines.forEach((l) => add(receipts, invoices.find((i) => i.id === l.invoiceId)?.typeName ?? "Student fees", l.amount)));
-  f.incomes.filter((i) => i.status === "Approved" && inRange(i.date)).forEach((i) => add(receipts, i.head, i.amount));
-  f.expenses.filter((e) => e.status === "Approved" && inRange(e.date)).forEach((e) => add(payments, e.head, e.amount));
-  rows.filter((r) => inRange(r.date) && ["Purchase bill", "Petty cash", "Karz"].includes(r.source)).forEach((r) => { if (r.outAmt) add(payments, r.source, r.outAmt); if (r.inAmt) add(receipts, `${r.source} (returned)`, r.inAmt); });
-  const tR = [...receipts.values()].reduce((a, b) => a + b, 0), tP = [...payments.values()].reduce((a, b) => a + b, 0);
+  pays
+    .filter((p) => p.status === "Approved" && inRange(p.date))
+    .forEach((p) =>
+      p.lines.forEach((l) =>
+        add(
+          receipts,
+          invoices.find((i) => i.id === l.invoiceId)?.typeName ?? "Student fees",
+          l.amount,
+        ),
+      ),
+    );
+  f.incomes
+    .filter((i) => i.status === "Approved" && inRange(i.date))
+    .forEach((i) => add(receipts, i.head, i.amount));
+  f.expenses
+    .filter((e) => e.status === "Approved" && inRange(e.date))
+    .forEach((e) => add(payments, e.head, e.amount));
+  rows
+    .filter((r) => inRange(r.date) && ["Purchase bill", "Petty cash", "Karz"].includes(r.source))
+    .forEach((r) => {
+      if (r.outAmt) add(payments, r.source, r.outAmt);
+      if (r.inAmt) add(receipts, `${r.source} (returned)`, r.inAmt);
+    });
+  const tR = [...receipts.values()].reduce((a, b) => a + b, 0),
+    tP = [...payments.values()].reduce((a, b) => a + b, 0);
   const List = ({ title, m, total }: { title: string; m: Map<string, number>; total: number }) => (
-    <Card title={title}><ul className="divide-y text-sm">{[...m].sort((a, b) => b[1] - a[1]).map(([k, v]) => <li key={k} className="flex justify-between py-2"><span>{k}</span><b>{taka(v)}</b></li>)}{!m.size && <li className="py-6 text-center text-muted-foreground">Nothing</li>}</ul><p className="mt-2 flex justify-between border-t pt-2 font-bold text-primary"><span>Total</span><span>{taka(total)}</span></p></Card>
+    <Card title={title}>
+      <ul className="divide-y text-sm">
+        {[...m]
+          .sort((a, b) => b[1] - a[1])
+          .map(([k, v]) => (
+            <li key={k} className="flex justify-between py-2">
+              <span>{k}</span>
+              <b>{taka(v)}</b>
+            </li>
+          ))}
+        {!m.size && <li className="py-6 text-center text-muted-foreground">Nothing</li>}
+      </ul>
+      <p className="mt-2 flex justify-between border-t pt-2 font-bold text-primary">
+        <span>Total</span>
+        <span>{taka(total)}</span>
+      </p>
+    </Card>
   );
   return (
-    <FinancePage title="Transaction Summary Report" subtitle="Receipts & payments by head for the period (approved entries only; transfers excluded)." action={<PrintBtn />}>
-      <Card><Range from={from} to={to} setFrom={setFrom} setTo={setTo} /></Card>
-      <div className="grid gap-4 lg:grid-cols-2"><List title="Receipts" m={receipts} total={tR} /><List title="Payments" m={payments} total={tP} /></div>
-      <Card><p className="flex justify-between text-lg font-bold"><span>{tR >= tP ? "Surplus" : "Deficit"}</span><span className={tR >= tP ? "text-success" : "text-destructive"}>{taka(Math.abs(tR - tP))}</span></p></Card>
+    <FinancePage
+      title="Transaction Summary Report"
+      subtitle="Receipts & payments by head for the period (approved entries only; transfers excluded)."
+      action={<PrintBtn />}
+    >
+      <Card>
+        <Range from={from} to={to} setFrom={setFrom} setTo={setTo} />
+      </Card>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <List title="Receipts" m={receipts} total={tR} />
+        <List title="Payments" m={payments} total={tP} />
+      </div>
+      <Card>
+        <p className="flex justify-between text-lg font-bold">
+          <span>{tR >= tP ? "Surplus" : "Deficit"}</span>
+          <span className={tR >= tP ? "text-success" : "text-destructive"}>
+            {taka(Math.abs(tR - tP))}
+          </span>
+        </p>
+      </Card>
     </FinancePage>
   );
 }
 
 export function PettyCashPage() {
-  const me = useEmployee(), emps = useHR((s) => s.employees), list = useFinance((s) => s.petty);
-  const [emp, setEmp] = useState(""), [amount, setAmount] = useState(""), [date, setDate] = useState(today());
-  const [open, setOpen] = useState<string | null>(null), [ld, setLd] = useState(""), [la, setLa] = useState("");
+  const me = useEmployee(),
+    emps = useHR((s) => s.employees),
+    list = useFinance((s) => s.petty);
+  const [emp, setEmp] = useState(""),
+    [amount, setAmount] = useState(""),
+    [date, setDate] = useState(today());
+  const [open, setOpen] = useState<string | null>(null),
+    [ld, setLd] = useState(""),
+    [la, setLa] = useState("");
   const nm = (id: string) => emps.find((e) => e.id === id) ?? { id, name: id };
-  const assign = () => { if (!me) return; if (!emp) return void toast.error("Choose an employee"); if (ok(finance.assignPetty({ empId: emp, date, assigned: Number(amount), byId: me.id }), "Petty cash given")) setAmount(""); };
+  const assign = () => {
+    if (!me) return;
+    if (!emp) return void toast.error("Choose an employee");
+    if (
+      ok(
+        finance.assignPetty({ empId: emp, date, assigned: Number(amount), byId: me.id }),
+        "Petty cash given",
+      )
+    )
+      setAmount("");
+  };
   const cur = list.find((p) => p.id === open);
   return (
-    <FinancePage title="Petty Cash Settlement" subtitle="Give small cash to a staff member, record what they spend, then settle — the rest comes back to Cash.">
-      <Card title="Give petty cash"><div className="grid gap-3 sm:grid-cols-4"><Sel label="Employee *" value={emp} onChange={setEmp} options={empOptions(emps)} /><DateField label="Date" value={date} onChange={setDate} /><Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={8} /><div className="flex items-end"><button type="button" onClick={assign} className={btn}>Assign</button></div></div></Card>
-      {cur && <Card title={`${cur.id} · ${nm(cur.empId).name}`} action={<GhostBtn onClick={() => setOpen(null)}>Close</GhostBtn>}>
-        <div className="mb-3 grid gap-3 sm:grid-cols-3"><StatCard icon={Wallet} label="Given" value={taka(cur.assigned)} /><StatCard icon={ArrowUpRight} label="Spent" value={taka(pettySpent(cur))} /><StatCard icon={ArrowDownLeft} label={cur.assigned - pettySpent(cur) >= 0 ? "To return" : "To reimburse"} value={taka(Math.abs(cur.assigned - pettySpent(cur)))} tone="brand" /></div>
-        <DataTable rowKey={(l) => `${l.date}-${l.description}-${l.amount}`} rows={cur.lines} empty="No spending recorded" cols={[{ label: "Date", cell: (l) => fmtDate(l.date) }, { label: "Description", cell: (l) => l.description, primary: true }, { label: "Amount", cell: (l) => taka(l.amount) }]} />
-        {!cur.settled && <div className="mt-4 grid gap-3 sm:grid-cols-4"><Txt label="Spent on" value={ld} onChange={setLd} /><Txt label="Amount (৳)" type="number" value={la} onChange={setLa} max={8} />
-          <div className="flex items-end"><GhostBtn onClick={() => { if (!ld.trim()) return void toast.error("Write what it was spent on"); if (ok(finance.addPettyLine(cur.id, { date: today(), description: ld.trim(), amount: Number(la) }), "Added")) { setLd(""); setLa(""); } }}>Add line</GhostBtn></div>
-          <div className="flex items-end"><GhostBtn tone="success" onClick={() => { finance.settlePetty(cur.id); toast.success("Settled"); }}>Settle</GhostBtn></div></div>}
-      </Card>}
-      <Card title="Petty cash"><DataTable rowKey={(p) => p.id} rows={list} empty="No petty cash given" cols={[
-        { label: "Employee", cell: (p) => <EmpCell e={nm(p.empId)} />, primary: true }, { label: "Date", cell: (p) => fmtDate(p.date) }, { label: "Given", cell: (p) => taka(p.assigned) }, { label: "Spent", cell: (p) => taka(pettySpent(p)) },
-        { label: "Status", cell: (p) => <Pill tone={p.settled ? "success" : "brand"}>{p.settled ? "Settled" : "Open"}</Pill> },
-        { label: "Action", cell: (p) => <span className="flex gap-1"><GhostBtn onClick={() => setOpen(p.id)}>View</GhostBtn><GhostBtn onClick={() => {
-          const spent = pettySpent(p), bal = p.assigned - spent;
-          printPad({
-            title: "Petty Cash Voucher", subtitle: `Voucher No: ${p.id} · Date: ${fmtDate(p.date)} · ${nm(p.empId).name}`,
-            tables: [[["Date", "Description", "Amount"], ...p.lines.map((l) => [fmtDate(l.date), l.description, taka(l.amount)]), ["", "Given", taka(p.assigned)], ["", "Spent", taka(spent)], ["", bal >= 0 ? "To return" : "To reimburse", taka(Math.abs(bal))], ["", "Spent in words", amountInWords(spent)]]],
-            signatures: ["Received By", "Prepared By", "Checked By", "Approved By (MD)"],
-          });
-        }}>Print</GhostBtn></span> },
-      ]} /></Card>
+    <FinancePage
+      title="Petty Cash Settlement"
+      subtitle="Give small cash to a staff member, record what they spend, then settle — the rest comes back to Cash."
+    >
+      <Card title="Give petty cash">
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Sel label="Employee *" value={emp} onChange={setEmp} options={empOptions(emps)} />
+          <DateField label="Date" value={date} onChange={setDate} />
+          <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={8} />
+          <div className="flex items-end">
+            <button type="button" onClick={assign} className={btn}>
+              Assign
+            </button>
+          </div>
+        </div>
+      </Card>
+      {cur && (
+        <Card
+          title={`${cur.id} · ${nm(cur.empId).name}`}
+          action={<GhostBtn onClick={() => setOpen(null)}>Close</GhostBtn>}
+        >
+          <div className="mb-3 grid gap-3 sm:grid-cols-3">
+            <StatCard icon={Wallet} label="Given" value={taka(cur.assigned)} />
+            <StatCard icon={ArrowUpRight} label="Spent" value={taka(pettySpent(cur))} />
+            <StatCard
+              icon={ArrowDownLeft}
+              label={cur.assigned - pettySpent(cur) >= 0 ? "To return" : "To reimburse"}
+              value={taka(Math.abs(cur.assigned - pettySpent(cur)))}
+              tone="brand"
+            />
+          </div>
+          <DataTable
+            rowKey={(l) => `${l.date}-${l.description}-${l.amount}`}
+            rows={cur.lines}
+            empty="No spending recorded"
+            cols={[
+              { label: "Date", cell: (l) => fmtDate(l.date) },
+              { label: "Description", cell: (l) => l.description, primary: true },
+              { label: "Amount", cell: (l) => taka(l.amount) },
+            ]}
+          />
+          {!cur.settled && (
+            <div className="mt-4 grid gap-3 sm:grid-cols-4">
+              <Txt label="Spent on" value={ld} onChange={setLd} />
+              <Txt label="Amount (৳)" type="number" value={la} onChange={setLa} max={8} />
+              <div className="flex items-end">
+                <GhostBtn
+                  onClick={() => {
+                    if (!ld.trim()) return void toast.error("Write what it was spent on");
+                    if (
+                      ok(
+                        finance.addPettyLine(cur.id, {
+                          date: today(),
+                          description: ld.trim(),
+                          amount: Number(la),
+                        }),
+                        "Added",
+                      )
+                    ) {
+                      setLd("");
+                      setLa("");
+                    }
+                  }}
+                >
+                  Add line
+                </GhostBtn>
+              </div>
+              <div className="flex items-end">
+                <GhostBtn
+                  tone="success"
+                  onClick={() => {
+                    finance.settlePetty(cur.id);
+                    toast.success("Settled");
+                  }}
+                >
+                  Settle
+                </GhostBtn>
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
+      <Card title="Petty cash">
+        <DataTable
+          rowKey={(p) => p.id}
+          rows={list}
+          empty="No petty cash given"
+          cols={[
+            { label: "Employee", cell: (p) => <EmpCell e={nm(p.empId)} />, primary: true },
+            { label: "Date", cell: (p) => fmtDate(p.date) },
+            { label: "Given", cell: (p) => taka(p.assigned) },
+            { label: "Spent", cell: (p) => taka(pettySpent(p)) },
+            {
+              label: "Status",
+              cell: (p) => (
+                <Pill tone={p.settled ? "success" : "brand"}>{p.settled ? "Settled" : "Open"}</Pill>
+              ),
+            },
+            {
+              label: "Action",
+              cell: (p) => (
+                <span className="flex gap-1">
+                  <GhostBtn onClick={() => setOpen(p.id)}>View</GhostBtn>
+                  <GhostBtn
+                    onClick={() => {
+                      const spent = pettySpent(p),
+                        bal = p.assigned - spent;
+                      printPad({
+                        title: "Petty Cash Voucher",
+                        subtitle: `Voucher No: ${p.id} · Date: ${fmtDate(p.date)} · ${nm(p.empId).name}`,
+                        tables: [
+                          [
+                            ["Date", "Description", "Amount"],
+                            ...p.lines.map((l) => [fmtDate(l.date), l.description, taka(l.amount)]),
+                            ["", "Given", taka(p.assigned)],
+                            ["", "Spent", taka(spent)],
+                            ["", bal >= 0 ? "To return" : "To reimburse", taka(Math.abs(bal))],
+                            ["", "Spent in words", amountInWords(spent)],
+                          ],
+                        ],
+                        signatures: [
+                          "Received By",
+                          "Prepared By",
+                          "Checked By",
+                          "Approved By (MD)",
+                        ],
+                      });
+                    }}
+                  >
+                    Print
+                  </GhostBtn>
+                </span>
+              ),
+            },
+          ]}
+        />
+      </Card>
     </FinancePage>
   );
 }
 
 export function PurchaseBillPage() {
-  const me = useEmployee(), list = useFinance((s) => s.bills), heads = useFinance((s) => s.expenseHeads);
-  const [po, setPo] = useState(""), [sup, setSup] = useState(""), [contact, setContact] = useState(""), [billNo, setBillNo] = useState(""), [date, setDate] = useState(today()), [amount, setAmount] = useState("");
-  const [notes, setNotes] = useState(""), [ai, setAi] = useState<BillCheckResult | null>(null), [head, setHead] = useState(""), [file, setFile] = useState<File | undefined>(undefined);
+  const me = useEmployee(),
+    list = useFinance((s) => s.bills),
+    heads = useFinance((s) => s.expenseHeads);
+  const [po, setPo] = useState(""),
+    [sup, setSup] = useState(""),
+    [contact, setContact] = useState(""),
+    [billNo, setBillNo] = useState(""),
+    [date, setDate] = useState(today()),
+    [amount, setAmount] = useState("");
+  const [notes, setNotes] = useState(""),
+    [ai, setAi] = useState<BillCheckResult | null>(null),
+    [head, setHead] = useState(""),
+    [file, setFile] = useState<File | undefined>(undefined);
   const [payFrom, setPayFrom] = useState<Record<string, Account>>({});
-  const vendorList = useOps((s) => s.vendors), supplierList = useOps((s) => s.suppliers);
-  const vendors = useMemo(() => { const seen = new Set<string>(); return [...supplierList, ...vendorList].filter((x) => !seen.has(x.name) && seen.add(x.name)); }, [vendorList, supplierList]);
-  const headNames = heads.filter((h) => h.active).map((h) => (h.parent ? `${h.parent} / ${h.name}` : h.name));
+  const vendorList = useOps((s) => s.vendors),
+    supplierList = useOps((s) => s.suppliers);
+  const vendors = useMemo(() => {
+    const seen = new Set<string>();
+    return [...supplierList, ...vendorList].filter((x) => !seen.has(x.name) && seen.add(x.name));
+  }, [vendorList, supplierList]);
+  const headNames = heads
+    .filter((h) => h.active)
+    .map((h) => (h.parent ? `${h.parent} / ${h.name}` : h.name));
   const askCheck = () => {
-    if (!sup.trim() && !notes.trim()) return void toast.error("Write the supplier or bill details first");
-    const r = checkBill({ supplier: sup, billNo, poNo: po, date, amount: Number(amount) || 0, contact, notes, hasFile: !!file }, headNames);
-    setAi(r); if (r.head) setHead(r.head);
+    if (!sup.trim() && !notes.trim())
+      return void toast.error("Write the supplier or bill details first");
+    const r = checkBill(
+      {
+        supplier: sup,
+        billNo,
+        poNo: po,
+        date,
+        amount: Number(amount) || 0,
+        contact,
+        notes,
+        hasFile: !!file,
+      },
+      headNames,
+    );
+    setAi(r);
+    if (r.head) setHead(r.head);
   };
   const submit = (ev: React.FormEvent<HTMLFormElement>) => {
-    ev.preventDefault(); if (!me) return;
-    if (!sup.trim() || !billNo.trim()) return void toast.error("Supplier and bill number are required");
-    if (contact && !/^01\d{9}$/.test(contact)) return void toast.error("Contact must be an 11-digit mobile number");
-    if (file && (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) return void toast.error("Bill image must be PDF/JPG/PNG under 5 MB");
-    if (ok(finance.addBill({ poNo: po.trim(), supplier: sup.trim(), contact, billNo: billNo.trim(), date, amount: Number(amount), notes: notes.trim().slice(0, 2000), head, summary: ai?.summary ?? "", file: file ? { name: file.name.slice(0, 120), size: file.size, type: file.type } : undefined, byId: me.id }), "Bill uploaded")) { ev.currentTarget.reset(); setBillNo(""); setAmount(""); setNotes(""); setAi(null); setHead(""); setFile(undefined); }
+    ev.preventDefault();
+    if (!me) return;
+    if (!sup.trim() || !billNo.trim())
+      return void toast.error("Supplier and bill number are required");
+    if (contact && !/^01\d{9}$/.test(contact))
+      return void toast.error("Contact must be an 11-digit mobile number");
+    if (
+      file &&
+      (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+        file.size > 5 * 1024 * 1024)
+    )
+      return void toast.error("Bill image must be PDF/JPG/PNG under 5 MB");
+    if (
+      ok(
+        finance.addBill({
+          poNo: po.trim(),
+          supplier: sup.trim(),
+          contact,
+          billNo: billNo.trim(),
+          date,
+          amount: Number(amount),
+          notes: notes.trim().slice(0, 2000),
+          head,
+          summary: ai?.summary ?? "",
+          file: file
+            ? { name: file.name.slice(0, 120), size: file.size, type: file.type }
+            : undefined,
+          byId: me.id,
+        }),
+        "Bill uploaded",
+      )
+    ) {
+      ev.currentTarget.reset();
+      setBillNo("");
+      setAmount("");
+      setNotes("");
+      setAi(null);
+      setHead("");
+      setFile(undefined);
+    }
   };
   return (
-    <FinancePage title="Purchase Bill" subtitle="Supplier bills against purchase orders. Paying a bill deducts it from the chosen account.">
-      <Card title="Upload bill"><form onSubmit={submit} className="space-y-4"><div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <Txt label="PO number" value={po} onChange={setPo} max={30} />
-        <label className={lbl}>Supplier name *<input list="bill-suppliers" value={sup} placeholder="Type to pick a saved vendor" onChange={(e) => { const v = e.target.value.slice(0, 120); setSup(v); const m = vendors.find((x) => x.name === v); if (m && !contact && "phone" in m) setContact(String(m.phone)); }} className={inputCls} /><datalist id="bill-suppliers">{vendors.map((x) => <option key={x.id} value={x.name} />)}</datalist></label>
-        <Txt label="Contact" value={contact} onChange={setContact} max={11} placeholder="01XXXXXXXXX" />
-        <Txt label="Bill number *" value={billNo} onChange={setBillNo} max={30} /><DateField label="Bill date" value={date} onChange={setDate} /><Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={10} />
-        <label className={lbl}>Bill image<input name="bill" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? undefined)} className={`${inputCls} py-2`} /></label>
-        <label className={lbl}>Expense head<select value={head} onChange={(e) => setHead(e.target.value)} className={inputCls}><option value="">— Choose —</option>{headNames.map((h) => <option key={h}>{h}</option>)}</select></label>
-      </div>
-        <label className={lbl}>Bill details & notes<textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} rows={3} placeholder="Items, quantity, unit price, VAT, who ordered it…" className={`${inputCls} h-auto py-2`} /></label>
-        {ai && <div className="space-y-2 rounded-2xl border border-accent/40 bg-accent/10 p-4 text-sm">
-          <p><b className="text-primary">Suggested head:</b> {ai.head || "No match"} {ai.reason && <span className="text-muted-foreground">— {ai.reason}</span>}</p>
-          <p><b className="text-primary">Summary:</b> {ai.summary}</p>
-          {ai.missing.length ? <div><b className="text-destructive">Missing details:</b><ul className="ml-5 list-disc">{ai.missing.map((m) => <li key={m}>{m}</li>)}</ul></div> : <p className="text-success">No missing details found.</p>}
-          <p className="text-xs text-muted-foreground">Checked against the bill rules of the school — please verify before saving.</p>
-        </div>}
-        <div className="flex flex-wrap gap-2"><GhostBtn onClick={askCheck}>✦ Check bill</GhostBtn><button type="submit" className={btn}>Upload</button></div></form></Card>
-      <Card title={`Bills (${list.length})`}><DataTable rowKey={(b) => b.id} rows={list} cols={[
-        { label: "Supplier", cell: (b) => <span><b className="text-primary">{b.supplier}</b><span className="block text-xs text-muted-foreground">{b.contact || "—"}</span></span>, primary: true },
-        { label: "PO", cell: (b) => b.poNo || "—" }, { label: "Bill no.", cell: (b) => b.billNo }, { label: "Date", cell: (b) => fmtDate(b.date) }, { label: "Amount", cell: (b) => <b>{taka(b.amount)}</b> },
-        { label: "Bill image", cell: (b) => (b.file ? <span className="text-xs">{b.file.name}</span> : "—") },
-        { label: "Payment", cell: (b) => b.status === "Paid" ? <span><Pill tone="success">Paid</Pill><span className="block text-xs text-muted-foreground">{b.paidFrom} · {fmtDate(b.paidOn ?? "")}</span></span>
-          : isApprover(me?.role) ? <span className="flex gap-1"><select aria-label="Pay from" value={payFrom[b.id] ?? "Bank"} onChange={(e) => setPayFrom((x) => ({ ...x, [b.id]: e.target.value as Account }))} className={`${inputCls} w-24`}>{ACCOUNTS.map((a) => <option key={a}>{a}</option>)}</select><GhostBtn tone="success" onClick={() => ok(finance.payBill(b.id, payFrom[b.id] ?? "Bank"), "Bill paid")}>Pay</GhostBtn></span>
-          : <Pill tone="brand">Unpaid</Pill> },
-        { label: "Voucher", cell: (b) => <GhostBtn onClick={() => printPad({
-          title: "Purchase Voucher", subtitle: `Bill No: ${b.billNo} · Date: ${fmtDate(b.date)}`,
-          tables: [[["Field", "Details"], ["Supplier", b.supplier], ["Contact", b.contact || "—"], ["PO number", b.poNo || "—"], ["Expense head", b.head || "—"], ["Details", b.summary || b.notes || "—"], ["Amount", taka(b.amount)], ["In words", amountInWords(b.amount)], ["Status", b.status], ["Paid from", b.paidFrom ? `${b.paidFrom} · ${fmtDate(b.paidOn ?? "")}` : "—"]]],
-          signatures: ["Received By", "Prepared By", "Checked By", "Approved By (MD)"],
-        })}>Print</GhostBtn> },
-      ]} /></Card>
+    <FinancePage
+      title="Purchase Bill"
+      subtitle="Supplier bills against purchase orders. Paying a bill deducts it from the chosen account."
+    >
+      <Card title="Upload bill">
+        <form onSubmit={submit} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <Txt label="PO number" value={po} onChange={setPo} max={30} />
+            <label className={lbl}>
+              Supplier name *
+              <input
+                list="bill-suppliers"
+                value={sup}
+                placeholder="Type to pick a saved vendor"
+                onChange={(e) => {
+                  const v = e.target.value.slice(0, 120);
+                  setSup(v);
+                  const m = vendors.find((x) => x.name === v);
+                  if (m && !contact && "phone" in m) setContact(String(m.phone));
+                }}
+                className={inputCls}
+              />
+              <datalist id="bill-suppliers">
+                {vendors.map((x) => (
+                  <option key={x.id} value={x.name} />
+                ))}
+              </datalist>
+            </label>
+            <Txt
+              label="Contact"
+              value={contact}
+              onChange={setContact}
+              max={11}
+              placeholder="01XXXXXXXXX"
+            />
+            <Txt label="Bill number *" value={billNo} onChange={setBillNo} max={30} />
+            <DateField label="Bill date" value={date} onChange={setDate} />
+            <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={10} />
+            <label className={lbl}>
+              Bill image
+              <input
+                name="bill"
+                type="file"
+                accept="application/pdf,image/jpeg,image/png,image/webp"
+                onChange={(e) => setFile(e.target.files?.[0] ?? undefined)}
+                className={`${inputCls} py-2`}
+              />
+            </label>
+            <label className={lbl}>
+              Expense head
+              <select value={head} onChange={(e) => setHead(e.target.value)} className={inputCls}>
+                <option value="">— Choose —</option>
+                {headNames.map((h) => (
+                  <option key={h}>{h}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className={lbl}>
+            Bill details & notes
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              maxLength={2000}
+              rows={3}
+              placeholder="Items, quantity, unit price, VAT, who ordered it…"
+              className={`${inputCls} h-auto py-2`}
+            />
+          </label>
+          {ai && (
+            <div className="space-y-2 rounded-2xl border border-accent/40 bg-accent/10 p-4 text-sm">
+              <p>
+                <b className="text-primary">Suggested head:</b> {ai.head || "No match"}{" "}
+                {ai.reason && <span className="text-muted-foreground">— {ai.reason}</span>}
+              </p>
+              <p>
+                <b className="text-primary">Summary:</b> {ai.summary}
+              </p>
+              {ai.missing.length ? (
+                <div>
+                  <b className="text-destructive">Missing details:</b>
+                  <ul className="ml-5 list-disc">
+                    {ai.missing.map((m) => (
+                      <li key={m}>{m}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <p className="text-success">No missing details found.</p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Checked against the bill rules of the school — please verify before saving.
+              </p>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <GhostBtn onClick={askCheck}>✦ Check bill</GhostBtn>
+            <button type="submit" className={btn}>
+              Upload
+            </button>
+          </div>
+        </form>
+      </Card>
+      <Card title={`Bills (${list.length})`}>
+        <DataTable
+          rowKey={(b) => b.id}
+          rows={list}
+          cols={[
+            {
+              label: "Supplier",
+              cell: (b) => (
+                <span>
+                  <b className="text-primary">{b.supplier}</b>
+                  <span className="block text-xs text-muted-foreground">{b.contact || "—"}</span>
+                </span>
+              ),
+              primary: true,
+            },
+            { label: "PO", cell: (b) => b.poNo || "—" },
+            { label: "Bill no.", cell: (b) => b.billNo },
+            { label: "Date", cell: (b) => fmtDate(b.date) },
+            { label: "Amount", cell: (b) => <b>{taka(b.amount)}</b> },
+            {
+              label: "Bill image",
+              cell: (b) => (b.file ? <span className="text-xs">{b.file.name}</span> : "—"),
+            },
+            {
+              label: "Payment",
+              cell: (b) =>
+                b.status === "Paid" ? (
+                  <span>
+                    <Pill tone="success">Paid</Pill>
+                    <span className="block text-xs text-muted-foreground">
+                      {b.paidFrom} · {fmtDate(b.paidOn ?? "")}
+                    </span>
+                  </span>
+                ) : isApprover(me?.role) ? (
+                  <span className="flex gap-1">
+                    <select
+                      aria-label="Pay from"
+                      value={payFrom[b.id] ?? "Bank"}
+                      onChange={(e) =>
+                        setPayFrom((x) => ({ ...x, [b.id]: e.target.value as Account }))
+                      }
+                      className={`${inputCls} w-24`}
+                    >
+                      {ACCOUNTS.map((a) => (
+                        <option key={a}>{a}</option>
+                      ))}
+                    </select>
+                    <GhostBtn
+                      tone="success"
+                      onClick={() =>
+                        ok(finance.payBill(b.id, payFrom[b.id] ?? "Bank"), "Bill paid")
+                      }
+                    >
+                      Pay
+                    </GhostBtn>
+                  </span>
+                ) : (
+                  <Pill tone="brand">Unpaid</Pill>
+                ),
+            },
+            {
+              label: "Voucher",
+              cell: (b) => (
+                <GhostBtn
+                  onClick={() =>
+                    printPad({
+                      title: "Purchase Voucher",
+                      subtitle: `Bill No: ${b.billNo} · Date: ${fmtDate(b.date)}`,
+                      tables: [
+                        [
+                          ["Field", "Details"],
+                          ["Supplier", b.supplier],
+                          ["Contact", b.contact || "—"],
+                          ["PO number", b.poNo || "—"],
+                          ["Expense head", b.head || "—"],
+                          ["Details", b.summary || b.notes || "—"],
+                          ["Amount", taka(b.amount)],
+                          ["In words", amountInWords(b.amount)],
+                          ["Status", b.status],
+                          [
+                            "Paid from",
+                            b.paidFrom ? `${b.paidFrom} · ${fmtDate(b.paidOn ?? "")}` : "—",
+                          ],
+                        ],
+                      ],
+                      signatures: ["Received By", "Prepared By", "Checked By", "Approved By (MD)"],
+                    })
+                  }
+                >
+                  Print
+                </GhostBtn>
+              ),
+            },
+          ]}
+        />
+      </Card>
     </FinancePage>
   );
 }
@@ -448,133 +1649,487 @@ export function PurchaseBillPage() {
 // ===================== Budget =====================
 const blank = (): BudgetLine => ({ purpose: "", unit: 0, qty: 1, details: "", remark: "" });
 export function MakeBudgetPage() {
-  const me = useEmployee(), campuses = useCampuses();
-  const [program, setProgram] = useState(""), [guests, setGuests] = useState(""), [campus, setCampus] = useState(campuses[0] ?? ""), [date, setDate] = useState(today());
-  const [lines, setLines] = useState<BudgetLine[]>([blank()]), [sure, setSure] = useState(false);
-  const upd = (i: number, p: Partial<BudgetLine>) => setLines((x) => x.map((l, j) => (j === i ? { ...l, ...p } : l)));
+  const me = useEmployee(),
+    campuses = useCampuses();
+  const [program, setProgram] = useState(""),
+    [guests, setGuests] = useState(""),
+    [campus, setCampus] = useState(campuses[0] ?? ""),
+    [date, setDate] = useState(today());
+  const [lines, setLines] = useState<BudgetLine[]>([blank()]),
+    [sure, setSure] = useState(false);
+  const upd = (i: number, p: Partial<BudgetLine>) =>
+    setLines((x) => x.map((l, j) => (j === i ? { ...l, ...p } : l)));
   const save = (status: "Draft" | "Submitted") => {
     if (!me) return;
     if (!program.trim()) return void toast.error("Write the program name");
-    if (status === "Submitted" && !sure) return void toast.error("Please tick “Are you sure to submit?”");
-    if (ok(finance.saveBudget({ program: program.trim(), guests: Math.max(0, Number(guests) || 0), campus, date, lines, status, byId: me.id }), status === "Draft" ? "Budget saved as draft" : "Budget submitted for approval")) { setProgram(""); setGuests(""); setLines([blank()]); setSure(false); }
+    if (status === "Submitted" && !sure)
+      return void toast.error("Please tick “Are you sure to submit?”");
+    if (
+      ok(
+        finance.saveBudget({
+          program: program.trim(),
+          guests: Math.max(0, Number(guests) || 0),
+          campus,
+          date,
+          lines,
+          status,
+          byId: me.id,
+        }),
+        status === "Draft" ? "Budget saved as draft" : "Budget submitted for approval",
+      )
+    ) {
+      setProgram("");
+      setGuests("");
+      setLines([blank()]);
+      setSure(false);
+    }
   };
   return (
-    <FinancePage title="Make Budget" subtitle="Plan an event or project line by line; the MD approves it from Budget List.">
-      <Card title="Budget details"><div className="grid gap-3 sm:grid-cols-4"><Txt label="Program name *" value={program} onChange={setProgram} /><Txt label="Number of guests" type="number" value={guests} onChange={setGuests} max={5} /><Sel label="Campus" value={campus} onChange={setCampus} options={campuses} placeholder="" /><DateField label="Generate date" value={date} onChange={setDate} /></div></Card>
-      <Card title="Budget lines" action={<b className="text-lg text-brand">{taka(budgetTotal({ lines }))}</b>}>
-        <div className="space-y-3">{lines.map((l, i) => (
-          <div key={i} className="grid gap-2 rounded-2xl border p-3 sm:grid-cols-[2rem_2fr_1fr_1fr_1fr_1.5fr_1.5fr_2.5rem] sm:items-end">
-            <span className="text-sm font-bold text-muted-foreground">{i + 1}</span>
-            <Txt label="Purpose" value={l.purpose} onChange={(v) => upd(i, { purpose: v })} />
-            <Txt label="Unit cost" type="number" value={String(l.unit || "")} onChange={(v) => upd(i, { unit: Math.max(0, Number(v) || 0) })} max={9} />
-            <Txt label="Qty" type="number" value={String(l.qty || "")} onChange={(v) => upd(i, { qty: Math.max(0, Number(v) || 0) })} max={5} />
-            <label className={lbl}>Amount<input readOnly value={taka(l.unit * l.qty)} className={`${inputCls} bg-muted`} /></label>
-            <Txt label="Details" value={l.details} onChange={(v) => upd(i, { details: v })} />
-            <Txt label="Remark" value={l.remark} onChange={(v) => upd(i, { remark: v })} />
-            <button type="button" aria-label="Remove line" disabled={lines.length === 1} onClick={() => setLines((x) => x.filter((_, j) => j !== i))} className="grid size-11 place-items-center rounded-xl text-destructive hover:bg-destructive/10 disabled:opacity-30"><Trash2 className="size-4" /></button>
-          </div>
-        ))}</div>
-        <button type="button" onClick={() => setLines((x) => (x.length >= 50 ? x : [...x, blank()]))} className="mt-3 inline-flex h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold text-primary hover:bg-muted"><Plus className="size-4" />Add line</button>
-        <div className="mt-4 flex flex-wrap items-center gap-3"><Sure v={sure} set={setSure} /><GhostBtn onClick={() => save("Draft")}>Save draft</GhostBtn><button type="button" onClick={() => save("Submitted")} className={btn}>Save & Submit</button></div>
+    <FinancePage
+      title="Make Budget"
+      subtitle="Plan an event or project line by line; the MD approves it from Budget List."
+    >
+      <Card title="Budget details">
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Txt label="Program name *" value={program} onChange={setProgram} />
+          <Txt label="Number of guests" type="number" value={guests} onChange={setGuests} max={5} />
+          <Sel
+            label="Campus"
+            value={campus}
+            onChange={setCampus}
+            options={campuses}
+            placeholder=""
+          />
+          <DateField label="Generate date" value={date} onChange={setDate} />
+        </div>
+      </Card>
+      <Card
+        title="Budget lines"
+        action={<b className="text-lg text-brand">{taka(budgetTotal({ lines }))}</b>}
+      >
+        <div className="space-y-3">
+          {lines.map((l, i) => (
+            <div
+              key={i}
+              className="grid gap-2 rounded-2xl border p-3 sm:grid-cols-[2rem_2fr_1fr_1fr_1fr_1.5fr_1.5fr_2.5rem] sm:items-end"
+            >
+              <span className="text-sm font-bold text-muted-foreground">{i + 1}</span>
+              <Txt label="Purpose" value={l.purpose} onChange={(v) => upd(i, { purpose: v })} />
+              <Txt
+                label="Unit cost"
+                type="number"
+                value={String(l.unit || "")}
+                onChange={(v) => upd(i, { unit: Math.max(0, Number(v) || 0) })}
+                max={9}
+              />
+              <Txt
+                label="Qty"
+                type="number"
+                value={String(l.qty || "")}
+                onChange={(v) => upd(i, { qty: Math.max(0, Number(v) || 0) })}
+                max={5}
+              />
+              <label className={lbl}>
+                Amount
+                <input readOnly value={taka(l.unit * l.qty)} className={`${inputCls} bg-muted`} />
+              </label>
+              <Txt label="Details" value={l.details} onChange={(v) => upd(i, { details: v })} />
+              <Txt label="Remark" value={l.remark} onChange={(v) => upd(i, { remark: v })} />
+              <button
+                type="button"
+                aria-label="Remove line"
+                disabled={lines.length === 1}
+                onClick={() => setLines((x) => x.filter((_, j) => j !== i))}
+                className="grid size-11 place-items-center rounded-xl text-destructive hover:bg-destructive/10 disabled:opacity-30"
+              >
+                <Trash2 className="size-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => setLines((x) => (x.length >= 50 ? x : [...x, blank()]))}
+          className="mt-3 inline-flex h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold text-primary hover:bg-muted"
+        >
+          <Plus className="size-4" />
+          Add line
+        </button>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Sure v={sure} set={setSure} />
+          <GhostBtn onClick={() => save("Draft")}>Save draft</GhostBtn>
+          <button type="button" onClick={() => save("Submitted")} className={btn}>
+            Save & Submit
+          </button>
+        </div>
       </Card>
     </FinancePage>
   );
 }
 export function BudgetListPage() {
-  const me = useEmployee(), list = useFinance((s) => s.budgets);
+  const me = useEmployee(),
+    list = useFinance((s) => s.budgets);
   const [open, setOpen] = useState<string | null>(null);
   const cur = list.find((b) => b.id === open);
   return (
-    <FinancePage title="Budget List" subtitle="All budgets with total and status. Super Admin approves submitted budgets.">
-      {cur && <Card title={`${cur.id} · ${cur.program}`} action={<span className="flex gap-2"><PrintBtn /><GhostBtn onClick={() => setOpen(null)}>Close</GhostBtn></span>}>
-        <p className="mb-3 text-sm text-muted-foreground">{cur.campus} · {fmtDate(cur.date)} · {cur.guests} guests</p>
-        <DataTable rowKey={(l) => l.purpose + l.details} rows={cur.lines} cols={[{ label: "Purpose", cell: (l) => l.purpose, primary: true }, { label: "Unit cost", cell: (l) => taka(l.unit) }, { label: "Qty", cell: (l) => l.qty }, { label: "Amount", cell: (l) => <b>{taka(l.unit * l.qty)}</b> }, { label: "Details", cell: (l) => l.details || "—" }, { label: "Remark", cell: (l) => l.remark || "—" }]} />
-        <p className="mt-3 text-right text-lg font-bold text-brand">Total {taka(budgetTotal(cur))}</p>
-      </Card>}
-      <Card><DataTable rowKey={(b) => b.id} rows={list} empty="No budget yet — create one in Make Budget" cols={[
-        { label: "Budget ID", cell: (b) => <span className="font-mono text-xs">{b.id}</span> }, { label: "Program", cell: (b) => <b className="text-primary">{b.program}</b>, primary: true },
-        { label: "Campus", cell: (b) => b.campus }, { label: "Generate date", cell: (b) => fmtDate(b.date) }, { label: "Total", cell: (b) => <b>{taka(budgetTotal(b))}</b> },
-        { label: "Status", cell: (b) => <Pill tone={tone(b.status)}>{b.status}</Pill> },
-        { label: "Action", cell: (b) => <span className="flex gap-1"><GhostBtn onClick={() => setOpen(b.id)}>View</GhostBtn>
-          {b.status === "Draft" && b.byId === me?.id && <GhostBtn onClick={() => finance.setBudget(b.id, "Submitted")}>Submit</GhostBtn>}
-          {b.status === "Submitted" && isApprover(me?.role) && b.byId !== me?.id && <><GhostBtn tone="success" onClick={() => finance.setBudget(b.id, "Approved")}>Approve</GhostBtn><GhostBtn tone="danger" onClick={() => finance.setBudget(b.id, "Rejected")}>Reject</GhostBtn></>}</span> },
-      ]} /></Card>
+    <FinancePage
+      title="Budget List"
+      subtitle="All budgets with total and status. Super Admin approves submitted budgets."
+    >
+      {cur && (
+        <Card
+          title={`${cur.id} · ${cur.program}`}
+          action={
+            <span className="flex gap-2">
+              <PrintBtn />
+              <GhostBtn onClick={() => setOpen(null)}>Close</GhostBtn>
+            </span>
+          }
+        >
+          <p className="mb-3 text-sm text-muted-foreground">
+            {cur.campus} · {fmtDate(cur.date)} · {cur.guests} guests
+          </p>
+          <DataTable
+            rowKey={(l) => l.purpose + l.details}
+            rows={cur.lines}
+            cols={[
+              { label: "Purpose", cell: (l) => l.purpose, primary: true },
+              { label: "Unit cost", cell: (l) => taka(l.unit) },
+              { label: "Qty", cell: (l) => l.qty },
+              { label: "Amount", cell: (l) => <b>{taka(l.unit * l.qty)}</b> },
+              { label: "Details", cell: (l) => l.details || "—" },
+              { label: "Remark", cell: (l) => l.remark || "—" },
+            ]}
+          />
+          <p className="mt-3 text-right text-lg font-bold text-brand">
+            Total {taka(budgetTotal(cur))}
+          </p>
+        </Card>
+      )}
+      <Card>
+        <DataTable
+          rowKey={(b) => b.id}
+          rows={list}
+          empty="No budget yet — create one in Make Budget"
+          cols={[
+            { label: "Budget ID", cell: (b) => <span className="font-mono text-xs">{b.id}</span> },
+            {
+              label: "Program",
+              cell: (b) => <b className="text-primary">{b.program}</b>,
+              primary: true,
+            },
+            { label: "Campus", cell: (b) => b.campus },
+            { label: "Generate date", cell: (b) => fmtDate(b.date) },
+            { label: "Total", cell: (b) => <b>{taka(budgetTotal(b))}</b> },
+            { label: "Status", cell: (b) => <Pill tone={tone(b.status)}>{b.status}</Pill> },
+            {
+              label: "Action",
+              cell: (b) => (
+                <span className="flex gap-1">
+                  <GhostBtn onClick={() => setOpen(b.id)}>View</GhostBtn>
+                  {b.status === "Draft" && b.byId === me?.id && (
+                    <GhostBtn onClick={() => finance.setBudget(b.id, "Submitted")}>Submit</GhostBtn>
+                  )}
+                  {b.status === "Submitted" && isApprover(me?.role) && b.byId !== me?.id && (
+                    <>
+                      <GhostBtn tone="success" onClick={() => finance.setBudget(b.id, "Approved")}>
+                        Approve
+                      </GhostBtn>
+                      <GhostBtn tone="danger" onClick={() => finance.setBudget(b.id, "Rejected")}>
+                        Reject
+                      </GhostBtn>
+                    </>
+                  )}
+                </span>
+              ),
+            },
+          ]}
+        />
+      </Card>
     </FinancePage>
   );
 }
 
 // ===================== Karz-e-Hassana =====================
 export function KarzRequestPage() {
-  const me = useEmployee(), list = useFinance((s) => s.karz);
-  const [date, setDate] = useState(today()), [reason, setReason] = useState(""), [amount, setAmount] = useState(""), [months, setMonths] = useState("6"), [sure, setSure] = useState(false);
-  const monthly = Number(amount) > 0 && Number(months) > 0 ? Math.ceil(Number(amount) / Number(months)) : 0;
+  const me = useEmployee(),
+    list = useFinance((s) => s.karz);
+  const [date, setDate] = useState(today()),
+    [reason, setReason] = useState(""),
+    [amount, setAmount] = useState(""),
+    [months, setMonths] = useState("6"),
+    [sure, setSure] = useState(false);
+  const monthly =
+    Number(amount) > 0 && Number(months) > 0 ? Math.ceil(Number(amount) / Number(months)) : 0;
   const mine = me ? list.filter((k) => k.empId === me.id) : [];
   const submit = () => {
     if (!me) return;
-    if (reason.trim().length < 10) return void toast.error("Please explain the reason (at least 10 letters)");
+    if (reason.trim().length < 10)
+      return void toast.error("Please explain the reason (at least 10 letters)");
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    if (ok(finance.requestKarz({ empId: me.id, designation: me.designation, date, reason: reason.trim().slice(0, 500), amount: Number(amount), months: Number(months), session: CURRENT_SESSION }), "Request sent to HR")) { setReason(""); setAmount(""); setSure(false); }
+    if (
+      ok(
+        finance.requestKarz({
+          empId: me.id,
+          designation: me.designation,
+          date,
+          reason: reason.trim().slice(0, 500),
+          amount: Number(amount),
+          months: Number(months),
+          session: CURRENT_SESSION,
+        }),
+        "Request sent to HR",
+      )
+    ) {
+      setReason("");
+      setAmount("");
+      setSure(false);
+    }
   };
   return (
-    <FinancePage title="Karz Request" subtitle="Interest-free loan (Karz-e-Hassana) for staff. Approval order: HR → Manager → Super Admin.">
-      <Card title="New request"><div className="space-y-4"><div className="grid gap-3 sm:grid-cols-3">
-        <label className={lbl}>Name<input readOnly value={me?.name ?? ""} className={`${inputCls} bg-muted`} /></label>
-        <label className={lbl}>ID no.<input readOnly value={me?.id ?? ""} className={`${inputCls} bg-muted font-mono`} /></label>
-        <label className={lbl}>Designation<input readOnly value={me?.designation ?? ""} className={`${inputCls} bg-muted`} /></label>
-        <DateField label="Request date" value={date} onChange={setDate} />
-        <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={7} />
-        <Txt label="Return period (months) *" type="number" value={months} onChange={setMonths} max={2} />
-      </div>
-        <label className={lbl}>Reason *<textarea value={reason} onChange={(e) => setReason(e.target.value.slice(0, 500))} rows={3} className={`${inputCls} h-auto py-2`} /></label>
-        <p className="rounded-xl bg-brand-soft p-3 text-sm">Monthly return: <b>{taka(monthly)}</b> — deducted from salary after the loan is paid out.</p>
-        <Sure v={sure} set={setSure} /><button type="button" onClick={submit} className={btn}>Submit</button></div></Card>
-      <Card title="My requests"><KarzTable rows={mine} /></Card>
+    <FinancePage
+      title="Karz Request"
+      subtitle="Interest-free loan (Karz-e-Hassana) for staff. Approval order: HR → Manager → Super Admin."
+    >
+      <Card title="New request">
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className={lbl}>
+              Name
+              <input readOnly value={me?.name ?? ""} className={`${inputCls} bg-muted`} />
+            </label>
+            <label className={lbl}>
+              ID no.
+              <input readOnly value={me?.id ?? ""} className={`${inputCls} bg-muted font-mono`} />
+            </label>
+            <label className={lbl}>
+              Designation
+              <input readOnly value={me?.designation ?? ""} className={`${inputCls} bg-muted`} />
+            </label>
+            <DateField label="Request date" value={date} onChange={setDate} />
+            <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={7} />
+            <Txt
+              label="Return period (months) *"
+              type="number"
+              value={months}
+              onChange={setMonths}
+              max={2}
+            />
+          </div>
+          <label className={lbl}>
+            Reason *
+            <textarea
+              value={reason}
+              onChange={(e) => setReason(e.target.value.slice(0, 500))}
+              rows={3}
+              className={`${inputCls} h-auto py-2`}
+            />
+          </label>
+          <p className="rounded-xl bg-brand-soft p-3 text-sm">
+            Monthly return: <b>{taka(monthly)}</b> — deducted from salary after the loan is paid
+            out.
+          </p>
+          <Sure v={sure} set={setSure} />
+          <button type="button" onClick={submit} className={btn}>
+            Submit
+          </button>
+        </div>
+      </Card>
+      <Card title="My requests">
+        <KarzTable rows={mine} />
+      </Card>
     </FinancePage>
   );
 }
 function KarzTable({ rows, sign, manage }: { rows: Karz[]; sign?: boolean; manage?: boolean }) {
-  const me = useEmployee(), emps = useHR((s) => s.employees);
+  const me = useEmployee(),
+    emps = useHR((s) => s.employees);
   const nm = (id: string) => emps.find((e) => e.id === id) ?? { id, name: id };
   const step = me ? karzStepOf(me.role) : null;
-  const [acc, setAcc] = useState<Account>("Cash"), [pay, setPay] = useState<Record<string, string>>({});
+  const [acc, setAcc] = useState<Account>("Cash"),
+    [pay, setPay] = useState<Record<string, string>>({});
   const stepCell = (k: Karz, s: (typeof KARZ_STEPS)[number]) => {
     const a = k.approvals[s];
-    const mineToSign = sign && me && a === "Pending" && (step === s || (s === "Manager" && me.role === "super_admin")) && k.empId !== me.id;
-    return mineToSign ? <span className="flex gap-1"><GhostBtn tone="success" onClick={() => ok(finance.signKarz(k.id, s, "Approved", me.id), `${s} approved`)}>✓</GhostBtn><GhostBtn tone="danger" onClick={() => ok(finance.signKarz(k.id, s, "Rejected", me.id), `${s} rejected`)}>✕</GhostBtn></span> : <Pill tone={tone(a)}>{a}</Pill>;
+    const mineToSign =
+      sign &&
+      me &&
+      a === "Pending" &&
+      (step === s || (s === "Manager" && me.role === "super_admin")) &&
+      k.empId !== me.id;
+    return mineToSign ? (
+      <span className="flex gap-1">
+        <GhostBtn
+          tone="success"
+          onClick={() => ok(finance.signKarz(k.id, s, "Approved", me.id), `${s} approved`)}
+        >
+          ✓
+        </GhostBtn>
+        <GhostBtn
+          tone="danger"
+          onClick={() => ok(finance.signKarz(k.id, s, "Rejected", me.id), `${s} rejected`)}
+        >
+          ✕
+        </GhostBtn>
+      </span>
+    ) : (
+      <Pill tone={tone(a)}>{a}</Pill>
+    );
   };
   return (
-    <DataTable rowKey={(k) => k.id} rows={rows} empty="No Karz request" cols={[
-      { label: "Employee", cell: (k) => <EmpCell e={nm(k.empId)} />, primary: true }, { label: "Date", cell: (k) => fmtDate(k.date) },
-      { label: "Reason", cell: (k) => <span className="line-clamp-2 max-w-56 text-xs">{k.reason}</span> }, { label: "Amount", cell: (k) => <span><b>{taka(k.amount)}</b><span className="block text-xs text-muted-foreground">{k.months} mo · {taka(k.monthly)}/mo</span></span> },
-      ...(manage ? [
-        { label: "Remaining payment", cell: (k: Karz) => <b>{taka(k.amount - karzPaid(k))}</b> },
-        { label: "Remaining period", cell: (k: Karz) => `${Math.max(0, Math.ceil((k.amount - karzPaid(k)) / k.monthly))} mo` },
-        { label: "Session", cell: (k: Karz) => k.session },
-        { label: "Action", cell: (k: Karz) => { const st = karzStatus(k); if (!isApprover(me?.role)) return <Pill tone={tone(st)}>{st}</Pill>;
-          if (st === "Approved") return <span className="flex gap-1"><select aria-label="Pay from" value={acc} onChange={(e) => setAcc(e.target.value as Account)} className={`${inputCls} w-24`}>{ACCOUNTS.map((a) => <option key={a}>{a}</option>)}</select><GhostBtn tone="success" onClick={() => ok(finance.disburseKarz(k.id, acc), "Loan paid out")}>Pay out</GhostBtn></span>;
-          if (st === "Running") return <span className="flex gap-1"><input aria-label="Return amount" type="number" min={0} value={pay[k.id] ?? String(Math.min(k.monthly, k.amount - karzPaid(k)))} onChange={(e) => setPay((x) => ({ ...x, [k.id]: e.target.value.slice(0, 7) }))} className={`${inputCls} w-24`} /><GhostBtn onClick={() => ok(finance.repayKarz(k.id, Number(pay[k.id] ?? Math.min(k.monthly, k.amount - karzPaid(k)))), "Return recorded")}>Receive</GhostBtn></span>;
-          return <Pill tone={tone(st)}>{st}</Pill>; } },
-      ] : KARZ_STEPS.map((s) => ({ label: s, cell: (k: Karz) => stepCell(k, s) }))),
-      ...(!manage ? [{ label: "Status", cell: (k: Karz) => <Pill tone={tone(karzStatus(k))}>{karzStatus(k)}</Pill> }] : []),
-    ]} />
+    <DataTable
+      rowKey={(k) => k.id}
+      rows={rows}
+      empty="No Karz request"
+      cols={[
+        { label: "Employee", cell: (k) => <EmpCell e={nm(k.empId)} />, primary: true },
+        { label: "Date", cell: (k) => fmtDate(k.date) },
+        {
+          label: "Reason",
+          cell: (k) => <span className="line-clamp-2 max-w-56 text-xs">{k.reason}</span>,
+        },
+        {
+          label: "Amount",
+          cell: (k) => (
+            <span>
+              <b>{taka(k.amount)}</b>
+              <span className="block text-xs text-muted-foreground">
+                {k.months} mo · {taka(k.monthly)}/mo
+              </span>
+            </span>
+          ),
+        },
+        ...(manage
+          ? [
+              {
+                label: "Remaining payment",
+                cell: (k: Karz) => <b>{taka(k.amount - karzPaid(k))}</b>,
+              },
+              {
+                label: "Remaining period",
+                cell: (k: Karz) =>
+                  `${Math.max(0, Math.ceil((k.amount - karzPaid(k)) / k.monthly))} mo`,
+              },
+              { label: "Session", cell: (k: Karz) => k.session },
+              {
+                label: "Action",
+                cell: (k: Karz) => {
+                  const st = karzStatus(k);
+                  if (!isApprover(me?.role)) return <Pill tone={tone(st)}>{st}</Pill>;
+                  if (st === "Approved")
+                    return (
+                      <span className="flex gap-1">
+                        <select
+                          aria-label="Pay from"
+                          value={acc}
+                          onChange={(e) => setAcc(e.target.value as Account)}
+                          className={`${inputCls} w-24`}
+                        >
+                          {ACCOUNTS.map((a) => (
+                            <option key={a}>{a}</option>
+                          ))}
+                        </select>
+                        <GhostBtn
+                          tone="success"
+                          onClick={() => ok(finance.disburseKarz(k.id, acc), "Loan paid out")}
+                        >
+                          Pay out
+                        </GhostBtn>
+                      </span>
+                    );
+                  if (st === "Running")
+                    return (
+                      <span className="flex gap-1">
+                        <input
+                          aria-label="Return amount"
+                          type="number"
+                          min={0}
+                          value={pay[k.id] ?? String(Math.min(k.monthly, k.amount - karzPaid(k)))}
+                          onChange={(e) =>
+                            setPay((x) => ({ ...x, [k.id]: e.target.value.slice(0, 7) }))
+                          }
+                          className={`${inputCls} w-24`}
+                        />
+                        <GhostBtn
+                          onClick={() =>
+                            ok(
+                              finance.repayKarz(
+                                k.id,
+                                Number(pay[k.id] ?? Math.min(k.monthly, k.amount - karzPaid(k))),
+                              ),
+                              "Return recorded",
+                            )
+                          }
+                        >
+                          Receive
+                        </GhostBtn>
+                      </span>
+                    );
+                  return <Pill tone={tone(st)}>{st}</Pill>;
+                },
+              },
+            ]
+          : KARZ_STEPS.map((s) => ({ label: s, cell: (k: Karz) => stepCell(k, s) }))),
+        ...(!manage
+          ? [
+              {
+                label: "Status",
+                cell: (k: Karz) => <Pill tone={tone(karzStatus(k))}>{karzStatus(k)}</Pill>,
+              },
+            ]
+          : []),
+      ]}
+    />
   );
 }
 export function KarzApprovalPage() {
   const list = useFinance((s) => s.karz);
   const [status, setStatus] = useState("Pending");
   return (
-    <FinancePage title="Karz Approval" subtitle="Each step signs in order: HR, then Manager, then Super Admin. Nobody can approve their own request.">
-      <Card action={<FilterSelect value={status} onChange={setStatus} options={["Pending", "Approved", "Running", "Closed", "Rejected"]} placeholder="All status" />}><KarzTable rows={list.filter((k) => !status || karzStatus(k) === status)} sign /></Card>
+    <FinancePage
+      title="Karz Approval"
+      subtitle="Each step signs in order: HR, then Manager, then Super Admin. Nobody can approve their own request."
+    >
+      <Card
+        action={
+          <FilterSelect
+            value={status}
+            onChange={setStatus}
+            options={["Pending", "Approved", "Running", "Closed", "Rejected"]}
+            placeholder="All status"
+          />
+        }
+      >
+        <KarzTable rows={list.filter((k) => !status || karzStatus(k) === status)} sign />
+      </Card>
     </FinancePage>
   );
 }
 export function KarzManagementPage() {
-  const list = useFinance((s) => s.karz).filter((k) => ["Approved", "Running", "Closed"].includes(karzStatus(k)));
+  const list = useFinance((s) => s.karz).filter((k) =>
+    ["Approved", "Running", "Closed"].includes(karzStatus(k)),
+  );
   const out = list.filter((k) => k.disbursed).reduce((a, k) => a + k.amount - karzPaid(k), 0);
   return (
-    <FinancePage title="Karz Management" subtitle="Pay out approved loans and record monthly returns.">
-      <div className="grid gap-3 sm:grid-cols-3"><StatCard icon={Wallet} label="Outstanding" value={taka(out)} tone="brand" /><StatCard icon={Landmark} label="Running loans" value={String(list.filter((k) => karzStatus(k) === "Running").length)} /><StatCard icon={ArrowDownLeft} label="Awaiting pay-out" value={String(list.filter((k) => karzStatus(k) === "Approved").length)} /></div>
-      <Card><KarzTable rows={list} manage /></Card>
+    <FinancePage
+      title="Karz Management"
+      subtitle="Pay out approved loans and record monthly returns."
+    >
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard icon={Wallet} label="Outstanding" value={taka(out)} tone="brand" />
+        <StatCard
+          icon={Landmark}
+          label="Running loans"
+          value={String(list.filter((k) => karzStatus(k) === "Running").length)}
+        />
+        <StatCard
+          icon={ArrowDownLeft}
+          label="Awaiting pay-out"
+          value={String(list.filter((k) => karzStatus(k) === "Approved").length)}
+        />
+      </div>
+      <Card>
+        <KarzTable rows={list} manage />
+      </Card>
     </FinancePage>
   );
 }

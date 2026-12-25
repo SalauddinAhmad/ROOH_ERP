@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import type { Employee } from "@/lib/staff-data";
-import { loadSubmissions, saveSubmissions, type DaySubmissions, type TaskSubmission } from "@/lib/session";
+import {
+  loadSubmissions,
+  saveSubmissions,
+  type DaySubmissions,
+  type TaskSubmission,
+} from "@/lib/session";
 
 export const todayIso = () => new Date().toISOString().slice(0, 10);
 

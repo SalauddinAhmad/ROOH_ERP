@@ -11,8 +11,15 @@ export const requireStaff = (perm?: Permission) =>
     // database errors contain the query and its values, and those must not reach the browser.
     const access = await checkStaff(getCookie(SESSION_COOKIE), perm).catch((e: unknown) => {
       console.error("[auth] staff check failed", e);
-      return { ok: false as const, status: 503 as const, message: "The school server is busy. Please try again." };
+      return {
+        ok: false as const,
+        status: 503 as const,
+        message: "The school server is busy. Please try again.",
+      };
     });
-    if (!access.ok) { setResponseStatus(access.status); throw new Error(access.message); }
+    if (!access.ok) {
+      setResponseStatus(access.status);
+      throw new Error(access.message);
+    }
     return next({ context: { staff: access.staff } });
   });

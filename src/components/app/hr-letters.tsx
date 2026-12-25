@@ -29,20 +29,46 @@ function template(kind: string, e: Employee, start: string) {
   return T[kind] ?? "";
 }
 
-export function LetterPage({ title, subtitle, kinds, withStart }: { title: string; subtitle: string; kinds: readonly string[]; withStart?: boolean }) {
+export function LetterPage({
+  title,
+  subtitle,
+  kinds,
+  withStart,
+}: {
+  title: string;
+  subtitle: string;
+  kinds: readonly string[];
+  withStart?: boolean;
+}) {
   const emps = useHR((s) => s.employees);
   const letters = usePayroll((s) => s.letters).filter((l) => kinds.includes(l.kind));
   const today = new Date().toISOString().slice(0, 10);
-  const [kind, setKind] = useState(kinds.length === 1 ? kinds[0]! : ""), [empId, setEmp] = useState(""), [date, setDate] = useState(today), [start, setStart] = useState(today);
-  const [body, setBody] = useState(""), [sure, setSure] = useState(false), [view, setView] = useState<Letter | null>(null);
+  const [kind, setKind] = useState(kinds.length === 1 ? kinds[0]! : ""),
+    [empId, setEmp] = useState(""),
+    [date, setDate] = useState(today),
+    [start, setStart] = useState(today);
+  const [body, setBody] = useState(""),
+    [sure, setSure] = useState(false),
+    [view, setView] = useState<Letter | null>(null);
   const e = emps.find((x) => x.id === empId);
-  const loadTemplate = () => { if (!e || !kind) return void toast.error("Choose the letter type and employee first"); setBody(template(kind, e, start)); };
+  const loadTemplate = () => {
+    if (!e || !kind) return void toast.error("Choose the letter type and employee first");
+    setBody(template(kind, e, start));
+  };
   const generate = () => {
     if (!e || !kind) return void toast.error("Choose the letter type and employee");
     if (!body.trim()) return void toast.error("Letter text is empty — click See Template");
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    payroll.addLetter({ empId: e.id, kind, date, ...(withStart ? { startDate: start } : {}), body: body.slice(0, 4000) });
-    toast.success("Letter generated"); setBody(""); setSure(false);
+    payroll.addLetter({
+      empId: e.id,
+      kind,
+      date,
+      ...(withStart ? { startDate: start } : {}),
+      body: body.slice(0, 4000),
+    });
+    toast.success("Letter generated");
+    setBody("");
+    setSure(false);
   };
   const emp = (id: string) => emps.find((x) => x.id === id);
   return (
@@ -50,26 +76,131 @@ export function LetterPage({ title, subtitle, kinds, withStart }: { title: strin
       <Card title="Generate letter">
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-4">
-            {kinds.length > 1 && <label className="block space-y-1.5"><span className="text-xs font-semibold text-muted-foreground">Letter type</span><select value={kind} onChange={(x) => setKind(x.target.value)} className={inputCls} aria-label="Letter type"><option value="">Select</option>{kinds.map((k) => <option key={k}>{k}</option>)}</select></label>}
-            <label className="block space-y-1.5"><span className="text-xs font-semibold text-muted-foreground">Employee</span><select value={empId} onChange={(x) => setEmp(x.target.value)} className={inputCls} aria-label="Employee"><option value="">Select employee</option>{empOptions(emps).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+            {kinds.length > 1 && (
+              <label className="block space-y-1.5">
+                <span className="text-xs font-semibold text-muted-foreground">Letter type</span>
+                <select
+                  value={kind}
+                  onChange={(x) => setKind(x.target.value)}
+                  className={inputCls}
+                  aria-label="Letter type"
+                >
+                  <option value="">Select</option>
+                  {kinds.map((k) => (
+                    <option key={k}>{k}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-muted-foreground">Employee</span>
+              <select
+                value={empId}
+                onChange={(x) => setEmp(x.target.value)}
+                className={inputCls}
+                aria-label="Employee"
+              >
+                <option value="">Select employee</option>
+                {empOptions(emps).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
             <DateField label="Create Date" value={date} onChange={setDate} />
             {withStart && <DateField label="Start Date" value={start} onChange={setStart} />}
           </div>
-          <div className="flex justify-end"><GhostBtn onClick={loadTemplate}>See Template</GhostBtn></div>
-          <textarea value={body} onChange={(x) => setBody(x.target.value)} rows={7} maxLength={4000} placeholder="Letter text — click See Template to start" aria-label="Letter text" className={`${inputCls} h-auto py-3 leading-relaxed`} />
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sure} onChange={(x) => setSure(x.target.checked)} className="size-4 accent-brand" /> Are you sure to submit?</label>
-          <button type="button" onClick={generate} className="h-12 rounded-xl bg-brand px-6 text-sm font-semibold text-brand-foreground">Generate</button>
+          <div className="flex justify-end">
+            <GhostBtn onClick={loadTemplate}>See Template</GhostBtn>
+          </div>
+          <textarea
+            value={body}
+            onChange={(x) => setBody(x.target.value)}
+            rows={7}
+            maxLength={4000}
+            placeholder="Letter text — click See Template to start"
+            aria-label="Letter text"
+            className={`${inputCls} h-auto py-3 leading-relaxed`}
+          />
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={sure}
+              onChange={(x) => setSure(x.target.checked)}
+              className="size-4 accent-brand"
+            />{" "}
+            Are you sure to submit?
+          </label>
+          <button
+            type="button"
+            onClick={generate}
+            className="h-12 rounded-xl bg-brand px-6 text-sm font-semibold text-brand-foreground"
+          >
+            Generate
+          </button>
         </div>
       </Card>
       <Card title={`Issued (${letters.length})`}>
-        <DataTable rowKey={(l) => l.id} rows={letters} empty="No letter issued yet" cols={[
-          { label: "Date", cell: (l) => fmtDate(l.date) },
-          { label: "Employee", cell: (l) => `${emp(l.empId)?.name ?? l.empId} (${l.empId})`, primary: true },
-          { label: "Type", cell: (l) => l.kind },
-          { label: "Action", cell: (l) => <div className="flex gap-1"><GhostBtn onClick={() => setView(l)}><Eye className="inline size-4" /> View</GhostBtn><GhostBtn tone="danger" onClick={() => payroll.removeLetter(l.id)}><Trash2 className="inline size-4" /></GhostBtn></div> },
-        ]} />
+        <DataTable
+          rowKey={(l) => l.id}
+          rows={letters}
+          empty="No letter issued yet"
+          cols={[
+            { label: "Date", cell: (l) => fmtDate(l.date) },
+            {
+              label: "Employee",
+              cell: (l) => `${emp(l.empId)?.name ?? l.empId} (${l.empId})`,
+              primary: true,
+            },
+            { label: "Type", cell: (l) => l.kind },
+            {
+              label: "Action",
+              cell: (l) => (
+                <div className="flex gap-1">
+                  <GhostBtn onClick={() => setView(l)}>
+                    <Eye className="inline size-4" /> View
+                  </GhostBtn>
+                  <GhostBtn tone="danger" onClick={() => payroll.removeLetter(l.id)}>
+                    <Trash2 className="inline size-4" />
+                  </GhostBtn>
+                </div>
+              ),
+            },
+          ]}
+        />
       </Card>
-      {view && <div className="space-y-2"><div className="flex justify-end print:hidden"><GhostBtn onClick={() => printPad({ title: view.kind, subtitle: fmtDate(view.date), tables: [[["To", `${emp(view.empId)?.name ?? view.empId} (${view.empId})`], ["Designation", emp(view.empId)?.designation ?? "—"]], [["Letter"], [view.body]]], signatures: ["Prepared (HR)", "Approved (MD)"] })}>Print on school pad</GhostBtn><GhostBtn onClick={() => setView(null)}>Close</GhostBtn></div><LetterDoc title={view.kind} date={view.date} to={`To: ${emp(view.empId)?.name ?? view.empId} (${view.empId})`} body={view.body} /></div>}
+      {view && (
+        <div className="space-y-2">
+          <div className="flex justify-end print:hidden">
+            <GhostBtn
+              onClick={() =>
+                printPad({
+                  title: view.kind,
+                  subtitle: fmtDate(view.date),
+                  tables: [
+                    [
+                      ["To", `${emp(view.empId)?.name ?? view.empId} (${view.empId})`],
+                      ["Designation", emp(view.empId)?.designation ?? "—"],
+                    ],
+                    [["Letter"], [view.body]],
+                  ],
+                  signatures: ["Prepared (HR)", "Approved (MD)"],
+                })
+              }
+            >
+              Print on school pad
+            </GhostBtn>
+            <GhostBtn onClick={() => setView(null)}>Close</GhostBtn>
+          </div>
+          <LetterDoc
+            title={view.kind}
+            date={view.date}
+            to={`To: ${emp(view.empId)?.name ?? view.empId} (${view.empId})`}
+            body={view.body}
+          />
+        </div>
+      )}
     </HRPage>
   );
 }

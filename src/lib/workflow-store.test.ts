@@ -1,5 +1,19 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { __resetWorkflow, acknowledge, blockTask, canSee, createRequest, decide, editRequest, autoComplete, generateTasks, getWorkflow, reviewTask, submitTask, updateSafetyCase } from "./workflow-store";
+import {
+  __resetWorkflow,
+  acknowledge,
+  blockTask,
+  canSee,
+  createRequest,
+  decide,
+  editRequest,
+  autoComplete,
+  generateTasks,
+  getWorkflow,
+  reviewTask,
+  submitTask,
+  updateSafetyCase,
+} from "./workflow-store";
 
 beforeEach(() => __resetWorkflow());
 const D = "2026-10-14";
@@ -23,7 +37,8 @@ describe("workflow rules", () => {
     generateTasks(D);
     expect(autoComplete(D, { diaryWritten: true })).toBe(1);
     const t = getWorkflow().tasks.find((x) => x.templateId === "TT-2")!;
-    expect(t.status).toBe("submitted"); expect(t.source).toBe("auto");
+    expect(t.status).toBe("submitted");
+    expect(t.source).toBe("auto");
     expect(t.evidence.at(-1)?.type).toBe("linked_record");
     expect(getWorkflow().audit.some((a) => a.entityId === t.id && a.by === "system")).toBe(true);
   });
@@ -72,15 +87,30 @@ describe("R1.1 rules", () => {
     expect(getWorkflow().requests[0]!.approval!.approverRole).toBe("CHAIRMAN");
   });
   it("zero-tolerance warning is urgent, Chairman decides, show-cause goes to staff", () => {
-    expect(createRequest("warning", "EMP-002", { staffId: "EMP-001", severity: "zero_tolerance", details: "x" })).toMatch(/breach/);
-    createRequest("warning", "EMP-002", { staffId: "EMP-001", severity: "zero_tolerance", breach: "corporal_punishment", details: "x" });
+    expect(
+      createRequest("warning", "EMP-002", {
+        staffId: "EMP-001",
+        severity: "zero_tolerance",
+        details: "x",
+      }),
+    ).toMatch(/breach/);
+    createRequest("warning", "EMP-002", {
+      staffId: "EMP-001",
+      severity: "zero_tolerance",
+      breach: "corporal_punishment",
+      details: "x",
+    });
     const s = getWorkflow();
     expect(s.requests[0]!.approval!.approverRole).toBe("CHAIRMAN");
-    expect(s.tasks.some((t) => t.assignee === "EMP-001" && t.title.includes("show-cause"))).toBe(true);
+    expect(s.tasks.some((t) => t.assignee === "EMP-001" && t.title.includes("show-cause"))).toBe(
+      true,
+    );
     expect(canSee(s, "EMP-014", s.requests[0]!)).toBe(false);
   });
   it("ending a post keeps history and hands open tasks on", () => {
-    expect(assignRole("EMP-001", { empId: "EMP-014", role: "PRINCIPAL", scope: "", start: D })).not.toBeNull();
+    expect(
+      assignRole("EMP-001", { empId: "EMP-014", role: "PRINCIPAL", scope: "", start: D }),
+    ).not.toBeNull();
     generateTasks(D);
     endAssignment("RA-4", "EMP-000", D);
     const s = getWorkflow();
@@ -95,10 +125,19 @@ describe("safeguarding case log", () => {
     const r = getWorkflow().requests.find((x) => x.type === "incident")!;
     expect(updateSafetyCase(r.id, "EMP-014", { action: "checked child" })).toMatch(/Only the DSL/);
     expect(updateSafetyCase(r.id, "EMP-002", { action: "" })).toMatch(/action/);
-    expect(updateSafetyCase(r.id, "EMP-002", { action: "Spoke to guardian", severity: "High", followUp: "2026-10-20" })).toBeNull();
-    expect(updateSafetyCase(r.id, "EMP-002", { action: "Resolved with parents", close: true })).toBeNull();
+    expect(
+      updateSafetyCase(r.id, "EMP-002", {
+        action: "Spoke to guardian",
+        severity: "High",
+        followUp: "2026-10-20",
+      }),
+    ).toBeNull();
+    expect(
+      updateSafetyCase(r.id, "EMP-002", { action: "Resolved with parents", close: true }),
+    ).toBeNull();
     const c = getWorkflow().requests.find((x) => x.id === r.id)!;
-    expect(c.closed).toBe(true); expect(c.payload["severity"]).toBe("High");
+    expect(c.closed).toBe(true);
+    expect(c.payload["severity"]).toBe("High");
     expect(updateSafetyCase(r.id, "EMP-002", { action: "more notes" })).toMatch(/closed/);
   });
 });

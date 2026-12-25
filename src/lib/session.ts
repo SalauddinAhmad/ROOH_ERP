@@ -16,7 +16,9 @@ const STAFF_VERSION_KEY = "rooh-staff-session-version";
 /** Set when the central server made this login; demo logins do not have it. */
 const STAFF_SERVER_KEY = "rooh-staff-server-login";
 
-const clearStaffKeys = () => { for (const k of [STAFF_KEY, STAFF_VERSION_KEY, STAFF_SERVER_KEY]) localStorage.removeItem(k); };
+const clearStaffKeys = () => {
+  for (const k of [STAFF_KEY, STAFF_VERSION_KEY, STAFF_SERVER_KEY]) localStorage.removeItem(k);
+};
 
 /** Guardian login. One browser holds one login, so an earlier staff login ends. */
 export function saveSession(id: string) {
@@ -26,7 +28,12 @@ export function saveSession(id: string) {
 /** False when this login is turned off in this browser. */
 export function saveStaffSession(id: string): boolean {
   const employee = getEmployee(id);
-  if (!employee || employee.loginActive === false || getSettings().users.find((u) => u.empId === id)?.active === false) return false;
+  if (
+    !employee ||
+    employee.loginActive === false ||
+    getSettings().users.find((u) => u.empId === id)?.active === false
+  )
+    return false;
   localStorage.removeItem(KEY);
   localStorage.setItem(STAFF_KEY, id);
   localStorage.setItem(STAFF_VERSION_KEY, String(employee.authVersion ?? 0));
@@ -47,7 +54,8 @@ export const ownsStaffSession = (id: string) => localStorage.getItem(STAFF_KEY) 
 export function endStaffSession(id: string) {
   if (ownsStaffSession(id)) clearStaffKeys();
 }
-export type ServerSession = { status: "ok"; employee: StaffIdentity } | { status: "signed-out" | "no-db" | "error" };
+export type ServerSession =
+  { status: "ok"; employee: StaffIdentity } | { status: "signed-out" | "no-db" | "error" };
 /** A server login ends when the server no longer knows it, or knows someone else. An outage does not end it. */
 export const serverSessionEnded = (me: ServerSession, employeeId: string) =>
   me.status === "signed-out" || (me.status === "ok" && me.employee.employeeId !== employeeId);
@@ -59,7 +67,10 @@ export function applyServerCheck(me: ServerSession, id: string): boolean {
     if (me.status !== "ok" || me.employee.employeeId !== id) return true;
     localStorage.setItem(STAFF_SERVER_KEY, "1");
   }
-  if (serverSessionEnded(me, id)) { endStaffSession(id); return false; }
+  if (serverSessionEnded(me, id)) {
+    endStaffSession(id);
+    return false;
+  }
   if (me.status === "ok") hr.syncServerStaff(me.employee);
   return true;
 }
@@ -88,7 +99,11 @@ export function useStudent(): Student | null | undefined {
     if (id === undefined) return undefined;
     const r = id ? all.find((x) => x.id === id) : undefined;
     if (!r) return null;
-    const mates = all.filter((x) => x.status === "Active" && x.className === r.className && x.section === r.section).sort((a, b) => a.id.localeCompare(b.id));
+    const mates = all
+      .filter(
+        (x) => x.status === "Active" && x.className === r.className && x.section === r.section,
+      )
+      .sort((a, b) => a.id.localeCompare(b.id));
     const prefix = `${classKey(r.className, r.section)}|`;
     const days: { date: string; mark: Mark }[] = Object.entries(attendance)
       .filter(([k, m]) => k.startsWith(prefix) && m[r.id])
@@ -97,16 +112,38 @@ export function useStudent(): Student | null | undefined {
     const teacherId = classStaff.find((c) => c.key === classKey(r.className, r.section))?.teacherId;
     const x = r.profile?.extra;
     return {
-      id: r.id, name: fullName(r), className: r.className, section: r.section,
-      roll: mates.findIndex((m) => m.id === r.id) + 1, session: r.session, campus: "", house: r.house,
-      dob: r.dob, gender: r.gender, bloodGroup: x?.bloodGroup ?? "",
-      father: r.fatherName, fatherPhone: r.fatherPhone, mother: r.motherName, motherPhone: r.motherPhone, address: r.address,
+      id: r.id,
+      name: fullName(r),
+      className: r.className,
+      section: r.section,
+      roll: mates.findIndex((m) => m.id === r.id) + 1,
+      session: r.session,
+      campus: "",
+      house: r.house,
+      dob: r.dob,
+      gender: r.gender,
+      bloodGroup: x?.bloodGroup ?? "",
+      father: r.fatherName,
+      fatherPhone: r.fatherPhone,
+      mother: r.motherName,
+      motherPhone: r.motherPhone,
+      address: r.address,
       classTeacher: employees.find((e) => e.id === teacherId)?.name ?? "",
-      attendance: { present: days.filter((d) => d.mark === "P").length, absent: days.filter((d) => d.mark === "A").length, late: days.filter((d) => d.mark === "L").length },
-      attendanceDays: days, photo: r.photo,
-      placeOfBirth: r.profile?.placeOfBirth ?? "", nationality: r.nationality, religion: r.religion,
-      guardianName: x?.guardianName ?? "", guardianPhone: x?.guardianPhone ?? "", admittedOn: r.admittedOn,
-      fees: portalFeeItems(r.id, fees), graceDays: fees.settings.graceDays,
+      attendance: {
+        present: days.filter((d) => d.mark === "P").length,
+        absent: days.filter((d) => d.mark === "A").length,
+        late: days.filter((d) => d.mark === "L").length,
+      },
+      attendanceDays: days,
+      photo: r.photo,
+      placeOfBirth: r.profile?.placeOfBirth ?? "",
+      nationality: r.nationality,
+      religion: r.religion,
+      guardianName: x?.guardianName ?? "",
+      guardianPhone: x?.guardianPhone ?? "",
+      admittedOn: r.admittedOn,
+      fees: portalFeeItems(r.id, fees),
+      graceDays: fees.settings.graceDays,
     } satisfies Student;
   }, [id, all, attendance, classStaff, employees, fees]);
 }
@@ -115,26 +152,42 @@ export function useEmployee(): Employee | null | undefined {
   const [id, setId] = useState<string | null | undefined>(undefined);
   useEffect(() => setId(localStorage.getItem(STAFF_KEY)), []);
   // Subscribe to the store so edits made by HR/Admin show up immediately.
-  const emp = useHR((s) => (id ? s.employees.find((e) => e.id === id) ?? null : null));
+  const emp = useHR((s) => (id ? (s.employees.find((e) => e.id === id) ?? null) : null));
   const account = useSettings((s) => s.users.find((u) => u.empId === id));
-  const valid = emp && account?.active !== false && emp.loginActive !== false && Number(localStorage.getItem(STAFF_VERSION_KEY) ?? 0) === (emp.authVersion ?? 0);
+  const valid =
+    emp &&
+    account?.active !== false &&
+    emp.loginActive !== false &&
+    Number(localStorage.getItem(STAFF_VERSION_KEY) ?? 0) === (emp.authVersion ?? 0);
   useEffect(() => {
-    if (id && !valid) { endStaffSession(id); setId(null); }
+    if (id && !valid) {
+      endStaffSession(id);
+      setId(null);
+    }
   }, [id, valid]);
   // Signed out, or signed in as someone else, in another tab: this tab must not stay open as the old person.
   useEffect(() => {
     if (!id) return;
-    const leave = () => { if (!ownsStaffSession(id)) setId(null); };
+    const leave = () => {
+      if (!ownsStaffSession(id)) setId(null);
+    };
     window.addEventListener("storage", leave);
     window.addEventListener("focus", leave);
-    return () => { window.removeEventListener("storage", leave); window.removeEventListener("focus", leave); };
+    return () => {
+      window.removeEventListener("storage", leave);
+      window.removeEventListener("focus", leave);
+    };
   }, [id]);
   return id === undefined ? undefined : valid ? emp : null;
 }
 
 export function staffSessionValid(id: string): boolean {
   const employee = getEmployee(id);
-  return !!employee && employee.loginActive !== false && Number(localStorage.getItem(STAFF_VERSION_KEY) ?? 0) === (employee.authVersion ?? 0);
+  return (
+    !!employee &&
+    employee.loginActive !== false &&
+    Number(localStorage.getItem(STAFF_VERSION_KEY) ?? 0) === (employee.authVersion ?? 0)
+  );
 }
 
 // ---- Daily checklist submissions (demo: kept in this browser) ----

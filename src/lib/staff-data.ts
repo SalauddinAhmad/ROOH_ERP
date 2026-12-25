@@ -13,7 +13,8 @@ export interface Kpi {
   weight: number; // % of total score
   score: number; // 0–100 this month
 }
-export type Role = "super_admin" | "hr_admin" | "teacher" | "head_accountant" | "accountant" | "staff";
+export type Role =
+  "super_admin" | "hr_admin" | "teacher" | "head_accountant" | "accountant" | "staff";
 export type LeaveType = "Annual" | "Special" | "Short" | "Early";
 export interface Employee {
   id: string;
@@ -45,23 +46,71 @@ export interface Employee {
   profile?: StaffProfile | undefined;
 }
 
-export interface WorkExperience { org: string; position: string; from: string; to: string }
+export interface WorkExperience {
+  org: string;
+  position: string;
+  from: string;
+  to: string;
+}
 export interface StaffProfile {
-  title: string; fileNo: string; campus: string; subject: string;
+  title: string;
+  fileNo: string;
+  campus: string;
+  subject: string;
   stage: "Trainee" | "Probation" | "Permanent" | "Contract";
-  traineeFrom: string; traineeTo: string; probationFrom: string; probationTo: string; permanentOn: string;
-  photo: string; gender: string; dob: string; bloodGroup: string; religion: string; nationality: string; marital: string;
-  nid: string; birthCert: string; qualification: string;
-  presentAddress: string; permanentAddress: string;
-  guardianName: string; guardianRelation: string; guardianNid: string; guardianPhone: string;
-  experience: WorkExperience[]; achievements: string;
+  traineeFrom: string;
+  traineeTo: string;
+  probationFrom: string;
+  probationTo: string;
+  permanentOn: string;
+  photo: string;
+  gender: string;
+  dob: string;
+  bloodGroup: string;
+  religion: string;
+  nationality: string;
+  marital: string;
+  nid: string;
+  birthCert: string;
+  qualification: string;
+  presentAddress: string;
+  permanentAddress: string;
+  guardianName: string;
+  guardianRelation: string;
+  guardianNid: string;
+  guardianPhone: string;
+  experience: WorkExperience[];
+  achievements: string;
 }
 export const blankProfile = (): StaffProfile => ({
-  title: "", fileNo: "", campus: "Campus-1", subject: "", stage: "Probation",
-  traineeFrom: "", traineeTo: "", probationFrom: "", probationTo: "", permanentOn: "",
-  photo: "", gender: "", dob: "", bloodGroup: "", religion: "", nationality: "Bangladeshi", marital: "",
-  nid: "", birthCert: "", qualification: "", presentAddress: "", permanentAddress: "",
-  guardianName: "", guardianRelation: "", guardianNid: "", guardianPhone: "", experience: [], achievements: "",
+  title: "",
+  fileNo: "",
+  campus: "Campus-1",
+  subject: "",
+  stage: "Probation",
+  traineeFrom: "",
+  traineeTo: "",
+  probationFrom: "",
+  probationTo: "",
+  permanentOn: "",
+  photo: "",
+  gender: "",
+  dob: "",
+  bloodGroup: "",
+  religion: "",
+  nationality: "Bangladeshi",
+  marital: "",
+  nid: "",
+  birthCert: "",
+  qualification: "",
+  presentAddress: "",
+  permanentAddress: "",
+  guardianName: "",
+  guardianRelation: "",
+  guardianNid: "",
+  guardianPhone: "",
+  experience: [],
+  achievements: "",
 });
 
 export const SEED_EMPLOYEES: Employee[] = [
@@ -79,10 +128,21 @@ export const SEED_EMPLOYEES: Employee[] = [
     department: "School Administration",
     reportsTo: "Board of Directors",
     joined: "2020-01-01",
-    jobSummary: "Owns the school's direction and has full control over every module, setting and permission.",
-    responsibilities: ["Approve school policies and budgets", "Grant and revoke access for HR/Admin and staff", "Review overall academic and financial performance"],
-    checklist: [{ id: "s1", title: "Review today's pending approvals", proof: "check" }, { id: "s2", title: "Note key decisions of the day", proof: "note" }],
-    kpis: [{ id: "k1", name: "Enrollment growth", target: "+10% yearly", weight: 50, score: 85 }, { id: "k2", name: "Fee collection rate", target: "≥ 95%", weight: 50, score: 90 }],
+    jobSummary:
+      "Owns the school's direction and has full control over every module, setting and permission.",
+    responsibilities: [
+      "Approve school policies and budgets",
+      "Grant and revoke access for HR/Admin and staff",
+      "Review overall academic and financial performance",
+    ],
+    checklist: [
+      { id: "s1", title: "Review today's pending approvals", proof: "check" },
+      { id: "s2", title: "Note key decisions of the day", proof: "note" },
+    ],
+    kpis: [
+      { id: "k1", name: "Enrollment growth", target: "+10% yearly", weight: 50, score: 85 },
+      { id: "k2", name: "Fee collection rate", target: "≥ 95%", weight: 50, score: 90 },
+    ],
     history: [100, 100, 100, 50, 100, 100, 100, 100, 50, 100],
   },
   {
@@ -99,10 +159,31 @@ export const SEED_EMPLOYEES: Employee[] = [
     department: "Human Resources & Administration",
     reportsTo: "Managing Director",
     joined: "2021-03-10",
-    jobSummary: "Manages staff records, onboarding, duties, attendance and leave across the school.",
-    responsibilities: ["Add new staff and keep records up to date", "Assign duties and daily checklists", "Approve or reject leave requests", "Monitor attendance and late arrivals", "Prepare monthly HR reports"],
-    checklist: [{ id: "h1", title: "Check today's staff attendance & late list", proof: "check" }, { id: "h2", title: "Process pending leave requests", proof: "check" }, { id: "h3", title: "Upload signed HR documents", proof: "file" }],
-    kpis: [{ id: "k1", name: "Leave requests handled within 24h", target: "100%", weight: 40, score: 95 }, { id: "k2", name: "Staff records complete", target: "100%", weight: 30, score: 88 }, { id: "k3", name: "Daily checklist completion", target: "≥ 95%", weight: 30, score: 92 }],
+    jobSummary:
+      "Manages staff records, onboarding, duties, attendance and leave across the school.",
+    responsibilities: [
+      "Add new staff and keep records up to date",
+      "Assign duties and daily checklists",
+      "Approve or reject leave requests",
+      "Monitor attendance and late arrivals",
+      "Prepare monthly HR reports",
+    ],
+    checklist: [
+      { id: "h1", title: "Check today's staff attendance & late list", proof: "check" },
+      { id: "h2", title: "Process pending leave requests", proof: "check" },
+      { id: "h3", title: "Upload signed HR documents", proof: "file" },
+    ],
+    kpis: [
+      {
+        id: "k1",
+        name: "Leave requests handled within 24h",
+        target: "100%",
+        weight: 40,
+        score: 95,
+      },
+      { id: "k2", name: "Staff records complete", target: "100%", weight: 30, score: 88 },
+      { id: "k3", name: "Daily checklist completion", target: "≥ 95%", weight: 30, score: 92 },
+    ],
     history: [100, 100, 67, 100, 100, 100, 100, 67, 100, 100],
   },
   {
@@ -120,7 +201,8 @@ export const SEED_EMPLOYEES: Employee[] = [
     department: "Academic Department",
     reportsTo: "Academic Coordinator",
     joined: "2023-01-08",
-    jobSummary: "Leads Grade 4 Section A: plans and delivers English lessons, tracks every student's progress and keeps guardians informed.",
+    jobSummary:
+      "Leads Grade 4 Section A: plans and delivers English lessons, tracks every student's progress and keeps guardians informed.",
     responsibilities: [
       "Prepare weekly lesson plans and submit them before Sunday",
       "Take attendance in the first period every day",
@@ -137,10 +219,22 @@ export const SEED_EMPLOYEES: Employee[] = [
       { id: "c5", title: "Upload class work photo / worksheet", proof: "file" },
     ],
     kpis: [
-      { id: "k1", name: "Lesson plans submitted on time", target: "100% weekly", weight: 25, score: 92 },
+      {
+        id: "k1",
+        name: "Lesson plans submitted on time",
+        target: "100% weekly",
+        weight: 25,
+        score: 92,
+      },
       { id: "k2", name: "Daily checklist completion", target: "≥ 95%", weight: 25, score: 88 },
       { id: "k3", name: "Marks entered before deadline", target: "100%", weight: 20, score: 100 },
-      { id: "k4", name: "Class average improvement", target: "+3% per term", weight: 20, score: 75 },
+      {
+        id: "k4",
+        name: "Class average improvement",
+        target: "+3% per term",
+        weight: 20,
+        score: 75,
+      },
       { id: "k5", name: "Guardian feedback", target: "≥ 4 / 5", weight: 10, score: 90 },
     ],
     history: [100, 80, 100, 100, 60, 100, 80, 100, 100, 100],
@@ -159,7 +253,8 @@ export const SEED_EMPLOYEES: Employee[] = [
     department: "Finance & Parent Relations",
     reportsTo: "Head of Finance",
     joined: "2022-06-15",
-    jobSummary: "Collects and records fees, manages daily expenses and petty cash, and prepares finance reports.",
+    jobSummary:
+      "Collects and records fees, manages daily expenses and petty cash, and prepares finance reports.",
     responsibilities: [
       "Collect fees and issue receipts the same day",
       "Record all income and expenses in the system",
@@ -194,22 +289,92 @@ export interface SchoolDocument {
 
 // Placeholder Drive IDs. Replace with the school's real shared files.
 export const DOCUMENTS: SchoolDocument[] = [
-  { id: "d1", title: "Lesson Plan Template", category: "Academic", format: "DOCX", driveFileId: "REPLACE_WITH_DRIVE_ID" },
-  { id: "d2", title: "Weekly Lesson Schedule", category: "Academic", format: "XLSX", driveFileId: "REPLACE_WITH_DRIVE_ID" },
-  { id: "d3", title: "Class Test Question Format", category: "Academic", format: "DOCX", driveFileId: "REPLACE_WITH_DRIVE_ID" },
-  { id: "d4", title: "Leave Application Form", category: "HR & Leave", format: "PDF", driveFileId: "REPLACE_WITH_DRIVE_ID" },
-  { id: "d5", title: "Early / Short Leave Form", category: "HR & Leave", format: "PDF", driveFileId: "REPLACE_WITH_DRIVE_ID" },
-  { id: "d6", title: "Resignation Letter Format", category: "HR & Leave", format: "DOCX", driveFileId: "REPLACE_WITH_DRIVE_ID" },
-  { id: "d7", title: "Expense Requisition Form", category: "Finance", format: "PDF", driveFileId: "REPLACE_WITH_DRIVE_ID" },
-  { id: "d8", title: "Petty Cash Voucher", category: "Finance", format: "PDF", driveFileId: "REPLACE_WITH_DRIVE_ID" },
-  { id: "d9", title: "Incident Report Form", category: "Admin", format: "DOCX", driveFileId: "REPLACE_WITH_DRIVE_ID" },
-  { id: "d10", title: "Staff Handbook", category: "Admin", format: "PDF", driveFileId: "REPLACE_WITH_DRIVE_ID" },
+  {
+    id: "d1",
+    title: "Lesson Plan Template",
+    category: "Academic",
+    format: "DOCX",
+    driveFileId: "REPLACE_WITH_DRIVE_ID",
+  },
+  {
+    id: "d2",
+    title: "Weekly Lesson Schedule",
+    category: "Academic",
+    format: "XLSX",
+    driveFileId: "REPLACE_WITH_DRIVE_ID",
+  },
+  {
+    id: "d3",
+    title: "Class Test Question Format",
+    category: "Academic",
+    format: "DOCX",
+    driveFileId: "REPLACE_WITH_DRIVE_ID",
+  },
+  {
+    id: "d4",
+    title: "Leave Application Form",
+    category: "HR & Leave",
+    format: "PDF",
+    driveFileId: "REPLACE_WITH_DRIVE_ID",
+  },
+  {
+    id: "d5",
+    title: "Early / Short Leave Form",
+    category: "HR & Leave",
+    format: "PDF",
+    driveFileId: "REPLACE_WITH_DRIVE_ID",
+  },
+  {
+    id: "d6",
+    title: "Resignation Letter Format",
+    category: "HR & Leave",
+    format: "DOCX",
+    driveFileId: "REPLACE_WITH_DRIVE_ID",
+  },
+  {
+    id: "d7",
+    title: "Expense Requisition Form",
+    category: "Finance",
+    format: "PDF",
+    driveFileId: "REPLACE_WITH_DRIVE_ID",
+  },
+  {
+    id: "d8",
+    title: "Petty Cash Voucher",
+    category: "Finance",
+    format: "PDF",
+    driveFileId: "REPLACE_WITH_DRIVE_ID",
+  },
+  {
+    id: "d9",
+    title: "Incident Report Form",
+    category: "Admin",
+    format: "DOCX",
+    driveFileId: "REPLACE_WITH_DRIVE_ID",
+  },
+  {
+    id: "d10",
+    title: "Staff Handbook",
+    category: "Admin",
+    format: "PDF",
+    driveFileId: "REPLACE_WITH_DRIVE_ID",
+  },
 ];
 
 /** Direct-download link for a Google Drive file. */
-export const driveDownloadUrl = (id: string) => `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
-
+export const driveDownloadUrl = (id: string) =>
+  `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
 
 /** Weighted KPI score out of 100. */
-export const kpiTotal = (e: Employee) => Math.round(e.kpis.reduce((a, k) => a + (k.score * k.weight) / 100, 0));
-export const kpiRating = (n: number) => (n >= 90 ? "Outstanding" : n >= 80 ? "Very good" : n >= 70 ? "Good" : n >= 60 ? "Needs improvement" : "Unsatisfactory");
+export const kpiTotal = (e: Employee) =>
+  Math.round(e.kpis.reduce((a, k) => a + (k.score * k.weight) / 100, 0));
+export const kpiRating = (n: number) =>
+  n >= 90
+    ? "Outstanding"
+    : n >= 80
+      ? "Very good"
+      : n >= 70
+        ? "Good"
+        : n >= 60
+          ? "Needs improvement"
+          : "Unsatisfactory";

@@ -6,7 +6,12 @@ import { TERMS, useAcademics } from "@/lib/academic-store";
 import { getExams, rKey, termResult, useExams } from "@/lib/exam-store";
 
 export const Route = createFileRoute("/portal/results")({
-  head: () => ({ meta: [{ title: "Results — ROOH Student Portal" }, { name: "description", content: "Published term results by subject." }] }),
+  head: () => ({
+    meta: [
+      { title: "Results — ROOH Student Portal" },
+      { name: "description", content: "Published term results by subject." },
+    ],
+  }),
   component: Results,
 });
 
@@ -15,11 +20,18 @@ function Results() {
   const published = useExams((x) => x.published);
   useExams((x) => x.examMarks); // re-render when marks change
   useAcademics((a) => a.tasks);
-  const subjects = useAcademics((a) => a.subjects.filter((x) => x.className === s.className && x.approved && x.examEligible).map((x) => x.name));
+  const subjects = useAcademics((a) =>
+    a.subjects
+      .filter((x) => x.className === s.className && x.approved && x.examEligible)
+      .map((x) => x.name),
+  );
   // Only terms the school has published for this class & section are shown.
   const terms = TERMS.filter((t) => published[rKey(t, s.className, s.section)]);
   return (
-    <PortalPage title="Results" subtitle={`${s.className} · Section ${s.section} · Session ${s.session}`}>
+    <PortalPage
+      title="Results"
+      subtitle={`${s.className} · Section ${s.section} · Session ${s.session}`}
+    >
       {!terms.length && <Empty text="Results will appear here once the school publishes them" />}
       {terms.map((t) => {
         const r = termResult(t, s.id, s.className, s.section, subjects, getExams());
@@ -27,16 +39,34 @@ function Results() {
           <div key={t} className="space-y-3">
             <Card>
               <p className="text-sm text-muted-foreground">{t}</p>
-              <p className="text-4xl font-bold text-primary">{r.avg}% <span className="text-xl text-brand">{r.grade}</span></p>
-              <p className="mt-1 text-sm text-muted-foreground">GPA {r.gpa.toFixed(2)}{r.failed ? " · needs improvement in a subject" : ""}</p>
+              <p className="text-4xl font-bold text-primary">
+                {r.avg}% <span className="text-xl text-brand">{r.grade}</span>
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                GPA {r.gpa.toFixed(2)}
+                {r.failed ? " · needs improvement in a subject" : ""}
+              </p>
             </Card>
             <Card title="Subjects">
               <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 text-sm">
-                {["Subject", "Total", "Grade"].map((h) => <span key={h} className="pb-2 text-xs font-semibold text-muted-foreground">{h}</span>)}
+                {["Subject", "Total", "Grade"].map((h) => (
+                  <span key={h} className="pb-2 text-xs font-semibold text-muted-foreground">
+                    {h}
+                  </span>
+                ))}
                 {r.rows.map((x) => [
-                  <span key={x.subject + "s"} className="border-t py-2.5 font-medium">{x.subject}</span>,
-                  <span key={x.subject + "t"} className="border-t py-2.5 text-right">{x.complete ? x.total : "—"}</span>,
-                  <span key={x.subject + "g"} className="border-t py-2.5 text-right font-bold text-primary">{x.grade}</span>,
+                  <span key={x.subject + "s"} className="border-t py-2.5 font-medium">
+                    {x.subject}
+                  </span>,
+                  <span key={x.subject + "t"} className="border-t py-2.5 text-right">
+                    {x.complete ? x.total : "—"}
+                  </span>,
+                  <span
+                    key={x.subject + "g"}
+                    className="border-t py-2.5 text-right font-bold text-primary"
+                  >
+                    {x.grade}
+                  </span>,
                 ])}
               </div>
             </Card>

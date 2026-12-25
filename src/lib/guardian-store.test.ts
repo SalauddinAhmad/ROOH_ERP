@@ -1,19 +1,35 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 const mem = new Map<string, string>();
-Object.assign(globalThis, { window: globalThis, localStorage: { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) } });
-const { __resetGuardians, canUsePortal, getGuardians, guardians } = await import("./guardian-store");
+Object.assign(globalThis, {
+  window: globalThis,
+  localStorage: {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => void mem.set(k, v),
+    removeItem: (k: string) => void mem.delete(k),
+  },
+});
+const { __resetGuardians, canUsePortal, getGuardians, guardians } =
+  await import("./guardian-store");
 const { forGuardian } = await import("./calendar-store");
 
 describe("guardian logins", () => {
-  beforeEach(() => { mem.clear(); __resetGuardians(); });
+  beforeEach(() => {
+    mem.clear();
+    __resetGuardians();
+  });
   it("signs a sample student in and rejects a wrong password", async () => {
-    expect(await guardians.signIn("ris-2026-001", "123456")).toEqual({ studentId: "RIS-2026-001", needCode: false });
+    expect(await guardians.signIn("ris-2026-001", "123456")).toEqual({
+      studentId: "RIS-2026-001",
+      needCode: false,
+    });
     expect(await guardians.signIn("RIS-2026-001", "wrong")).toHaveProperty("error");
   });
   it("locks after 5 wrong tries", async () => {
     for (let i = 0; i < 5; i++) await guardians.signIn("RIS-2026-002", "bad");
-    expect(await guardians.signIn("RIS-2026-002", "123456")).toEqual({ error: expect.stringContaining("wait") });
+    expect(await guardians.signIn("RIS-2026-002", "123456")).toEqual({
+      error: expect.stringContaining("wait"),
+    });
   });
   it("office password replaces the old one", async () => {
     expect(await guardians.setPassword("RIS-2026-003", "12", "EMP-000")).toMatch(/at least/);

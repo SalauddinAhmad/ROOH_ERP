@@ -35,10 +35,23 @@ export interface Student {
   attendance: { present: number; absent: number; late: number };
   fees: FeeItem[];
   /** Admission photo (staff Student record). */
-  photo?: { name: string; size: number; type: string; url?: string | undefined; dataUrl?: string | undefined } | undefined;
+  photo?:
+    | {
+        name: string;
+        size: number;
+        type: string;
+        url?: string | undefined;
+        dataUrl?: string | undefined;
+      }
+    | undefined;
   /** Day-by-day attendance marked by teachers, newest first. */
   attendanceDays?: { date: string; mark: "P" | "A" | "L" }[];
-  placeOfBirth?: string; nationality?: string; religion?: string; guardianName?: string; guardianPhone?: string; admittedOn?: string;
+  placeOfBirth?: string;
+  nationality?: string;
+  religion?: string;
+  guardianName?: string;
+  guardianPhone?: string;
+  admittedOn?: string;
   /** Admin-set lock grace days (from Fees settings). */
   graceDays?: number;
 }
@@ -81,12 +94,60 @@ export const STUDENTS: Student[] = [
     classTeacher: "Ms. Farzana Akter",
     attendance: { present: 98, absent: 4, late: 3 },
     fees: [
-      { id: "f1", month: "July 2026", type: "Tuition Fee", amount: 6500, dueDate: "2026-07-10", status: "paid", paidOn: "2026-07-05", receiptNo: "RC-24011" },
-      { id: "f2", month: "August 2026", type: "Tuition Fee", amount: 6500, dueDate: "2026-08-10", status: "paid", paidOn: "2026-08-08", receiptNo: "RC-24388" },
-      { id: "f3", month: "September 2026", type: "Tuition Fee", amount: 6500, dueDate: "2026-09-10", status: "paid", paidOn: "2026-09-09", receiptNo: "RC-24702" },
-      { id: "f4", month: "October 2026", type: "Tuition Fee", amount: 6500, dueDate: addDays(5), status: "due" },
-      { id: "f5", month: "October 2026", type: "Transport Fee", amount: 1500, dueDate: addDays(5), status: "due" },
-      { id: "f6", month: "November 2026", type: "Tuition Fee", amount: 6500, dueDate: "2026-11-10", status: "upcoming" },
+      {
+        id: "f1",
+        month: "July 2026",
+        type: "Tuition Fee",
+        amount: 6500,
+        dueDate: "2026-07-10",
+        status: "paid",
+        paidOn: "2026-07-05",
+        receiptNo: "RC-24011",
+      },
+      {
+        id: "f2",
+        month: "August 2026",
+        type: "Tuition Fee",
+        amount: 6500,
+        dueDate: "2026-08-10",
+        status: "paid",
+        paidOn: "2026-08-08",
+        receiptNo: "RC-24388",
+      },
+      {
+        id: "f3",
+        month: "September 2026",
+        type: "Tuition Fee",
+        amount: 6500,
+        dueDate: "2026-09-10",
+        status: "paid",
+        paidOn: "2026-09-09",
+        receiptNo: "RC-24702",
+      },
+      {
+        id: "f4",
+        month: "October 2026",
+        type: "Tuition Fee",
+        amount: 6500,
+        dueDate: addDays(5),
+        status: "due",
+      },
+      {
+        id: "f5",
+        month: "October 2026",
+        type: "Transport Fee",
+        amount: 1500,
+        dueDate: addDays(5),
+        status: "due",
+      },
+      {
+        id: "f6",
+        month: "November 2026",
+        type: "Tuition Fee",
+        amount: 6500,
+        dueDate: "2026-11-10",
+        status: "upcoming",
+      },
     ],
   },
   {
@@ -109,9 +170,32 @@ export const STUDENTS: Student[] = [
     classTeacher: "Mr. Abdullah Al Bahar",
     attendance: { present: 91, absent: 9, late: 6 },
     fees: [
-      { id: "g1", month: "August 2026", type: "Tuition Fee", amount: 5800, dueDate: "2026-08-10", status: "paid", paidOn: "2026-08-10", receiptNo: "RC-24390" },
-      { id: "g2", month: "September 2026", type: "Tuition Fee", amount: 5800, dueDate: addDays(-20), status: "due" },
-      { id: "g3", month: "October 2026", type: "Tuition Fee", amount: 5800, dueDate: addDays(5), status: "due" },
+      {
+        id: "g1",
+        month: "August 2026",
+        type: "Tuition Fee",
+        amount: 5800,
+        dueDate: "2026-08-10",
+        status: "paid",
+        paidOn: "2026-08-10",
+        receiptNo: "RC-24390",
+      },
+      {
+        id: "g2",
+        month: "September 2026",
+        type: "Tuition Fee",
+        amount: 5800,
+        dueDate: addDays(-20),
+        status: "due",
+      },
+      {
+        id: "g3",
+        month: "October 2026",
+        type: "Tuition Fee",
+        amount: 5800,
+        dueDate: addDays(5),
+        status: "due",
+      },
     ],
   },
 ];
@@ -126,7 +210,12 @@ export const ROUTINE = [
 ];
 
 export const HOMEWORK = [
-  { subject: "Mathematics", title: "Fractions — Exercise 4.2 (Q1–10)", due: "Tomorrow", done: false },
+  {
+    subject: "Mathematics",
+    title: "Fractions — Exercise 4.2 (Q1–10)",
+    due: "Tomorrow",
+    done: false,
+  },
   { subject: "English", title: "Write a paragraph: My Favourite Season", due: "Thu", done: false },
   { subject: "Science", title: "Label the parts of a plant", due: "Today", done: true },
 ];
@@ -146,7 +235,6 @@ export const NOTICES = [
   { date: "2026-10-24", title: "Parent–Teacher Meeting", tag: "Meeting" },
 ];
 
-
 export function feeSummary(s: Student) {
   const now = new Date(iso(new Date()));
   const due = s.fees.filter((f) => f.status === "due");
@@ -159,10 +247,15 @@ export function feeSummary(s: Student) {
   };
   const locked = due.some((f) => lockLimit(f) < now);
   const nextDue = [...due].sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
-  const paidTotal = s.fees.reduce((a, f) => a + (f.approvedAmount ?? (f.status === "paid" ? f.amount : 0)), 0);
+  const paidTotal = s.fees.reduce(
+    (a, f) => a + (f.approvedAmount ?? (f.status === "paid" ? f.amount : 0)),
+    0,
+  );
   return { due, total, overdue, locked, nextDue, paidTotal };
 }
 
 export const taka = (n: number) => "৳" + n.toLocaleString("en-IN");
 export const fmtDate = (d: string) =>
-  !d ? "—" : new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  !d
+    ? "—"
+    : new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });

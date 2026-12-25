@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { DealListPage } from "@/components/app/ops-ui";
 
 export const Route = createFileRoute("/staff/ops/sales")({
-  head: () => ({ meta: [{ title: "Product Sale List — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Product Sale List — ROOH ERP" }, { name: "robots", content: "noindex" }],
+  }),
   component: () => <DealListPage kind="Sale" mode="list" />,
 });
