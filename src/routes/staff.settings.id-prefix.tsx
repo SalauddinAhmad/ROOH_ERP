@@ -39,7 +39,7 @@ function Page() {
     <div className="space-y-5">
       <PageHeader
         title="User Id Prefix"
-        subtitle={`How new Student and Employee IDs start · session ${activeSessionName(st)}`}
+        subtitle={`How new Student and Employee IDs start · session ${activeSessionName(st)}. Saved for the school server; new IDs do not use it yet.`}
       />
       <div className="grid gap-5 lg:grid-cols-3">
         <Card title="Prefixes" className="lg:col-span-2">

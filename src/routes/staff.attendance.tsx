@@ -6,6 +6,7 @@ import { useEmployeeCtx } from "@/components/app/context";
 import { Button } from "@/components/ui/button";
 import { attendanceLog, hr, useHR } from "@/lib/hr-store";
 import { fmtDate } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/attendance")({
   head: () => ({ meta: [{ title: "My Attendance — ROOH Staff Workspace" }] }),
@@ -16,7 +17,7 @@ function Attendance() {
   const e = useEmployeeCtx();
   const checkins = useHR((s) => s.checkins[e.id] ?? []);
   const log = attendanceLog(e, checkins);
-  const today = checkins.find((c) => c.date === new Date().toISOString().slice(0, 10));
+  const checkIn = checkins.find((c) => c.date === today());
   const present = log.filter((r) => r.status !== "Absent").length;
   const late = log.filter((r) => r.status === "Late").length;
   const absent = log.filter((r) => r.status === "Absent").length;
@@ -28,19 +29,19 @@ function Attendance() {
         subtitle={`Office hours ${e.workingHours.replace("-", " – ")}`}
       />
       <HeroCard>
-        <p className="text-sm text-primary-foreground/70">{fmtDate(new Date().toISOString())}</p>
+        <p className="text-sm text-primary-foreground/70">{fmtDate(today())}</p>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
           <div className="flex gap-8">
             <div>
               <p className="text-xs text-primary-foreground/60">In time</p>
-              <p className="text-3xl font-bold">{today?.inTime ?? "--:--"}</p>
+              <p className="text-3xl font-bold">{checkIn?.inTime ?? "--:--"}</p>
             </div>
             <div>
               <p className="text-xs text-primary-foreground/60">Out time</p>
-              <p className="text-3xl font-bold">{today?.outTime ?? "--:--"}</p>
+              <p className="text-3xl font-bold">{checkIn?.outTime ?? "--:--"}</p>
             </div>
           </div>
-          {!today?.inTime ? (
+          {!checkIn?.inTime ? (
             <Button
               onClick={() => {
                 hr.checkIn(e.id);
@@ -50,7 +51,7 @@ function Attendance() {
             >
               <LogIn className="size-4" /> Check in
             </Button>
-          ) : !today.outTime ? (
+          ) : !checkIn.outTime ? (
             <Button
               onClick={() => {
                 hr.checkOut(e.id);

@@ -11,6 +11,7 @@ import type { Employee } from "@/lib/staff-data";
 import { payroll, usePayroll, type Letter } from "@/lib/payroll-store";
 import { fmtDate } from "@/lib/portal-data";
 import { printPad } from "@/lib/print-pad";
+import { isoDate } from "@/lib/dates";
 
 /** Starting text for each letter type; HR edits it before generating. */
 function template(kind: string, e: Employee, start: string) {
@@ -42,7 +43,7 @@ export function LetterPage({
 }) {
   const emps = useHR((s) => s.employees);
   const letters = usePayroll((s) => s.letters).filter((l) => kinds.includes(l.kind));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = isoDate();
   const [kind, setKind] = useState(kinds.length === 1 ? kinds[0]! : ""),
     [empId, setEmp] = useState(""),
     [date, setDate] = useState(today),

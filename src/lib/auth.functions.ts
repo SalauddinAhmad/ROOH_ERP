@@ -61,8 +61,8 @@ export const serverLogout = createServerFn({ method: "POST" }).handler(async () 
   if (dbConfigured()) {
     try {
       await endSession(getCookie(SESSION_COOKIE));
-    } catch {
-      /* ignore */
+    } catch (e) {
+      console.error("[auth] sign-out failed", e);
     }
   }
   deleteCookie(SESSION_COOKIE, { path: "/" });

@@ -19,8 +19,9 @@ import {
   v,
 } from "@/components/app/forms";
 import { CLASSES } from "@/lib/student-store";
-import { TERMS, WEEKS, academics, today, useAcademics, type Term } from "@/lib/academic-store";
+import { TERMS, WEEKS, academics, useAcademics, type Term } from "@/lib/academic-store";
 import { fmtDate } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/academics/lesson-plans")({
   head: () => ({
@@ -41,6 +42,11 @@ const tone = { Pending: "brand", Approved: "success", Returned: "danger" } as co
 
 function LessonPlanPage() {
   const me = useEmployeeCtx();
+  const decide = (id: string, status: "Approved" | "Returned") => {
+    const error = academics.decideLesson(id, status, me.id);
+    if (error) toast.error(error);
+    else toast.success(`Lesson plan ${status.toLowerCase()}`);
+  };
   const all = useAcademics((s) => s.lessons);
   const [term, setTerm] = useState<string>(TERMS[0]),
     [cls, setCls] = useState(""),
@@ -186,18 +192,13 @@ function LessonPlanPage() {
                 label: "Action",
                 cell: (r) => (
                   <div className="flex gap-1">
-                    {r.status !== "Approved" && (
-                      <GhostBtn
-                        tone="success"
-                        onClick={() => academics.decideLesson(r.id, "Approved")}
-                      >
+                    {r.status === "Pending" && (
+                      <GhostBtn tone="success" onClick={() => decide(r.id, "Approved")}>
                         Approve
                       </GhostBtn>
                     )}
                     {r.status === "Pending" && (
-                      <GhostBtn onClick={() => academics.decideLesson(r.id, "Returned")}>
-                        Return
-                      </GhostBtn>
+                      <GhostBtn onClick={() => decide(r.id, "Returned")}>Return</GhostBtn>
                     )}
                     {r.status !== "Approved" && (
                       <GhostBtn

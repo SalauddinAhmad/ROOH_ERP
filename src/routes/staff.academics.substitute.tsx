@@ -14,7 +14,6 @@ import {
 import {
   ConfirmBox,
   DataTable,
-  Field,
   FilterSelect,
   GhostBtn,
   SelectField,
@@ -23,16 +22,9 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import {
-  TERMS,
-  academics,
-  classKey,
-  dayOf,
-  today,
-  useAcademics,
-  type Term,
-} from "@/lib/academic-store";
+import { TERMS, academics, classKey, dayOf, useAcademics, type Term } from "@/lib/academic-store";
 import { fmtDate } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/academics/substitute")({
   head: () => ({

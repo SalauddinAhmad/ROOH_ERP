@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { useEmployeeCtx } from "@/components/app/context";
 import { z } from "zod";
 import { Brand } from "@/components/app/Brand";
 import { Card, Pill } from "@/components/app/ui";
@@ -39,6 +40,7 @@ export const Route = createFileRoute("/staff/students/tc")({
 const schema = z.object({ studentId: v.req(30), reason: v.req(1000), confirm: confirmSchema });
 
 function TcPage() {
+  const me = useEmployeeCtx();
   const reqs = useStudents((s) => s.tcRequests);
   const all = useStudents((s) => s.students);
   const [cls, setCls] = useState(""),
@@ -56,8 +58,15 @@ function TcPage() {
     setKey((k) => k + 1);
   };
 
+  const decide = (id: string, status: "Approved" | "Rejected") => {
+    const error = students.decideTc(id, status, me.id);
+    if (error) toast.error(error);
+    else toast.success(`TC request ${status.toLowerCase()}`);
+  };
+
   if (print) {
     const s = stu(print.studentId);
+    const issuedOn = print.issuedOn ?? print.requestedOn;
     return (
       <StudentsPage
         title="Transfer Certificate"
@@ -69,7 +78,7 @@ function TcPage() {
                 const g = s?.gender === "Female";
                 printPad({
                   title: "Transfer Certificate",
-                  subtitle: `No. ${print.certNo} · ${fmtDate(new Date().toISOString())}`,
+                  subtitle: `No. ${print.certNo} · ${fmtDate(issuedOn)}`,
                   tables: [
                     [
                       ["Student", s ? fullName(s) : print.studentId],
@@ -101,7 +110,7 @@ function TcPage() {
             Transfer Certificate
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            No. {print.certNo} · {fmtDate(new Date().toISOString())}
+            No. {print.certNo} · {fmtDate(issuedOn)}
           </p>
           <p className="mt-8 leading-relaxed">
             This is to certify that <b>{s ? fullName(s) : print.studentId}</b> (ID {print.studentId}
@@ -178,10 +187,10 @@ function TcPage() {
               cell: (r) =>
                 r.status === "Pending" ? (
                   <div className="flex gap-2">
-                    <GhostBtn tone="success" onClick={() => students.decideTc(r.id, "Approved")}>
+                    <GhostBtn tone="success" onClick={() => decide(r.id, "Approved")}>
                       Approve
                     </GhostBtn>
-                    <GhostBtn tone="danger" onClick={() => students.decideTc(r.id, "Rejected")}>
+                    <GhostBtn tone="danger" onClick={() => decide(r.id, "Rejected")}>
                       Reject
                     </GhostBtn>
                   </div>

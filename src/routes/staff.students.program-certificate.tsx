@@ -8,6 +8,7 @@ import { fullName, useStudents } from "@/lib/student-store";
 import { fmtDate } from "@/lib/portal-data";
 import { printPad } from "@/lib/print-pad";
 import { toast } from "sonner";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/students/program-certificate")({
   head: () => ({
@@ -39,7 +40,7 @@ function ProgramCertPage() {
               if (!s) return void toast.error("Select a student first");
               printPad({
                 title: cert.title,
-                subtitle: fmtDate(new Date().toISOString()),
+                subtitle: fmtDate(today()),
                 tables: [
                   [
                     ["Student", fullName(s)],
@@ -96,7 +97,7 @@ function ProgramCertPage() {
         <Brand className="mx-auto h-12" />
         <h2 className="mt-6 text-3xl font-bold text-primary">{cert.title}</h2>
         <p className="mx-auto mt-8 max-w-xl text-lg leading-relaxed whitespace-pre-line">{body}</p>
-        <p className="mt-6 text-xs text-muted-foreground">{fmtDate(new Date().toISOString())}</p>
+        <p className="mt-6 text-xs text-muted-foreground">{fmtDate(today())}</p>
         <div className="mt-14 flex justify-between text-sm">
           <span className="border-t px-6 pt-1">{cert.sign1}</span>
           <span className="border-t px-6 pt-1">{cert.sign2}</span>

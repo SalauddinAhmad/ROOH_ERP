@@ -12,7 +12,6 @@ import {
   LayoutGrid,
   Megaphone,
   PhoneCall,
-  Plus,
   Receipt,
   UserPlus,
   Users,
@@ -22,7 +21,7 @@ import { DateField } from "./DateField";
 import { CURRENT_SESSION } from "@/lib/student-store";
 import { Card, HeroCard, IconTile, Pill, StatCard } from "./ui";
 import { useEmployeeCtx } from "./context";
-import { attendanceLog, useHR } from "@/lib/hr-store";
+import { attendanceLog, useEmployeeName, useHR } from "@/lib/hr-store";
 import { dayOf, useAcademics } from "@/lib/academic-store";
 import { SECTIONS, pageCount } from "@/lib/modules";
 import { fmtDate } from "@/lib/portal-data";
@@ -34,9 +33,9 @@ import { useFront } from "@/lib/front-store";
 import { useCalendarItems } from "@/lib/calendar-store";
 import { MiniCalendar } from "./calendar-ui";
 import { ChairmanPanels } from "./workflow-ui";
+import { addMonths, today } from "@/lib/dates";
 
 const tk = (n: number) => `৳${Math.round(n).toLocaleString("en-IN")}`;
-const today = () => new Date().toISOString().slice(0, 10);
 
 type Period = "today" | "month" | "session" | "custom";
 const PERIODS: { id: Period; label: string }[] = [
@@ -137,6 +136,7 @@ export function AdminDashboard() {
   const calItems = useCalendarItems();
   const e = useEmployeeCtx();
   const employees = useHR((s) => s.employees);
+  const nameOf = useEmployeeName();
   const leaves = useHR((s) => s.leaves);
   const branches = useHR((s) => s.branches);
   const students = useStudents((s) => s.students);
@@ -163,7 +163,7 @@ export function AdminDashboard() {
   const presentToday = marksToday.filter((m) => m !== "A").length;
   const studentPct = marksToday.length ? Math.round((presentToday / marksToday.length) * 100) : 0;
   const staffPresent = employees.filter((emp) => {
-    const row = attendanceLog(emp, checkins[emp.id] ?? []).find((r) => r.date <= now);
+    const row = attendanceLog(emp, checkins[emp.id] ?? []).find((r) => r.date === now);
     return !!row && row.status !== "Absent" && row.status !== "Leave";
   }).length;
   const staffPct = employees.length ? Math.round((staffPresent / employees.length) * 100) : 0;
@@ -236,11 +236,12 @@ export function AdminDashboard() {
   // Collection trend: one bar per month inside the chosen range
   const months: { key: string; label: string; total: number }[] = [];
   {
-    const d = new Date(range.from + "T00:00:00");
-    d.setDate(1);
     const end = range.to.slice(0, 7);
-    while (d.toISOString().slice(0, 7) <= end && months.length < 24) {
-      const key = d.toISOString().slice(0, 7);
+    for (
+      let key = range.from.slice(0, 7);
+      key <= end && months.length < 24;
+      key = addMonths(key, 1)
+    ) {
       months.push({
         key,
         label: monthLabel(key),
@@ -253,7 +254,6 @@ export function AdminDashboard() {
           )
           .reduce((a, p) => a + p.total, 0),
       });
-      d.setMonth(d.getMonth() + 1);
     }
   }
   const maxMonth = Math.max(1, ...months.map((m) => m.total));
@@ -310,9 +310,7 @@ export function AdminDashboard() {
       <HeroCard>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-sm text-primary-foreground/70">
-              Today, {fmtDate(new Date().toISOString())}
-            </p>
+            <p className="text-sm text-primary-foreground/70">Today, {fmtDate(today())}</p>
             <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Welcome, {e.name.split(" ")[0]}</h1>
             <p className="mt-1 text-sm text-primary-foreground/70">
               {e.designation} · Full access to every branch and section
@@ -621,7 +619,7 @@ export function AdminDashboard() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card title="Upcoming events" link="/staff/front/events-list" className="lg:col-span-3">
+        <Card title="Upcoming events" link="/staff/front/events" className="lg:col-span-3">
           {upcoming.length === 0 ? (
             <p className="py-4 text-center text-sm text-muted-foreground">No event scheduled</p>
           ) : (
@@ -653,7 +651,7 @@ export function AdminDashboard() {
               {pendingLeave.slice(0, 4).map((l) => (
                 <li key={l.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                   <span className="min-w-0 truncate">
-                    {employees.find((x) => x.id === l.empId)?.name ?? l.empId} · {l.type}, {l.days}d
+                    {nameOf(l.empId)} · {l.type}, {l.days}d
                   </span>
                   <Pill tone="brand">Pending</Pill>
                 </li>

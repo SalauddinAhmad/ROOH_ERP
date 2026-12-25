@@ -5,15 +5,9 @@ import { Card, Pill } from "@/components/app/ui";
 import { EmpCell, HRPage } from "@/components/app/hr-ui";
 import { DataTable, GhostBtn, inputCls } from "@/components/app/forms";
 import { useHR } from "@/lib/hr-store";
-import {
-  CLEARANCE_DEPTS,
-  payroll,
-  payslipOf,
-  thisMonth,
-  usePayroll,
-  type Resign,
-} from "@/lib/payroll-store";
+import { CLEARANCE_DEPTS, payroll, payslipOf, usePayroll, type Resign } from "@/lib/payroll-store";
 import { fmtDate, taka } from "@/lib/portal-data";
+import { thisMonth } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/hr/resign-cb")({
   head: () => ({

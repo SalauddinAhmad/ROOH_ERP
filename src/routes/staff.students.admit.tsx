@@ -6,10 +6,14 @@ import { Card } from "@/components/app/ui";
 import { StudentsPage } from "@/components/app/ModulePage";
 import { ConfirmBox, SubmitBtn, confirmSchema, parseForm, readFile } from "@/components/app/forms";
 import { StudentFields, readProfile, studentSchema, toRecord } from "@/components/app/StudentForm";
+import { parseCsv } from "@/lib/csv";
+import { today } from "@/lib/dates";
 import { getHR } from "@/lib/hr-store";
+import { useEmployeeCtx } from "@/components/app/context";
 import { MIN_PASSWORD, guardians } from "@/lib/guardian-store";
 import {
   CURRENT_SESSION,
+  fullName,
   getStudents,
   nextStudentId,
   students,
@@ -83,40 +87,7 @@ const CSV_COLS = [
   "address",
 ] as const;
 
-/** Minimal RFC-4180 CSV parser (quoted fields, escaped quotes, CRLF). */
-function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [],
-    cell = "",
-    q = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (q) {
-      if (c === '"' && text[i + 1] === '"') {
-        cell += '"';
-        i++;
-      } else if (c === '"') q = false;
-      else cell += c;
-      continue;
-    }
-    if (c === '"') q = true;
-    else if (c === ",") {
-      row.push(cell);
-      cell = "";
-    } else if (c === "\n" || c === "\r") {
-      if (c === "\r" && text[i + 1] === "\n") i++;
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = "";
-    } else cell += c;
-  }
-  if (cell || row.length) {
-    row.push(cell);
-    rows.push(row);
-  }
-  return rows.filter((r) => r.some((x) => x.trim()));
-}
+const MAX_IMPORT_ROWS = 1000;
 
 function AdmitPage() {
   const { form: formNo } = Route.useSearch();
@@ -142,6 +113,7 @@ function AdmitPage() {
     localStorage.removeItem(DRAFT);
     setHasDraft(false);
   };
+  const me = useEmployeeCtx();
   const newId = () => nextStudentId().replace(/^[A-Za-z0-9]+/, prefix || "RIS");
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -162,7 +134,7 @@ function AdmitPage() {
     toast.success(`${d.firstName} admitted as ${d.id}`);
     if (gpw)
       void guardians
-        .setPassword(d.id, gpw, getHR().employees[0]?.id ?? "")
+        .setPassword(d.id, gpw, me.id)
         .then((e) =>
           e ? toast.error(`App login not set: ${e}`) : toast.success("Guardian app login created"),
         );
@@ -177,8 +149,9 @@ function AdmitPage() {
     if (!file) return;
     if (file.size > 2 * 1024 * 1024 || !/\.csv$/i.test(file.name))
       return void toast.error("Choose a .csv file under 2 MB");
-    const rows = parseCsv(await file.text());
-    const [head, ...body] = rows;
+    const [head, ...body] = parseCsv(await file.text());
+    if (body.length > MAX_IMPORT_ROWS)
+      return void toast.error(`Import at most ${MAX_IMPORT_ROWS} students at a time`);
     const idx = CSV_COLS.map(
       (c) => head?.findIndex((h) => h.trim().toLowerCase() === c.toLowerCase()) ?? -1,
     );
@@ -191,8 +164,9 @@ function AdmitPage() {
       bad: string[] = [];
     const used = new Set(getStudents().students.map((s) => s.id));
     let n = Number(nextStudentId().split("-").pop());
-    const y = new Date().getFullYear();
-    body.slice(0, 1000).forEach((r, line) => {
+    const y = today().slice(0, 4);
+    body.forEach((r, line) => {
+      if (!r.some((cell) => cell.trim())) return;
       let id = `RIS-${y}-${String(n).padStart(3, "0")}`;
       while (used.has(id)) id = `RIS-${y}-${String(++n).padStart(3, "0")}`;
       const raw = Object.fromEntries(CSV_COLS.map((c, i) => [c, r[idx[i]!] ?? ""]));
@@ -213,10 +187,11 @@ function AdmitPage() {
       used.add(id);
       n++;
     });
-    if (ok.length) students.importStudents(ok);
+    const { added, duplicates } = students.importStudents(ok);
+    bad.push(...duplicates.map((s) => `${fullName(s)} (${s.dob}): already in the student list`));
     setRejected(bad);
-    toast[ok.length ? "success" : "error"](
-      `${ok.length} imported${bad.length ? `, ${bad.length} rejected` : ""}`,
+    toast[added ? "success" : "error"](
+      `${added} imported${bad.length ? `, ${bad.length} rejected` : ""}`,
     );
   };
 

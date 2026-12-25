@@ -9,9 +9,10 @@ import { DateField } from "@/components/app/DateField";
 import { DataTable, GhostBtn, PrintBtn } from "@/components/app/forms";
 import { StudentIdLink } from "@/components/app/StudentId";
 import { fullName } from "@/lib/student-store";
-import { attendanceStats, classKey, today, useAcademics, type Term } from "@/lib/academic-store";
+import { attendanceStats, classKey, useAcademics, type Term } from "@/lib/academic-store";
 import { exams, useExams, type MonthlyReport } from "@/lib/exam-store";
 import { fmtDate } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/exams/monthly-report")({
   head: () => ({

@@ -17,7 +17,7 @@ import { Card, PageHeader, Pill, StatCard } from "@/components/app/ui";
 import { DateField } from "@/components/app/DateField";
 import { FrontGate } from "@/components/app/front-ui";
 import { report, sBtn, sInput } from "@/components/app/settings-ui";
-import { useHR } from "@/lib/hr-store";
+import { useEmployeeName, useHR } from "@/lib/hr-store";
 import { useEmployee } from "@/lib/session";
 import {
   ACTIVITY,
@@ -31,6 +31,7 @@ import {
   type LeadInput,
   type Stage,
 } from "@/lib/lead-store";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/front/leads")({
   head: () => ({
@@ -45,7 +46,6 @@ export const Route = createFileRoute("/staff/front/leads")({
 
 const stageTone = (s: Stage) =>
   s === "Admitted" ? "success" : s === "Lost" ? "danger" : s === "New" ? "brand" : "info";
-const today = () => new Date().toISOString().slice(0, 10);
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", {
     day: "2-digit",
@@ -93,7 +93,7 @@ function Page() {
     );
   }, [all, stage, source, q, t]);
   const open = all.find((l) => l.id === openId) ?? null;
-  const name = (id: string) => staff.find((e) => e.id === id)?.name ?? id;
+  const name = useEmployeeName();
   if (!me) return null;
 
   return (

@@ -3,7 +3,6 @@ import { SCHOOL, amountInWords, downloadPadPdf } from "@/lib/print-pad";
 import { Fragment, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { Brand } from "./Brand";
 import { Card, Pill } from "./ui";
 import { ModulePage } from "./ModulePage";
 import {
@@ -30,12 +29,12 @@ import {
   getFees,
   monthLabel,
   studentDues,
-  thisMonth,
   useFees,
   type InvoiceKind,
   type Payment,
 } from "@/lib/fee-store";
 import { fmtDate, taka } from "@/lib/portal-data";
+import { thisMonth, today } from "@/lib/dates";
 
 export function FeesPage(props: {
   title: string;
@@ -333,13 +332,7 @@ export function CollectPanel({ student, onDone }: { student: StudentRec; onDone?
             </div>
           </div>
           <FormGrid>
-            <Field
-              label="Payment Date"
-              name="date"
-              type="date"
-              required
-              defaultValue={new Date().toISOString().slice(0, 10)}
-            />
+            <Field label="Payment Date" name="date" type="date" required defaultValue={today()} />
             <SelectField
               label="Payment Mode"
               name="mode"

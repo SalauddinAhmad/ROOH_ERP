@@ -8,6 +8,7 @@ import { DataTable, inputCls } from "@/components/app/forms";
 import { useHR } from "@/lib/hr-store";
 import { EXIT_REASONS, payroll, usePayroll } from "@/lib/payroll-store";
 import { fmtDate } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/hr/exit-interview")({
   head: () => ({
@@ -28,7 +29,7 @@ function ExitInterview() {
   const emps = useHR((s) => s.employees);
   const list = usePayroll((s) => s.interviews);
   const [empId, setEmp] = useState(""),
-    [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+    [date, setDate] = useState(today());
   const [reasons, setReasons] = useState<string[]>([]),
     [strongest, setStrongest] = useState(""),
     [improve, setImprove] = useState(""),

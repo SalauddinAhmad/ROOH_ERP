@@ -15,11 +15,11 @@ import {
   TERMS,
   WEEKS,
   academics,
-  today,
   useAcademics,
   type Term,
   type WeekRow,
 } from "@/lib/academic-store";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/academics/weekly-schedule")({
   head: () => ({

@@ -1,5 +1,5 @@
 import { useEmployee } from "@/lib/session";
-import { deletionCheck, can } from "@/lib/hr-store";
+import { deletionCheck } from "@/lib/hr-store";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -16,7 +16,7 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import { fees, useFees } from "@/lib/fee-store";
+import { fees, priceApprovalCheck, useFees } from "@/lib/fee-store";
 
 export const Route = createFileRoute("/staff/fees/types")({
   head: () => ({
@@ -46,7 +46,7 @@ function FeeTypesPage() {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
-    const err = fees.addFeeType(d.name);
+    const err = fees.addFeeType(d.name, me?.id ?? "");
     if (err) return void toast.error(err);
     toast.success("Fee type added — waiting for approval");
     setKey((k) => k + 1);
@@ -83,8 +83,14 @@ function FeeTypesPage() {
                 label: "Action",
                 cell: (r) => (
                   <div className="flex gap-2">
-                    {!r.approved && (
-                      <GhostBtn tone="success" onClick={() => fees.approveFeeType(r.id)}>
+                    {me && !priceApprovalCheck(r, me.id) && (
+                      <GhostBtn
+                        tone="success"
+                        onClick={() => {
+                          const err = fees.approveFeeType(r.id, me.id);
+                          if (err) toast.error(err);
+                        }}
+                      >
                         Approve
                       </GhostBtn>
                     )}

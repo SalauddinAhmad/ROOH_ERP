@@ -1,9 +1,11 @@
 // HR & Payroll extras from the old ERP (HRIS lists, attendance edits, resignation, letters, payroll).
 // Demo store in localStorage, keyed by Employee ID. The school's server must apply the same
 // salary, deduction and tax maths in `payslipOf()` before money is paid.
-import { useSyncExternalStore } from "react";
+import { createBrowserStore } from "./browser-store";
+import { archiveRow, type WithArchive } from "./archive";
 import { attendanceLog, getHR, type LeaveRequest } from "./hr-store";
 import type { Employee } from "./staff-data";
+import { today } from "./dates";
 
 export const EMP_TYPES = ["Academic", "Admin", "Support Staff"] as const;
 export const PAY_TYPES = ["Bank Account", "Cash"] as const;
@@ -121,6 +123,7 @@ export interface Resign {
   reason: string;
   approverId: string;
   status: Approval;
+  decidedBy?: string | undefined;
   clearance: Partial<Record<(typeof CLEARANCE_DEPTS)[number], boolean>>;
   settlement?: { payable: number; deduction: number; note: string; settledOn: string } | undefined;
 }
@@ -143,7 +146,7 @@ export interface ExitInterview {
   rating: number;
 }
 
-interface State {
+interface State extends WithArchive {
   titles: string[];
   designations: string[];
   departments: Department[];
@@ -162,10 +165,7 @@ interface State {
   interviews: ExitInterview[];
 }
 
-const KEY = "rooh-payroll-store-v1";
-const iso = (d = new Date()) => d.toISOString().slice(0, 10);
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
-export const thisMonth = () => iso().slice(0, 7);
 export const pKey = (empId: string, month: string) => `${empId}|${month}`;
 
 const BASE_GROSS: Record<string, number> = {
@@ -231,40 +231,11 @@ const seed = (): State => ({
   interviews: [],
 });
 
-let state: State | null = null;
-let SERVER: State | null = null;
-const listeners = new Set<() => void>();
-function load(): State {
-  if (state) return state;
-  if (typeof window === "undefined") return (SERVER ??= seed());
-  try {
-    const raw = localStorage.getItem(KEY);
-    state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
-  } catch {
-    state = seed();
-  }
-  return state!;
-}
-function set(fn: (s: State) => State) {
-  state = fn(load());
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* keep in memory */
-  }
-  listeners.forEach((l) => l());
-}
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
-export function usePayroll<T>(select: (s: State) => T): T {
-  return select(useSyncExternalStore(subscribe, load, () => (SERVER ??= seed())));
-}
-export const getPayroll = () => load();
-export const profileOf = (e: Employee, s: State = load()) => s.profiles[e.id] ?? defaultProfile(e);
+const store = createBrowserStore<State>({ key: "rooh-payroll-store-v1", seed });
+export const usePayroll = store.use;
+export const getPayroll = store.get;
+export const profileOf = (e: Employee, s: State = store.get()) =>
+  s.profiles[e.id] ?? defaultProfile(e);
 
 // ---------- Attendance (device/demo log + HR corrections) ----------
 const toMin = (t: string) => {
@@ -281,7 +252,7 @@ export interface DayRow {
   status: "Present" | "Late" | "Absent" | "Leave";
 }
 /** One row per recorded day; HR's manual entry for a date replaces the machine/demo row. */
-export function empAttendance(e: Employee, s: State = load()): DayRow[] {
+export function empAttendance(e: Employee, s: State = store.get()): DayRow[] {
   const [start = "08:00", end = "16:00"] = e.workingHours.split("-");
   const base = attendanceLog(e, getHR().checkins[e.id] ?? []);
   const byDate = new Map(
@@ -342,7 +313,7 @@ const leaveDaysIn = (leaves: LeaveRequest[], empId: string, month: string, type?
     .reduce((a, l) => a + l.days, 0);
 
 /** Monthly income tax: yearly taxable (after exemption % and gender threshold) × rate, ÷ 12. */
-export function aitOf(gross: number, gender: string, s: State = load()) {
+export function aitOf(gross: number, gender: string, s: State = store.get()) {
   const yearly = gross * 12 * (1 - s.ait.exemptPct / 100);
   const taxable = Math.max(
     0,
@@ -352,7 +323,7 @@ export function aitOf(gross: number, gender: string, s: State = load()) {
 }
 
 /** The one salary rule: per-day = gross ÷ 30; unauthorised absence and every `lateRule` lates cost a day. */
-export function payslipOf(e: Employee, month: string, s: State = load()): PayRow {
+export function payslipOf(e: Employee, month: string, s: State = store.get()): PayRow {
   const p = profileOf(e, s);
   const hrs = getHR();
   const rows = empAttendance(e, s).filter((r) => r.date.startsWith(month));
@@ -442,51 +413,54 @@ export function payslipOf(e: Employee, month: string, s: State = load()): PayRow
 const has = (list: string[], v: string) => list.some((x) => x.toLowerCase() === v.toLowerCase());
 export const payroll = {
   addListItem(kind: "titles" | "designations", v: string) {
-    if (has(load()[kind], v)) return "Already in the list";
-    set((s) => ({ ...s, [kind]: [...s[kind], v] }));
+    if (has(store.get()[kind], v)) return "Already in the list";
+    store.set((s) => ({ ...s, [kind]: [...s[kind], v] }));
     return null;
   },
   removeListItem(kind: "titles" | "designations", v: string) {
-    set((s) => ({ ...s, [kind]: s[kind].filter((x) => x !== v) }));
+    store.set((s) => ({ ...s, [kind]: s[kind].filter((x) => x !== v) }));
   },
   addDepartment(d: Department) {
     if (
       has(
-        load().departments.map((x) => x.name),
+        store.get().departments.map((x) => x.name),
         d.name,
       )
     )
       return "This department already exists";
-    set((s) => ({ ...s, departments: [...s.departments, d] }));
+    store.set((s) => ({ ...s, departments: [...s.departments, d] }));
     return null;
   },
   removeDepartment(name: string) {
-    set((s) => ({ ...s, departments: s.departments.filter((x) => x.name !== name) }));
+    store.set((s) => ({ ...s, departments: s.departments.filter((x) => x.name !== name) }));
   },
   saveProfile(empId: string, p: PayProfile) {
-    set((s) => ({ ...s, profiles: { ...s.profiles, [empId]: p } }));
+    store.set((s) => ({ ...s, profiles: { ...s.profiles, [empId]: p } }));
   },
   saveAit(a: AitSettings, otRate: number, lateRule: number) {
-    set((s) => ({ ...s, ait: a, otRate, lateRule }));
+    store.set((s) => ({ ...s, ait: a, otRate, lateRule }));
   },
   setManual(empId: string, date: string, m: ManualAttendance) {
     if (m.outTime && toMin(m.outTime) <= toMin(m.inTime)) return "Out time must be after in time";
-    set((s) => ({ ...s, manual: { ...s.manual, [empId]: { ...s.manual[empId], [date]: m } } }));
+    store.set((s) => ({
+      ...s,
+      manual: { ...s.manual, [empId]: { ...s.manual[empId], [date]: m } },
+    }));
     return null;
   },
   setOvertime(empId: string, month: string, hours: number) {
-    set((s) => ({ ...s, overtime: { ...s.overtime, [pKey(empId, month)]: hours } }));
+    store.set((s) => ({ ...s, overtime: { ...s.overtime, [pKey(empId, month)]: hours } }));
   },
   setFestival(empId: string, month: string, amount: number) {
-    set((s) => ({ ...s, festival: { ...s.festival, [pKey(empId, month)]: amount } }));
+    store.set((s) => ({ ...s, festival: { ...s.festival, [pKey(empId, month)]: amount } }));
   },
   setAdjustment(empId: string, month: string, a: Adjustment) {
-    set((s) => ({ ...s, adjustments: { ...s.adjustments, [pKey(empId, month)]: a } }));
+    store.set((s) => ({ ...s, adjustments: { ...s.adjustments, [pKey(empId, month)]: a } }));
   },
   addIncrement(empId: string, previous: number, increment: number, month: string) {
-    if (load().increments.some((i) => i.empId === empId && i.status === "Pending"))
+    if (store.get().increments.some((i) => i.empId === empId && i.status === "Pending"))
       return "An increment is already waiting for approval";
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       increments: [
         {
@@ -505,7 +479,7 @@ export const payroll = {
   },
   /** Approving applies the new gross to the employee's pay profile. */
   decideIncrement(id: string, status: "Approved" | "Rejected", e?: Employee) {
-    set((s) => {
+    store.set((s) => {
       const inc = s.increments.find((i) => i.id === id);
       if (!inc || inc.status !== "Pending") return s;
       const profiles =
@@ -523,27 +497,34 @@ export const payroll = {
     });
   },
   saveRun(run: PayRun) {
-    if (load().runs[run.month]?.submitted) return "This month's salary is already submitted";
-    set((s) => ({ ...s, runs: { ...s.runs, [run.month]: run } }));
+    if (store.get().runs[run.month]?.submitted) return "This month's salary is already submitted";
+    store.set((s) => ({ ...s, runs: { ...s.runs, [run.month]: run } }));
     return null;
   },
   requestResign(r: Omit<Resign, "id" | "status" | "clearance" | "createdOn">) {
-    if (load().resigns.some((x) => x.empId === r.empId && x.status !== "Rejected"))
+    if (store.get().resigns.some((x) => x.empId === r.empId && x.status !== "Rejected"))
       return "A resignation for this employee already exists";
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       resigns: [
-        { ...r, id: uid("RS-"), status: "Pending", clearance: {}, createdOn: iso() },
+        { ...r, id: uid("RS-"), status: "Pending", clearance: {}, createdOn: today() },
         ...s.resigns,
       ],
     }));
     return null;
   },
-  decideResign(id: string, status: "Approved" | "Rejected") {
-    set((s) => ({ ...s, resigns: s.resigns.map((r) => (r.id === id ? { ...r, status } : r)) }));
+  decideResign(id: string, status: "Approved" | "Rejected", byId: string) {
+    const r = store.get().resigns.find((x) => x.id === id);
+    if (!r || r.status !== "Pending") return "Already decided";
+    if (r.empId === byId) return "You cannot decide your own resignation";
+    store.set((s) => ({
+      ...s,
+      resigns: s.resigns.map((x) => (x.id === id ? { ...x, status, decidedBy: byId } : x)),
+    }));
+    return null;
   },
   setClearance(id: string, dept: (typeof CLEARANCE_DEPTS)[number], ok: boolean) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       resigns: s.resigns.map((r) =>
         r.id === id ? { ...r, clearance: { ...r.clearance, [dept]: ok } } : r,
@@ -551,24 +532,26 @@ export const payroll = {
     }));
   },
   settle(id: string, payable: number, deduction: number, note: string) {
-    const r = load().resigns.find((x) => x.id === id);
-    if (!r || CLEARANCE_DEPTS.some((d) => !r.clearance[d]))
+    const r = store.get().resigns.find((x) => x.id === id);
+    if (!r || r.status !== "Approved") return "The resignation must be approved first";
+    if (r.settlement) return "The final settlement is already saved";
+    if (CLEARANCE_DEPTS.some((d) => !r.clearance[d]))
       return "All departments must give clearance first";
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       resigns: s.resigns.map((x) =>
-        x.id === id ? { ...x, settlement: { payable, deduction, note, settledOn: iso() } } : x,
+        x.id === id ? { ...x, settlement: { payable, deduction, note, settledOn: today() } } : x,
       ),
     }));
     return null;
   },
   addLetter(l: Omit<Letter, "id">) {
-    set((s) => ({ ...s, letters: [{ ...l, id: uid("LT-") }, ...s.letters] }));
+    store.set((s) => ({ ...s, letters: [{ ...l, id: uid("LT-") }, ...s.letters] }));
   },
   removeLetter(id: string) {
-    set((s) => ({ ...s, letters: s.letters.filter((x) => x.id !== id) }));
+    store.set((s) => archiveRow(s, "letters", id));
   },
   addInterview(i: Omit<ExitInterview, "id">) {
-    set((s) => ({ ...s, interviews: [{ ...i, id: uid("EI-") }, ...s.interviews] }));
+    store.set((s) => ({ ...s, interviews: [{ ...i, id: uid("EI-") }, ...s.interviews] }));
   },
 };

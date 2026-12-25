@@ -9,6 +9,7 @@ import {
   type Complaint,
   type Draft,
 } from "@/lib/front-store";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/front/complaints")({
   head: () => ({
@@ -51,7 +52,7 @@ function Page() {
         },
       ]}
       blank={() => ({
-        date: new Date().toISOString().slice(0, 10),
+        date: today(),
         type: "",
         by: "",
         mobile: "",

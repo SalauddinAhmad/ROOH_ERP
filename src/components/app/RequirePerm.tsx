@@ -15,7 +15,7 @@ export function RequirePerm({
 }) {
   const e = useEmployeeCtx();
   const rolePerms = useHR((s) => s.rolePerms);
-  const ok = allow ?? (perm !== undefined && permsOf(e, { rolePerms } as never).includes(perm));
+  const ok = allow ?? (perm !== undefined && permsOf(e, { rolePerms }).includes(perm));
   if (!ok) {
     return (
       <div className="mx-auto mt-10 max-w-sm rounded-3xl border bg-card p-8 text-center shadow-soft">

@@ -8,6 +8,7 @@ import { GhostBtn } from "@/components/app/forms";
 import { payroll, payslipOf, usePayroll, type PayRow } from "@/lib/payroll-store";
 import { monthLabel } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/hr/salary-generate")({
   head: () => ({
@@ -79,7 +80,7 @@ function SalaryGenerate() {
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
     const err = payroll.saveRun({
       month,
-      generatedOn: new Date().toISOString().slice(0, 10),
+      generatedOn: today(),
       submitted: true,
       rows: live,
     });

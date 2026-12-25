@@ -13,7 +13,7 @@ export function getDb() {
   if (cached) return cached;
   const url = process.env["DATABASE_URL"];
   if (!url) throw new Error("DATABASE_URL is not set");
-  const sql = postgres(url, { max: 10, idle_timeout: 30, prepare: true });
+  const sql = postgres(url, { max: 10, idle_timeout: 30, connect_timeout: 5, prepare: true });
   cached = { db: drizzle(sql, { schema }), sql };
   return cached;
 }

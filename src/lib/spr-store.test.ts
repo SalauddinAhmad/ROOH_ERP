@@ -22,21 +22,45 @@ describe("library item edit/delete", () => {
     ).toBeNull();
     expect(getSpr().items.find((i) => i.id === it0.id)?.title).toBe("New title");
   });
-  it("blocks stock below copies on loan and deleting items with history", () => {
-    const st = getSpr();
-    const loaned = st.items.find((i) => outOnLoan(i.id) > 0);
-    if (loaned) expect(spr.editItem(loaned.id, { ...loaned, qty: 0 })).toMatch(/on loan/);
-    const used = st.items.find(
-      (i) => st.issues.some((x) => x.itemId === i.id) || st.sales.some((x) => x.itemId === i.id),
+  it("copies on loan and history protect an item", () => {
+    const [lent, unused] = getSpr().items.filter(
+      (i) =>
+        i.qty - outOnLoan(i.id) >= 2 &&
+        !getSpr().issues.some((x) => x.itemId === i.id) &&
+        !getSpr().sales.some((x) => x.itemId === i.id),
     );
-    if (used) expect(spr.removeItem(used.id)).toMatch(/history/);
-    const free = st.items.find(
-      (i) => !st.issues.some((x) => x.itemId === i.id) && !st.sales.some((x) => x.itemId === i.id),
-    );
-    if (free) {
-      expect(spr.removeItem(free.id)).toBeNull();
-      expect(getSpr().items.some((i) => i.id === free.id)).toBe(false);
-    }
+    if (!lent || !unused) throw new Error("The demo data needs two unused items");
+    const loan = {
+      itemId: lent.id,
+      kind: "Student" as const,
+      personId: "RIS-2026-001",
+      issueDate: "2026-10-01",
+      dueDate: "2026-10-08",
+    };
+    expect(spr.issue({ ...loan, qty: 0 })).toMatch(/at least 1/);
+    expect(spr.issue({ ...loan, qty: 1.5 })).toMatch(/at least 1/);
+    expect(spr.issue({ ...loan, qty: 1 })).toBeNull();
+    expect(spr.sell(lent.id, "RIS-2026-001", 0.5)).toMatch(/at least 1/);
+    expect(spr.sell(lent.id, "RIS-2026-001", lent.qty)).toMatch(/in stock/);
+    expect(spr.editItem(lent.id, { ...lent, qty: 0 })).toMatch(/on loan/);
+    expect(spr.removeItem(lent.id)).toMatch(/history/);
+    expect(spr.removeItem(unused.id)).toBeNull();
+    expect(getSpr().items.some((i) => i.id === unused.id)).toBe(false);
     expect(spr.removeItem("nope")).toBe("Item not found");
+  });
+});
+
+describe("clubs", () => {
+  it("membership belongs to one session", () => {
+    const clubId = getSpr().clubs[0]!.id;
+    const active = (session: string) =>
+      getSpr().members.find(
+        (m) => m.clubId === clubId && m.studentId === "RIS-T" && m.session === session,
+      )?.active;
+    spr.enroll(clubId, ["RIS-T"], "2026-2027");
+    spr.enroll(clubId, ["RIS-T"], "2027-2028");
+    spr.toggleMember(clubId, "RIS-T", "2026-2027");
+    expect(active("2026-2027")).toBe(false);
+    expect(active("2027-2028")).toBe(true);
   });
 });

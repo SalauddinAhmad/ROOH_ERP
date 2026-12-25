@@ -5,6 +5,7 @@ import { Card, PageHeader, Pill, StatCard } from "@/components/app/ui";
 import { DateField } from "@/components/app/DateField";
 import { Field, SettingsGate, Table, report, sBtn, sInput } from "@/components/app/settings-ui";
 import { activeSessionName, settings, useSettings } from "@/lib/settings-store";
+import { CURRENT_SESSION } from "@/lib/student-store";
 
 export const Route = createFileRoute("/staff/settings/session")({
   head: () => ({
@@ -32,7 +33,11 @@ function Page() {
     e.preventDefault();
     const name = st.sessions.find((x) => x.id === pick)?.name;
     if (pick === st.activeSession) return;
-    if (confirm(`Make ${name} the active session? New records will use it.`)) {
+    if (
+      confirm(
+        `Save ${name} as the active session? Pages keep using ${CURRENT_SESSION} until the school server is connected.`,
+      )
+    ) {
       settings.setActive(pick);
       report(null, `Active session: ${name}`);
     }
@@ -49,7 +54,10 @@ function Page() {
   };
   return (
     <div className="space-y-5">
-      <PageHeader title="Session Settings" subtitle="Academic years and the one active session" />
+      <PageHeader
+        title="Session Settings"
+        subtitle={`Academic years and the one active session. Pages use ${CURRENT_SESSION} until the school server is connected.`}
+      />
       <div className="grid gap-3 sm:grid-cols-2">
         <StatCard
           icon={CalendarCheck}

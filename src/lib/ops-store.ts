@@ -3,9 +3,12 @@
 // Demo store in localStorage. Stock, approval-order and payment-limit rules here must be
 // enforced the same way by the school's server. Money paid/received is sent to Finance as a
 // pending entry so it still needs maker–checker approval there.
-import { useSyncExternalStore } from "react";
-import { finance, type Account } from "./finance-store";
+import { createBrowserStore } from "./browser-store";
+import { archiveRow, type WithArchive } from "./archive";
+import { createIdMaker, repairIds } from "./record-ids";
+import { entryDateError, finance, postingError, type Account } from "./finance-store";
 import { deletionCheck } from "./hr-store";
+import { daysAgo, today } from "./dates";
 
 export type Approval = "Pending" | "Approved" | "Rejected";
 export interface Party {
@@ -183,7 +186,7 @@ export interface RouteMember {
   since: string;
 }
 
-interface State {
+interface State extends WithArchive {
   customers: Party[];
   vendors: Party[];
   products: Product[];
@@ -199,13 +202,6 @@ interface State {
   seq: number;
 }
 
-const KEY = "rooh-ops-store-v1";
-export const today = () => new Date().toISOString().slice(0, 10);
-const ago = (n: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
-};
 const party = (id: string, name: string, mobile: string, address = "Dhaka"): Party => ({
   id,
   name,
@@ -248,12 +244,12 @@ function seed(): State {
         campus: "Main Campus",
         location: "Grade 1 classroom",
         priority: "Regular",
-        expected: ago(-10),
+        expected: daysAgo(-10),
         lines: [
           { item: "Whiteboard marker", description: "Black, refillable", qty: 24, unit: "Piece" },
         ],
         status: "Pending",
-        createdOn: ago(1),
+        createdOn: daysAgo(1),
         byId: "EMP-001",
         checkedBy: "",
       },
@@ -312,48 +308,30 @@ function seed(): State {
   };
 }
 
-let state: State | null = null;
-let SERVER: State | null = null;
-const listeners = new Set<() => void>();
-function load(): State {
-  if (state) return state;
-  if (typeof window === "undefined") return (SERVER ??= seed());
-  try {
-    const raw = localStorage.getItem(KEY);
-    state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
-  } catch {
-    state = seed();
-  }
-  return state!;
-}
-function set(fn: (s: State) => State) {
-  state = fn(load());
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* keep in memory */
-  }
-  listeners.forEach((l) => l());
-}
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
-export function useOps<T>(select: (s: State) => T): T {
-  return select(useSyncExternalStore(subscribe, load, () => (SERVER ??= seed())));
-}
-export const getOps = () => load();
-const nextId = (p: string) => {
-  const n = load().seq + 1;
-  set((s) => ({ ...s, seq: n }));
-  return `${p}-${String(n).padStart(4, "0")}`;
-};
+const store = createBrowserStore<State>({
+  key: "rooh-ops-store-v1",
+  seed,
+  migrate: (saved) =>
+    repairIds(saved, [
+      "customers",
+      "vendors",
+      "products",
+      "suppliers",
+      "deals",
+      "requisitions",
+      "cs",
+      "pos",
+      "frs",
+      "routes",
+    ]),
+});
+export const useOps = store.use;
+export const getOps = store.get;
+const nextId = createIdMaker(store);
 type R = { ok: true; id?: string } | { ok: false; error: string };
 const fail = (error: string): R => ({ ok: false, error });
 const log = (byId: string, action: string, ref: string) =>
-  set((s) => ({
+  store.set((s) => ({
     ...s,
     audit: [{ at: new Date().toISOString(), byId, action, ref }, ...s.audit].slice(0, 1000),
   }));
@@ -375,7 +353,7 @@ export const poTotal = (p: Pick<PO, "lines" | "vatPct" | "taxPct">) => {
 };
 export const frTotal = (f: Pick<FR, "lines">) => f.lines.reduce((a, l) => a + l.amount, 0);
 /** Paid so far by SPs against one approved FR. */
-export const spentOnFr = (frId: string, s: State = load()) =>
+export const spentOnFr = (frId: string, s: State = store.get()) =>
   s.frs
     .filter((x) => x.kind === "SP" && x.frId === frId && x.status !== "Rejected")
     .reduce((a, x) => a + frTotal(x), 0);
@@ -390,50 +368,54 @@ export const ops = {
       return fail("Name and an 11-digit mobile number (01XXXXXXXXX) are required");
     if (kind === "vendors" && (!p.address.trim() || !/^\S+@\S+\.\S+$/.test(p.email)))
       return fail("Vendor address and a valid email are required");
-    if (editId && !load()[kind].some((x) => x.id === editId)) return fail("Record not found");
-    if (load()[kind].some((x) => x.mobile === p.mobile && x.id !== editId))
+    if (editId && !store.get()[kind].some((x) => x.id === editId)) return fail("Record not found");
+    if (store.get()[kind].some((x) => x.mobile === p.mobile && x.id !== editId))
       return fail("This mobile number is already saved");
     if (editId) {
-      set((s) => ({
+      store.set((s) => ({
         ...s,
         [kind]: s[kind].map((x) => (x.id === editId ? { ...p, id: editId } : x)),
       }));
       return { ok: true, id: editId };
     }
     const id = nextId(kind === "customers" ? "CU" : "VN");
-    set((s) => ({ ...s, [kind]: [{ ...p, id }, ...s[kind]] }));
+    store.set((s) => ({ ...s, [kind]: [{ ...p, id }, ...s[kind]] }));
     return { ok: true, id };
   },
   /** Only parties never used in a sale/purchase can be deleted, so old bills keep their names. */
   removeParty(kind: "customers" | "vendors", id: string, byId: string): R {
     const denied = deletionCheck(byId);
     if (denied) return fail(denied);
-    if (load().deals.some((d) => d.partyId === id))
+    if (store.get().deals.some((d) => d.partyId === id))
       return fail("Used in a sale or purchase — cannot delete");
-    set((s) => ({ ...s, [kind]: s[kind].filter((x) => x.id !== id) }));
+    store.set((s) => archiveRow(s, kind, id));
     return { ok: true };
   },
   addProduct(p: Omit<Product, "id" | "qty">): R {
     if (!p.name.trim()) return fail("Product name is required");
-    if (load().products.some((x) => x.name.toLowerCase() === p.name.trim().toLowerCase()))
+    if (store.get().products.some((x) => x.name.toLowerCase() === p.name.trim().toLowerCase()))
       return fail("This product already exists");
-    set((s) => ({ ...s, products: [...s.products, { ...p, id: nextId("PR"), qty: 0 }] }));
+    const id = nextId("PR");
+    store.set((s) => ({ ...s, products: [...s.products, { ...p, id, qty: 0 }] }));
     return { ok: true };
   },
   updateProduct: (
     id: string,
     patch: Partial<Pick<Product, "name" | "description" | "sell" | "reorder">>,
   ) =>
-    set((s) => ({ ...s, products: s.products.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
+    store.set((s) => ({
+      ...s,
+      products: s.products.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+    })),
   editProduct(id: string, p: Pick<Product, "name" | "description" | "sell" | "reorder">): R {
     const name = p.name.trim();
     if (!name) return fail("Product name is required");
     if (p.sell < 0 || p.reorder < 0) return fail("Price and re-order level cannot be negative");
-    const s = load();
+    const s = store.get();
     if (!s.products.some((x) => x.id === id)) return fail("Product not found");
     if (s.products.some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase()))
       return fail("This product already exists");
-    set((x) => ({
+    store.set((x) => ({
       ...x,
       products: x.products.map((o) => (o.id === id ? { ...o, ...p, name } : o)),
     }));
@@ -443,13 +425,13 @@ export const ops = {
   removeProduct(id: string, byId: string): R {
     const denied = deletionCheck(byId);
     if (denied) return fail(denied);
-    const s = load(),
+    const s = store.get(),
       p = s.products.find((x) => x.id === id);
     if (!p) return fail("Product not found");
     if (s.deals.some((d) => d.lines.some((l) => l.productId === id)))
       return fail("Used in a sale or purchase — cannot delete");
     if (p.qty > 0) return fail("Product still has stock — cannot delete");
-    set((x) => ({ ...x, products: x.products.filter((o) => o.id !== id) }));
+    store.set((x) => archiveRow(x, "products", id));
     return { ok: true };
   },
 
@@ -464,7 +446,7 @@ export const ops = {
       )
     )
       return fail("Each line needs an item, whole quantity and price");
-    const s = load();
+    const s = store.get();
     if (d.kind === "Sale") {
       const need = new Map<string, number>();
       d.lines.forEach((l) => need.set(l.productId, (need.get(l.productId) ?? 0) + l.qty));
@@ -475,10 +457,12 @@ export const ops = {
       }
     }
     const total = dealTotal(d);
-    if (d.paid < 0 || d.paid > total) return fail("Paid amount cannot be more than the total");
+    if (!(d.paid >= 0) || d.paid > total) return fail("Paid amount cannot be more than the total");
+    const refused = d.paid > 0 ? postingError(d.date, d.paid) : entryDateError(d.date);
+    if (refused) return fail(refused);
     const id = nextId(d.kind === "Sale" ? "SL" : "PU");
     const sign = d.kind === "Sale" ? -1 : 1;
-    set((x) => ({
+    store.set((x) => ({
       ...x,
       products: x.products.map((p) => {
         const q = d.lines.filter((l) => l.productId === p.id).reduce((a, l) => a + l.qty, 0);
@@ -497,10 +481,12 @@ export const ops = {
     return { ok: true, id };
   },
   payDeal(id: string, amount: number, byId: string): R {
-    const d = load().deals.find((x) => x.id === id);
+    const d = store.get().deals.find((x) => x.id === id);
     if (!d) return fail("Not found");
     if (!(amount > 0) || amount > dealDue(d)) return fail("Amount is more than what is due");
-    set((s) => ({
+    const refused = postingError(today(), amount);
+    if (refused) return fail(refused);
+    store.set((s) => ({
       ...s,
       deals: s.deals.map((x) =>
         x.id === id ? { ...x, payments: [...x.payments, { date: today(), amount }] } : x,
@@ -510,6 +496,7 @@ export const ops = {
     log(byId, `${d.kind === "Sale" ? "Payment received" : "Bill paid"} · ৳${amount}`, id);
     return { ok: true };
   },
+  /** Pending entry in Finance. Callers ask `postingError` first, so it cannot be refused here. */
   toFinance(
     kind: Deal["kind"],
     ref: string,
@@ -552,35 +539,39 @@ export const ops = {
     if (!p.name.trim() || !isMobile(p.phone))
       return fail("Supplier name and an 11-digit phone are required");
     if (p.pocPhone && !isMobile(p.pocPhone)) return fail("POC phone must be 11 digits");
-    if (editId && !load().suppliers.some((x) => x.id === editId)) return fail("Record not found");
+    if (editId && !store.get().suppliers.some((x) => x.id === editId))
+      return fail("Record not found");
     if (
-      load().suppliers.some(
-        (x) => x.id !== editId && x.name.toLowerCase() === p.name.trim().toLowerCase(),
-      )
+      store
+        .get()
+        .suppliers.some(
+          (x) => x.id !== editId && x.name.toLowerCase() === p.name.trim().toLowerCase(),
+        )
     )
       return fail("This supplier already exists");
     if (editId) {
-      set((s) => ({
+      store.set((s) => ({
         ...s,
         suppliers: s.suppliers.map((x) => (x.id === editId ? { ...p, id: editId } : x)),
       }));
       return { ok: true, id: editId };
     }
-    set((s) => ({ ...s, suppliers: [...s.suppliers, { ...p, id: nextId("SU") }] }));
+    const id = nextId("SU");
+    store.set((s) => ({ ...s, suppliers: [...s.suppliers, { ...p, id }] }));
     return { ok: true };
   },
   /** Suppliers quoted in a CS, PO or FR/SP stay for the audit trail. */
   removeSupplier(id: string, byId: string): R {
     const denied = deletionCheck(byId);
     if (denied) return fail(denied);
-    const s = load();
+    const s = store.get();
     if (
       s.cs.some((c) => c.items.some((it) => it.quotes.some((q) => q.supplierId === id))) ||
       s.pos.some((p) => p.supplierId === id) ||
       s.frs.some((f) => f.lines.some((l) => l.supplierId === id))
     )
       return fail("Used in a CS, PO or payment — cannot delete");
-    set((x) => ({ ...x, suppliers: x.suppliers.filter((u) => u.id !== id) }));
+    store.set((x) => archiveRow(x, "suppliers", id));
     return { ok: true };
   },
   addRequisition(r: Omit<Requisition, "id" | "status" | "createdOn" | "checkedBy">): R {
@@ -590,7 +581,7 @@ export const ops = {
       return fail("Each item needs a name and quantity");
     if (r.expected < today()) return fail("Expected date cannot be in the past");
     const id = nextId("MR");
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       requisitions: [
         { ...r, id, status: "Pending", createdOn: today(), checkedBy: "" },
@@ -601,10 +592,10 @@ export const ops = {
     return { ok: true, id };
   },
   decideRequisition(id: string, status: "Approved" | "Rejected", byId: string): R {
-    const r = load().requisitions.find((x) => x.id === id);
+    const r = store.get().requisitions.find((x) => x.id === id);
     if (!r || r.status !== "Pending") return fail("Already decided");
     if (r.byId === byId) return fail("You raised this — another person must approve it");
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       requisitions: s.requisitions.map((x) =>
         x.id === id ? { ...x, status, checkedBy: byId } : x,
@@ -614,7 +605,7 @@ export const ops = {
     return { ok: true };
   },
   addCS(c: Omit<CS, "id" | "status" | "checkedBy">): R {
-    const r = load().requisitions.find((x) => x.id === c.reqId);
+    const r = store.get().requisitions.find((x) => x.id === c.reqId);
     if (!r || r.status !== "Approved") return fail("Choose an approved requisition");
     for (const it of c.items) {
       const q = it.quotes.filter((x) => x.supplierId && x.price > 0);
@@ -624,7 +615,7 @@ export const ops = {
       if (!it.chosen) return fail(`${it.item}: choose a supplier`);
     }
     const id = nextId("CS");
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       cs: [{ ...c, id, status: "Pending", checkedBy: "" }, ...s.cs],
       requisitions: s.requisitions.map((x) => (x.id === c.reqId ? { ...x, status: "CS Done" } : x)),
@@ -633,10 +624,10 @@ export const ops = {
     return { ok: true, id };
   },
   decideCS(id: string, status: "Approved" | "Rejected", byId: string): R {
-    const c = load().cs.find((x) => x.id === id);
+    const c = store.get().cs.find((x) => x.id === id);
     if (!c || c.status !== "Pending") return fail("Already decided");
     if (c.byId === byId) return fail("You made this CS — another person must approve it");
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       cs: s.cs.map((x) => (x.id === id ? { ...x, status, checkedBy: byId } : x)),
       requisitions:
@@ -648,7 +639,7 @@ export const ops = {
     return { ok: true };
   },
   addPO(p: Omit<PO, "id" | "status">): R {
-    const s = load(),
+    const s = store.get(),
       c = s.cs.find((x) => x.id === p.csId);
     if (!c || c.status !== "Approved") return fail("Choose an approved CS");
     if (!c.items.some((it) => it.chosen === p.supplierId))
@@ -659,7 +650,7 @@ export const ops = {
     if (p.vatPct < 0 || p.taxPct < 0 || p.vatPct > 50 || p.taxPct > 50)
       return fail("VAT and tax must be 0–50%");
     const id = nextId("PO");
-    set((x) => ({
+    store.set((x) => ({
       ...x,
       pos: [{ ...p, id, status: "Open" }, ...x.pos],
       requisitions: x.requisitions.map((r) => (r.id === p.reqId ? { ...r, status: "Ordered" } : r)),
@@ -668,11 +659,14 @@ export const ops = {
     return { ok: true, id };
   },
   receivePO(id: string, byId: string) {
-    set((s) => ({ ...s, pos: s.pos.map((p) => (p.id === id ? { ...p, status: "Received" } : p)) }));
+    store.set((s) => ({
+      ...s,
+      pos: s.pos.map((p) => (p.id === id ? { ...p, status: "Received" } : p)),
+    }));
     log(byId, "Goods / work received", id);
   },
   addFR(f: Omit<FR, "id" | "status" | "checkedBy">): R {
-    const s = load();
+    const s = store.get();
     if (!f.lines.length || f.lines.some((l) => !l.item || !l.supplierId || !(l.amount > 0)))
       return fail("Each line needs item, vendor and amount");
     const total = frTotal(f);
@@ -696,20 +690,25 @@ export const ops = {
         );
     }
     const id = nextId(f.kind);
-    set((x) => ({ ...x, frs: [{ ...f, id, status: "Pending", checkedBy: "" }, ...x.frs] }));
+    store.set((x) => ({ ...x, frs: [{ ...f, id, status: "Pending", checkedBy: "" }, ...x.frs] }));
     log(f.byId, `${f.kind} submitted · ৳${total}`, id);
     return { ok: true, id };
   },
   decideFR(id: string, status: "Approved" | "Rejected", byId: string): R {
-    const f = load().frs.find((x) => x.id === id);
+    const f = store.get().frs.find((x) => x.id === id);
     if (!f || f.status !== "Pending") return fail("Already decided");
     if (f.byId === byId) return fail("You submitted this — another person must approve it");
-    set((s) => ({
+    if (f.kind === "SP" && status === "Approved")
+      for (const l of f.lines) {
+        const refused = postingError(today(), l.amount);
+        if (refused) return fail(refused);
+      }
+    store.set((s) => ({
       ...s,
       frs: s.frs.map((x) => (x.id === id ? { ...x, status, checkedBy: byId } : x)),
     }));
     if (f.kind === "SP" && status === "Approved") {
-      const sup = load().suppliers;
+      const sup = store.get().suppliers;
       f.lines.forEach((l) =>
         finance.addExpense({
           date: today(),
@@ -736,13 +735,13 @@ export const ops = {
     if (!r.pickup || !r.drop) return fail("Pick-up and drop-off time are required");
     if (!(r.capacity > 0)) return fail("Seat capacity must be more than 0");
     if (
-      load().routes.some(
-        (x) => x.id !== r.id && x.name.toLowerCase() === r.name.trim().toLowerCase(),
-      )
+      store
+        .get()
+        .routes.some((x) => x.id !== r.id && x.name.toLowerCase() === r.name.trim().toLowerCase())
     )
       return fail("A route with this name exists");
     const id = r.id ?? nextId("RT");
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       routes: s.routes.some((x) => x.id === id)
         ? s.routes.map((x) => (x.id === id ? { ...r, id } : x))
@@ -753,28 +752,28 @@ export const ops = {
   },
   /** A route with assigned riders cannot be deleted. */
   removeRoute(id: string, byId: string): R {
-    const s = load();
+    const s = store.get();
     if (!s.routes.some((x) => x.id === id)) return fail("Route not found");
     if (s.members.some((m) => m.routeId === id))
       return fail("People are assigned to this route — remove them first");
-    set((x) => ({ ...x, routes: x.routes.filter((o) => o.id !== id) }));
+    store.set((x) => archiveRow(x, "routes", id));
     log(byId, "Route deleted", id);
     return { ok: true };
   },
   assign(m: Omit<RouteMember, "since">, byId: string): R {
-    const s = load(),
+    const s = store.get(),
       route = s.routes.find((r) => r.id === m.routeId);
     if (!route) return fail("Choose a route");
     if (s.members.some((x) => x.personId === m.personId))
       return fail("Already on a route — remove them first");
     if (s.members.filter((x) => x.routeId === m.routeId).length >= route.capacity)
       return fail("This route is full");
-    set((x) => ({ ...x, members: [...x.members, { ...m, since: today() }] }));
+    store.set((x) => ({ ...x, members: [...x.members, { ...m, since: today() }] }));
     log(byId, `${m.kind} ${m.personId} assigned`, m.routeId);
     return { ok: true };
   },
   unassign(personId: string, byId: string) {
-    set((s) => ({ ...s, members: s.members.filter((m) => m.personId !== personId) }));
+    store.set((s) => ({ ...s, members: s.members.filter((m) => m.personId !== personId) }));
     log(byId, `${personId} removed from route`, "transport");
   },
 };

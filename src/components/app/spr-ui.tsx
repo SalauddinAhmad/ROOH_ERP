@@ -31,9 +31,10 @@ import {
   v,
 } from "./forms";
 import { fullName, useStudents } from "@/lib/student-store";
-import { TERMS, today } from "@/lib/academic-store";
+import { TERMS } from "@/lib/academic-store";
 import { getSpr, spr, useSpr, type DailyRow, type Program } from "@/lib/spr-store";
 import { fmtDate } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 const COLS: { k: keyof DailyRow; label: string; hint: string }[] = [
   { k: "daily", label: "Daily", hint: "New lesson (Sabaq)" },
@@ -147,7 +148,15 @@ export function HalaqaAssignPage({ program }: { program: Program }) {
               {
                 label: "Action",
                 cell: (h) => (
-                  <GhostBtn tone="danger" onClick={() => spr.removeHalaqa(h.id)}>
+                  <GhostBtn
+                    tone="danger"
+                    onClick={() => {
+                      if (!confirm(`Remove halaqa ${h.number}?`)) return;
+                      const error = spr.removeHalaqa(h.id);
+                      if (error) toast.error(error);
+                      else toast.success("Halaqa removed");
+                    }}
+                  >
                     Remove
                   </GhostBtn>
                 ),
@@ -369,14 +378,13 @@ export function DailyProgressPage({ program }: { program: Program }) {
   const h = useSpr((s) => s.halaqas.find((x) => x.id === hid));
   const nameOf = useNameOf();
   const [rows, setRows] = useState<Record<string, DailyRow>>({});
-  useEffect(
-    () =>
-      setRows(
-        getSpr().daily.find((d) => d.program === program && d.halaqaId === hid && d.date === date)
-          ?.rows ?? {},
-      ),
-    [hid, date, program],
-  );
+  useEffect(() => {
+    const saved = getSpr().daily.find(
+      (d) => d.program === program && d.halaqaId === hid && d.date === date,
+    );
+    setRows(saved?.rows ?? {});
+    if (saved) setTerm(saved.term);
+  }, [hid, date, program]);
   const save = () => {
     if (date > today()) return void toast.error("Can’t record progress for a future date");
     const filled = Object.fromEntries(

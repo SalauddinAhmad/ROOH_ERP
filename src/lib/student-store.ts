@@ -1,7 +1,9 @@
 // Demo Admissions & Students store kept in this browser (localStorage).
 // Replace with the school's own API; the server must re-validate everything and enforce `module.students`.
-import { useSyncExternalStore } from "react";
+import { createBrowserStore } from "./browser-store";
+import { archiveRow, type WithArchive } from "./archive";
 import { STUDENTS } from "./portal-data";
+import { daysAgo, today } from "./dates";
 
 export const CLASSES = [
   "PG",
@@ -161,6 +163,8 @@ export interface ExitRec {
   reason: string;
   feedback: string;
   status: ApprovalStatus;
+  /** Employee ID of who approved or rejected it. */
+  decidedBy?: string | undefined;
 }
 export interface Incident {
   id: string;
@@ -178,6 +182,10 @@ export interface TcRequest {
   requestedOn: string;
   status: ApprovalStatus;
   certNo?: string | undefined;
+  /** Date printed on the certificate. Certificates issued before this field existed have none. */
+  issuedOn?: string | undefined;
+  /** Employee ID of who approved or rejected it. */
+  decidedBy?: string | undefined;
 }
 export interface CertSettings {
   title: string;
@@ -186,7 +194,7 @@ export interface CertSettings {
   sign2: string;
 }
 
-interface State {
+interface State extends WithArchive {
   soldForms: SoldForm[];
   applicants: Applicant[];
   students: StudentRec[];
@@ -197,13 +205,6 @@ interface State {
   cert: CertSettings;
 }
 
-const KEY = "rooh-student-store-v1";
-const iso = (d = new Date()) => d.toISOString().slice(0, 10);
-const daysAgo = (n: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return iso(d);
-};
 const CAMPUS: Campus = { branchId: "BR-1", buildingId: "BL-1" };
 const split = (n: string) => {
   const [f = "", ...r] = n.split(" ");
@@ -416,39 +417,9 @@ const seed = (): State => ({
   },
 });
 
-let state: State | null = null;
-const listeners = new Set<() => void>();
-function load(): State {
-  if (state) return state;
-  if (typeof window === "undefined") return seed();
-  try {
-    const raw = localStorage.getItem(KEY);
-    state = raw ? { ...seed(), ...(JSON.parse(raw) as Partial<State>) } : seed();
-  } catch {
-    state = seed();
-  }
-  return state;
-}
-function set(fn: (s: State) => State) {
-  state = fn(load());
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* storage full — keep in memory */
-  }
-  listeners.forEach((l) => l());
-}
-const SERVER_STATE = seed();
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
-export function useStudents<T>(select: (s: State) => T): T {
-  return select(useSyncExternalStore(subscribe, load, () => SERVER_STATE));
-}
-export const getStudents = () => load();
+const store = createBrowserStore<State>({ key: "rooh-student-store-v1", seed });
+export const useStudents = store.use;
+export const getStudents = store.get;
 
 // ---------- Helpers ----------
 export const fullName = (p: { firstName: string; lastName: string }) =>
@@ -493,13 +464,23 @@ export const testTotal = (t?: TestResult) =>
       }
     : null;
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
-export const findStudentRec = (id: string) => load().students.find((s) => s.id === id);
+/** Same child: same name, birth date and father's phone. */
+const childKey = (s: StudentRec) =>
+  [
+    `${s.firstName} ${s.lastName}`.trim().toLowerCase(),
+    s.dob,
+    s.fatherPhone.replace(/\D/g, ""),
+  ].join("|");
+export const studentsInBranch = (branchId: string) =>
+  store.get().students.filter((s) => s.branchId === branchId).length;
+export const findStudentRec = (id: string) => store.get().students.find((s) => s.id === id);
 export function nextStudentId(prefix = "RIS") {
-  const y = new Date().getFullYear();
+  const y = today().slice(0, 4);
   const n =
     Math.max(
       0,
-      ...load()
+      ...store
+        .get()
         .students.filter((s) => s.id.startsWith(`${prefix}-${y}-`))
         .map((s) => Number(s.id.split("-").pop()) || 0),
     ) + 1;
@@ -509,19 +490,19 @@ export function nextStudentId(prefix = "RIS") {
 // ---------- Mutations (return an error message or null) ----------
 export const students = {
   addSoldForm(f: SoldForm) {
-    if (load().soldForms.some((x) => x.formNo.toLowerCase() === f.formNo.toLowerCase()))
+    if (store.get().soldForms.some((x) => x.formNo.toLowerCase() === f.formNo.toLowerCase()))
       return "This form number is already used";
-    set((s) => ({ ...s, soldForms: [f, ...s.soldForms] }));
+    store.set((s) => ({ ...s, soldForms: [f, ...s.soldForms] }));
     return null;
   },
   submitApplication(a: Omit<Applicant, "status">) {
-    if (load().applicants.some((x) => x.formNo === a.formNo))
+    if (store.get().applicants.some((x) => x.formNo === a.formNo))
       return "An application for this form number already exists";
-    set((s) => ({ ...s, applicants: [{ ...a, status: "Pending" }, ...s.applicants] }));
+    store.set((s) => ({ ...s, applicants: [{ ...a, status: "Pending" }, ...s.applicants] }));
     return null;
   },
   saveTest(formNo: string, test: TestResult, eligible: boolean) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       applicants: s.applicants.map((a) =>
         a.formNo === formNo && a.status !== "Admitted"
@@ -531,8 +512,8 @@ export const students = {
     }));
   },
   admit(rec: StudentRec) {
-    if (load().students.some((x) => x.id === rec.id)) return "This student ID already exists";
-    set((s) => ({
+    if (store.get().students.some((x) => x.id === rec.id)) return "This student ID already exists";
+    store.set((s) => ({
       ...s,
       students: [rec, ...s.students],
       applicants: rec.fromForm
@@ -541,79 +522,98 @@ export const students = {
     }));
     return null;
   },
-  importStudents(recs: StudentRec[]) {
-    set((s) => ({ ...s, students: [...recs, ...s.students] }));
+  /** Adds only new children. Returns the ones left out, so that the page can name them. */
+  importStudents(recs: StudentRec[]): { added: number; duplicates: StudentRec[] } {
+    const current = store.get().students;
+    const ids = new Set(current.map((s) => s.id));
+    const children = new Set(current.map(childKey));
+    const fresh: StudentRec[] = [];
+    const duplicates: StudentRec[] = [];
+    for (const rec of recs) {
+      if (ids.has(rec.id) || children.has(childKey(rec))) {
+        duplicates.push(rec);
+        continue;
+      }
+      ids.add(rec.id);
+      children.add(childKey(rec));
+      fresh.push(rec);
+    }
+    if (fresh.length) store.set((s) => ({ ...s, students: [...fresh, ...s.students] }));
+    return { added: fresh.length, duplicates };
   },
   updateStudent(rec: StudentRec) {
-    set((s) => ({ ...s, students: s.students.map((x) => (x.id === rec.id ? rec : x)) }));
+    store.set((s) => ({ ...s, students: s.students.map((x) => (x.id === rec.id ? rec : x)) }));
   },
   addHouse(name: string) {
-    if (load().houses.some((h) => h.name.toLowerCase() === name.toLowerCase()))
+    if (store.get().houses.some((h) => h.name.toLowerCase() === name.toLowerCase()))
       return "This house already exists";
-    set((s) => ({ ...s, houses: [...s.houses, { id: uid("HS-"), name, approved: false }] }));
+    store.set((s) => ({ ...s, houses: [...s.houses, { id: uid("HS-"), name, approved: false }] }));
     return null;
   },
   approveHouse(id: string) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       houses: s.houses.map((h) => (h.id === id ? { ...h, approved: true } : h)),
     }));
   },
   removeHouse(id: string) {
-    set((s) => ({ ...s, houses: s.houses.filter((h) => h.id !== id) }));
+    store.set((s) => archiveRow(s, "houses", id));
   },
   requestExit(e: Omit<ExitRec, "id" | "status">) {
-    if (load().exits.some((x) => x.studentId === e.studentId && x.status === "Pending"))
+    if (store.get().exits.some((x) => x.studentId === e.studentId && x.status === "Pending"))
       return "An exit request is already pending for this student";
-    set((s) => ({ ...s, exits: [{ ...e, id: uid("EX-"), status: "Pending" }, ...s.exits] }));
+    store.set((s) => ({ ...s, exits: [{ ...e, id: uid("EX-"), status: "Pending" }, ...s.exits] }));
     return null;
   },
-  decideExit(id: string, status: "Approved" | "Rejected") {
-    const ex = load().exits.find((x) => x.id === id);
-    if (!ex || ex.status !== "Pending") return;
-    set((s) => ({
+  decideExit(id: string, status: "Approved" | "Rejected", byId: string): string | null {
+    const ex = store.get().exits.find((x) => x.id === id);
+    if (!ex) return "Exit request not found";
+    if (ex.status !== "Pending") return "This request is already decided";
+    store.set((s) => ({
       ...s,
-      exits: s.exits.map((x) => (x.id === id ? { ...x, status } : x)),
+      exits: s.exits.map((x) => (x.id === id ? { ...x, status, decidedBy: byId } : x)),
       students:
         status === "Approved"
           ? s.students.map((st) => (st.id === ex.studentId ? { ...st, status: "Alumni" } : st))
           : s.students,
     }));
+    return null;
   },
   addIncident(i: Omit<Incident, "id">) {
-    set((s) => ({ ...s, incidents: [{ ...i, id: uid("IN-") }, ...s.incidents] }));
+    store.set((s) => ({ ...s, incidents: [{ ...i, id: uid("IN-") }, ...s.incidents] }));
   },
   requestTc(t: Omit<TcRequest, "id" | "status" | "requestedOn">) {
-    if (load().tcRequests.some((x) => x.studentId === t.studentId && x.status === "Pending"))
+    if (store.get().tcRequests.some((x) => x.studentId === t.studentId && x.status === "Pending"))
       return "A TC request is already pending for this student";
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       tcRequests: [
-        { ...t, id: uid("TC-"), status: "Pending", requestedOn: iso() },
+        { ...t, id: uid("TC-"), status: "Pending", requestedOn: today() },
         ...s.tcRequests,
       ],
     }));
     return null;
   },
-  decideTc(id: string, status: "Approved" | "Rejected") {
-    set((s) => ({
+  decideTc(id: string, status: "Approved" | "Rejected", byId: string): string | null {
+    const requests = store.get().tcRequests;
+    const request = requests.find((x) => x.id === id);
+    if (!request) return "TC request not found";
+    if (request.status !== "Pending") return "This request is already decided";
+    const serial = String(requests.filter((t) => t.certNo).length + 1).padStart(3, "0");
+    const issued =
+      status === "Approved"
+        ? { certNo: `TC-${today().slice(0, 4)}-${serial}`, issuedOn: today() }
+        : {};
+    store.set((s) => ({
       ...s,
       tcRequests: s.tcRequests.map((x) =>
-        x.id === id && x.status === "Pending"
-          ? {
-              ...x,
-              status,
-              certNo:
-                status === "Approved"
-                  ? `TC-${new Date().getFullYear()}-${String(s.tcRequests.filter((t) => t.certNo).length + 1).padStart(3, "0")}`
-                  : undefined,
-            }
-          : x,
+        x.id === id ? { ...x, status, decidedBy: byId, ...issued } : x,
       ),
     }));
+    return null;
   },
   saveCert(c: CertSettings) {
-    set((s) => ({ ...s, cert: c }));
+    store.set((s) => ({ ...s, cert: c }));
   },
 };
 

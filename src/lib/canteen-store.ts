@@ -1,8 +1,9 @@
 // Browser demo boundary. The school API must atomically enforce these checks and transactions.
-import { useSyncExternalStore } from "react";
+import { createBrowserStore } from "./browser-store";
 import { can, getEmployee, getHR, approvalCheck, type Permission } from "./hr-store";
 import { getStudents, fullName } from "./student-store";
-import { closedDate, finance, today } from "./finance-store";
+import { closedDate, finance } from "./finance-store";
+import { today } from "./dates";
 
 export interface MenuItem {
   id: string;
@@ -98,7 +99,6 @@ export interface CanteenState {
   seq: number;
 }
 export type Result = { ok: true; id?: string } | { ok: false; error: string };
-const KEY = "rooh-canteen-store-v1";
 const seed = (): CanteenState => ({
   seq: 0,
   wallets: [],
@@ -158,43 +158,11 @@ const seed = (): CanteenState => ({
     },
   ],
 });
-let state: CanteenState | null = null;
-const server = seed(),
-  listeners = new Set<() => void>();
-function load(): CanteenState {
-  if (typeof window === "undefined") return server;
-  if (state) return state;
-  try {
-    const raw = localStorage.getItem(KEY);
-    state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
-  } catch {
-    state = seed();
-  }
-  return state ?? server;
-}
-function save(s: CanteenState): void {
-  localStorage.setItem(KEY, JSON.stringify(s));
-  state = s;
-  listeners.forEach((l) => l());
-}
-function subscribe(l: () => void) {
-  listeners.add(l);
-  const refresh = (e: StorageEvent) => {
-    if (e.key === KEY) {
-      state = null;
-      listeners.forEach((n) => n());
-    }
-  };
-  window.addEventListener?.("storage", refresh);
-  return () => {
-    listeners.delete(l);
-    window.removeEventListener?.("storage", refresh);
-  };
-}
-export const getCanteen = load;
-export function useCanteen<T>(select: (s: CanteenState) => T): T {
-  return select(useSyncExternalStore(subscribe, load, () => server));
-}
+const store = createBrowserStore<CanteenState>({ key: "rooh-canteen-store-v1", seed });
+// Canteen sales touch wallets and stock together, so a sale the browser cannot store must not count.
+const save = (next: CanteenState) => store.setOrThrow(() => next);
+export const useCanteen = store.use;
+export const getCanteen = store.get;
 const fail = (error: string): Result => ({ ok: false, error });
 const round = (n: number) => Math.round(n * 100) / 100;
 const valid = (n: number) => Number.isFinite(n) && n >= 0 && n <= 10_000_000;
@@ -219,11 +187,11 @@ export function personOf(id: string) {
   );
   return employee ? { id: employee.id, name: employee.name, kind: "Staff" } : null;
 }
-export const walletBalance = (id: string, s = load()) =>
+export const walletBalance = (id: string, s = store.get()) =>
   round(s.entries.filter((e) => e.personId === id).reduce((n, e) => n + e.amount, 0));
-export const openShift = (byId: string, s = load()) =>
+export const openShift = (byId: string, s = store.get()) =>
   s.shifts.find((x) => x.byId === byId && !x.closedAt);
-export function shiftTotals(shift: Shift, s = load()) {
+export function shiftTotals(shift: Shift, s = store.get()) {
   const cashSales = s.sales
     .filter((x) => x.shiftId === shift.id && x.mode === "Cash")
     .reduce((n, x) => n + x.total, 0);
@@ -248,7 +216,7 @@ export const canteen = {
   open(byId: string, opening: number): Result {
     const err = access(byId, "canteen.sell");
     if (err) return fail(err);
-    const s = load();
+    const s = store.get();
     if (!valid(opening)) return fail("Enter a valid opening cash amount");
     if (openShift(byId, s)) return fail("You already have an open shift");
     const id = next(s, "SHIFT");
@@ -263,7 +231,7 @@ export const canteen = {
     const err = access(byId, "canteen.wallet");
     if (err) return fail(err);
     const p = personOf(personId),
-      s = load(),
+      s = store.get(),
       shift = openShift(byId, s);
     if (!p) return fail("Student / Employee ID was not found");
     if (!shift) return fail("Open your cash shift first");
@@ -306,7 +274,7 @@ export const canteen = {
     const err = access(byId, "canteen.wallet");
     if (err) return fail(err);
     const p = personOf(personId),
-      s = load();
+      s = store.get();
     if (!p || !valid(dailyLimit) || blockedItems.some((id) => !s.items.some((i) => i.id === id)))
       return fail("Enter a valid person, limit and menu items");
     const w: Wallet = {
@@ -328,7 +296,7 @@ export const canteen = {
   ): Result {
     const err = access(byId, "canteen.sell");
     if (err) return fail(err);
-    const s = load(),
+    const s = store.get(),
       shift = openShift(byId, s);
     if (!shift) return fail("Open your cash shift first");
     if (
@@ -423,7 +391,7 @@ export const canteen = {
   saveItem(input: Omit<MenuItem, "stock" | "id">, byId: string, editId?: string): Result {
     const err = access(byId, "canteen.stock");
     if (err) return fail(err);
-    const s = load();
+    const s = store.get();
     if (
       !input.name.trim() ||
       !input.category.trim() ||
@@ -466,7 +434,7 @@ export const canteen = {
   ): Result {
     const err = access(byId, "canteen.stock");
     if (err) return fail(err);
-    const s = load(),
+    const s = store.get(),
       item = s.items.find((i) => i.id === itemId);
     if (
       !item ||
@@ -491,7 +459,7 @@ export const canteen = {
   requestRefund(saleId: string, reason: string, restock: boolean, byId: string): Result {
     const err = access(byId, "canteen.sell");
     if (err) return fail(err);
-    const s = load(),
+    const s = store.get(),
       sale = s.sales.find((x) => x.id === saleId);
     if (
       !sale ||
@@ -515,7 +483,7 @@ export const canteen = {
   decideRefund(id: string, approved: boolean, byId: string): Result {
     const err = access(byId, "canteen.refund");
     if (err) return fail(err);
-    const s = load(),
+    const s = store.get(),
       r = s.refunds.find((x) => x.id === id),
       sale = s.sales.find((x) => x.id === r?.saleId),
       shift = openShift(byId, s),
@@ -594,7 +562,7 @@ export const canteen = {
   close(byId: string, counted: number, note: string): Result {
     const err = access(byId, "canteen.sell");
     if (err) return fail(err);
-    const s = load(),
+    const s = store.get(),
       shift = openShift(byId, s);
     if (!shift || !valid(counted)) return fail("Open shift and valid counted cash are required");
     const totals = shiftTotals(shift, s),
@@ -621,7 +589,7 @@ export const canteen = {
     const err = access(byId, "canteen.reports");
     if (err) return fail(err);
     const e = getEmployee(byId),
-      s = load(),
+      s = store.get(),
       shift = s.shifts.find((x) => x.id === shiftId);
     if (!e || !can(e, "finance.entry")) return fail("Finance entry permission is required");
     if (!shift?.closedAt || shift.financeRef)
@@ -651,7 +619,4 @@ export const canteen = {
     return { ok: true };
   },
 };
-export function __resetCanteen() {
-  state = null;
-  localStorage.removeItem(KEY);
-}
+export const __resetCanteen = store.reset;

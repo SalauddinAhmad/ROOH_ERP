@@ -43,7 +43,7 @@ function EcaMembersPage() {
       </Card>
       <Card title={`Members (${rows.length})`}>
         <DataTable
-          rowKey={(r) => r.m.clubId + r.m.studentId}
+          rowKey={(r) => `${r.m.clubId}|${r.m.studentId}|${r.m.session}`}
           rows={rows}
           empty="No members yet"
           cols={[
@@ -67,7 +67,7 @@ function EcaMembersPage() {
             {
               label: "Action",
               cell: (r) => (
-                <GhostBtn onClick={() => spr.toggleMember(r.m.clubId, r.m.studentId)}>
+                <GhostBtn onClick={() => spr.toggleMember(r.m.clubId, r.m.studentId, r.m.session)}>
                   {r.m.active ? "Mark left" : "Re-activate"}
                 </GhostBtn>
               ),

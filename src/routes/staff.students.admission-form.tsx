@@ -38,6 +38,7 @@ import {
   useStudents,
   type SoldForm,
 } from "@/lib/student-store";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/students/admission-form")({
   head: () => ({
@@ -147,7 +148,7 @@ function AdmissionFormPage() {
                 name="submittedOn"
                 type="date"
                 required
-                defaultValue={new Date().toISOString().slice(0, 10)}
+                defaultValue={today()}
               />
               <CampusSelect
                 {...(pick ? { defaultValue: `${pick.branchId}|${pick.buildingId}` } : {})}

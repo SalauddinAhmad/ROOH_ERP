@@ -44,6 +44,7 @@ import {
 import { taka, fmtDate } from "@/lib/portal-data";
 import { printPad, amountInWords, type PadDoc } from "@/lib/print-pad";
 import menuPhoto from "@/assets/canteen-menu.jpg";
+import { today } from "@/lib/dates";
 
 function notify(r: Result, message: string) {
   if (!r.ok) {
@@ -65,7 +66,6 @@ function Frame({ title, children }: { title: string; children: ReactNode }) {
     </ModulePage>
   );
 }
-const today = () => new Date().toISOString().slice(0, 10);
 function Customer({ id }: { id: string }) {
   return id.startsWith("EMP-") ? (
     <span className="font-mono text-xs">{id}</span>

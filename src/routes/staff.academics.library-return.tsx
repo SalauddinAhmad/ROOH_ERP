@@ -14,9 +14,9 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import { today } from "@/lib/academic-store";
 import { FINE_PER_DAY, lateFine, spr, useSpr } from "@/lib/spr-store";
 import { fmtDate, taka } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/academics/library-return")({
   head: () => ({

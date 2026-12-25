@@ -9,7 +9,7 @@ Object.assign(globalThis, {
     removeItem: (k: string) => void mem.delete(k),
   },
 });
-const { leads, getLeads, __resetLeads, normPhone, parseCsv, stats } = await import("./lead-store");
+const { leads, getLeads, __resetLeads, normPhone, stats } = await import("./lead-store");
 const { getStudents } = await import("./student-store");
 
 beforeEach(() => {
@@ -30,17 +30,11 @@ const base = {
   nextFollowUp: "",
 };
 
-describe("phones and CSV", () => {
+describe("phones", () => {
   it("normalises BD numbers", () => {
     expect(normPhone("+8801912345678")).toBe("01912345678");
     expect(normPhone("1912345678")).toBe("01912345678");
     expect(normPhone("0121234567")).toBe("");
-  });
-  it("parses quoted CSV", () => {
-    expect(parseCsv('a,b\r\n"x, y","he said ""hi"""\n')).toEqual([
-      ["a", "b"],
-      ["x, y", 'he said "hi"'],
-    ]);
   });
 });
 

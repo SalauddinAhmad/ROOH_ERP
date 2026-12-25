@@ -3,6 +3,7 @@
 // summary, and lists the details an auditor would expect but are absent. Suggestions are advisory:
 // staff confirm the head before saving. The school's own rule list is the single source of truth.
 import { amountInWords } from "./print-pad";
+import { today } from "./dates";
 
 export interface BillCheckInput {
   supplier: string;
@@ -131,7 +132,7 @@ const CONCEPTS: Concept[] = [
       "snack",
       "fruit",
       "banana",
-      "date",
+      "khejur",
       "cake",
       "refreshment",
     ],
@@ -406,20 +407,20 @@ const STOP = new Set([
   "purchase",
 ]);
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const taka = (n: number) => "৳" + Math.round(n).toLocaleString("en-IN");
+const taka = (n: number) => "৳" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const todayISO = () => new Date().toISOString().slice(0, 10);
 
-/** Keyword match. Short all-caps terms (AC, TV, DESCO) must keep their case; the rest match anywhere as a whole word. */
+/** Capital-only terms: in small letters they are ordinary words ("follow-ups", "a/c"). */
+const CASE_SENSITIVE = new Set(["AC", "UPS"]);
+/** Whole-word keyword match, singular or plural. A trailing * matches any ending. */
 function hit(raw: string, low: string, w: string): boolean {
   const stem = w.endsWith("*");
   const k = stem ? w.slice(0, -1) : w;
   if (!k) return false;
-  const e = esc(k);
-  const tail = stem ? "" : "(?![a-z0-9])";
-  if (/^[A-Z0-9&+@.]{2,10}$/.test(k))
-    return new RegExp(`(^|[^A-Za-z0-9])${e}${tail}`, "i").test(raw);
-  return new RegExp(`(^|[^a-z0-9])${e}${tail}`).test(low);
+  const tail = stem ? "" : "(?:e?s)?(?![A-Za-z0-9])";
+  const text = CASE_SENSITIVE.has(k) ? raw : low;
+  const word = CASE_SENSITIVE.has(k) ? k : k.toLowerCase();
+  return new RegExp(`(^|[^A-Za-z0-9])${esc(word)}${tail}`).test(text);
 }
 
 /** Words taken straight from the head's own name — the strongest signal of all. */
@@ -464,8 +465,8 @@ const hasQty = (t: string) =>
   /\bqty\b|\bquantity\b/i.test(t) ||
   /\d+\s*[x×]\s*\d+/.test(t);
 const hasRate = (t: string) =>
-  /(?:৳|tk\.?|taka|rs\.?)\s*\d+/i.test(t) ||
-  /\d+(?:\.\d+)?\s*(?:৳|tk\.?|taka|rs\.?)/i.test(t) ||
+  /(?:৳|\b(?:tk|taka|rs)\.?)\s*\d+/i.test(t) ||
+  /\d+(?:\.\d+)?\s*(?:৳|(?:tk|taka|rs)\b)/i.test(t) ||
   /\b(?:rate|per|@)\s*[:=]?\s*\d+/i.test(t) ||
   /\d+(?:\.\d+)?\s*\/\s*(?:pcs?|pc|piece|copy|kg|litre|ltr|bottle|box|set|month|day|hour|dozen|ream|feet|ft|gallon)\b/i.test(
     t,
@@ -481,10 +482,19 @@ const hasDelivery = (t: string) =>
   );
 const hasQuote = (t: string) => /quotation|quote|proforma|comparison|tender|samples? from/i.test(t);
 
-/** A total written in the notes that disagrees with the amount typed. */
+/** The money total written in the notes. "total 100 notebooks" is a quantity, so it does not count. */
 function totalInNotes(t: string): number | null {
-  const m = /(?:total|amount|sum|gross)\D{0,10}(\d[\d,]{2,})/i.exec(t);
-  const found = m?.[1];
+  const label = "(?:total|amount|sum|gross)";
+  const number = "(\\d[\\d,]{2,}(?:\\.\\d+)?)(?![\\d,]*\\d)";
+  const withCurrency = new RegExp(
+    `${label}[^\\d\\n]{0,8}(?:৳|\\b(?:tk|taka|rs)\\.?)\\s*${number}`,
+    "i",
+  );
+  const alone = new RegExp(
+    `${label}\\D{0,10}${number}(?=\\s*(?:৳|/-|[.,;)\\n]|$|(?:tk|taka|rs|only|incl\\w*|with|for|after|and|paid)\\b))`,
+    "i",
+  );
+  const found = (withCurrency.exec(t) ?? alone.exec(t))?.[1];
   if (!found) return null;
   const n = Number(found.replace(/,/g, ""));
   return Number.isFinite(n) ? n : null;
@@ -587,8 +597,8 @@ const DROP = new Set([
 function itemsPhrase(notes: string): string {
   const cleaned = notes
     .replace(/[@@]\s*\d+(?:[.,]\d+)?/g, " ")
-    .replace(/(?:৳|tk\.?|taka|rs\.?)\s*\d+(?:[.,]\d+)?/gi, " ")
-    .replace(/\d+(?:[.,]\d+)?\s*(?:৳|tk\.?|taka|rs\.?)/gi, " ")
+    .replace(/(?:৳|\b(?:tk|taka|rs)\.?)\s*\d+(?:[.,]\d+)?/gi, " ")
+    .replace(/\d+(?:[.,]\d+)?\s*(?:৳|(?:tk|taka|rs)\b\.?)/gi, " ")
     .replace(/\b(?:rate|per)\s*[:=]?\s*\d+(?:[.,]\d+)?/gi, " ")
     .replace(/\d/g, " ")
     .replace(/[^\w\s/&+-]/g, " ")
@@ -622,7 +632,7 @@ export function checkBill(input: BillCheckInput, heads: string[]): BillCheckResu
   else if (!/^01\d{9}$/.test(input.contact.trim()))
     missing.push("Supplier contact number is not an 11-digit mobile number");
   if (!input.date) missing.push("Bill date");
-  else if (input.date > todayISO()) missing.push("Bill date is in the future");
+  else if (input.date > today()) missing.push("Bill date is in the future");
   if (!(amount > 0)) missing.push("Bill amount");
   if (!notes) missing.push("Item details — what was bought, how much");
   else {

@@ -12,6 +12,7 @@ import {
   School,
   Users,
   ClipboardCheck,
+  ClipboardList,
   ShieldCheck,
 } from "lucide-react";
 import { AppShell, type NavItem } from "@/components/app/AppShell";
@@ -40,6 +41,13 @@ const NAV: Item[] = [
     to: "/staff/checklist",
     label: "Checklist",
     icon: ListChecks,
+    group: "My work",
+    personal: true,
+  },
+  {
+    to: "/staff/hr/task-view",
+    label: "My tasks",
+    icon: ClipboardList,
     group: "My work",
     personal: true,
   },
@@ -115,13 +123,14 @@ function StaffLayout() {
     return (
       <div className="grid min-h-screen place-items-center text-muted-foreground">Loading…</div>
     );
-  const perms = permsOf(emp, { rolePerms } as never);
+  const perms = permsOf(emp, { rolePerms });
   const isOwner = emp.role === "super_admin";
   const nav = NAV.filter(
     (n) => (!n.perm || perms.includes(n.perm)) && !(isOwner && n.personal),
   ).map((n) => (isOwner && n.group === "My work" ? { ...n, group: "Overview" } : n));
   const logout = () => {
     clearSession();
+    // Offline: this browser is signed out anyway and the server session expires by itself.
     void serverLogout().catch(() => {});
     navigate({ to: "/", replace: true });
   };

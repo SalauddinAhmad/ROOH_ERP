@@ -10,7 +10,8 @@ import { useHR } from "@/lib/hr-store";
 import type { Employee } from "@/lib/staff-data";
 import { monthLabel } from "@/lib/fee-store";
 import { fmtDate, taka } from "@/lib/portal-data";
-import { EMP_TYPES, payroll, thisMonth, usePayroll, type PayRow } from "@/lib/payroll-store";
+import { EMP_TYPES, payroll, usePayroll, type PayRow } from "@/lib/payroll-store";
+import { addMonths, thisMonth } from "@/lib/dates";
 
 export function HRPage(props: {
   title: string;
@@ -79,15 +80,8 @@ export function MonthSelect({
   onChange: (m: string) => void;
   label?: string;
 }) {
-  const opts = useMemo(() => {
-    const d = new Date();
-    d.setMonth(d.getMonth() + 1);
-    return Array.from({ length: 14 }, () => {
-      const m = d.toISOString().slice(0, 7);
-      d.setMonth(d.getMonth() - 1);
-      return m;
-    });
-  }, []);
+  // Next month first, then this month and the twelve before it.
+  const opts = Array.from({ length: 14 }, (_, i) => addMonths(thisMonth(), 1 - i));
   return (
     <select
       value={value}

@@ -8,6 +8,7 @@ import { DataTable, inputCls } from "@/components/app/forms";
 import { useHR } from "@/lib/hr-store";
 import { empAttendance, hhmm, payroll, usePayroll } from "@/lib/payroll-store";
 import { fmtDate } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/hr/attendance")({
   head: () => ({
@@ -15,8 +16,6 @@ export const Route = createFileRoute("/staff/hr/attendance")({
   }),
   component: Attendance,
 });
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 function Attendance() {
   const emps = useHR((s) => s.employees);

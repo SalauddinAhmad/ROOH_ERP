@@ -1,7 +1,9 @@
 // Academic Calendar demo store (localStorage). Own entries (holidays, exams, events, tours, meetings)
 // plus read-only entries pulled from Front Office events and Academics weekly meetings.
 // The real server must apply the same validate() rules and serve one calendar to staff and guardians.
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo } from "react";
+import { createBrowserStore } from "./browser-store";
+import { archiveRow, type WithArchive } from "./archive";
 import { useFront } from "./front-store";
 import { useAcademics } from "./academic-store";
 
@@ -29,10 +31,9 @@ export interface CalItem extends CalEntry {
   source: "Calendar" | "Front Office" | "Weekly Meeting";
 }
 
-interface State {
+interface State extends WithArchive {
   entries: CalEntry[];
 }
-const KEY = "rooh-calendar-store-v2";
 // Official ROOH Event Calendar 2026-2027 (school-supplied document), not demo data.
 const seed = (): State => ({
   entries: [
@@ -459,36 +460,9 @@ const seed = (): State => ({
   ],
 });
 
-let state: State | null = null;
-const listeners = new Set<() => void>();
-function load(): State {
-  if (state) return state;
-  if (typeof window === "undefined") return SERVER;
-  try {
-    const raw = localStorage.getItem(KEY);
-    state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
-  } catch {
-    state = seed();
-  }
-  return state!;
-}
-const SERVER = seed();
-function set(fn: (s: State) => State) {
-  state = fn(load());
-  localStorage.setItem(KEY, JSON.stringify(state));
-  listeners.forEach((l) => l());
-}
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
-export const useCalendarStore = () => useSyncExternalStore(subscribe, load, () => SERVER);
-export function __resetCalendar() {
-  state = null;
-  if (typeof localStorage !== "undefined") localStorage.removeItem(KEY);
-}
+const store = createBrowserStore<State>({ key: "rooh-calendar-store-v2", seed });
+export const useCalendarStore = () => store.use((s) => s);
+export const __resetCalendar = store.reset;
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export function validate(e: Omit<CalEntry, "id" | "createdBy">): string | null {
@@ -511,7 +485,7 @@ export const calendar = {
     const clean = { ...e, title: e.title.trim(), audience: e.audience.trim(), note: e.note.trim() };
     const err = validate(clean);
     if (err) return err;
-    set((s) => {
+    store.set((s) => {
       const id = e.id ?? `CL-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
       const rec: CalEntry = { ...clean, id, createdBy: by };
       return {
@@ -521,7 +495,7 @@ export const calendar = {
     return null;
   },
   remove(id: string) {
-    set((s) => ({ entries: s.entries.filter((x) => x.id !== id) }));
+    store.set((s) => archiveRow(s, "entries", id));
   },
 };
 
@@ -583,25 +557,29 @@ const classIdx = (t: string) => {
     .trim()
     .toLowerCase()
     .replace(/^play( group)?$/, "pg")
-    .replace(/^class /, "grade ");
+    .replace(/^class /, "grade ")
+    .replace(/^(?=\d)/, "grade ");
   return CLASS_ORDER.findIndex((c) => c.toLowerCase() === v);
 };
-/** Meetings and staff-only entries are hidden; "Play to Grade 5" style ranges or a listed class limit it to those classes. */
+const CLASS_NAME = "pg|play(?: group)?|nursery|kg|(?:grade|class) \\d{1,2}";
+const CLASS_RANGE = new RegExp(
+  `\\b(${CLASS_NAME})\\s*(?:to|-|–)\\s*(${CLASS_NAME}|\\d{1,2})\\b`,
+  "i",
+);
+const ANY_CLASS = new RegExp(`\\b(?:${CLASS_NAME})\\b`, "gi");
+const FAMILIES = /\b(all|everyone|school|students?|guardians?|parents?)\b/i;
+/**
+ * Meetings and staff-only entries are hidden. A class or a range such as "Play to Grade 5" limits the
+ * entry to those classes. Text that names neither a class nor the families stays hidden.
+ */
 export function forGuardian(item: Pick<CalItem, "kind" | "audience">, className: string): boolean {
   if (item.kind === "Meeting") return false;
-  const a = item.audience.trim();
-  if (!a || /^(all|everyone|guardians?|parents?|students?)$/i.test(a)) return true;
-  if (STAFF_ONLY.test(a) && !/(student|guardian|parent)/i.test(a)) return false;
+  const audience = item.audience.trim();
+  if (!audience) return true;
+  if (STAFF_ONLY.test(audience) && !/(student|guardian|parent)/i.test(audience)) return false;
   const me = classIdx(className);
-  const range = a.match(/^(.+?)\s*(?:to|-|–)\s*(.+)$/i);
-  if (range) {
-    const lo = classIdx(range[1]!),
-      hi = classIdx(range[2]!);
-    if (lo >= 0 && hi >= 0) return me >= lo && me <= hi;
-  }
-  const listed = a
-    .split(/[,/&]| and /i)
-    .map(classIdx)
-    .filter((i) => i >= 0);
-  return listed.length ? listed.includes(me) : true;
+  const range = CLASS_RANGE.exec(audience);
+  if (range) return me >= classIdx(range[1]!) && me <= classIdx(range[2]!);
+  const named = audience.match(ANY_CLASS)?.map(classIdx);
+  return named ? named.includes(me) : FAMILIES.test(audience);
 }

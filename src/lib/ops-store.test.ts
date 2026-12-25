@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { closeJanuary2020 } from "./test-helpers";
 
 const mem = new Map<string, string>();
 Object.assign(globalThis, {
@@ -74,5 +75,32 @@ describe("Products & routes edit/delete", () => {
     expect(ops.removeRoute(r.id, "EMP-000").ok).toBe(false);
     getOps().members.length = 0;
     expect(ops.removeRoute(r.id, "EMP-000").ok).toBe(true);
+  });
+});
+
+describe("totals and closed months", () => {
+  it("takes the discount from a deal and adds VAT and tax to an order", async () => {
+    const { dealTotal, poTotal } = await import("./ops-store");
+    const line = { productId: "P", description: "", qty: 2, price: 480, discount: 0 };
+    expect(dealTotal({ lines: [line], extraDiscount: 10, discType: "%" })).toBe(864);
+    const order = { lines: [{ amount: 1000 }], vatPct: 15, taxPct: 5 };
+    expect(poTotal(order as Parameters<typeof poTotal>[0])).toBe(1200);
+  });
+  it("refuses a purchase in a month that accounts already closed", async () => {
+    await closeJanuary2020();
+    const line = { productId: "P", description: "", qty: 1, price: 100, discount: 0 };
+    const deal = {
+      kind: "Purchase" as const,
+      partyId: "V",
+      lines: [line],
+      extraDiscount: 0,
+      discType: "%" as const,
+      paid: 100,
+      account: "Cash" as const,
+      byId: "EMP-000",
+    };
+    const before = getOps().deals.length;
+    expect(ops.saveDeal({ ...deal, date: "2020-01-15" }).ok).toBe(false);
+    expect(getOps().deals).toHaveLength(before);
   });
 });

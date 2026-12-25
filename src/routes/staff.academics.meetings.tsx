@@ -17,8 +17,9 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import { DEPARTMENTS, academics, today, useAcademics, type AgendaItem } from "@/lib/academic-store";
+import { DEPARTMENTS, academics, useAcademics, type AgendaItem } from "@/lib/academic-store";
 import { fmtDate } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/academics/meetings")({
   head: () => ({

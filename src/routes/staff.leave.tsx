@@ -10,9 +10,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { hr, leaveUsed, useHR, type LeaveStatus } from "@/lib/hr-store";
+import { hr, leaveLeft, leaveTone, leaveUsed, leaveYear, useHR } from "@/lib/hr-store";
 import { fmtDate } from "@/lib/portal-data";
 import type { LeaveType } from "@/lib/staff-data";
+import { isoDate } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/leave")({
   head: () => ({ meta: [{ title: "My Leave — ROOH Staff Workspace" }] }),
@@ -20,8 +21,6 @@ export const Route = createFileRoute("/staff/leave")({
 });
 
 const TYPES: LeaveType[] = ["Annual", "Special", "Short", "Early"];
-export const statusTone = (s: LeaveStatus) =>
-  s === "Approved" ? "success" : s === "Rejected" ? "danger" : "brand";
 
 function Leave() {
   const e = useEmployeeCtx();
@@ -80,7 +79,7 @@ function Leave() {
                     <p className="font-medium">
                       {l.type} leave · {l.days} day{l.days > 1 ? "s" : ""}
                     </p>
-                    <Pill tone={statusTone(l.status)}>{l.status}</Pill>
+                    <Pill tone={leaveTone(l.status)}>{l.status}</Pill>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {fmtDate(l.from)}
@@ -110,7 +109,7 @@ function Leave() {
       <ApplyDialog
         open={open}
         onOpenChange={setOpen}
-        remaining={(t) => e.leaveQuota[t] - used[t]}
+        remaining={(type, from) => leaveLeft(e, type, all, leaveYear({ from }))}
         onSubmit={(r) => {
           hr.applyLeave({ ...r, empId: e.id });
           toast.success("Leave application sent to HR");
@@ -131,7 +130,7 @@ function ApplyDialog({
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  remaining: (t: LeaveType) => number;
+  remaining: (type: LeaveType, from: string) => number;
   defaultContact: string;
   onSubmit: (r: {
     type: LeaveType;
@@ -142,7 +141,7 @@ function ApplyDialog({
     contact: string;
   }) => void;
 }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = isoDate();
   const [type, setType] = useState<LeaveType>("Annual");
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
@@ -152,11 +151,12 @@ function ApplyDialog({
   const days = single
     ? 1
     : Math.max(1, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86400000) + 1);
+  const left = remaining(type, from);
   const err =
     !single && to < from
       ? "End date is before start date."
-      : days > remaining(type)
-        ? `Only ${remaining(type)} ${type.toLowerCase()} leave day(s) left.`
+      : days > left
+        ? `Only ${left} ${type.toLowerCase()} leave day(s) left.`
         : "";
 
   return (

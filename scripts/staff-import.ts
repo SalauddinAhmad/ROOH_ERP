@@ -5,6 +5,7 @@
 // set each person's first password with scripts/staff-login.ts. Keep the CSV outside the Git folder.
 import { readFile } from "node:fs/promises";
 import { getDb } from "../src/lib/db/client.server";
+import { safeDbMessage } from "../src/lib/db/error-message.server";
 import { auditLog, employees } from "../src/lib/db/schema";
 import { planStaffImport } from "../src/lib/staff-import.server";
 
@@ -40,20 +41,21 @@ try {
     }
     if (!plan.add.length) return;
     await tx.insert(employees).values(plan.add);
-    await tx
-      .insert(auditLog)
-      .values(
-        plan.add.map((r) => ({
-          actorId: null,
-          action: "staff.import",
-          entity: "employee",
-          entityId: r.employeeId,
-          details: { role: r.role, by: "scripts/staff-import.ts" },
-        })),
-      );
+    await tx.insert(auditLog).values(
+      plan.add.map((r) => ({
+        actorId: null,
+        action: "staff.import",
+        entity: "employee",
+        entityId: r.employeeId,
+        details: { role: r.role, by: "scripts/staff-import.ts" },
+      })),
+    );
     console.log("Adding…");
   });
   if (apply && !process.exitCode) console.log("✅ Done.");
+} catch (e) {
+  console.error(`❌ Nothing was added. ${safeDbMessage(e)}`);
+  process.exitCode = 1;
 } finally {
   await conn.end();
 }

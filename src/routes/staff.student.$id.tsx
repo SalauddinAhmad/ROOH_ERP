@@ -83,7 +83,7 @@ function StudentRecordPage() {
   const s = sst.students.find((x) => x.id === id);
   // Record access: full (module.students) or class-only for a teacher; money hidden from class access.
   const emp = useEmployeeCtx();
-  const perms = permsOf(emp, { rolePerms: hr.rolePerms } as never);
+  const perms = permsOf(emp, hr);
   const access = s ? studentRecordAccess(emp, perms, s) : "none";
   const money = access === "full";
   const cash = (n: number) => (money ? taka(n) : "—");
@@ -218,7 +218,11 @@ function StudentRecordPage() {
 
         <section className="student-record-header overflow-hidden rounded-[2rem] bg-primary p-6 text-primary-foreground shadow-soft sm:p-8">
           <div className="flex flex-col items-center gap-8 md:flex-row">
-            <StudentPhoto key={s.id} student={{ ...s, photo: s.photo ?? applicant?.photo }} />
+            <StudentPhoto
+              key={s.id}
+              student={{ ...s, photo: s.photo ?? applicant?.photo }}
+              editable={access === "full"}
+            />
             <div className="min-w-0 flex-1 text-center md:text-left">
               <p className="mb-2 text-xs font-semibold text-brand">Student ID</p>
               <h1 className="break-all font-mono text-3xl font-bold sm:text-4xl">{s.id}</h1>
@@ -374,7 +378,7 @@ function StudentRecordPage() {
                     ["Application status", applicant?.status || "Not recorded"],
                     ["Class applied for", applicant?.classFor || "Not recorded"],
                     ["Form purchased", soldForm ? fmtDate(soldForm.soldDate) : "Not recorded"],
-                    ["Form price", soldForm ? taka(soldForm.price) : "Not recorded"],
+                    ["Form price", soldForm ? cash(soldForm.price) : "Not recorded"],
                     ["Form payment mode", soldForm?.paymentMode || "Not recorded"],
                   ]}
                 />

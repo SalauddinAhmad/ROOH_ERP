@@ -4,9 +4,10 @@ import { Card } from "@/components/app/ui";
 import { EmpCell, HRPage, MonthSelect } from "@/components/app/hr-ui";
 import { DataTable, PrintBtn } from "@/components/app/forms";
 import { useHR } from "@/lib/hr-store";
-import { payslipOf, thisMonth, usePayroll, type PayRow } from "@/lib/payroll-store";
+import { payslipOf, usePayroll, type PayRow } from "@/lib/payroll-store";
 import { monthLabel } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
+import { addMonths, thisMonth } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/hr/salary-comparison")({
   head: () => ({
@@ -15,12 +16,7 @@ export const Route = createFileRoute("/staff/hr/salary-comparison")({
   component: Comparison,
 });
 
-const prevMonth = () => {
-  const d = new Date();
-  d.setDate(1);
-  d.setMonth(d.getMonth() - 1);
-  return d.toISOString().slice(0, 7);
-};
+const prevMonth = () => addMonths(thisMonth(), -1);
 const diff = (n: number) => (
   <span className={n > 0 ? "text-success" : n < 0 ? "text-destructive" : "text-muted-foreground"}>
     {n > 0 ? "+" : ""}

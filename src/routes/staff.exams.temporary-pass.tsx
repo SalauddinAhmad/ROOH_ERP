@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { useEmployeeCtx } from "@/components/app/context";
 import { z } from "zod";
 import { Card, Pill } from "@/components/app/ui";
 import { ExamsPage, useTermClass } from "@/components/app/exams-ui";
@@ -18,9 +19,10 @@ import {
 } from "@/components/app/forms";
 import { StudentIdLink } from "@/components/app/StudentId";
 import { fullName, useStudents } from "@/lib/student-store";
-import { today, type Term } from "@/lib/academic-store";
+import { type Term } from "@/lib/academic-store";
 import { exams, useExams } from "@/lib/exam-store";
 import { approvalTone } from "@/components/app/fees-ui";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/exams/temporary-pass")({
   head: () => ({
@@ -38,6 +40,12 @@ const schema = z.object({
 });
 
 function TempPass() {
+  const me = useEmployeeCtx();
+  const decide = (id: string, status: "Approved" | "Rejected") => {
+    const error = exams.decidePass(id, status, me.id);
+    if (error) toast.error(error);
+    else toast.success(`Pass ${status.toLowerCase()}`);
+  };
   const f = useTermClass();
   const students = useClassStudents(f.cls, f.sec);
   const all = useStudents((s) => s.students);
@@ -119,10 +127,10 @@ function TempPass() {
                 cell: (p) =>
                   p.status === "Pending" ? (
                     <div className="flex gap-1">
-                      <GhostBtn tone="success" onClick={() => exams.decidePass(p.id, "Approved")}>
+                      <GhostBtn tone="success" onClick={() => decide(p.id, "Approved")}>
                         Approve
                       </GhostBtn>
-                      <GhostBtn tone="danger" onClick={() => exams.decidePass(p.id, "Rejected")}>
+                      <GhostBtn tone="danger" onClick={() => decide(p.id, "Rejected")}>
                         Reject
                       </GhostBtn>
                     </div>

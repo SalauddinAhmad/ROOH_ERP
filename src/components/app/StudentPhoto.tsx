@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { students, type StudentRec } from "@/lib/student-store";
 
 /** Demo photo is resized before saving with the student; the school API will supply a private media URL. */
-export function StudentPhoto({ student }: { student: StudentRec }) {
+export function StudentPhoto({ student, editable }: { student: StudentRec; editable: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -66,26 +66,30 @@ export function StudentPhoto({ student }: { student: StudentRec }) {
           </>
         )}
       </div>
-      <input
-        ref={input}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        aria-label="Student photo"
-        className="hidden"
-        onChange={(e) => void changePhoto(e.target.files?.[0])}
-      />
-      <Button
-        type="button"
-        variant="secondary"
-        size="icon"
-        disabled={busy}
-        aria-label={busy ? "Saving photo" : "Change student photo"}
-        title="Change student photo"
-        onClick={() => input.current?.click()}
-        className="absolute -right-2 -bottom-2 size-11 rounded-full border-4 border-primary bg-brand text-brand-foreground hover:bg-brand/90 print:hidden"
-      >
-        <Camera />
-      </Button>
+      {editable && (
+        <>
+          <input
+            ref={input}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-label="Student photo"
+            className="hidden"
+            onChange={(e) => void changePhoto(e.target.files?.[0])}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon"
+            disabled={busy}
+            aria-label={busy ? "Saving photo" : "Change student photo"}
+            title="Change student photo"
+            onClick={() => input.current?.click()}
+            className="absolute -right-2 -bottom-2 size-11 rounded-full border-4 border-primary bg-brand text-brand-foreground hover:bg-brand/90 print:hidden"
+          >
+            <Camera />
+          </Button>
+        </>
+      )}
     </div>
   );
 }

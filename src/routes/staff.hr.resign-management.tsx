@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
 import { EmpCell, HRPage } from "@/components/app/hr-ui";
 import { DataTable, GhostBtn } from "@/components/app/forms";
@@ -6,6 +7,7 @@ import { approvalTone } from "@/components/app/fees-ui";
 import { useHR } from "@/lib/hr-store";
 import { payroll, usePayroll } from "@/lib/payroll-store";
 import { fmtDate } from "@/lib/portal-data";
+import { useEmployee } from "@/lib/session";
 
 export const Route = createFileRoute("/staff/hr/resign-management")({
   head: () => ({
@@ -15,9 +17,15 @@ export const Route = createFileRoute("/staff/hr/resign-management")({
 });
 
 function ResignManagement() {
+  const me = useEmployee();
   const list = usePayroll((s) => s.resigns);
   const emps = useHR((s) => s.employees);
   const emp = (id: string) => emps.find((e) => e.id === id) ?? { id, name: id };
+  const decide = (id: string, status: "Approved" | "Rejected") => {
+    const err = payroll.decideResign(id, status, me?.id ?? "");
+    if (err) return void toast.error(err);
+    toast.success(`Resignation ${status.toLowerCase()}`);
+  };
   return (
     <HRPage title="Resign Management" subtitle="Approve or reject resignations.">
       <Card>
@@ -35,12 +43,12 @@ function ResignManagement() {
             {
               label: "Action",
               cell: (r) =>
-                r.status === "Pending" ? (
+                r.status === "Pending" && r.empId !== me?.id ? (
                   <div className="flex gap-1">
-                    <GhostBtn tone="success" onClick={() => payroll.decideResign(r.id, "Approved")}>
+                    <GhostBtn tone="success" onClick={() => decide(r.id, "Approved")}>
                       Approve
                     </GhostBtn>
-                    <GhostBtn tone="danger" onClick={() => payroll.decideResign(r.id, "Rejected")}>
+                    <GhostBtn tone="danger" onClick={() => decide(r.id, "Rejected")}>
                       Reject
                     </GhostBtn>
                   </div>

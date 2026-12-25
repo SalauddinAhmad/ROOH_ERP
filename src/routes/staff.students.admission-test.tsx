@@ -32,6 +32,7 @@ import {
   testTotal,
   useStudents,
 } from "@/lib/student-store";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/students/admission-test")({
   head: () => ({
@@ -147,7 +148,7 @@ function TestPage() {
               name="date"
               type="date"
               required
-              defaultValue={sel?.test?.date ?? new Date().toISOString().slice(0, 10)}
+              defaultValue={sel?.test?.date ?? today()}
             />
             <Field
               label="Applying Class · Age"

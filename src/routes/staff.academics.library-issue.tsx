@@ -14,11 +14,11 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import { today } from "@/lib/academic-store";
 import { getHR } from "@/lib/hr-store";
 import { getStudents } from "@/lib/student-store";
 import { outOnLoan, spr, useSpr } from "@/lib/spr-store";
 import { fmtDate } from "@/lib/portal-data";
+import { addDays, today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/academics/library-issue")({
   head: () => ({
@@ -34,11 +34,7 @@ const schema = z.object({
   dueDate: v.date(),
   confirm: confirmSchema,
 });
-const inAfter = (days: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
-};
+const inAfter = (days: number) => addDays(today(), days);
 
 function IssuePage() {
   const st = useSpr((s) => s);

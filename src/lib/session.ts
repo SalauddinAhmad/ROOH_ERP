@@ -1,4 +1,7 @@
-// Demo session stored in the browser. Replace with the school API's token login.
+// Who is signed in in this browser. Two kinds of staff login share these keys:
+// - server login: made and re-checked by the central database (auth.functions.ts), marked with STAFF_SERVER_KEY;
+// - demo login: browser only, stays until every staff member has a server account.
+// The guardian/student portal login is still browser only.
 import { useEffect, useMemo, useState } from "react";
 import type { Student } from "./portal-data";
 import type { Employee } from "./staff-data";
@@ -6,7 +9,7 @@ import { getEmployee, hr, useHR } from "./hr-store";
 import { portalFeeItems, useFees } from "./fee-store";
 import { fullName, useStudents } from "./student-store";
 import { classKey, useAcademics, type Mark } from "./academic-store";
-import { canUsePortal } from "./guardian-store";
+import { canUsePortal, useGuardians } from "./guardian-store";
 import { getSettings, useSettings } from "./settings-store";
 import type { StaffIdentity } from "./auth.server";
 
@@ -79,25 +82,47 @@ export function clearSession() {
   clearStaffKeys();
 }
 
+/** The ID signed in here. Turns null when another tab signs out or signs in as someone else. */
+function useStoredId(key: string): string | null | undefined {
+  const [id, setId] = useState<string | null | undefined>(undefined);
+  useEffect(() => setId(localStorage.getItem(key)), [key]);
+  useEffect(() => {
+    if (!id) return;
+    const leave = () => {
+      if (localStorage.getItem(key) !== id) setId(null);
+    };
+    window.addEventListener("storage", leave);
+    window.addEventListener("focus", leave);
+    return () => {
+      window.removeEventListener("storage", leave);
+      window.removeEventListener("focus", leave);
+    };
+  }, [key, id]);
+  return id;
+}
+
 /**
  * The signed-in student, built live from the staff side's records (Student List,
  * Attendance, Class teacher, Fees). Undefined while loading, null when signed out.
  */
 export function useStudent(): Student | null | undefined {
-  const [id, setId] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    const v = localStorage.getItem(KEY);
-    if (v && !canUsePortal(v)) localStorage.removeItem(KEY);
-    setId(v && canUsePortal(v) ? v : null);
-  }, []);
+  const id = useStoredId(KEY);
   const all = useStudents((s) => s.students);
+  const logins = useGuardians((s) => s.logins);
+  // Also closes a portal that is already open when the office turns the login off.
+  // `all` and `logins` are what canUsePortal reads, so a change in either checks again.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const allowed = useMemo(() => !!id && canUsePortal(id), [id, all, logins]);
+  useEffect(() => {
+    if (id && !allowed && localStorage.getItem(KEY) === id) localStorage.removeItem(KEY);
+  }, [id, allowed]);
   const attendance = useAcademics((s) => s.attendance);
   const classStaff = useAcademics((s) => s.staff);
   const employees = useHR((s) => s.employees);
   const fees = useFees((st) => st);
   return useMemo(() => {
     if (id === undefined) return undefined;
-    const r = id ? all.find((x) => x.id === id) : undefined;
+    const r = allowed ? all.find((x) => x.id === id) : undefined;
     if (!r) return null;
     const mates = all
       .filter(
@@ -145,49 +170,37 @@ export function useStudent(): Student | null | undefined {
       fees: portalFeeItems(r.id, fees),
       graceDays: fees.settings.graceDays,
     } satisfies Student;
-  }, [id, all, attendance, classStaff, employees, fees]);
+  }, [id, allowed, all, attendance, classStaff, employees, fees]);
 }
 
-export function useEmployee(): Employee | null | undefined {
-  const [id, setId] = useState<string | null | undefined>(undefined);
-  useEffect(() => setId(localStorage.getItem(STAFF_KEY)), []);
-  // Subscribe to the store so edits made by HR/Admin show up immediately.
-  const emp = useHR((s) => (id ? (s.employees.find((e) => e.id === id) ?? null) : null));
-  const account = useSettings((s) => s.users.find((u) => u.empId === id));
-  const valid =
-    emp &&
-    account?.active !== false &&
-    emp.loginActive !== false &&
-    Number(localStorage.getItem(STAFF_VERSION_KEY) ?? 0) === (emp.authVersion ?? 0);
-  useEffect(() => {
-    if (id && !valid) {
-      endStaffSession(id);
-      setId(null);
-    }
-  }, [id, valid]);
-  // Signed out, or signed in as someone else, in another tab: this tab must not stay open as the old person.
-  useEffect(() => {
-    if (!id) return;
-    const leave = () => {
-      if (!ownsStaffSession(id)) setId(null);
-    };
-    window.addEventListener("storage", leave);
-    window.addEventListener("focus", leave);
-    return () => {
-      window.removeEventListener("storage", leave);
-      window.removeEventListener("focus", leave);
-    };
-  }, [id]);
-  return id === undefined ? undefined : valid ? emp : null;
-}
-
-export function staffSessionValid(id: string): boolean {
-  const employee = getEmployee(id);
+/** The rule for an open staff login: the account is on, and its password has not changed since signing in. */
+function loginStillValid(
+  employee: Employee | null | undefined,
+  account: { active: boolean } | undefined,
+): boolean {
   return (
     !!employee &&
+    account?.active !== false &&
     employee.loginActive !== false &&
     Number(localStorage.getItem(STAFF_VERSION_KEY) ?? 0) === (employee.authVersion ?? 0)
   );
+}
+export const staffSessionValid = (id: string): boolean =>
+  loginStillValid(
+    getEmployee(id),
+    getSettings().users.find((u) => u.empId === id),
+  );
+
+export function useEmployee(): Employee | null | undefined {
+  const id = useStoredId(STAFF_KEY);
+  // Subscribe to the store so edits made by HR/Admin show up immediately.
+  const emp = useHR((s) => (id ? (s.employees.find((e) => e.id === id) ?? null) : null));
+  const account = useSettings((s) => s.users.find((u) => u.empId === id));
+  const valid = loginStillValid(emp, account);
+  useEffect(() => {
+    if (id && !valid) endStaffSession(id);
+  }, [id, valid]);
+  return id === undefined ? undefined : valid ? emp : null;
 }
 
 // ---- Daily checklist submissions (demo: kept in this browser) ----

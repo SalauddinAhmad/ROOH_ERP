@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { DrizzleQueryError } from "drizzle-orm";
+import { safeDbMessage } from "./db/error-message.server";
 import { planStaffImport, planStaffLogin } from "./staff-import.server";
 
 const H = "Employee ID,Name,Role,Username,Phone,Email\n";
@@ -60,14 +62,27 @@ describe("staff list import", () => {
 });
 
 describe("staff login command", () => {
-  const imported = { employeeId: "EMP-050", username: "rahim.u" };
+  const imported = {
+    employeeId: "EMP-050",
+    username: "rahim.u",
+    loginActive: true,
+    status: "active",
+  };
   it("a password reset keeps the name and role, and the ID as stored", () => {
-    expect(planStaffLogin({ id: "emp-050" }, [imported])).toEqual({ update: "EMP-050", set: {} });
+    expect(planStaffLogin({ id: "emp-050" }, [imported])).toEqual({
+      update: "EMP-050",
+      set: {},
+      warning: null,
+    });
     expect(
       planStaffLogin({ id: "EMP-050", name: "Rahim", role: "teacher", username: "Rahim.T" }, [
         imported,
       ]),
-    ).toEqual({ update: "EMP-050", set: { name: "Rahim", role: "teacher", username: "rahim.t" } });
+    ).toEqual({
+      update: "EMP-050",
+      set: { name: "Rahim", role: "teacher", username: "rahim.t" },
+      warning: null,
+    });
   });
   it("a new person needs a name and a known role", () => {
     expect(planStaffLogin({ id: "EMP-060", name: "A" }, [])).toMatchObject({
@@ -86,13 +101,56 @@ describe("staff login command", () => {
     });
     expect(
       planStaffLogin({ id: "EMP-051", username: "rahim.u" }, [
-        { employeeId: "EMP-051", username: null },
+        { ...imported, employeeId: "EMP-051", username: null },
         imported,
       ]),
     ).toMatchObject({ error: expect.stringMatching(/belongs to EMP-050/) });
     expect(
-      planStaffLogin({ id: "EMP-050" }, [imported, { employeeId: "emp-050", username: null }]),
+      planStaffLogin({ id: "EMP-050" }, [
+        imported,
+        { ...imported, employeeId: "emp-050", username: null },
+      ]),
     ).toMatchObject({ error: expect.stringMatching(/capital/) });
+  });
+});
+
+describe("resetting a password with staff-login", () => {
+  const off = { employeeId: "EMP-020", username: null, loginActive: false, status: "active" };
+  it("leaves a turned-off login off and says so, unless --enable is given", () => {
+    expect(planStaffLogin({ id: "EMP-020" }, [off])).toEqual({
+      update: "EMP-020",
+      set: {},
+      warning: expect.stringMatching(/--enable/),
+    });
+    expect(planStaffLogin({ id: "EMP-020", enable: true }, [off])).toEqual({
+      update: "EMP-020",
+      set: { loginActive: true },
+      warning: null,
+    });
+  });
+  it("warns when the person has left", () => {
+    expect(
+      planStaffLogin({ id: "EMP-020" }, [{ ...off, loginActive: true, status: "resigned" }]),
+    ).toMatchObject({ warning: expect.stringMatching(/resigned/) });
+  });
+  it("refuses an Employee ID the import would refuse", () => {
+    expect(planStaffLogin({ id: "EMP 050", name: "A", role: "teacher" }, [])).toMatchObject({
+      error: expect.stringMatching(/not allowed/),
+    });
+  });
+});
+
+describe("safeDbMessage", () => {
+  it("never shows the parameters of a failed query", () => {
+    const e = new DrizzleQueryError(
+      "insert into employees",
+      ["pbkdf2:aa:bb"],
+      new Error("duplicate key"),
+    );
+    expect(e.message).toContain("pbkdf2");
+    expect(safeDbMessage(e)).toBe("duplicate key");
+    expect(safeDbMessage(new DrizzleQueryError("q", ["pbkdf2:aa:bb"]))).not.toContain("pbkdf2");
+    expect(safeDbMessage(new Error("Password too short"))).toBe("Password too short");
   });
 });
 

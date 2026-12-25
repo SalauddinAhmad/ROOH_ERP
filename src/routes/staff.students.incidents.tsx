@@ -22,6 +22,7 @@ import {
 import { StudentSelect } from "@/components/app/StudentForm";
 import { fullName, students, useStudents } from "@/lib/student-store";
 import { fmtDate } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/students/incidents")({
   head: () => ({
@@ -69,13 +70,7 @@ function IncidentsPage() {
         <form key={key} onSubmit={submit} className="space-y-4" noValidate>
           <FormGrid>
             <StudentSelect />
-            <Field
-              label="Date"
-              name="date"
-              type="date"
-              required
-              defaultValue={new Date().toISOString().slice(0, 10)}
-            />
+            <Field label="Date" name="date" type="date" required defaultValue={today()} />
             <Field label="Title" name="title" required />
           </FormGrid>
           <div className="grid gap-4 md:grid-cols-2">

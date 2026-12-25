@@ -3,6 +3,7 @@
 const logo = { url: "/rooh-logo.png" };
 const poppins = { url: "/poppins-regular.ttf" };
 import appCss from "@/styles.css?url";
+import { today } from "./dates";
 
 export const SCHOOL = {
   name: "ROOH International School",
@@ -39,10 +40,9 @@ const two = (n: number) =>
   n < 20 ? (ONES[n] ?? "") : `${TENS[Math.floor(n / 10)]}${n % 10 ? " " + ONES[n % 10] : ""}`;
 const three = (n: number) =>
   [n >= 100 ? `${ONES[Math.floor(n / 100)]} Hundred` : "", two(n % 100)].filter(Boolean).join(" ");
-/** Bangladeshi system (crore/lakh/thousand), e.g. 125000 → "One Lakh Twenty Five Thousand Taka Only". */
-export function amountInWords(amount: number): string {
-  let n = Math.floor(Math.abs(amount));
-  if (!Number.isFinite(n) || n === 0) return "Zero Taka Only";
+/** Whole number in the Bangladeshi system (crore/lakh/thousand). */
+function wholeInWords(whole: number): string {
+  let n = whole;
   const parts: string[] = [];
   const crore = Math.floor(n / 1e7);
   n %= 1e7;
@@ -50,14 +50,22 @@ export function amountInWords(amount: number): string {
   n %= 1e5;
   const thousand = Math.floor(n / 1e3);
   n %= 1e3;
-  if (crore)
-    parts.push(
-      `${crore >= 100 ? amountInWords(crore).replace(" Taka Only", "") : two(crore)} Crore`,
-    );
+  if (crore) parts.push(`${wholeInWords(crore)} Crore`);
   if (lakh) parts.push(`${two(lakh)} Lakh`);
   if (thousand) parts.push(`${two(thousand)} Thousand`);
   if (n) parts.push(three(n));
-  return `${parts.join(" ")} Taka Only`;
+  return parts.join(" ");
+}
+/** e.g. 125000 → "One Lakh Twenty Five Thousand Taka Only"; paisa are added when there are any. */
+export function amountInWords(amount: number): string {
+  const paisa = Math.round(Math.abs(amount) * 100);
+  if (!Number.isFinite(paisa) || paisa === 0) return "Zero Taka Only";
+  const taka = Math.floor(paisa / 100);
+  const parts = [
+    taka ? `${wholeInWords(taka)} Taka` : "",
+    paisa % 100 ? `${two(paisa % 100)} Paisa` : "",
+  ];
+  return `${parts.filter(Boolean).join(" and ")} Only`;
 }
 
 const esc = (v: string) =>
@@ -278,5 +286,5 @@ export async function downloadPadPdf(d: PadDoc, filename?: string) {
     pdf.text(`${SCHOOL.name} · Printed ${at}${d.printedBy ? " by " + d.printedBy : ""}`, 12, H - 8);
     pdf.text(`Page ${p} of ${pages}`, W - 12, H - 8, { align: "right" });
   }
-  pdf.save(`${slug(filename ?? `${d.title} - ${new Date().toISOString().slice(0, 10)}`)}.pdf`);
+  pdf.save(`${slug(filename ?? `${d.title} - ${today()}`)}.pdf`);
 }

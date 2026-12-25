@@ -1,7 +1,7 @@
 // Rules for the staff command-line tools: scripts/staff-import.ts (CSV list) and scripts/staff-login.ts (one login).
 // The import only adds people who are not there yet; it never changes or removes a record and never accepts passwords.
 import { ROLE_LABEL, isRole } from "./hr-store";
-import { parseCsv } from "./lead-store";
+import { parseCsv } from "./csv";
 import type { Role } from "./staff-data";
 
 export interface StaffRow {
@@ -22,6 +22,7 @@ export interface StaffPlan {
 const COLUMNS = ["employee_id", "name", "role", "username", "phone", "email"];
 const norm = (s: string) => s.trim().toLowerCase();
 const USERNAME = /^[a-z0-9._-]{4,30}$/;
+const EMPLOYEE_ID = /^[A-Za-z0-9][A-Za-z0-9/._-]*$/;
 
 export function planStaffImport(
   csv: string,
@@ -80,7 +81,7 @@ export function planStaffImport(
       bad("Employee ID is empty");
       continue;
     }
-    if (!/^[A-Za-z0-9][A-Za-z0-9/._-]*$/.test(employeeId))
+    if (!EMPLOYEE_ID.test(employeeId))
       bad(`Employee ID "${employeeId}" has a space or symbol that is not allowed`);
     if (fileIds.has(norm(employeeId))) {
       bad(`Employee ID ${employeeId} appears twice in the file`);
@@ -123,7 +124,18 @@ export function planStaffImport(
 export type LoginPlan =
   | { error: string }
   | { create: { employeeId: string; name: string; role: Role; username: string | null } }
-  | { update: string; set: { name?: string; role?: Role; username?: string } };
+  | {
+      update: string;
+      set: { name?: string; role?: Role; username?: string; loginActive?: true };
+      /** Set when the person still cannot sign in after this. */
+      warning: string | null;
+    };
+export interface LoginMatch {
+  employeeId: string;
+  username: string | null;
+  loginActive: boolean;
+  status: string;
+}
 
 /** One login from the command line. `matches` = rows whose ID or username equals the typed ID or username, ignoring case.
  *  For someone already there only what was typed changes, so a password reset never changes the role by accident. */
@@ -133,8 +145,10 @@ export function planStaffLogin(
     name?: string | undefined;
     role?: string | undefined;
     username?: string | undefined;
+    /** Turns a switched-off login on again. Never done silently. */
+    enable?: boolean | undefined;
   },
-  matches: { employeeId: string; username: string | null }[],
+  matches: LoginMatch[],
 ): LoginPlan {
   const id = typed.id.trim(),
     name = typed.name?.trim(),
@@ -155,15 +169,25 @@ export function planStaffLogin(
       error: `"${id}"${username ? ` or "${username}"` : ""} already belongs to ${other.employeeId}`,
     };
   const known = same[0];
-  if (known)
+  if (known) {
+    const off = !known.loginActive && !typed.enable;
     return {
       update: known.employeeId,
       set: {
         ...(name && { name }),
         ...(role && { role: role as Role }),
         ...(username && { username }),
+        ...(typed.enable && { loginActive: true as const }),
       },
+      warning: off
+        ? "This login is turned off. Add --enable to turn it on."
+        : known.status !== "active"
+          ? `This person's status is "${known.status}", so they cannot sign in.`
+          : null,
     };
+  }
+  if (!EMPLOYEE_ID.test(id))
+    return { error: `Employee ID "${id}" has a space or symbol that is not allowed` };
   if (!name || !role) return { error: `${id} is new: give the full name and the role` };
   return { create: { employeeId: id, name, role: role as Role, username: username ?? null } };
 }

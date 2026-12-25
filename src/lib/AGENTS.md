@@ -1,4 +1,6 @@
 # Module stores
+- Every store saves through `createBrowserStore()` in `browser-store.ts`; dates come from `dates.ts`, record numbers from `record-ids.ts`, hidden records from `archive.ts`, CSV from `csv.ts`. Why: one tested way to save, count and date for all modules. How code is written: `docs/CODE_STANDARD.md`.
+- Every decision checks permission, own request and "already decided", and stores who decided. Why: maker ≠ checker, and no second decision over the first.
 - Canteen sales, ID-wallet entries, finished-food stock movements, independent refunds and shifts live in `canteen-store.ts`; balances derive from entries and sales snapshot prices/costs. Why: school-server operations must be atomic and access checked; prepaid deposits are liabilities, not food revenue; settlements enter Finance as pending cash clearing.
 
 - Fee setup, forwarded fees (invoices), payments, discounts live in `src/lib/fee-store.ts`; dues/discount maths only in its `balanceOf()`/`studentDues()`; shared fee UI in `src/components/app/fees-ui.tsx`. Why: one money rule for every fee page; the real server must apply the same maths and approvals.

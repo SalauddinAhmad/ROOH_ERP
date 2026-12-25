@@ -18,6 +18,7 @@ import {
 } from "@/components/app/forms";
 import { CLASSES, CURRENT_SESSION } from "@/lib/student-store";
 import { academics, useAcademics } from "@/lib/academic-store";
+import { subjectHasMarks } from "@/lib/exam-store";
 
 export const Route = createFileRoute("/staff/academics/subjects")({
   head: () => ({
@@ -45,7 +46,7 @@ function SubjectsPage() {
     if (!d) return;
     const body = { className: d.className, name: d.name, examEligible: d.examEligible === "yes" };
     const err = editing
-      ? academics.editSubject(editing.id, body)
+      ? academics.editSubject(editing.id, body, subjectHasMarks(editing.className, editing.name))
       : academics.addSubject({ ...body, session: CURRENT_SESSION });
     if (err) return void toast.error(err);
     toast.success(editing ? "Subject updated" : "Subject added — waiting for approval");
@@ -168,7 +169,10 @@ function SubjectsPage() {
                       tone="danger"
                       onClick={() => {
                         if (!confirm(`Delete ${r.name} (${r.className})?`)) return;
-                        const err = academics.removeSubject(r.id);
+                        const err = academics.removeSubject(
+                          r.id,
+                          subjectHasMarks(r.className, r.name),
+                        );
                         if (err) toast.error(err);
                         else {
                           toast.success("Subject deleted");
