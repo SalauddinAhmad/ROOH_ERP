@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authSessions, employees, loginAttempts } from "./db/schema";
 
+// Every try hashes a real password on purpose (about half a second on a slow PC).
+vi.setConfig({ testTimeout: 20_000 });
+
 // A small stand-in for the three tables staffLogin uses. Conditions are not evaluated: each test uses one person.
 type Attempt = { id: number; identifier: string; ok: boolean };
 let account: Record<string, unknown> | null = null;

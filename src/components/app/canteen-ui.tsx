@@ -44,7 +44,7 @@ import {
 import { taka, fmtDate } from "@/lib/portal-data";
 import { printPad, amountInWords, type PadDoc } from "@/lib/print-pad";
 import menuPhoto from "@/assets/canteen-menu.jpg";
-import { today } from "@/lib/dates";
+import { dateOf, today } from "@/lib/dates";
 
 function notify(r: Result, message: string) {
   if (!r.ok) {
@@ -78,7 +78,7 @@ function Customer({ id }: { id: string }) {
 function receiptDoc(sale: Sale): PadDoc {
   return {
     title: `Canteen receipt · ${sale.id}`,
-    subtitle: `${fmtDate(sale.date.slice(0, 10))} · ${sale.personId || "Walk-in"} · ${sale.mode}`,
+    subtitle: `${fmtDate(dateOf(sale.date))} · ${sale.personId || "Walk-in"} · ${sale.mode}`,
     tables: [
       [
         ["Item", "Qty", "Unit price", "Amount"],
@@ -576,7 +576,7 @@ export function CanteenStockPage() {
           rowKey={(m) => m.id}
           cols={[
             { label: "Reference", primary: true, cell: (m) => m.id },
-            { label: "Date", cell: (m) => fmtDate(m.date.slice(0, 10)) },
+            { label: "Date", cell: (m) => fmtDate(dateOf(m.date)) },
             {
               label: "Item",
               cell: (m) => s.items.find((i) => i.id === m.itemId)?.name ?? m.itemId,
@@ -773,7 +773,7 @@ export function CanteenSalesPage() {
                 <>
                   <b>{x.id}</b>
                   <p className="text-xs text-muted-foreground">
-                    {fmtDate(x.date.slice(0, 10))} · {x.byId}
+                    {fmtDate(dateOf(x.date))} · {x.byId}
                   </p>
                 </>
               ),
@@ -964,7 +964,7 @@ export function CanteenShiftsPage() {
                 <>
                   <b>{x.id}</b>
                   <p className="text-xs text-muted-foreground">
-                    {x.byId} · {fmtDate(x.openedAt.slice(0, 10))}
+                    {x.byId} · {fmtDate(dateOf(x.openedAt))}
                   </p>
                 </>
               ),
@@ -1017,12 +1017,9 @@ export function CanteenReportsPage() {
     s = useCanteen((x) => x),
     [from, setFrom] = useState(today().slice(0, 7) + "-01"),
     [to, setTo] = useState(today());
-  const sales = s.sales.filter((x) => x.date.slice(0, 10) >= from && x.date.slice(0, 10) <= to);
+  const sales = s.sales.filter((x) => dateOf(x.date) >= from && dateOf(x.date) <= to);
   const refunds = s.refunds.filter(
-    (r) =>
-      r.status === "Approved" &&
-      (r.date ?? "").slice(0, 10) >= from &&
-      (r.date ?? "").slice(0, 10) <= to,
+    (r) => r.status === "Approved" && dateOf(r.date ?? "") >= from && dateOf(r.date ?? "") <= to,
   );
   const refundSales = refunds.flatMap((r) => {
     const sale = s.sales.find((x) => x.id === r.saleId);
@@ -1110,7 +1107,7 @@ export function CanteenReportsPage() {
       <Card title="Waste register">
         <DataTable
           rows={s.moves.filter(
-            (m) => m.kind === "Waste" && m.date.slice(0, 10) >= from && m.date.slice(0, 10) <= to,
+            (m) => m.kind === "Waste" && dateOf(m.date) >= from && dateOf(m.date) <= to,
           )}
           rowKey={(m) => m.id}
           cols={[
@@ -1139,7 +1136,7 @@ export function CanteenHistory({ personId }: { personId: string }) {
           rowKey={(x) => x.id}
           cols={[
             { label: "Reference", primary: true, cell: (x) => x.ref },
-            { label: "Date", cell: (x) => fmtDate(x.date.slice(0, 10)) },
+            { label: "Date", cell: (x) => fmtDate(dateOf(x.date)) },
             { label: "Type", cell: (x) => x.kind },
             { label: "Amount", cell: (x) => taka(x.amount) },
           ]}
@@ -1151,7 +1148,7 @@ export function CanteenHistory({ personId }: { personId: string }) {
           rowKey={(x) => x.id}
           cols={[
             { label: "Receipt", primary: true, cell: (x) => x.id },
-            { label: "Date", cell: (x) => fmtDate(x.date.slice(0, 10)) },
+            { label: "Date", cell: (x) => fmtDate(dateOf(x.date)) },
             { label: "Items", cell: (x) => x.lines.map((l) => `${l.qty} × ${l.name}`).join(", ") },
             { label: "Payment", cell: (x) => `${x.mode} · ${taka(x.total)}` },
             { label: "Status", cell: (x) => (x.refunded ? "Refunded" : "Paid") },

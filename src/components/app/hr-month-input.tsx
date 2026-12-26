@@ -5,6 +5,7 @@ import { Card } from "./ui";
 import { EmpCell, HRPage, MonthSelect, useMonth, useStaffFilter } from "./hr-ui";
 import { inputCls } from "./forms";
 import type { Employee } from "@/lib/staff-data";
+import { amountOf, cleanAmount } from "@/lib/amount";
 import { pKey, payroll, usePayroll } from "@/lib/payroll-store";
 import { taka } from "@/lib/portal-data";
 
@@ -49,7 +50,6 @@ export function MonthInputTable({
   );
 }
 
-const num = (v: string) => Number(v.replace(/[^\d.]/g, "")) || 0;
 const btn =
   "h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground disabled:opacity-40";
 
@@ -57,7 +57,7 @@ function OtRow({ e, month, locked }: { e: Employee; month: string; locked: boole
   const s = usePayroll((x) => x);
   const [h, setH] = useState(String(s.overtime[pKey(e.id, month)] ?? 0));
   const save = () => {
-    const n = num(h);
+    const n = amountOf(h);
     if (n > 120) return void toast.error("Overtime cannot be more than 120 hours a month");
     payroll.setOvertime(e.id, month, n);
     toast.success(`${e.name}: ${n} h saved`);
@@ -71,12 +71,12 @@ function OtRow({ e, month, locked }: { e: Employee; month: string; locked: boole
           inputMode="decimal"
           value={h}
           disabled={locked}
-          onChange={(x) => setH(x.target.value.slice(0, 5))}
+          onChange={(x) => setH(cleanAmount(x.target.value).slice(0, 6))}
           className={inputCls}
         />
       </label>
       <p className="pb-3 text-sm font-semibold text-primary">
-        {taka(Math.round(num(h) * s.otRate))}
+        {taka(Math.round(amountOf(h) * s.otRate))}
       </p>
       <button type="button" disabled={locked} onClick={save} className={btn}>
         Save
@@ -94,11 +94,11 @@ function AdjRow({ e, month, locked }: { e: Employee; month: string; locked: bool
     [fest, setFest] = useState(String(s.festival[pKey(e.id, month)] ?? 0));
   const save = () => {
     payroll.setAdjustment(e.id, month, {
-      add: num(add),
-      deduct: num(ded),
+      add: amountOf(add),
+      deduct: amountOf(ded),
       note: note.slice(0, 120),
     });
-    payroll.setFestival(e.id, month, num(fest));
+    payroll.setFestival(e.id, month, amountOf(fest));
     toast.success(`${e.name} saved`);
   };
   return (
@@ -108,30 +108,30 @@ function AdjRow({ e, month, locked }: { e: Employee; month: string; locked: bool
         <label className="space-y-1 text-xs text-muted-foreground">
           Add (৳)
           <input
-            inputMode="numeric"
+            inputMode="decimal"
             value={add}
             disabled={locked}
-            onChange={(x) => setAdd(x.target.value)}
+            onChange={(x) => setAdd(cleanAmount(x.target.value))}
             className={inputCls}
           />
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">
           Deduct (৳)
           <input
-            inputMode="numeric"
+            inputMode="decimal"
             value={ded}
             disabled={locked}
-            onChange={(x) => setDed(x.target.value)}
+            onChange={(x) => setDed(cleanAmount(x.target.value))}
             className={inputCls}
           />
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">
           Festival bonus (৳)
           <input
-            inputMode="numeric"
+            inputMode="decimal"
             value={fest}
             disabled={locked}
-            onChange={(x) => setFest(x.target.value)}
+            onChange={(x) => setFest(cleanAmount(x.target.value))}
             className={inputCls}
           />
         </label>

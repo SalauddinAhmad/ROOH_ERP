@@ -3,7 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Card } from "./ui";
 import { EmpCell, HRPage, useStaffFilter } from "./hr-ui";
-import { inputCls } from "./forms";
+import { AmountInput, inputCls } from "./forms";
 import type { Employee } from "@/lib/staff-data";
 import { payroll, profileOf, usePayroll, type PayProfile } from "@/lib/payroll-store";
 
@@ -88,22 +88,15 @@ function Row({ e, cols }: { e: Employee; cols: ProfileCol[] }) {
                   <option key={o}>{o}</option>
                 ))}
               </select>
-            ) : (
+            ) : c.kind === "text" ? (
               <input
-                inputMode={c.kind === "text" ? "text" : "numeric"}
                 value={String(p[c.key])}
                 maxLength={60}
-                onChange={(x) =>
-                  setP({
-                    ...p,
-                    [c.key]:
-                      c.kind === "text"
-                        ? x.target.value
-                        : Number(x.target.value.replace(/\D/g, "")) || 0,
-                  })
-                }
+                onChange={(x) => setP({ ...p, [c.key]: x.target.value })}
                 className={inputCls}
               />
+            ) : (
+              <AmountInput value={Number(p[c.key])} onChange={(n) => setP({ ...p, [c.key]: n })} />
             )}
           </label>
         ))}

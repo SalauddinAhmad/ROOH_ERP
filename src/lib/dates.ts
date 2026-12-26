@@ -10,6 +10,14 @@ export const isoDate = (d: Date = new Date()): string =>
 
 export const today = (): string => isoDate();
 
+/** The school date of a saved moment ("2026-12-26T19:05:00.000Z" → "2026-12-27"). Plain dates stay as they are. */
+export const dateOf = (saved: string): string =>
+  saved.length > 10 ? isoDate(new Date(saved)) : saved;
+
+/** A saved moment as school date and time: "2026-12-27 01:05". */
+export const dateTimeOf = (saved: string): string =>
+  new Date(Date.parse(saved) + DHAKA_OFFSET_MS).toISOString().slice(0, 16).replace("T", " ");
+
 /** The current school month as "YYYY-MM". */
 export const thisMonth = (): string => today().slice(0, 7);
 

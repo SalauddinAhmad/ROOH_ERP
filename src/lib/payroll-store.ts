@@ -3,7 +3,7 @@
 // salary, deduction and tax maths in `payslipOf()` before money is paid.
 import { createBrowserStore } from "./browser-store";
 import { archiveRow, type WithArchive } from "./archive";
-import { attendanceLog, getHR, type LeaveRequest } from "./hr-store";
+import { can, attendanceLog, getHR, type LeaveRequest } from "./hr-store";
 import type { Employee } from "./staff-data";
 import { today } from "./dates";
 
@@ -63,6 +63,9 @@ export interface Increment {
   next: number;
   month: string;
   status: Approval;
+  /** Employee IDs of who made and who decided it. Records from before Dec 2026 have no maker. */
+  createdBy?: string;
+  decidedBy?: string;
 }
 export interface Adjustment {
   add: number;
@@ -410,6 +413,10 @@ export function payslipOf(e: Employee, month: string, s: State = store.get()): P
 }
 
 // ---------- Actions ----------
+const mayManageSalary = (byId: string) => {
+  const by = getHR().employees.find((x) => x.id === byId);
+  return Boolean(by && can(by, "module.hr"));
+};
 const has = (list: string[], v: string) => list.some((x) => x.toLowerCase() === v.toLowerCase());
 export const payroll = {
   addListItem(kind: "titles" | "designations", v: string) {
@@ -457,7 +464,10 @@ export const payroll = {
   setAdjustment(empId: string, month: string, a: Adjustment) {
     store.set((s) => ({ ...s, adjustments: { ...s.adjustments, [pKey(empId, month)]: a } }));
   },
-  addIncrement(empId: string, previous: number, increment: number, month: string) {
+  addIncrement(empId: string, previous: number, increment: number, month: string, byId: string) {
+    if (!mayManageSalary(byId)) return "You do not have permission to change salaries";
+    if (!Number.isFinite(increment) || increment === 0 || previous + increment <= 0)
+      return "Enter a valid increment amount";
     if (store.get().increments.some((i) => i.empId === empId && i.status === "Pending"))
       return "An increment is already waiting for approval";
     store.set((s) => ({
@@ -471,30 +481,31 @@ export const payroll = {
           next: previous + increment,
           month,
           status: "Pending",
+          createdBy: byId,
         },
         ...s.increments,
       ],
     }));
     return null;
   },
-  /** Approving applies the new gross to the employee's pay profile. */
-  decideIncrement(id: string, status: "Approved" | "Rejected", e?: Employee) {
-    store.set((s) => {
-      const inc = s.increments.find((i) => i.id === id);
-      if (!inc || inc.status !== "Pending") return s;
-      const profiles =
+  /** Approving applies the new gross to the pay profile. The maker and the employee cannot decide. */
+  decideIncrement(id: string, status: "Approved" | "Rejected", byId: string): string | null {
+    const inc = store.get().increments.find((i) => i.id === id);
+    if (!inc || inc.status !== "Pending") return "This increment is already decided";
+    if (!mayManageSalary(byId)) return "You do not have permission to decide increments";
+    if (inc.empId === byId) return "You cannot decide your own increment";
+    if (inc.createdBy === byId) return "Another person must decide the increment you created";
+    const e = getHR().employees.find((x) => x.id === inc.empId);
+    if (status === "Approved" && !e) return "The employee is not in the staff list";
+    store.set((s) => ({
+      ...s,
+      profiles:
         status === "Approved" && e
-          ? {
-              ...s.profiles,
-              [e.id]: { ...(s.profiles[e.id] ?? defaultProfile(e)), gross: inc.next },
-            }
-          : s.profiles;
-      return {
-        ...s,
-        profiles,
-        increments: s.increments.map((i) => (i.id === id ? { ...i, status } : i)),
-      };
-    });
+          ? { ...s.profiles, [e.id]: { ...profileOf(e, s), gross: inc.next } }
+          : s.profiles,
+      increments: s.increments.map((i) => (i.id === id ? { ...i, status, decidedBy: byId } : i)),
+    }));
+    return null;
   },
   saveRun(run: PayRun) {
     if (store.get().runs[run.month]?.submitted) return "This month's salary is already submitted";

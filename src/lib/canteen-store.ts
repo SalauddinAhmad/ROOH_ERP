@@ -3,7 +3,7 @@ import { createBrowserStore } from "./browser-store";
 import { can, getEmployee, getHR, approvalCheck, type Permission } from "./hr-store";
 import { getStudents, fullName } from "./student-store";
 import { closedDate, finance } from "./finance-store";
-import { today } from "./dates";
+import { dateOf, today } from "./dates";
 
 export interface MenuItem {
   id: string;
@@ -325,7 +325,7 @@ export const canteen = {
       if (walletBalance(p.id, s) < total)
         return fail("Insufficient wallet balance — recharge or use cash");
       const spent = s.sales
-        .filter((x) => x.personId === p.id && !x.refunded && x.date.slice(0, 10) === today())
+        .filter((x) => x.personId === p.id && !x.refunded && dateOf(x.date) === today())
         .reduce((n, x) => n + x.total, 0);
       if (wallet?.dailyLimit && spent + total > wallet.dailyLimit)
         return fail("This purchase exceeds the customer's daily spending limit");
@@ -467,7 +467,7 @@ export const canteen = {
       s.refunds.some((x) => x.saleId === saleId && x.status !== "Rejected")
     )
       return fail("Sale already refunded or a request is pending");
-    if (closedDate(sale.date.slice(0, 10))) return fail("The sale's accounting period is closed");
+    if (closedDate(dateOf(sale.date))) return fail("The sale's accounting period is closed");
     if (!reason.trim()) return fail("Refund reason is required");
     const id = next(s, "REFUND");
     save({
@@ -492,7 +492,7 @@ export const canteen = {
       return fail("Refund is no longer pending");
     if (r.byId === byId || sale.byId === byId)
       return fail("Another authorised employee must decide this refund");
-    if (closedDate(sale.date.slice(0, 10))) return fail("The sale's accounting period is closed");
+    if (closedDate(dateOf(sale.date))) return fail("The sale's accounting period is closed");
     if (approved) {
       const limit = approvalCheck(employee, sale.total);
       if (limit) return fail(limit);

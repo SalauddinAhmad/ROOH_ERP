@@ -20,7 +20,7 @@ import { useFees } from "@/lib/fee-store";
 import { useEmployeeName } from "@/lib/hr-store";
 import { useEmployee } from "@/lib/session";
 import { fmtDate, taka } from "@/lib/portal-data";
-import { addMonths, thisMonth, today } from "@/lib/dates";
+import { addMonths, dateTimeOf, thisMonth, today } from "@/lib/dates";
 
 const previousMonth = () => addMonths(thisMonth(), -1);
 const actionClass = "h-11 rounded-xl bg-brand text-brand-foreground hover:bg-brand/90";
@@ -272,7 +272,7 @@ export function MonthEndPage({ report = false }: { report?: boolean }) {
               label: "Closed by",
               cell: (r) => nameOf(r.byId),
             },
-            { label: "Closed at", cell: (r) => r.closedAt.replace("T", " ").slice(0, 19) },
+            { label: "Closed at", cell: (r) => dateTimeOf(r.closedAt) },
             {
               label: "Action",
               cell: (r) => (

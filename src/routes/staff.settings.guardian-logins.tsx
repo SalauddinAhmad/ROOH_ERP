@@ -6,6 +6,7 @@ import { Card, PageHeader, Pill, StatCard } from "@/components/app/ui";
 import { Field, SettingsGate, Table, sBtn, sInput } from "@/components/app/settings-ui";
 import { useEmployeeCtx } from "@/components/app/context";
 import { StudentIdLink } from "@/components/app/StudentId";
+import { dateTimeOf } from "@/lib/dates";
 import { MIN_PASSWORD, guardians, maskPhone, smsReady, useGuardians } from "@/lib/guardian-store";
 import { fullName, useStudents } from "@/lib/student-store";
 import { useFees } from "@/lib/fee-store";
@@ -225,7 +226,7 @@ function Page() {
           <Table head={["Time", "Student", "To", "Message", "Status"]}>
             {outbox.slice(0, 30).map((m) => (
               <tr key={m.id}>
-                <td className="py-3 pr-3 text-xs">{m.createdOn.slice(0, 16).replace("T", " ")}</td>
+                <td className="py-3 pr-3 text-xs">{dateTimeOf(m.createdOn)}</td>
                 <td className="pr-3">{m.studentId}</td>
                 <td className="pr-3">{maskPhone(m.to)}</td>
                 <td className="pr-3">{m.purpose}</td>

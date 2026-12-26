@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { StudentPhoto } from "@/components/app/StudentPhoto";
 import { Receipt } from "@/components/app/fees-ui";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { dateOf } from "@/lib/dates";
 import { permsOf, useHR } from "@/lib/hr-store";
 import { useEmployeeCtx } from "@/components/app/context";
 import { ProfileView, SchoolList } from "@/components/app/AdmissionExtras";
@@ -1128,7 +1129,7 @@ function StudentLeadCard({ id }: { id: string }) {
             rows={[
               ["Lead", lead.id],
               ["Source", `${lead.source}${lead.campaign ? ` · ${lead.campaign}` : ""}`],
-              ["First contact", fmtDate(lead.createdAt.slice(0, 10))],
+              ["First contact", fmtDate(dateOf(lead.createdAt))],
               [
                 "Calls & messages",
                 String(

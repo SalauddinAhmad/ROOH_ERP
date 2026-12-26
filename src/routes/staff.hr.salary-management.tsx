@@ -5,10 +5,12 @@ import { Card, Pill } from "@/components/app/ui";
 import { EmpCell, HRPage, MonthSelect, empOptions, useMonth } from "@/components/app/hr-ui";
 import { DataTable, GhostBtn, inputCls } from "@/components/app/forms";
 import { approvalTone } from "@/components/app/fees-ui";
+import { amountOf, cleanAmount } from "@/lib/amount";
 import { useHR } from "@/lib/hr-store";
 import { payroll, profileOf, usePayroll } from "@/lib/payroll-store";
 import { monthLabel } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
+import { useEmployee } from "@/lib/session";
 
 export const Route = createFileRoute("/staff/hr/salary-management")({
   head: () => ({
@@ -18,6 +20,7 @@ export const Route = createFileRoute("/staff/hr/salary-management")({
 });
 
 function SalaryManagement() {
+  const me = useEmployee();
   const emps = useHR((s) => s.employees);
   const ps = usePayroll((s) => s);
   const [empId, setEmp] = useState(""),
@@ -26,14 +29,16 @@ function SalaryManagement() {
   const e = emps.find((x) => x.id === empId);
   const prev = e ? profileOf(e, ps).gross : 0;
   const create = () => {
-    const n = Number(inc);
     if (!e) return void toast.error("Select an employee");
-    if (!Number.isFinite(n) || n === 0 || prev + n <= 0)
-      return void toast.error("Enter a valid increment amount");
-    const err = payroll.addIncrement(e.id, prev, n, month);
+    const err = payroll.addIncrement(e.id, prev, amountOf(inc), month, me?.id ?? "");
     if (err) return void toast.error(err);
     toast.success("Increment sent for approval");
     setInc("");
+  };
+  const decide = (id: string, status: "Approved" | "Rejected") => {
+    const err = payroll.decideIncrement(id, status, me?.id ?? "");
+    if (err) return void toast.error(err);
+    toast.success(`Increment ${status.toLowerCase()}`);
   };
   return (
     <HRPage
@@ -61,9 +66,9 @@ function SalaryManagement() {
           <label className="block space-y-1.5">
             <span className="text-xs font-semibold text-muted-foreground">Increment (৳)</span>
             <input
-              inputMode="numeric"
+              inputMode="decimal"
               value={inc}
-              onChange={(x) => setInc(x.target.value.replace(/[^\d-]/g, "").slice(0, 7))}
+              onChange={(x) => setInc(cleanAmount(x.target.value, { negative: true }).slice(0, 10))}
               className={inputCls}
             />
           </label>
@@ -75,7 +80,7 @@ function SalaryManagement() {
         {e && (
           <p className="mt-3 text-sm">
             Current gross {taka(prev)} → new gross{" "}
-            <b className="text-brand">{taka(prev + (Number(inc) || 0))}</b>
+            <b className="text-brand">{taka(prev + amountOf(inc))}</b>
           </p>
         )}
         <button
@@ -107,29 +112,19 @@ function SalaryManagement() {
             {
               label: "Action",
               cell: (i) =>
-                i.status === "Pending" ? (
+                i.status !== "Pending" ? (
+                  "—"
+                ) : i.createdBy === me?.id || i.empId === me?.id ? (
+                  <span className="text-xs text-muted-foreground">Another person must decide</span>
+                ) : (
                   <div className="flex gap-1">
-                    <GhostBtn
-                      tone="success"
-                      onClick={() =>
-                        payroll.decideIncrement(
-                          i.id,
-                          "Approved",
-                          emps.find((x) => x.id === i.empId),
-                        )
-                      }
-                    >
+                    <GhostBtn tone="success" onClick={() => decide(i.id, "Approved")}>
                       Approve
                     </GhostBtn>
-                    <GhostBtn
-                      tone="danger"
-                      onClick={() => payroll.decideIncrement(i.id, "Rejected")}
-                    >
+                    <GhostBtn tone="danger" onClick={() => decide(i.id, "Rejected")}>
                       Reject
                     </GhostBtn>
                   </div>
-                ) : (
-                  "—"
                 ),
             },
           ]}

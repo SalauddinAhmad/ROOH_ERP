@@ -58,6 +58,9 @@ Severity: **C** critical before real data · **H** high · **M** medium · **L**
 | F22 | The guardian calendar matched class names loosely and showed other classes' events | Exact match, meetings never shown |
 | F23 | Wrong passwords sent at the same moment could pass the limit of 5 | Counted under a database lock. Not yet tried on a real PostgreSQL |
 | F24 | The server sent no security headers; database errors could show connection details | `security-headers.ts` and `safeDbMessage` |
+| F25 | Payroll number boxes dropped the decimal point: 1500.50 became 150050 and 7.5% became 75% (was A8) | `amount.ts` and `AmountInput` keep up to two decimals. `amount.test.ts` |
+| F26 | HR could approve the salary increment they had made, or their own, and more than once (part of A6) | Another person with HR access must decide. The store checks it and saves who made and who decided it. An increment made before this change has no maker, so only the employee is stopped there |
+| F27 | Between midnight and 6 a.m. the canteen daily limit did not count that day's purchases, and lists showed the day before. The limit fault came with the date change of F15 on this branch and never reached the live site | Saved times are read as Dhaka dates with `dateOf` in `dates.ts`, with a test |
 
 ## Waiting for the owner's decision (found 25 Dec 2026)
 The code was left as it is, because `CLAUDE.md` asks for approval for these rules and files.
@@ -74,9 +77,8 @@ The code was left as it is, because `CLAUDE.md` asks for approval for these rule
 **Money**
 | # | Sev | Issue |
 |---|---|---|
-| A6 | H | Salary increment: the maker can approve their own, and the month it starts from is ignored |
-| A7 | H | Salary: an employee who joins mid-month, or later, gets the full month. Leave that runs into the next month is deducted wrongly. A run for a future month is possible |
-| A8 | H | Payroll number boxes drop the decimal point: 1500.50 becomes 150050 |
+| A6 | H | Salary increment: the start month is ignored, the new salary counts at once and for every month not yet run. The gross salary can also be changed directly on the Allowances page, without any approval. (Approving your own is fixed: F26) |
+| A7 | H | Salary: someone whose joining date is after the salary month still gets that full month. (Joining in the middle of the month was always deducted correctly; the first version of this line was wrong.) Leave that runs into the next month is deducted wrongly. A run for a future month is possible |
 | A9 | H | The duplicate check for fees includes the description, so the same fee with another description is billed twice |
 | A10 | H | A new discount also changes old, paid invoices |
 | A11 | H | Bills, transfers, petty cash and karz payments need no second person |
@@ -100,6 +102,7 @@ The code was left as it is, because `CLAUDE.md` asks for approval for these rule
 - O2 | H | My Class (`staff.class.tsx`) uses `CLASS_ROSTER` with IDs like `RIS-4A-01`, saves to the HR store, and no portal or student page reads it. Attendance and homework entered there never reach guardians. Needs a fix that uses real Student IDs and the academic store.
 - O3 | M | The record access check runs in the browser only (same as S1). The school server must check the same rule.
 - O8 | L | A staff member with no KPIs yet is rated "Unsatisfactory" (`kpiRating(0)`). HR should decide what to show before the first KPI is set; scoring rules need approval.
+- O9 | L | The number boxes for exam weights and grade marks also drop the decimal point (12.5 becomes 125). Decide whether decimals are wanted there; if so use `AmountInput`.
 
 ## Functionality gaps
 Thermal receipt layout; staff CSV import page (the command `scripts/staff-import.ts` exists); biometric attendance; real SMS; multi-computer sync; real data migration; absence reason tracker (partial); fee advance wallet; CSV row-level error report; policy sign-offs.
@@ -121,9 +124,9 @@ Thermal receipt layout; staff CSV import page (the command `scripts/staff-import
 - DB container is mapped to a random host port; `.env` must match it after container recreation.
 
 ## Doc vs code contradictions
-- Blueprint says "~110 tests" → actual 247 in 33 files (25 Dec 2026).
+- Blueprint says "~110 tests" → actual 271 in 34 files (27 Dec 2026).
 - Blueprint/roadmap mark sections "done" — true for UI and browser logic, **not** for server persistence.
 - Schema comment on `fee_payments` claims a DB check that does not exist (D1).
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 247/247. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 271/271. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

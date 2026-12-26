@@ -46,6 +46,7 @@ Lead (manual / Facebook / CSV, BD phone normalised, deduped, formulas stripped) 
 
 ## HR and payroll (`payroll-store.ts`, `talent-store.ts`)
 - `payslipOf`: per day = gross ÷ 30; unauthorised absence deducts a day; every **3** lates = 1 day; half day (worked < half shift) = half; days before joining unpaid; basic 60% of gross; overtime rate ৳150/hour.
+- Increment: decided once, by another person with HR access, never by the maker or the employee; approving changes the gross at once.
 - `aitOf`: exempt 33%, thresholds ৳350,000 (male) / ৳400,000 (female), rate 5%, monthly.
 - Evaluation: Excellent 4 / Good 3 / Fair 2 / Poor 1 → %; bands ≥85 Excellent, ≥70 Good, ≥50 Fair; no self-evaluation; one per person per month. `applicantScore` out of 5 per criterion.
 

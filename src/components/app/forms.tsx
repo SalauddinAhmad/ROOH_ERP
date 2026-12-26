@@ -1,14 +1,41 @@
 // Shared form + list kit for every ERP module (inputs, validation, tables, print).
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Printer, Search } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { amountOf, cleanAmount } from "@/lib/amount";
 import { useHR } from "@/lib/hr-store";
 import type { FileMeta } from "@/lib/student-store";
 import { DateField } from "./DateField";
 
 export const inputCls =
   "h-11 w-full rounded-xl border bg-background px-3 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20";
+
+/** A number box that keeps what is typed, so a decimal point is never lost. */
+export function AmountInput({
+  value,
+  onChange,
+  decimals = 2,
+}: {
+  value: number;
+  onChange: (n: number) => void;
+  decimals?: number;
+}) {
+  const [text, setText] = useState(String(value));
+  return (
+    <input
+      inputMode={decimals ? "decimal" : "numeric"}
+      value={amountOf(text) === value ? text : String(value)}
+      maxLength={12}
+      onChange={(e) => {
+        const next = cleanAmount(e.target.value, { decimals });
+        setText(next);
+        onChange(amountOf(next));
+      }}
+      className={inputCls}
+    />
+  );
+}
 
 // ---------- Validation ----------
 export const v = {

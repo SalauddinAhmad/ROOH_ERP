@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
 import { EmpCell, HRPage } from "@/components/app/hr-ui";
 import { DataTable, GhostBtn, inputCls } from "@/components/app/forms";
+import { amountOf, cleanAmount } from "@/lib/amount";
 import { useHR } from "@/lib/hr-store";
 import { CLEARANCE_DEPTS, payroll, payslipOf, usePayroll, type Resign } from "@/lib/payroll-store";
 import { fmtDate, taka } from "@/lib/portal-data";
@@ -78,10 +79,8 @@ function Settle({ r, onClose }: { r: Resign; onClose: () => void }) {
     [deduction, setDeduction] = useState("0"),
     [note, setNote] = useState("");
   const save = () => {
-    const p = Number(payable),
-      d = Number(deduction);
-    if (!Number.isFinite(p) || !Number.isFinite(d) || p < 0 || d < 0)
-      return void toast.error("Amounts must be 0 or more");
+    const p = amountOf(payable),
+      d = amountOf(deduction);
     const err = payroll.settle(r.id, p, d, note.slice(0, 300));
     if (err) return void toast.error(err);
     toast.success("Final settlement saved");
@@ -100,18 +99,18 @@ function Settle({ r, onClose }: { r: Resign; onClose: () => void }) {
         <label className="space-y-1 text-xs text-muted-foreground">
           Total payable (৳)
           <input
-            inputMode="numeric"
+            inputMode="decimal"
             value={payable}
-            onChange={(x) => setPayable(x.target.value.replace(/[^\d.]/g, ""))}
+            onChange={(x) => setPayable(cleanAmount(x.target.value))}
             className={inputCls}
           />
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">
           Deductions (৳)
           <input
-            inputMode="numeric"
+            inputMode="decimal"
             value={deduction}
-            onChange={(x) => setDeduction(x.target.value.replace(/[^\d.]/g, ""))}
+            onChange={(x) => setDeduction(cleanAmount(x.target.value))}
             className={inputCls}
           />
         </label>

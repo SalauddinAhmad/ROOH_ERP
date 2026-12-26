@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-27 — Waiting items, jobs 1 and 2: number boxes in payroll keep decimals (F25), a salary increment needs another person to decide and saves who made and decided it (F26), and saved times show the Dhaka date after midnight, which also fixes the canteen daily limit (F27). Leading zeros are dropped in number boxes; the real password tests got more time on slow PCs.
+- Pending: Owner answers on A1-A7 and A9-A21, one by one; O9 exam weight and grade boxes drop decimals; merge of chore/dev-setup into main (deploys the live site); real staff list and VPS access for B3.
+- Checks: vitest 34 files, 271 tests pass; tsc --noEmit exit 0; eslint exit 0; node-server build exit 0; browser at 390 px: salary, allowances, canteen sales, reports and shifts, month-end, dashboard. Canteen and closing pages had no records, resign settlement had no approved case, so their date and amount cells were not seen in a browser.
+
 ## 2026-12-25 — Second review of the change, five faults fixed: calendar archive kept on save, audience text with class lists and ranges, clear message for a closed month in fee forward, true safety-report message, a section of another session can be deleted; a try without a server login is no longer counted
 - Pending: Owner's decisions A1-A21 in docs/KNOWN_ISSUES.md; try staff login and import on a real PostgreSQL; real staff list, then remove the demo login; B4-B8 move module data to the server
 - Checks: 33 files, 247 tests passed; tsc and lint clean; production build ok; touched pages opened at 1440 and 390 px

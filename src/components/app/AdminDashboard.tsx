@@ -33,7 +33,7 @@ import { useFront } from "@/lib/front-store";
 import { useCalendarItems } from "@/lib/calendar-store";
 import { MiniCalendar } from "./calendar-ui";
 import { ChairmanPanels } from "./workflow-ui";
-import { addMonths, today } from "@/lib/dates";
+import { addMonths, dateOf, today } from "@/lib/dates";
 
 const tk = (n: number) => `৳${Math.round(n).toLocaleString("en-IN")}`;
 
@@ -261,7 +261,7 @@ export function AdminDashboard() {
   // Leads & admissions (new leads counted inside the range)
   const ls = leadStats(leadList, now);
   const newLeads = leadList.filter((l) =>
-    inRange(l.createdAt.slice(0, 10), range.from, range.to),
+    inRange(dateOf(l.createdAt), range.from, range.to),
   ).length;
   const pipeline = STAGES.filter((s) => s !== "Lost").map((s) => ({
     stage: s,

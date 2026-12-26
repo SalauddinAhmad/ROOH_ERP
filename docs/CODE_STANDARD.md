@@ -29,6 +29,8 @@ A lower layer never imports a higher one: a store never imports a page or a comp
 | Save a module's data in the browser | `createBrowserStore` in `browser-store.ts` |
 | A new record number | `createIdMaker` in `record-ids.ts`. Never `array.length + 1`: numbers would repeat |
 | Today, this month, add days | `dates.ts` (always Dhaka time). Never `new Date().toISOString().slice(0, 10)`: it gives yesterday until 6 a.m. |
+| The date of a saved moment | `dateOf` / `dateTimeOf` in `dates.ts`. Never `saved.slice(0, 10)`: that is the UTC date |
+| A box for money, hours or percent | `AmountInput` in `forms.tsx`, or `cleanAmount` / `amountOf` in `amount.ts` |
 | Hide a record without deleting it | `archive.ts` |
 | Read or write CSV | `csv.ts`, download with `download.ts`. Table export: `PageTools.tsx` |
 | Print or PDF | `print-pad.ts` |
