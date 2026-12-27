@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-27 — Discounts apply only to bills made on or after the day the Chairman approved them; older bills keep their amount (was A10, F33).
+- Pending: Next owner decision A11 (bills, transfers, petty cash and karz need no second person).
+- Checks: 347 tests in 34 files pass, tsc, eslint and prettier clean
+
 ## 2026-12-27 — Fee forward duplicate rule and skipped-student list (F32), with the 346 tests
 - Pending: Next owner decision A10 (a new discount changes old paid invoices), then A11 and the other open items.
 - Checks: 346 tests in 34 files pass, tsc and eslint clean; browser check of the skipped list not done

@@ -66,6 +66,7 @@ Severity: **C** critical before real data · **H** high · **M** medium · **L**
 | F30 | Salary period (was A7 and A23): full salary for months before joining and after leaving, leave over two months counted wholly in one of them, and a month that has not started could be submitted | Decided by the owner on 27 Dec 2026. Nobody is on the salary sheet before the joining month or after the last working day of an approved resignation (`salarySheet`), and the last month is paid up to that day (`exitDeduction`): last day 10 March, ৳30,000 a month → ৳10,000. Attendance and leave count only the employed days of that month. `submitRun` refuses a month that has not started. The last salary is paid by the salary sheet only; the settlement suggests what the sheets leave over: arrears no sheet will pay, and money already paid for days after leaving (`finalPayOf`). The sheet keeps the attendance, leave and late rule it was made with (`record`), so a last day approved later counts the same days. A new joining date after the last working day is refused until the last month is submitted and the settlement is saved (`joiningDateProblem`) |
 | F31 | One person alone could enter and submit the month's salary (was A22), and the payroll writes did not check permission in the store | Decided by the owner on 27 Dec 2026: HR prepares, only the Managing Director approves. `submitRun` sends the sheet, `approveRun` makes it final, `returnRun` sends it back with a written reason so HR can correct it and send it again. Nobody decides a sheet they sent. The amounts are frozen while the sheet waits, and a sheet that no longer matches the rules, salaries, leaves or staff list must be returned. `saveAit`, `setManual`, `setOvertime`, `setFestival`, `setAdjustment` and `settle` check permission. Months submitted before this rule stay final. This is still a browser check: the server must repeat it (B4–B8) |
 | F32 | The same fee could be billed twice to a student in one month when the description was different (was A9) | Decided by the owner on 27 Dec 2026. `fees.forward` skips a student who already has the same fee type for the month, whatever the description or kind (`dupKey`), and the forward form lists the students it skipped. The check is in the browser store; the server must repeat it (B4–B8) |
+| F33 | A new discount also changed old, paid invoices (was A10) | Decided by the owner on 27 Dec 2026. An approved discount applies only to bills made on or after the day the Chairman approved it (`decidedOn`, `discountOn`). Older bills keep their amount, paid or not; a correction is a separate adjustment entry, not built yet. Same-day bills count as new, because bill dates are days only. The check is in the browser store; the server must repeat it (B4–B8) |
 
 ## Waiting for the owner's decision (found 25 Dec 2026)
 The code was left as it is, because `CLAUDE.md` asks for approval for these rules and files.
@@ -84,7 +85,6 @@ The code was left as it is, because `CLAUDE.md` asks for approval for these rule
 |---|---|---|
 | A24 | M | Gross salaries typed in before F28 were never approved. They still count. Salary Generate lists these people, and an amount of 0 in Salary Management sends such a salary for approval as it is. To be cleared before real salaries are paid |
 | A25 | L | Salary, small open points after F30: approved leave days are set against absences by their number, not by date. Someone who joins on day 31 gets ৳0 for that month, because a month's salary is for 30 days. Allowance, lunch, loan and tax are not reduced in a partial month. A settlement saved before F30 may already contain the last salary, so compare it with the salary sheet. Joining dates moved after a last working day before this check existed must also be looked at by hand: Resign C&B then suggests nothing and says so |
-| A10 | H | A new discount also changes old, paid invoices |
 | A11 | H | Bills, transfers, petty cash and karz payments need no second person |
 | A12 | M | A canteen shift with a cash difference can never be settled; a rejected settlement gets stuck; the daily limit depends on the order of entries |
 | A13 | M | The due report leaves out students who left the school with dues |
@@ -128,9 +128,9 @@ Thermal receipt layout; staff CSV import page (the command `scripts/staff-import
 - DB container is mapped to a random host port; `.env` must match it after container recreation.
 
 ## Doc vs code contradictions
-- Blueprint says "~110 tests" → actual 346 in 34 files (27 Dec 2026).
+- Blueprint says "~110 tests" → actual 347 in 34 files (27 Dec 2026).
 - Blueprint/roadmap mark sections "done" — true for UI and browser logic, **not** for server persistence.
 - Schema comment on `fee_payments` claims a DB check that does not exist (D1).
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 346/346. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 347/347. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

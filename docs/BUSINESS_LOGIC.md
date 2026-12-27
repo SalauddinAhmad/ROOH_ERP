@@ -12,7 +12,7 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 ## 2. Fees and dues — `fee-store.ts`
 - Fee setup (heads, class amounts) → **forward** creates invoices per student/month.
 - Facility prices need approval. Changing the amount of an approved facility sends it back to approval.
-- Discounts apply inside `balanceOf()`; recommendations ≥20% need Principal/Chairman.
+- Discounts apply inside `balanceOf()`, and only to bills made on or after the day the Chairman approved them; older bills keep their amount. Recommendations ≥20% need Principal/Chairman.
 - `balanceOf()` / `studentDues()` are the only dues maths. **Only approved payments reduce due.**
 - Pending payments **reserve** the collectible amount: a second collection cannot exceed `due − pending`.
 - Guardian lock: `feeSummary()` locks the portal when dues are older than admin-set grace days (settings).
@@ -86,4 +86,4 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 - Append-only audit (in browser storage — tamperable).
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 346/346. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 347/347. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

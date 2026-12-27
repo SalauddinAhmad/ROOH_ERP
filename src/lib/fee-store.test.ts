@@ -10,7 +10,8 @@ Object.assign(globalThis, {
     removeItem: (key: string) => void memory.delete(key),
   },
 });
-const { fees, getFees, balanceOf, portalFeeItems, __resetFees } = await import("./fee-store");
+const { fees, getFees, balanceOf, discountOn, portalFeeItems, __resetFees } =
+  await import("./fee-store");
 const { __resetHR, getEmployee, hr } = await import("./hr-store");
 const { feeSummary, STUDENTS } = await import("./portal-data");
 
@@ -201,6 +202,37 @@ describe("prices and closed months", () => {
         i.studentId === "RIS-2026-001" && i.month === "2026-01" && i.typeName === "Tuition Fee",
     );
     expect(billed).toHaveLength(1);
+  });
+  it("an approved discount applies only to bills made on or after the approval day", () => {
+    const fee = (createdOn: string) => ({
+      id: `IN-${createdOn}`,
+      studentId: "RIS-2026-002",
+      month: "2026-02",
+      typeName: "Tuition Fee",
+      description: "Monthly tuition",
+      amount: 5000,
+      dueDate: "2026-02-10",
+      kind: "Regular" as const,
+      createdOn,
+    });
+    const old = fee("2026-01-05");
+    const later = fee("2026-03-01");
+    const discount = {
+      id: "DS-TEST",
+      studentId: "RIS-2026-002",
+      typeName: "Special Discount",
+      applicableFor: "Tuition Fee",
+      mode: "%" as const,
+      value: 10,
+      status: "Approved" as const,
+      createdOn: "2026-01-01",
+      decidedOn: "2026-02-15",
+    };
+    const s = { ...getFees(), discounts: [discount] };
+    expect(discountOn(old, s)).toBe(0);
+    expect(balanceOf(old, s)).toMatchObject({ net: 5000, due: 5000, discount: 0 });
+    expect(discountOn(later, s)).toBe(500);
+    expect(balanceOf(later, s)).toMatchObject({ net: 4500, due: 4500, discount: 500 });
   });
   it("does not bill a month that accounts already closed", async () => {
     const bill = { studentId: "RIS-2026-001", typeName: "Test Fee", description: "Closed month" };

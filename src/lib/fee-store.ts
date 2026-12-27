@@ -91,6 +91,8 @@ export interface Discount {
   value: number;
   status: Approval;
   createdOn: string;
+  /** Day the Chairman approved it. A discount applies only to bills made on or after this day. */
+  decidedOn?: string | undefined;
   recommendedBy?: string;
   reason?: string;
 }
@@ -275,6 +277,7 @@ const seed = (): State => {
             value: 10,
             status: "Approved",
             createdOn: today(),
+            decidedOn: "2000-01-01",
           },
         ]
       : [],
@@ -301,14 +304,18 @@ export const useFees = store.use;
 export const getFees = store.get;
 
 // ---------- Money maths (one place, the server must use the same rules) ----------
-/** Discount on an invoice from approved financial aid for the same fee type. */
+/**
+ * Discount on an invoice from approved financial aid for the same fee type. Only bills made on or
+ * after the day the discount was approved get it; older bills, paid or not, keep their amount.
+ */
 export function discountOn(inv: Invoice, s: State = store.get()) {
   return s.discounts
     .filter(
       (d) =>
         d.status === "Approved" &&
         d.studentId === inv.studentId &&
-        d.applicableFor === inv.typeName,
+        d.applicableFor === inv.typeName &&
+        inv.createdOn >= (d.decidedOn ?? d.createdOn),
     )
     .reduce((a, d) => a + (d.mode === "%" ? Math.round((inv.amount * d.value) / 100) : d.value), 0);
 }
@@ -676,7 +683,11 @@ export const fees = {
     if (row.recommendedBy === byId) return "Another approver must decide your recommendation";
     store.set((s) => ({
       ...s,
-      discounts: s.discounts.map((d) => (d.id === id ? { ...d, status } : d)),
+      discounts: s.discounts.map((d) =>
+        d.id === id
+          ? { ...d, status, decidedOn: status === "Approved" ? today() : d.decidedOn }
+          : d,
+      ),
     }));
     return null;
   },

@@ -22,7 +22,7 @@ Lead (manual / Facebook / CSV, BD phone normalised, deduped, formulas stripped) 
 
 ## Fees (`fee-store.ts`)
 - Setup → forward (same student + fee type + month is skipped and named on screen, whatever description or kind) → invoices.
-- `balanceOf`: net = amount − approved discounts; due = net − **approved** paid; collectible = net − paid − pending.
+- `balanceOf`: net = amount − approved discounts (only bills made on or after the approval day); due = net − **approved** paid; collectible = net − paid − pending.
 - Pay modes: Cash, Bank, bKash, Nagad, Other.
 - Collection: collector must be a real Employee ID with `fees.collect`; no negative/duplicate lines; cannot exceed collectible; closed periods blocked; status Pending.
 - Decision: approver ≠ collector; limit rules apply; decided payment is immutable.
