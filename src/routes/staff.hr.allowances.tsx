@@ -8,9 +8,9 @@ export const Route = createFileRoute("/staff/hr/allowances")({
   component: () => (
     <ProfileTable
       title="Allowance Management"
-      subtitle="Gross salary, basic %, monthly allowance and fixed deductions (lunch, loan, other)."
+      subtitle="Basic %, monthly allowance and fixed deductions (lunch, loan, other). The gross salary itself changes only in Salary Management."
+      showGross
       cols={[
-        { key: "gross", label: "Gross salary (৳)", kind: "money" },
         { key: "basicPct", label: "Basic (%)", kind: "pct" },
         { key: "allowance", label: "Allowance (৳)", kind: "money" },
         { key: "lunch", label: "Lunch (৳)", kind: "money" },

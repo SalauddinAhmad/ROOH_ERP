@@ -4,7 +4,7 @@ import { Card, Pill } from "@/components/app/ui";
 import { HRPage, MonthSelect, useMonth } from "@/components/app/hr-ui";
 import { DataTable, FilterSelect, PrintBtn } from "@/components/app/forms";
 import { useHR } from "@/lib/hr-store";
-import { PAY_TYPES, payslipOf, profileOf, usePayroll } from "@/lib/payroll-store";
+import { PAY_TYPES, profileOf, salarySheet, usePayroll } from "@/lib/payroll-store";
 import { monthLabel } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
 
@@ -21,13 +21,13 @@ function BankSalary() {
   const [month, setMonth] = useMonth();
   const [type, setType] = useState<string>("Bank Account");
   const run = ps.runs[month];
+  const sheet = salarySheet(month, ps);
   const rows = emps
-    .map((e) => ({
-      e,
-      p: profileOf(e, ps),
-      r: run?.rows.find((x) => x.empId === e.id) ?? payslipOf(e, month, ps),
-    }))
-    .filter((x) => !type || x.p.payType === type);
+    .flatMap((e) => {
+      const r = sheet.find((x) => x.empId === e.id);
+      return r ? [{ e, p: profileOf(e, ps), r }] : [];
+    })
+    .filter((x) => !type || x.r.payType === type);
   return (
     <HRPage
       title="Bank Salary"
@@ -62,7 +62,7 @@ function BankSalary() {
             {
               label: "Account",
               cell: (x) =>
-                x.p.payType === "Cash" ? (
+                x.r.payType === "Cash" ? (
                   "Cash"
                 ) : x.p.accountNo ? (
                   `${x.p.bankName} · ${x.p.accountNo}`

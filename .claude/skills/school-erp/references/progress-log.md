@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-27 — A6: a salary change counts from its start month, months already submitted are paid once as arrears with the next salary, and every change of the gross salary (first salary, raise, cut) needs a second person. Settlement and bank list read the submitted sheet. Old salaries that nobody approved are listed
+- Pending: Owner decisions, next A7 with A23 (joining and leaving dates in the salary), then A22 (one person enters and submits payroll). Real staff list on the VPS, then remove the demo login
+- Checks: vitest 34 files, 294 tests pass; tsc --noEmit exit 0; eslint exit 0; node-server build exit 0 (before the last label class change); browser with demo data: salary, payslip, bank list, 390 px without sideways scroll
+
 ## 2026-12-27 — Waiting items, jobs 1 and 2: number boxes in payroll keep decimals (F25), a salary increment needs another person to decide and saves who made and decided it (F26), and saved times show the Dhaka date after midnight, which also fixes the canteen daily limit (F27). Leading zeros are dropped in number boxes; the real password tests got more time on slow PCs.
 - Pending: Owner answers on A1-A7 and A9-A21, one by one; O9 exam weight and grade boxes drop decimals; merge of chore/dev-setup into main (deploys the live site); real staff list and VPS access for B3.
 - Checks: vitest 34 files, 271 tests pass; tsc --noEmit exit 0; eslint exit 0; node-server build exit 0; browser at 390 px: salary, allowances, canteen sales, reports and shifts, month-end, dashboard. Canteen and closing pages had no records, resign settlement had no approved case, so their date and amount cells were not seen in a browser.

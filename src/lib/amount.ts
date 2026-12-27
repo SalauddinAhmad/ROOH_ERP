@@ -12,3 +12,6 @@ export function cleanAmount(text: string, options: { decimals?: number; negative
 
 /** The number in a cleaned box; an empty or unfinished box counts as 0. */
 export const amountOf = (text: string) => Number(text) || 0;
+
+/** Cuts off the tiny errors of adding decimals: 0.1 + 0.2 → 0.3. */
+export const roundTaka = (amount: number) => Math.round(amount * 100) / 100;

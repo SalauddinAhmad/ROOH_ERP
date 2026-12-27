@@ -3,8 +3,10 @@
 // salary, deduction and tax maths in `payslipOf()` before money is paid.
 import { createBrowserStore } from "./browser-store";
 import { archiveRow, type WithArchive } from "./archive";
-import { can, attendanceLog, getHR, type LeaveRequest } from "./hr-store";
+import { can, attendanceLog, getEmployee, getHR, type LeaveRequest } from "./hr-store";
+import { monthLabel } from "./fee-store";
 import type { Employee } from "./staff-data";
+import { roundTaka } from "./amount";
 import { today } from "./dates";
 
 export const EMP_TYPES = ["Academic", "Admin", "Support Staff"] as const;
@@ -34,6 +36,7 @@ export interface Department {
   type: (typeof EMP_TYPES)[number];
 }
 export interface PayProfile {
+  /** Salary before any approved change. Read the salary of a month with `grossOf()`, not from here. */
   gross: number;
   basicPct: number;
   allowance: number;
@@ -49,23 +52,38 @@ export interface PayProfile {
   fileNo: string;
   title: string;
 }
+/** What HR may edit directly. The salary itself changes only through an approved salary change. */
+export type ProfileEdit = Partial<Omit<PayProfile, "gross">>;
 export interface AitSettings {
   exemptPct: number;
   maleThreshold: number;
   femaleThreshold: number;
   ratePct: number;
 }
+/** Salary still to be paid for a month submitted before the change was approved, and the tax on it. */
+export interface Arrears {
+  month: string;
+  pay: number;
+  tax: number;
+}
+/** A first salary (previous 0), a raise, a cut (negative) or an old salary approved as it is (0). */
 export interface Increment {
   id: string;
   empId: string;
   previous: number;
   increment: number;
   next: number;
+  /** The first month ("YYYY-MM") paid with the new salary. */
   month: string;
   status: Approval;
   /** Employee IDs of who made and who decided it. Records from before Dec 2026 have no maker. */
   createdBy?: string;
   decidedBy?: string;
+  /** Approvals without a date are from before start months counted: that salary is already in the pay profile. */
+  decidedOn?: string;
+  arrears?: Arrears[];
+  /** The month whose salary paid the arrears. */
+  arrearsPaidIn?: string;
 }
 export interface Adjustment {
   add: number;
@@ -92,6 +110,10 @@ export interface PayRow {
   overtime: number;
   festival: number;
   adjustmentAdd: number;
+  /** Paid with this month for earlier months after a late approval, the tax on it, and those months. */
+  arrears?: number;
+  arrearsAit?: number;
+  arrearsMonths?: string[];
   totalEarning: number;
   absentDeduction: number;
   lateDeduction: number;
@@ -112,6 +134,7 @@ export interface PayRun {
   month: string;
   generatedOn: string;
   submitted: boolean;
+  submittedBy?: string;
   rows: PayRow[];
 }
 export interface ManualAttendance {
@@ -171,18 +194,15 @@ interface State extends WithArchive {
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
 export const pKey = (empId: string, month: string) => `${empId}|${month}`;
 
-const BASE_GROSS: Record<string, number> = {
-  Academic: 32000,
-  Admin: 38000,
-  "Support Staff": 16000,
+/** Salaries of the four demo people. Everybody else has none (0) until a first salary is approved. */
+const DEMO_GROSS: Record<string, number> = {
+  "EMP-000": 120000,
+  "EMP-001": 32000,
+  "EMP-002": 65000,
+  "EMP-014": 38000,
 };
 export const defaultProfile = (e: Employee): PayProfile => ({
-  gross:
-    e.role === "super_admin"
-      ? 120000
-      : e.role === "hr_admin"
-        ? 65000
-        : (BASE_GROSS[e.employeeType] ?? 25000),
+  gross: DEMO_GROSS[e.id] ?? 0,
   basicPct: 60,
   allowance: 0,
   lunch: 0,
@@ -239,6 +259,26 @@ export const usePayroll = store.use;
 export const getPayroll = store.get;
 export const profileOf = (e: Employee, s: State = store.get()) =>
   s.profiles[e.id] ?? defaultProfile(e);
+/** Approved salary changes that count from their start month, newest first. */
+const approvedChanges = (empId: string, s: State) =>
+  s.increments.filter((i) => i.empId === empId && i.status === "Approved" && i.decidedOn);
+/** The gross salary of a month: an approved change counts from its start month, never earlier. */
+export const grossOf = (e: Employee, month: string, s: State = store.get()) =>
+  approvedChanges(e.id, s).find((i) => i.month <= month)?.next ?? profileOf(e, s).gross;
+/** False for people without a salary, and for one typed in directly, as was possible before Dec 2026. */
+export function hasApprovedSalary(e: Employee, s: State = store.get()) {
+  const saved = profileOf(e, s).gross;
+  return (
+    saved === DEMO_GROSS[e.id] ||
+    s.increments.some(
+      (i) =>
+        i.empId === e.id && i.status === "Approved" && (Boolean(i.decidedOn) || i.next === saved),
+    )
+  );
+}
+/** Who already worked here in a month but has no approved salary, so HR can send it for approval. */
+export const withoutApprovedSalary = (month: string, s: State = store.get()) =>
+  getHR().employees.filter((e) => e.joined.slice(0, 7) <= month && !hasApprovedSalary(e, s));
 
 // ---------- Attendance (device/demo log + HR corrections) ----------
 const toMin = (t: string) => {
@@ -325,9 +365,85 @@ export function aitOf(gross: number, gender: string, s: State = store.get()) {
   return Math.round((taxable * s.ait.ratePct) / 100 / 12);
 }
 
+interface UnpaidDays {
+  unauthorised: number;
+  lateDays: number;
+  halfDay: number;
+  preJoinDays: number;
+}
+/** What unpaid days cost: a day is gross ÷ 30, a half day half of that. */
+function dayDeductions(gross: number, days: UnpaidDays) {
+  const perDay = Math.round(gross / 30);
+  return {
+    perDay,
+    absentDeduction: days.unauthorised * perDay,
+    lateDeduction: days.lateDays * perDay,
+    halfDayDeduction: Math.round((days.halfDay * perDay) / 2),
+    joinDeduction: days.preJoinDays * perDay,
+  };
+}
+/** The part of a month's salary that was earned on the days that count. */
+function earnedOf(gross: number, days: UnpaidDays) {
+  const d = dayDeductions(gross, days);
+  const unpaid = d.absentDeduction + d.lateDeduction + d.halfDayDeduction + d.joinDeduction;
+  return Math.max(0, gross - unpaid);
+}
+const sumOf = (list: Arrears[], key: "pay" | "tax") =>
+  roundTaka(list.reduce((total, a) => total + a[key], 0));
+/** Loan, lunch and other deductions that a month's pay was too small for. Its net stopped at 0. */
+function deductionsNotTaken(r: PayRow) {
+  const unpaidDays =
+    r.absentDeduction + r.lateDeduction + (r.halfDayDeduction ?? 0) + (r.joinDeduction ?? 0);
+  const earned = Math.max(0, r.gross - unpaidDays) + r.totalEarning - r.gross;
+  return Math.max(0, r.totalDeduction - unpaidDays - earned);
+}
+
+/**
+ * What a salary change still owes for months that are already submitted: the salary these months should
+ * have had, minus what was paid and the deductions it was too small for. Paid salary is never taken back.
+ */
+export function arrearsOf(change: Increment, s: State = store.get()): Arrears[] {
+  const e = getEmployee(change.empId);
+  if (!e) return [];
+  const { gender } = profileOf(e, s);
+  const granted = approvedChanges(e.id, s).flatMap((i) => i.arrears ?? []);
+  return Object.values(s.runs)
+    .filter((run) => run.submitted && run.month >= change.month)
+    .sort((a, b) => a.month.localeCompare(b.month))
+    .flatMap(({ month, rows }) => {
+      const paid = rows.find((r) => r.empId === e.id);
+      // Whoever was not on that month's sheet was paid nothing for it.
+      const paidGross = paid?.gross ?? 0;
+      const row = paid ?? payslipOf(e, month, s);
+      const days = {
+        unauthorised: row.unauthorised,
+        lateDays: Math.max(0, row.workingDays - row.unauthorised - row.payableDays),
+        halfDay: row.halfDay ?? 0,
+        preJoinDays: row.preJoinDays ?? 0,
+      };
+      const before = granted.filter((a) => a.month === month);
+      const owed = earnedOf(change.next, days) - (paid ? deductionsNotTaken(paid) : 0);
+      const pay = roundTaka(owed - earnedOf(paidGross, days) - sumOf(before, "pay"));
+      if (pay <= 0) return [];
+      // What an earlier change added to this month is taxed already, so only the new step counts.
+      const taxedGross = before.length ? change.previous : paidGross;
+      const tax = aitOf(change.next, gender, s) - aitOf(taxedGross, gender, s);
+      return [{ month, pay, tax: Math.min(pay, Math.max(0, tax)) }];
+    });
+}
+/** Changes whose arrears belong in this month's salary: the first one submitted after the months owed. */
+const arrearsDueIn = (empId: string, month: string, s: State) =>
+  s.increments.filter((i) => {
+    const last = i.arrears?.at(-1);
+    if (i.empId !== empId || !last) return false;
+    if (i.arrearsPaidIn) return i.arrearsPaidIn === month;
+    return last.month < month && !s.runs[month]?.submitted;
+  });
+
 /** The one salary rule: per-day = gross ÷ 30; unauthorised absence and every `lateRule` lates cost a day. */
 export function payslipOf(e: Employee, month: string, s: State = store.get()): PayRow {
   const p = profileOf(e, s);
+  const gross = grossOf(e, month, s);
   const hrs = getHR();
   const rows = empAttendance(e, s).filter((r) => r.date.startsWith(month));
   const absentDays = rows.filter((r) => r.status === "Absent").length;
@@ -348,32 +464,38 @@ export function payslipOf(e: Employee, month: string, s: State = store.get()): P
   const allLeave = leaveDaysIn(hrs.leaves, e.id, month);
   const unauthorised = Math.max(0, absentDays - allLeave);
   const wd = workingDays(month);
-  const perDay = Math.round(p.gross / 30);
   const lateDays = s.lateRule > 0 ? Math.floor(late / s.lateRule) : 0;
   const adj = s.adjustments[pKey(e.id, month)];
   const overtime = Math.round((s.overtime[pKey(e.id, month)] ?? 0) * s.otRate);
   const festival = s.festival[pKey(e.id, month)] ?? 0;
-  const basic = Math.round((p.gross * p.basicPct) / 100);
-  const totalEarning = p.gross + p.allowance + overtime + festival + (adj?.add ?? 0);
-  const absentDeduction = unauthorised * perDay,
-    lateDeduction = lateDays * perDay;
-  const halfDayDeduction = Math.round((halfDay * perDay) / 2);
+  const basic = Math.round((gross * p.basicPct) / 100);
+  const owed = arrearsDueIn(e.id, month, s).flatMap((i) => i.arrears ?? []);
+  const arrears = sumOf(owed, "pay");
+  const arrearsAit = sumOf(owed, "tax");
+  const totalEarning = roundTaka(
+    gross + p.allowance + overtime + festival + (adj?.add ?? 0) + arrears,
+  );
   // Joined during this month: days before the joining date are not paid.
   const preJoinDays = e.joined.startsWith(month)
     ? Math.max(0, Number(e.joined.slice(8, 10)) - 1)
     : 0;
-  const joinDeduction = preJoinDays * perDay;
-  const ait = aitOf(p.gross, p.gender, s);
+  const { perDay, absentDeduction, lateDeduction, halfDayDeduction, joinDeduction } = dayDeductions(
+    gross,
+    { unauthorised, lateDays, halfDay, preJoinDays },
+  );
+  const ait = aitOf(gross, p.gender, s);
   const otherDeduction = p.otherDeduction + (adj?.deduct ?? 0);
-  const totalDeduction =
+  const totalDeduction = roundTaka(
     absentDeduction +
-    lateDeduction +
-    halfDayDeduction +
-    joinDeduction +
-    p.lunch +
-    otherDeduction +
-    p.loan +
-    ait;
+      lateDeduction +
+      halfDayDeduction +
+      joinDeduction +
+      p.lunch +
+      otherDeduction +
+      p.loan +
+      ait +
+      arrearsAit,
+  );
   return {
     empId: e.id,
     name: e.name,
@@ -388,12 +510,15 @@ export function payslipOf(e: Employee, month: string, s: State = store.get()): P
     unauthorised,
     payableDays: Math.max(0, wd - unauthorised - lateDays),
     basic,
-    gross: p.gross,
+    gross,
     perDay,
     allowance: p.allowance,
     overtime,
     festival,
     adjustmentAdd: adj?.add ?? 0,
+    arrears,
+    arrearsAit,
+    arrearsMonths: [...new Set(owed.map((a) => a.month))].sort(),
     totalEarning,
     absentDeduction,
     lateDeduction,
@@ -406,17 +531,74 @@ export function payslipOf(e: Employee, month: string, s: State = store.get()): P
     loan: p.loan,
     ait,
     totalDeduction,
-    net: Math.max(0, totalEarning - totalDeduction),
+    net: Math.max(0, roundTaka(totalEarning - totalDeduction)),
     payType: p.payType,
     remarks: adj?.note ?? "",
+  };
+}
+/** The salary sheet of a month: as it was submitted, or calculated live until then. */
+export function salarySheet(month: string, s: State = store.get()): PayRow[] {
+  const run = s.runs[month];
+  return run?.submitted ? run.rows : getHR().employees.map((e) => payslipOf(e, month, s));
+}
+export interface PayLine {
+  label: string;
+  amount: number;
+}
+/** The lines of a payslip, on screen and in print. They always add up to its two totals. */
+export function payslipLines(r: PayRow): { earnings: PayLine[]; deductions: PayLine[] } {
+  const line = (label: string, amount = 0): PayLine[] => (amount ? [{ label, amount }] : []);
+  const owedFor = (r.arrearsMonths ?? []).map(monthLabel).join(", ");
+  return {
+    earnings: [
+      { label: "Gross salary", amount: r.gross },
+      ...line("Additional allowance", r.allowance),
+      ...line("Overtime", r.overtime),
+      ...line("Festival bonus", r.festival),
+      ...line("Adjustment", r.adjustmentAdd),
+      ...line(`Arrears (${owedFor})`, r.arrears),
+    ],
+    deductions: [
+      ...line("Absent deduction", r.absentDeduction),
+      ...line("Late deduction", r.lateDeduction),
+      ...line("Half-day deduction", r.halfDayDeduction),
+      ...line("Days before joining", r.joinDeduction),
+      ...line("Lunch", r.lunch),
+      ...line("Loan adjustment", r.loan),
+      ...line("AIT (income tax)", r.ait),
+      ...line("AIT on arrears", r.arrearsAit),
+      ...line("Other deduction", r.otherDeduction),
+    ],
   };
 }
 
 // ---------- Actions ----------
 const mayManageSalary = (byId: string) => {
-  const by = getHR().employees.find((x) => x.id === byId);
+  const by = getEmployee(byId);
   return Boolean(by && can(by, "module.hr"));
 };
+/** Why a salary change is not possible, or null. Checked when it is written and again when it is approved. */
+function salaryChangeProblem(empId: string, increment: number, month: string, s: State) {
+  const e = getEmployee(empId);
+  if (!e) return "The employee is not in the staff list";
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return "Choose the month the new salary starts from";
+  if (month < e.joined.slice(0, 7)) return "The new salary cannot start before the joining month";
+  const latest = approvedChanges(empId, s)[0];
+  if (latest && month < latest.month)
+    return `The salary already changes in ${monthLabel(latest.month)}. Choose that month or a later one`;
+  // An amount of 0 only makes sense to have an old salary approved as it is.
+  const changesNothing = increment === 0 && hasApprovedSalary(e, s);
+  if (!Number.isFinite(increment) || changesNothing || grossOf(e, month, s) + increment <= 0)
+    return "Enter a valid amount";
+  const submitted = Object.values(s.runs).filter((run) => run.submitted && run.month >= month);
+  const lastPaid = submitted
+    .map((run) => run.month)
+    .sort()
+    .at(-1);
+  if (increment < 0 && lastPaid)
+    return `The salary of ${monthLabel(lastPaid)} is already submitted. A lower salary can only start after it`;
+  return null;
+}
 const has = (list: string[], v: string) => list.some((x) => x.toLowerCase() === v.toLowerCase());
 export const payroll = {
   addListItem(kind: "titles" | "designations", v: string) {
@@ -441,8 +623,19 @@ export const payroll = {
   removeDepartment(name: string) {
     store.set((s) => ({ ...s, departments: s.departments.filter((x) => x.name !== name) }));
   },
-  saveProfile(empId: string, p: PayProfile) {
-    store.set((s) => ({ ...s, profiles: { ...s.profiles, [empId]: p } }));
+  /** Saves pay details. The salary stays as it is: it needs `addIncrement` and a second person. */
+  saveProfile(empId: string, edit: ProfileEdit, byId: string): string | null {
+    if (!mayManageSalary(byId)) return "You do not have permission to change pay details";
+    const e = getEmployee(empId);
+    if (!e) return "The employee is not in the staff list";
+    store.set((s) => {
+      const saved = profileOf(e, s);
+      return {
+        ...s,
+        profiles: { ...s.profiles, [empId]: { ...saved, ...edit, gross: saved.gross } },
+      };
+    });
+    return null;
   },
   saveAit(a: AitSettings, otRate: number, lateRule: number) {
     store.set((s) => ({ ...s, ait: a, otRate, lateRule }));
@@ -464,52 +657,72 @@ export const payroll = {
   setAdjustment(empId: string, month: string, a: Adjustment) {
     store.set((s) => ({ ...s, adjustments: { ...s.adjustments, [pKey(empId, month)]: a } }));
   },
-  addIncrement(empId: string, previous: number, increment: number, month: string, byId: string) {
+  /** Writes a first salary, a raise or a cut. Nothing changes until a second person approves it. */
+  addIncrement(empId: string, increment: number, month: string, byId: string): string | null {
     if (!mayManageSalary(byId)) return "You do not have permission to change salaries";
-    if (!Number.isFinite(increment) || increment === 0 || previous + increment <= 0)
-      return "Enter a valid increment amount";
-    if (store.get().increments.some((i) => i.empId === empId && i.status === "Pending"))
-      return "An increment is already waiting for approval";
-    store.set((s) => ({
-      ...s,
-      increments: [
-        {
-          id: uid("IC-"),
-          empId,
-          previous,
-          increment,
-          next: previous + increment,
-          month,
-          status: "Pending",
-          createdBy: byId,
-        },
-        ...s.increments,
-      ],
-    }));
+    const saved = store.get();
+    const problem = salaryChangeProblem(empId, increment, month, saved);
+    if (problem) return problem;
+    if (saved.increments.some((i) => i.empId === empId && i.status === "Pending"))
+      return "A salary change is already waiting for approval";
+    const previous = grossOf(getEmployee(empId)!, month, saved);
+    const change: Increment = {
+      id: uid("IC-"),
+      empId,
+      previous,
+      increment,
+      next: roundTaka(previous + increment),
+      month,
+      status: "Pending",
+      createdBy: byId,
+    };
+    store.set((s) => ({ ...s, increments: [change, ...s.increments] }));
     return null;
   },
-  /** Approving applies the new gross to the pay profile. The maker and the employee cannot decide. */
+  /**
+   * An approved change counts from its start month; months already submitted become arrears in the next
+   * salary. The maker and the employee cannot decide.
+   */
   decideIncrement(id: string, status: "Approved" | "Rejected", byId: string): string | null {
-    const inc = store.get().increments.find((i) => i.id === id);
-    if (!inc || inc.status !== "Pending") return "This increment is already decided";
-    if (!mayManageSalary(byId)) return "You do not have permission to decide increments";
-    if (inc.empId === byId) return "You cannot decide your own increment";
-    if (inc.createdBy === byId) return "Another person must decide the increment you created";
-    const e = getHR().employees.find((x) => x.id === inc.empId);
-    if (status === "Approved" && !e) return "The employee is not in the staff list";
+    const saved = store.get();
+    const change = saved.increments.find((i) => i.id === id);
+    if (!change || change.status !== "Pending") return "This salary change is already decided";
+    if (!mayManageSalary(byId)) return "You do not have permission to decide salary changes";
+    if (change.empId === byId) return "You cannot decide your own salary";
+    if (change.createdBy === byId) return "Another person must decide the salary change you wrote";
+    const decision: Partial<Increment> = { status, decidedBy: byId, decidedOn: today() };
+    if (status === "Approved") {
+      // The staff list, the salary or the submitted months may have changed since it was written.
+      const problem = salaryChangeProblem(change.empId, change.increment, change.month, saved);
+      if (problem) return problem;
+      if (
+        !change.createdBy ||
+        grossOf(getEmployee(change.empId)!, change.month, saved) !== change.previous
+      )
+        return "This salary change is out of date. Reject it and write it again";
+      decision.arrears = arrearsOf(change, saved);
+    }
     store.set((s) => ({
       ...s,
-      profiles:
-        status === "Approved" && e
-          ? { ...s.profiles, [e.id]: { ...profileOf(e, s), gross: inc.next } }
-          : s.profiles,
-      increments: s.increments.map((i) => (i.id === id ? { ...i, status, decidedBy: byId } : i)),
+      increments: s.increments.map((i) => (i.id === id ? { ...i, ...decision } : i)),
     }));
     return null;
   },
-  saveRun(run: PayRun) {
-    if (store.get().runs[run.month]?.submitted) return "This month's salary is already submitted";
-    store.set((s) => ({ ...s, runs: { ...s.runs, [run.month]: run } }));
+  /** Locks the month's salary sheet as final. The arrears on it count as paid from now on. */
+  submitRun(month: string, byId: string): string | null {
+    if (!mayManageSalary(byId)) return "You do not have permission to submit salaries";
+    const saved = store.get();
+    if (saved.runs[month]?.submitted) return "This month's salary is already submitted";
+    const rows = salarySheet(month, saved);
+    const paid = new Set(
+      rows.flatMap((r) => arrearsDueIn(r.empId, month, saved)).map((change) => change.id),
+    );
+    const run: PayRun = { month, generatedOn: today(), submitted: true, submittedBy: byId, rows };
+    store.set((s) => ({
+      ...s,
+      runs: { ...s.runs, [month]: run },
+      increments: s.increments.map((i) => (paid.has(i.id) ? { ...i, arrearsPaidIn: month } : i)),
+    }));
     return null;
   },
   requestResign(r: Omit<Resign, "id" | "status" | "clearance" | "createdOn">) {

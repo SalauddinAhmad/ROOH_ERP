@@ -2,8 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Card } from "@/components/app/ui";
 import { HRPage, MonthSelect, useMonth } from "@/components/app/hr-ui";
 import { DataTable, PrintBtn } from "@/components/app/forms";
-import { useHR } from "@/lib/hr-store";
-import { payslipOf, usePayroll } from "@/lib/payroll-store";
+import { salarySheet, usePayroll } from "@/lib/payroll-store";
 import { monthLabel } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
 
@@ -16,9 +15,8 @@ export const Route = createFileRoute("/staff/hr/salary-report")({
 
 function SalaryReport() {
   const [month, setMonth] = useMonth();
-  const emps = useHR((s) => s.employees);
   const ps = usePayroll((s) => s);
-  const rows = ps.runs[month]?.rows ?? emps.map((e) => payslipOf(e, month, ps));
+  const rows = salarySheet(month, ps);
   const depts = [...new Set(rows.map((r) => r.department))].map((d) => {
     const rs = rows.filter((r) => r.department === d);
     return {

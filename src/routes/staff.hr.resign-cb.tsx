@@ -6,7 +6,13 @@ import { EmpCell, HRPage } from "@/components/app/hr-ui";
 import { DataTable, GhostBtn, inputCls } from "@/components/app/forms";
 import { amountOf, cleanAmount } from "@/lib/amount";
 import { useHR } from "@/lib/hr-store";
-import { CLEARANCE_DEPTS, payroll, payslipOf, usePayroll, type Resign } from "@/lib/payroll-store";
+import {
+  CLEARANCE_DEPTS,
+  payroll,
+  salarySheet,
+  usePayroll,
+  type Resign,
+} from "@/lib/payroll-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { thisMonth } from "@/lib/dates";
 
@@ -74,7 +80,8 @@ function ResignCB() {
 function Settle({ r, onClose }: { r: Resign; onClose: () => void }) {
   const e = useHR((s) => s.employees.find((x) => x.id === r.empId));
   const ps = usePayroll((s) => s);
-  const slip = e ? payslipOf(e, r.lastDay.slice(0, 7) || thisMonth(), ps) : null;
+  const lastMonth = r.lastDay.slice(0, 7) || thisMonth();
+  const slip = salarySheet(lastMonth, ps).find((x) => x.empId === r.empId);
   const [payable, setPayable] = useState(String(slip?.net ?? 0)),
     [deduction, setDeduction] = useState("0"),
     [note, setNote] = useState("");

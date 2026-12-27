@@ -49,7 +49,8 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 - Employee ID auto-generated (next EMP-nnn), editable only on create, unique.
 - `payslipOf()` = pay profile + allowances − deductions, half-day/pay proration, overtime; `aitOf()` tax.
 - Salary run → salary sheet, payslip, bank list, settlement. Resignation flow, letters, increments.
-- Increment: another person with HR access must decide it, never the maker or the employee (`decideIncrement`). Approving changes the gross salary at once.
+- Salary change (first salary, raise or cut): another person with HR access must decide it, never the maker or the employee (`decideIncrement`). It counts from its start month (`grossOf`), not before the joining month.
+- Arrears: when that month is already submitted, the difference is paid once with the next submitted salary, with its income tax and without unpaid days (`arrearsOf`). Deductions that a month's pay was too small for are taken from it. A cut can only start after the last submitted month; paid salary is never taken back.
 - Leave left = yearly quota − approved days of the calendar year the leave starts in (`leaveLeft`); approval is refused when too few days are left.
 - Evaluation: no self-evaluation, one per month (`evalScore`); recruitment `applicantScore`.
 - **Pending:** school sign-off on deductions.
@@ -80,4 +81,4 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 - Append-only audit (in browser storage — tamperable).
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 271/271. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 294/294. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

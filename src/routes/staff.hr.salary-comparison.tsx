@@ -4,10 +4,12 @@ import { Card } from "@/components/app/ui";
 import { EmpCell, HRPage, MonthSelect } from "@/components/app/hr-ui";
 import { DataTable, PrintBtn } from "@/components/app/forms";
 import { useHR } from "@/lib/hr-store";
-import { payslipOf, usePayroll, type PayRow } from "@/lib/payroll-store";
+import { salarySheet, usePayroll, type PayRow } from "@/lib/payroll-store";
+import { roundTaka } from "@/lib/amount";
 import { monthLabel } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
 import { addMonths, thisMonth } from "@/lib/dates";
+import type { Employee } from "@/lib/staff-data";
 
 export const Route = createFileRoute("/staff/hr/salary-comparison")({
   head: () => ({
@@ -17,25 +19,34 @@ export const Route = createFileRoute("/staff/hr/salary-comparison")({
 });
 
 const prevMonth = () => addMonths(thisMonth(), -1);
-const diff = (n: number) => (
-  <span className={n > 0 ? "text-success" : n < 0 ? "text-destructive" : "text-muted-foreground"}>
-    {n > 0 ? "+" : ""}
-    {taka(n)}
-  </span>
-);
+interface TwoMonths {
+  e: Employee;
+  first: PayRow | undefined;
+  second: PayRow | undefined;
+}
+/** How much an amount changed. An employee who was not on a submitted sheet counts as 0 in that month. */
+function diff(r: TwoMonths, amount: (row: PayRow) => number) {
+  const n = roundTaka((r.second ? amount(r.second) : 0) - (r.first ? amount(r.first) : 0));
+  return (
+    <span className={n > 0 ? "text-success" : n < 0 ? "text-destructive" : "text-muted-foreground"}>
+      {n > 0 ? "+" : ""}
+      {taka(n)}
+    </span>
+  );
+}
 
 function Comparison() {
   const emps = useHR((s) => s.employees);
   const ps = usePayroll((s) => s);
   const [a, setA] = useState(prevMonth()),
     [b, setB] = useState(thisMonth());
-  const get = (m: string, id: string): PayRow | undefined =>
-    ps.runs[m]?.rows.find((r) => r.empId === id) ??
-    (() => {
-      const e = emps.find((x) => x.id === id);
-      return e ? payslipOf(e, m, ps) : undefined;
-    })();
-  const rows = emps.map((e) => ({ e, x: get(a, e.id)!, y: get(b, e.id)! }));
+  const firstSheet = salarySheet(a, ps),
+    secondSheet = salarySheet(b, ps);
+  const rows: TwoMonths[] = emps.map((e) => ({
+    e,
+    first: firstSheet.find((r) => r.empId === e.id),
+    second: secondSheet.find((r) => r.empId === e.id),
+  }));
   return (
     <HRPage
       title="Salary Comparison"
@@ -59,7 +70,7 @@ function Comparison() {
               label: "Gross",
               cell: (r) => (
                 <span>
-                  {taka(r.y.gross)} {diff(r.y.gross - r.x.gross)}
+                  {taka(r.second?.gross ?? 0)} {diff(r, (m) => m.gross)}
                 </span>
               ),
             },
@@ -67,49 +78,40 @@ function Comparison() {
               label: "Basic",
               cell: (r) => (
                 <span>
-                  {taka(r.y.basic)} {diff(r.y.basic - r.x.basic)}
+                  {taka(r.second?.basic ?? 0)} {diff(r, (m) => m.basic)}
                 </span>
               ),
             },
-            { label: "Increment", cell: (r) => diff(r.y.gross - r.x.gross) },
+            { label: "Increment", cell: (r) => diff(r, (m) => m.gross) },
+            { label: "Arrears", cell: (r) => diff(r, (m) => m.arrears ?? 0) },
             {
               label: "Others",
-              cell: (r) =>
-                diff(
-                  r.y.allowance +
-                    r.y.overtime +
-                    r.y.adjustmentAdd -
-                    (r.x.allowance + r.x.overtime + r.x.adjustmentAdd),
-                ),
+              cell: (r) => diff(r, (m) => m.allowance + m.overtime + m.adjustmentAdd),
             },
-            { label: "Total earning", cell: (r) => diff(r.y.totalEarning - r.x.totalEarning) },
+            { label: "Total earning", cell: (r) => diff(r, (m) => m.totalEarning) },
             {
               label: "Salary ded.",
               cell: (r) =>
                 diff(
-                  r.y.absentDeduction +
-                    r.y.lateDeduction +
-                    (r.y.halfDayDeduction ?? 0) +
-                    r.y.otherDeduction -
-                    (r.x.absentDeduction +
-                      r.x.lateDeduction +
-                      (r.x.halfDayDeduction ?? 0) +
-                      r.x.otherDeduction),
+                  r,
+                  (m) =>
+                    m.absentDeduction +
+                    m.lateDeduction +
+                    (m.halfDayDeduction ?? 0) +
+                    (m.joinDeduction ?? 0) +
+                    m.otherDeduction,
                 ),
             },
-            { label: "Lunch", cell: (r) => diff(r.y.lunch - r.x.lunch) },
-            { label: "Loan adj.", cell: (r) => diff(r.y.loan - r.x.loan) },
-            { label: "AIT", cell: (r) => diff(r.y.ait - r.x.ait) },
-            { label: "Festival", cell: (r) => diff(r.y.festival - r.x.festival) },
-            {
-              label: "Total deduction",
-              cell: (r) => diff(r.y.totalDeduction - r.x.totalDeduction),
-            },
+            { label: "Lunch", cell: (r) => diff(r, (m) => m.lunch) },
+            { label: "Loan adj.", cell: (r) => diff(r, (m) => m.loan) },
+            { label: "AIT", cell: (r) => diff(r, (m) => m.ait + (m.arrearsAit ?? 0)) },
+            { label: "Festival", cell: (r) => diff(r, (m) => m.festival) },
+            { label: "Total deduction", cell: (r) => diff(r, (m) => m.totalDeduction) },
             {
               label: "Net payable",
               cell: (r) => (
                 <span>
-                  <b>{taka(r.y.net)}</b> {diff(r.y.net - r.x.net)}
+                  <b>{taka(r.second?.net ?? 0)}</b> {diff(r, (m) => m.net)}
                 </span>
               ),
             },

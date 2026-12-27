@@ -1,14 +1,21 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Banknote, Calculator, Users } from "lucide-react";
 import { Card, Pill, StatCard } from "@/components/app/ui";
 import { HRPage, MonthSelect, Payslip, useMonth, useStaffFilter } from "@/components/app/hr-ui";
+import { useEmployeeCtx } from "@/components/app/context";
 import { GhostBtn } from "@/components/app/forms";
-import { payroll, payslipOf, usePayroll, type PayRow } from "@/lib/payroll-store";
+import {
+  grossOf,
+  payroll,
+  salarySheet,
+  usePayroll,
+  withoutApprovedSalary,
+  type PayRow,
+} from "@/lib/payroll-store";
 import { monthLabel } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
-import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/hr/salary-generate")({
   head: () => ({
@@ -33,6 +40,8 @@ const COLS: [keyof PayRow, string][] = [
   ["allowance", "Allowance"],
   ["overtime", "Overtime"],
   ["festival", "Festival bonus"],
+  ["adjustmentAdd", "Adjustment"],
+  ["arrears", "Arrears"],
   ["totalEarning", "Total earning"],
   ["absentDeduction", "Absent ded."],
   ["lateDeduction", "Late ded."],
@@ -42,6 +51,7 @@ const COLS: [keyof PayRow, string][] = [
   ["otherDeduction", "Other ded."],
   ["loan", "Loan"],
   ["ait", "AIT"],
+  ["arrearsAit", "AIT on arrears"],
   ["totalDeduction", "Total deduction"],
   ["net", "Net payable"],
 ];
@@ -52,6 +62,8 @@ const MONEY = new Set<keyof PayRow>([
   "allowance",
   "overtime",
   "festival",
+  "adjustmentAdd",
+  "arrears",
   "totalEarning",
   "absentDeduction",
   "lateDeduction",
@@ -61,29 +73,25 @@ const MONEY = new Set<keyof PayRow>([
   "otherDeduction",
   "loan",
   "ait",
+  "arrearsAit",
   "totalDeduction",
   "net",
 ]);
 
 function SalaryGenerate() {
+  const me = useEmployeeCtx();
   const f = useStaffFilter();
   const [month, setMonth] = useMonth();
   const ps = usePayroll((s) => s);
   const run = ps.runs[month];
-  const live = f.all.map((e) => payslipOf(e, month, ps));
-  const rows = (run?.submitted ? run.rows : live).filter((r) =>
-    f.list.some((e) => e.id === r.empId),
-  );
+  const sheet = salarySheet(month, ps);
+  const rows = sheet.filter((r) => f.list.some((e) => e.id === r.empId));
+  const unapproved = run?.submitted ? [] : withoutApprovedSalary(month, ps);
   const [sure, setSure] = useState(false),
     [view, setView] = useState<PayRow | null>(null);
   const submit = () => {
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    const err = payroll.saveRun({
-      month,
-      generatedOn: today(),
-      submitted: true,
-      rows: live,
-    });
+    const err = payroll.submitRun(month, me.id);
     if (err) toast.error(err);
     else toast.success(`Salary for ${monthLabel(month)} submitted — payslips are final`);
   };
@@ -123,12 +131,24 @@ function SalaryGenerate() {
           tone="brand"
         />
       </div>
+      {unapproved.length > 0 && (
+        <p className="rounded-2xl bg-muted p-4 text-sm print:hidden">
+          These gross salaries are not approved by a second person yet:{" "}
+          <b>
+            {unapproved.map((e) => `${e.name} (${e.id}) ${taka(grossOf(e, month, ps))}`).join(", ")}
+          </b>
+          .{" "}
+          <Link to="/staff/hr/salary-management" className="font-semibold text-brand underline">
+            Send them for approval in Salary Management
+          </Link>
+        </p>
+      )}
       <Card title={`Salary sheet · ${monthLabel(month)}`}>
         <p className="mb-2 text-xs text-muted-foreground print:hidden">
           Scroll sideways — the employee name stays fixed on the left.
         </p>
         <div className="max-h-[70vh] overflow-auto">
-          <table className="w-full min-w-[2200px] text-xs">
+          <table className="w-full min-w-[2450px] text-xs">
             <thead className="sticky top-0 z-20 bg-card">
               <tr className="border-b text-left text-muted-foreground">
                 <th className="sticky left-0 z-10 w-10 bg-card py-2 pr-2">Sl.</th>

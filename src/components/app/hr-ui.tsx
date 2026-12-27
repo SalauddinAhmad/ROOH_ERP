@@ -10,7 +10,7 @@ import { useHR } from "@/lib/hr-store";
 import type { Employee } from "@/lib/staff-data";
 import { monthLabel } from "@/lib/fee-store";
 import { fmtDate, taka } from "@/lib/portal-data";
-import { EMP_TYPES, payroll, usePayroll, type PayRow } from "@/lib/payroll-store";
+import { EMP_TYPES, payroll, payslipLines, usePayroll, type PayRow } from "@/lib/payroll-store";
 import { addMonths, thisMonth } from "@/lib/dates";
 
 export function HRPage(props: {
@@ -162,7 +162,6 @@ export function ListEditor({ kind, label }: { kind: "titles" | "designations"; l
   );
 }
 
-const line = (k: string, v: number) => (v ? [[k, v] as [string, number]] : []);
 /** Printable payslip for one employee and month. */
 export function Payslip({
   r,
@@ -173,21 +172,7 @@ export function Payslip({
   month: string;
   submitted?: boolean;
 }) {
-  const earn = [
-    ["Gross salary", r.gross] as [string, number],
-    ...line("Additional allowance", r.allowance),
-    ...line("Overtime", r.overtime),
-    ...line("Festival bonus", r.festival),
-    ...line("Adjustment", r.adjustmentAdd),
-  ];
-  const ded = [
-    ...line("Absent deduction", r.absentDeduction),
-    ...line("Late deduction", r.lateDeduction),
-    ...line("Lunch", r.lunch),
-    ...line("Loan adjustment", r.loan),
-    ...line("AIT (income tax)", r.ait),
-    ...line("Other deduction", r.otherDeduction),
-  ];
+  const { earnings, deductions } = payslipLines(r);
   return (
     <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border bg-card shadow-soft break-inside-avoid print:shadow-none print:break-after-page">
       <div className="flex items-center justify-between bg-primary px-6 py-4">
@@ -216,22 +201,22 @@ export function Payslip({
         <div className="grid gap-4 sm:grid-cols-2">
           {(
             [
-              ["Earnings", earn, r.totalEarning],
-              ["Deductions", ded, r.totalDeduction],
+              ["Earnings", earnings, r.totalEarning],
+              ["Deductions", deductions, r.totalDeduction],
             ] as const
-          ).map(([t, rows, total]) => (
+          ).map(([t, lines, total]) => (
             <div key={t} className="rounded-2xl border p-4">
               <p className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                 {t}
               </p>
               <ul className="space-y-1 text-sm">
-                {rows.map(([k, v]) => (
-                  <li key={k} className="flex justify-between">
-                    <span>{k}</span>
-                    <span>{taka(v)}</span>
+                {lines.map((line) => (
+                  <li key={line.label} className="flex justify-between gap-3">
+                    <span>{line.label}</span>
+                    <span>{taka(line.amount)}</span>
                   </li>
                 ))}
-                {!rows.length && <li className="text-muted-foreground">None</li>}
+                {!lines.length && <li className="text-muted-foreground">None</li>}
               </ul>
               <p className="mt-2 flex justify-between border-t pt-2 text-sm font-bold text-primary">
                 <span>Total</span>

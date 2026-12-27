@@ -5,10 +5,31 @@ import { HRPage, MonthSelect, Payslip, empOptions, useMonth } from "@/components
 import { PickFirst } from "@/components/app/academics-ui";
 import { PrintBtn, inputCls } from "@/components/app/forms";
 import { useHR } from "@/lib/hr-store";
-import { payslipOf, usePayroll, type PayRow } from "@/lib/payroll-store";
+import {
+  payslipLines,
+  salarySheet,
+  usePayroll,
+  type PayLine,
+  type PayRow,
+} from "@/lib/payroll-store";
+import { monthLabel } from "@/lib/fee-store";
+import { taka } from "@/lib/portal-data";
 import { amountInWords, printPad } from "@/lib/print-pad";
 
-const tk = (n: number) => `৳${Math.round(n).toLocaleString("en-IN")}`;
+const cellsOf = (line?: PayLine) => (line ? [line.label, taka(line.amount)] : ["", ""]);
+/** Earnings and deductions side by side, with the same lines as the payslip on screen. */
+function payTable(r: PayRow) {
+  const { earnings, deductions } = payslipLines(r);
+  const lines = Array.from({ length: Math.max(earnings.length, deductions.length) }, (_, i) => [
+    ...cellsOf(earnings[i]),
+    ...cellsOf(deductions[i]),
+  ]);
+  return [
+    ["Earnings", "Amount", "Deductions", "Amount"],
+    ...lines,
+    ["Total earning", taka(r.totalEarning), "Total deduction", taka(r.totalDeduction)],
+  ];
+}
 function padPayslips(rows: PayRow[], month: string) {
   printPad({
     title: `Payslip — ${month}`,
@@ -22,19 +43,11 @@ function padPayslips(rows: PayRow[], month: string) {
           "Payable days",
           `${r.payableDays} of ${r.workingDays} (absent ${r.absent}, late ${r.late})`,
         ],
+        ["Basic salary", taka(r.basic)],
       ],
+      payTable(r),
       [
-        ["Earnings", "Amount", "Deductions", "Amount"],
-        ["Basic", tk(r.basic), "Absent", tk(r.absentDeduction)],
-        ["Allowance", tk(r.allowance), "Late", tk(r.lateDeduction)],
-        ["Overtime", tk(r.overtime), "Lunch", tk(r.lunch)],
-        ["Festival", tk(r.festival), "Loan", tk(r.loan)],
-        ["Adjustment", tk(r.adjustmentAdd), "AIT", tk(r.ait)],
-        ["", "", "Other", tk(r.otherDeduction)],
-        ["Total earning", tk(r.totalEarning), "Total deduction", tk(r.totalDeduction)],
-      ],
-      [
-        ["Net pay", tk(r.net)],
+        ["Net pay", taka(r.net)],
         ["In words", amountInWords(r.net)],
         ["Pay type", r.payType],
       ],
@@ -53,13 +66,8 @@ function PayslipPage() {
   const ps = usePayroll((s) => s);
   const [month, setMonth] = useMonth();
   const [empId, setEmp] = useState("");
-  const run = ps.runs[month];
-  const list = empId === "*" ? emps : emps.filter((e) => e.id === empId);
-  const rows = list.map((e) =>
-    run?.submitted
-      ? (run.rows.find((r) => r.empId === e.id) ?? payslipOf(e, month, ps))
-      : payslipOf(e, month, ps),
-  );
+  const submitted = Boolean(ps.runs[month]?.submitted);
+  const rows = salarySheet(month, ps).filter((r) => empId === "*" || r.empId === empId);
   return (
     <HRPage
       title="Payslip"
@@ -99,12 +107,17 @@ function PayslipPage() {
           </div>
         </Card>
       </div>
-      {!rows.length ? (
+      {!empId ? (
         <PickFirst what="an employee" />
+      ) : !rows.length ? (
+        <p className="rounded-2xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
+          The salary of {monthLabel(month)} was submitted without this employee, so there is no
+          payslip.
+        </p>
       ) : (
         <div className="space-y-6">
           {rows.map((r) => (
-            <Payslip key={r.empId} r={r} month={month} submitted={Boolean(run?.submitted)} />
+            <Payslip key={r.empId} r={r} month={month} submitted={submitted} />
           ))}
         </div>
       )}
