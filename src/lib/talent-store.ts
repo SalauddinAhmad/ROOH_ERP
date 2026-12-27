@@ -1,7 +1,10 @@
 // HR Evaluation (360°), Recruitment and Daily Task from the old ERP.
 // Demo store in localStorage, keyed by Employee ID. The school's server must apply the
 // same scoring in `evalScore()` and the same status rules before sharing results.
-import { useSyncExternalStore } from "react";
+import { createBrowserStore } from "./browser-store";
+import { archiveRow, type WithArchive } from "./archive";
+import { createIdMaker, repairIds } from "./record-ids";
+import { daysAgo, today } from "./dates";
 
 export const RATINGS = ["Excellent", "Good", "Fair", "Poor"] as const;
 export type Rating = (typeof RATINGS)[number];
@@ -91,6 +94,8 @@ export interface Evaluation {
   lines: EvalLine[];
   comment: string;
   approval: Approval;
+  /** Employee ID of who approved or rejected it. */
+  decidedBy?: string | undefined;
 }
 export interface FileInfo {
   name: string;
@@ -181,7 +186,7 @@ export interface Task {
   doneAt?: string | undefined;
 }
 
-interface State {
+interface State extends WithArchive {
   evaluations: Evaluation[];
   feedback: StudentFeedback[];
   requests: RecRequest[];
@@ -189,14 +194,6 @@ interface State {
   tasks: Task[];
   seq: number;
 }
-
-const KEY = "rooh-talent-store-v1";
-const today = () => new Date().toISOString().slice(0, 10);
-const daysAgo = (n: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
-};
 
 function seed(): State {
   const t = today(),
@@ -319,45 +316,16 @@ function seed(): State {
   };
 }
 
-let state: State | null = null;
-let SERVER: State | null = null;
-const listeners = new Set<() => void>();
-function load(): State {
-  if (state) return state;
-  if (typeof window === "undefined") return (SERVER ??= seed());
-  try {
-    const raw = localStorage.getItem(KEY);
-    state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
-  } catch {
-    state = seed();
-  }
-  return state!;
-}
-function set(fn: (s: State) => State) {
-  state = fn(load());
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* keep in memory */
-  }
-  listeners.forEach((l) => l());
-}
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
-export function useTalent<T>(select: (s: State) => T): T {
-  return select(useSyncExternalStore(subscribe, load, () => (SERVER ??= seed())));
-}
-export const getTalent = () => load();
+const store = createBrowserStore<State>({
+  key: "rooh-talent-store-v1",
+  seed,
+  migrate: (saved) =>
+    repairIds(saved, ["evaluations", "feedback", "requests", "applicants", "tasks"]),
+});
+export const useTalent = store.use;
+export const getTalent = store.get;
 
-const nextId = (prefix: string) => {
-  const n = load().seq + 1;
-  set((s) => ({ ...s, seq: n }));
-  return `${prefix}-${String(n).padStart(4, "0")}`;
-};
+const nextId = createIdMaker(store);
 
 /** Score as % of the best possible (all Excellent). */
 export function evalScore(e: Pick<Evaluation, "lines">) {
@@ -374,10 +342,16 @@ export function applicantScore(a: Applicant) {
 
 export const talent = {
   addEvaluation(e: Omit<Evaluation, "id" | "createdOn" | "approval">) {
-    const dup = load().evaluations.find(
-      (x) =>
-        x.kind === e.kind && x.targetId === e.targetId && x.byId === e.byId && x.month === e.month,
-    );
+    if (e.targetId === e.byId) return { ok: false as const, error: "You cannot evaluate yourself" };
+    const dup = store
+      .get()
+      .evaluations.find(
+        (x) =>
+          x.kind === e.kind &&
+          x.targetId === e.targetId &&
+          x.byId === e.byId &&
+          x.month === e.month,
+      );
     if (dup)
       return {
         ok: false as const,
@@ -389,45 +363,58 @@ export const talent = {
       createdOn: today(),
       approval: e.kind === "admin-hr" ? "Pending" : "Approved",
     };
-    set((s) => ({ ...s, evaluations: [ev, ...s.evaluations] }));
+    store.set((s) => ({ ...s, evaluations: [ev, ...s.evaluations] }));
     return { ok: true as const };
   },
-  setApproval: (id: string, approval: Approval) =>
-    set((s) => ({
+  decideEvaluation(id: string, approval: "Approved" | "Rejected", byId: string): string | null {
+    const evaluation = store.get().evaluations.find((e) => e.id === id);
+    if (!evaluation) return "Evaluation not found";
+    if (evaluation.approval !== "Pending") return "This evaluation is already decided";
+    store.set((s) => ({
       ...s,
-      evaluations: s.evaluations.map((e) => (e.id === id ? { ...e, approval } : e)),
-    })),
-  removeEvaluation: (id: string) =>
-    set((s) => ({ ...s, evaluations: s.evaluations.filter((e) => e.id !== id) })),
-  addFeedback: (f: Omit<StudentFeedback, "id" | "date">) =>
-    set((s) => ({ ...s, feedback: [{ ...f, id: nextId("SF"), date: today() }, ...s.feedback] })),
-  removeFeedback: (id: string) =>
-    set((s) => ({ ...s, feedback: s.feedback.filter((f) => f.id !== id) })),
+      evaluations: s.evaluations.map((e) =>
+        e.id === id ? { ...e, approval, decidedBy: byId } : e,
+      ),
+    }));
+    return null;
+  },
+  removeEvaluation: (id: string) => store.set((s) => archiveRow(s, "evaluations", id)),
+  addFeedback(f: Omit<StudentFeedback, "id" | "date">) {
+    const id = nextId("SF");
+    store.set((s) => ({
+      ...s,
+      feedback: [{ ...f, id, date: today() }, ...s.feedback],
+    }));
+  },
+  removeFeedback: (id: string) => store.set((s) => archiveRow(s, "feedback", id)),
 
-  addRequest: (r: Omit<RecRequest, "id" | "status" | "createdOn">) =>
-    set((s) => ({
+  addRequest(r: Omit<RecRequest, "id" | "status" | "createdOn">) {
+    const id = nextId("RR");
+    store.set((s) => ({
       ...s,
-      requests: [{ ...r, id: nextId("RR"), status: "Pending", createdOn: today() }, ...s.requests],
-    })),
+      requests: [{ ...r, id, status: "Pending", createdOn: today() }, ...s.requests],
+    }));
+  },
   setRequest: (id: string, status: RecRequest["status"]) =>
-    set((s) => ({ ...s, requests: s.requests.map((r) => (r.id === id ? { ...r, status } : r)) })),
-  addApplicant: (a: Omit<Applicant, "id" | "status" | "feedback" | "evaluatorId">) =>
-    set((s) => ({
+    store.set((s) => ({
       ...s,
-      applicants: [
-        { ...a, id: nextId("AP"), status: "Pending", feedback: "", evaluatorId: "" },
-        ...s.applicants,
-      ],
+      requests: s.requests.map((r) => (r.id === id ? { ...r, status } : r)),
     })),
+  addApplicant(a: Omit<Applicant, "id" | "status" | "feedback" | "evaluatorId">) {
+    const id = nextId("AP");
+    store.set((s) => ({
+      ...s,
+      applicants: [{ ...a, id, status: "Pending", feedback: "", evaluatorId: "" }, ...s.applicants],
+    }));
+  },
   updateApplicant: (id: string, patch: Partial<Applicant>) =>
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       applicants: s.applicants.map((a) => (a.id === id ? { ...a, ...patch } : a)),
     })),
-  removeApplicant: (id: string) =>
-    set((s) => ({ ...s, applicants: s.applicants.filter((a) => a.id !== id) })),
+  removeApplicant: (id: string) => store.set((s) => archiveRow(s, "applicants", id)),
   evaluateApplicant(id: string, ev: ApplicantEval) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       applicants: s.applicants.map((a) =>
         a.id === id
@@ -445,13 +432,15 @@ export const talent = {
     }));
   },
 
-  addTask: (t: Omit<Task, "id" | "status" | "doneNote">) =>
-    set((s) => ({
+  addTask(t: Omit<Task, "id" | "status" | "doneNote">) {
+    const id = nextId("TK");
+    store.set((s) => ({
       ...s,
-      tasks: [{ ...t, id: nextId("TK"), status: "To do", doneNote: "" }, ...s.tasks],
-    })),
+      tasks: [{ ...t, id, status: "To do", doneNote: "" }, ...s.tasks],
+    }));
+  },
   setTask: (id: string, status: TaskStatus, doneNote = "") =>
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       tasks: s.tasks.map((t) =>
         t.id === id
@@ -464,5 +453,5 @@ export const talent = {
           : t,
       ),
     })),
-  removeTask: (id: string) => set((s) => ({ ...s, tasks: s.tasks.filter((t) => t.id !== id) })),
+  removeTask: (id: string) => store.set((s) => archiveRow(s, "tasks", id)),
 };

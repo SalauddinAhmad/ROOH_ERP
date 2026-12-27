@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CLASS_ROSTER, hr, useHR } from "@/lib/hr-store";
 import { fmtDate } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/class")({
   head: () => ({ meta: [{ title: "My Class — ROOH Staff Workspace" }] }),
@@ -29,7 +30,7 @@ function MyClass() {
   const e = useEmployeeCtx();
   const cls = e.assignedClass ?? "Grade 4-A";
   const roster = CLASS_ROSTER[cls] ?? [];
-  const date = new Date().toISOString().slice(0, 10);
+  const date = today();
   const marks = useHR((s) => s.classAttendance[`${cls}|${date}`] ?? {});
   const homework = useHR((s) => s.homework[cls] ?? []);
   const [subject, setSubject] = useState("English");

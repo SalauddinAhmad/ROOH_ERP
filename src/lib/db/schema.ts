@@ -46,7 +46,7 @@ export const employees = pgTable(
     branchId: text("branch_id").references(() => branches.id),
     phone: text("phone"),
     email: text("email"),
-    passwordHash: text("password_hash"), // argon2id/PBKDF2, never plaintext
+    passwordHash: text("password_hash"), // PBKDF2-SHA256 (auth.server.ts), never plaintext
     authVersion: integer("auth_version").notNull().default(1),
     loginActive: boolean("login_active").notNull().default(true),
     status: text("status").notNull().default("active"),

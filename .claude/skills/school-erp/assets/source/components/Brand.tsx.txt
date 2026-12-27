@@ -16,7 +16,13 @@ export function Brand({ light, className = "h-11" }: { light?: boolean; classNam
  * "Sign out") and the phone footer. `dark` is for brand-teal surfaces,
  * `light` for card/background surfaces.
  */
-export function PoweredBy({ variant = "dark", className = "" }: { variant?: "dark" | "light"; className?: string }) {
+export function PoweredBy({
+  variant = "dark",
+  className = "",
+}: {
+  variant?: "dark" | "light";
+  className?: string;
+}) {
   const dark = variant === "dark";
   return (
     <div
@@ -29,10 +35,14 @@ export function PoweredBy({ variant = "dark", className = "" }: { variant?: "dar
       <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-gradient text-[0.6rem] font-black text-brand-foreground shadow-brand-glow">
         P
       </span>
-      <span className={`text-[0.58rem] font-semibold uppercase tracking-[0.18em] ${dark ? "text-cream/50" : "text-muted-foreground"}`}>
+      <span
+        className={`text-[0.58rem] font-semibold uppercase tracking-[0.18em] ${dark ? "text-cream/50" : "text-muted-foreground"}`}
+      >
         Powered by
       </span>
-      <span className={`font-display text-[0.78rem] font-bold tracking-wide whitespace-nowrap ${dark ? "text-cream" : "text-primary"}`}>
+      <span
+        className={`font-display text-[0.78rem] font-bold tracking-wide whitespace-nowrap ${dark ? "text-cream" : "text-primary"}`}
+      >
         Pixobiz <span className="text-brand">Digital</span>
       </span>
     </div>

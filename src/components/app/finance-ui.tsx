@@ -17,7 +17,7 @@ import { DateField } from "./DateField";
 import { EmpCell, empOptions } from "./hr-ui";
 import { StudentIdLink } from "./StudentId";
 import { useEmployee } from "@/lib/session";
-import { approvalCheck, can as can_, useHR } from "@/lib/hr-store";
+import { approvalCheck, can as can_, useEmployeeName, useHR } from "@/lib/hr-store";
 import { CURRENT_SESSION, fullName, useStudents } from "@/lib/student-store";
 import { useFees } from "@/lib/fee-store";
 import { useOps } from "@/lib/ops-store";
@@ -27,13 +27,13 @@ import {
   ACCOUNTS,
   KARZ_STEPS,
   budgetTotal,
+  canSignKarz,
   finance,
+  isFinalApprover,
   karzPaid,
   karzStatus,
-  karzStepOf,
   ledger,
   pettySpent,
-  today,
   useFinance,
   type Account,
   type BudgetLine,
@@ -43,6 +43,7 @@ import {
   type LedgerRow,
 } from "@/lib/finance-store";
 import { checkBill, type BillCheckResult } from "@/lib/bill-check";
+import { today } from "@/lib/dates";
 
 export function FinancePage(props: {
   title: string;
@@ -186,7 +187,6 @@ export function useCampuses() {
     x.buildings.length > 1 ? x.buildings.map((bl) => `${x.name} · ${bl.name}`) : [x.name],
   );
 }
-export const isApprover = (role?: string) => role === "super_admin";
 
 /** Balance cards for Cash / Bank / Other. */
 export function BalanceCards() {
@@ -604,9 +604,8 @@ function ApproveTable<T extends Income | Expense>({
   kind: "incomes" | "expenses";
   rows: T[];
 }) {
-  const me = useEmployee(),
-    emps = useHR((s) => s.employees);
-  const nm = (id: string) => emps.find((e) => e.id === id)?.name ?? id;
+  const me = useEmployee();
+  const nm = useEmployeeName();
   useHR((s) => s.financeLimit);
   const can = !!me && can_(me, "finance.approve");
   const decide = (r: T, s: "Approved" | "Rejected") => {
@@ -1287,8 +1286,7 @@ export function PettyCashPage() {
                 <GhostBtn
                   tone="success"
                   onClick={() => {
-                    finance.settlePetty(cur.id);
-                    toast.success("Settled");
+                    ok(finance.settlePetty(cur.id), "Settled");
                   }}
                 >
                   Settle
@@ -1579,7 +1577,7 @@ export function PurchaseBillPage() {
                       {b.paidFrom} · {fmtDate(b.paidOn ?? "")}
                     </span>
                   </span>
-                ) : isApprover(me?.role) ? (
+                ) : isFinalApprover(me?.role) ? (
                   <span className="flex gap-1">
                     <select
                       aria-label="Pay from"
@@ -1827,19 +1825,36 @@ export function BudgetListPage() {
               cell: (b) => (
                 <span className="flex gap-1">
                   <GhostBtn onClick={() => setOpen(b.id)}>View</GhostBtn>
-                  {b.status === "Draft" && b.byId === me?.id && (
-                    <GhostBtn onClick={() => finance.setBudget(b.id, "Submitted")}>Submit</GhostBtn>
+                  {b.status === "Draft" && me && b.byId === me.id && (
+                    <GhostBtn
+                      onClick={() => ok(finance.submitBudget(b.id, me.id), "Budget submitted")}
+                    >
+                      Submit
+                    </GhostBtn>
                   )}
-                  {b.status === "Submitted" && isApprover(me?.role) && b.byId !== me?.id && (
-                    <>
-                      <GhostBtn tone="success" onClick={() => finance.setBudget(b.id, "Approved")}>
-                        Approve
-                      </GhostBtn>
-                      <GhostBtn tone="danger" onClick={() => finance.setBudget(b.id, "Rejected")}>
-                        Reject
-                      </GhostBtn>
-                    </>
-                  )}
+                  {b.status === "Submitted" &&
+                    me &&
+                    isFinalApprover(me.role) &&
+                    b.byId !== me.id && (
+                      <>
+                        <GhostBtn
+                          tone="success"
+                          onClick={() =>
+                            ok(finance.decideBudget(b.id, "Approved", me.id), "Budget approved")
+                          }
+                        >
+                          Approve
+                        </GhostBtn>
+                        <GhostBtn
+                          tone="danger"
+                          onClick={() =>
+                            ok(finance.decideBudget(b.id, "Rejected", me.id), "Budget rejected")
+                          }
+                        >
+                          Reject
+                        </GhostBtn>
+                      </>
+                    )}
                 </span>
               ),
             },
@@ -1945,17 +1960,12 @@ function KarzTable({ rows, sign, manage }: { rows: Karz[]; sign?: boolean; manag
   const me = useEmployee(),
     emps = useHR((s) => s.employees);
   const nm = (id: string) => emps.find((e) => e.id === id) ?? { id, name: id };
-  const step = me ? karzStepOf(me.role) : null;
   const [acc, setAcc] = useState<Account>("Cash"),
     [pay, setPay] = useState<Record<string, string>>({});
   const stepCell = (k: Karz, s: (typeof KARZ_STEPS)[number]) => {
     const a = k.approvals[s];
     const mineToSign =
-      sign &&
-      me &&
-      a === "Pending" &&
-      (step === s || (s === "Manager" && me.role === "super_admin")) &&
-      k.empId !== me.id;
+      sign && me && a === "Pending" && canSignKarz(me.role, s) && k.empId !== me.id;
     return mineToSign ? (
       <span className="flex gap-1">
         <GhostBtn
@@ -2014,7 +2024,7 @@ function KarzTable({ rows, sign, manage }: { rows: Karz[]; sign?: boolean; manag
                 label: "Action",
                 cell: (k: Karz) => {
                   const st = karzStatus(k);
-                  if (!isApprover(me?.role)) return <Pill tone={tone(st)}>{st}</Pill>;
+                  if (!isFinalApprover(me?.role)) return <Pill tone={tone(st)}>{st}</Pill>;
                   if (st === "Approved")
                     return (
                       <span className="flex gap-1">

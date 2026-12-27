@@ -3,8 +3,9 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Card } from "@/components/app/ui";
 import { HRPage } from "@/components/app/hr-ui";
+import { useEmployeeCtx } from "@/components/app/context";
 import { ProfileTable } from "@/components/app/hr-profile";
-import { inputCls } from "@/components/app/forms";
+import { AmountInput } from "@/components/app/forms";
 import { aitOf, payroll, usePayroll } from "@/lib/payroll-store";
 import { taka } from "@/lib/portal-data";
 
@@ -16,26 +17,32 @@ export const Route = createFileRoute("/staff/hr/ait")({
 });
 
 function Ait() {
+  const me = useEmployeeCtx();
   const s = usePayroll((x) => x);
   const [a, setA] = useState(s.ait),
     [ot, setOt] = useState(s.otRate),
     [late, setLate] = useState(s.lateRule);
-  const num = (v: string) => Number(v.replace(/\D/g, "")) || 0;
   const save = () => {
     if (a.exemptPct > 100 || a.ratePct > 50) return void toast.error("Percentages look wrong");
     if (late < 1 || late > 10) return void toast.error("Late rule must be between 1 and 10");
-    payroll.saveAit(a, ot, late);
-    toast.success("Payroll rules saved");
+    const err = payroll.saveAit(a, ot, late, me.id);
+    if (err) toast.error(err);
+    else toast.success("Payroll rules saved");
   };
-  const F = ({ label, value, on }: { label: string; value: number; on: (n: number) => void }) => (
+  const F = ({
+    label,
+    value,
+    on,
+    decimals = 2,
+  }: {
+    label: string;
+    value: number;
+    on: (n: number) => void;
+    decimals?: number;
+  }) => (
     <label className="space-y-1 text-xs font-semibold text-muted-foreground">
       {label}
-      <input
-        inputMode="numeric"
-        value={value}
-        onChange={(e) => on(num(e.target.value))}
-        className={inputCls}
-      />
+      <AmountInput value={value} onChange={on} decimals={decimals} />
     </label>
   );
   return (
@@ -62,7 +69,7 @@ function Ait() {
           })}
           {F({ label: "Tax rate (%)", value: a.ratePct, on: (n) => setA({ ...a, ratePct: n }) })}
           {F({ label: "Overtime rate (৳/hour)", value: ot, on: setOt })}
-          {F({ label: "Lates that cost 1 day salary", value: late, on: setLate })}
+          {F({ label: "Lates that cost 1 day salary", value: late, on: setLate, decimals: 0 })}
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
           Example: gross ৳60,000 (male) → monthly AIT {taka(aitOf(60000, "Male", { ...s, ait: a }))}

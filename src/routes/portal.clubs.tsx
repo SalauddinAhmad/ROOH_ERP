@@ -3,6 +3,7 @@ import { Award } from "lucide-react";
 import { usePortalStudent } from "@/components/app/context";
 import { PortalPage, dmy } from "@/components/app/portal-ui";
 import { useSpr } from "@/lib/spr-store";
+import { CURRENT_SESSION } from "@/lib/student-store";
 
 export const Route = createFileRoute("/portal/clubs")({
   head: () => ({
@@ -16,7 +17,8 @@ export const Route = createFileRoute("/portal/clubs")({
 
 function Clubs() {
   const s = usePortalStudent();
-  const { clubs, members } = useSpr((x) => ({ clubs: x.clubs, members: x.members }));
+  const { clubs, members: allMembers } = useSpr((x) => ({ clubs: x.clubs, members: x.members }));
+  const members = allMembers.filter((x) => x.session === CURRENT_SESSION);
   const mine = members.filter((x) => x.studentId === s.id && x.active).length;
   // Member clubs first, then the rest on offer.
   const sorted = [...clubs].sort(

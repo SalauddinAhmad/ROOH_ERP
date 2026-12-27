@@ -1,7 +1,9 @@
 // Academic Calendar demo store (localStorage). Own entries (holidays, exams, events, tours, meetings)
 // plus read-only entries pulled from Front Office events and Academics weekly meetings.
 // The real server must apply the same validate() rules and serve one calendar to staff and guardians.
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo } from "react";
+import { createBrowserStore } from "./browser-store";
+import { archiveRow, type WithArchive } from "./archive";
 import { useFront } from "./front-store";
 import { useAcademics } from "./academic-store";
 
@@ -29,10 +31,9 @@ export interface CalItem extends CalEntry {
   source: "Calendar" | "Front Office" | "Weekly Meeting";
 }
 
-interface State {
+interface State extends WithArchive {
   entries: CalEntry[];
 }
-const KEY = "rooh-calendar-store-v2";
 // Official ROOH Event Calendar 2026-2027 (school-supplied document), not demo data.
 const seed = (): State => ({
   entries: [
@@ -459,36 +460,9 @@ const seed = (): State => ({
   ],
 });
 
-let state: State | null = null;
-const listeners = new Set<() => void>();
-function load(): State {
-  if (state) return state;
-  if (typeof window === "undefined") return SERVER;
-  try {
-    const raw = localStorage.getItem(KEY);
-    state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
-  } catch {
-    state = seed();
-  }
-  return state!;
-}
-const SERVER = seed();
-function set(fn: (s: State) => State) {
-  state = fn(load());
-  localStorage.setItem(KEY, JSON.stringify(state));
-  listeners.forEach((l) => l());
-}
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
-export const useCalendarStore = () => useSyncExternalStore(subscribe, load, () => SERVER);
-export function __resetCalendar() {
-  state = null;
-  if (typeof localStorage !== "undefined") localStorage.removeItem(KEY);
-}
+const store = createBrowserStore<State>({ key: "rooh-calendar-store-v2", seed });
+export const useCalendarStore = () => store.use((s) => s);
+export const __resetCalendar = store.reset;
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export function validate(e: Omit<CalEntry, "id" | "createdBy">): string | null {
@@ -511,17 +485,18 @@ export const calendar = {
     const clean = { ...e, title: e.title.trim(), audience: e.audience.trim(), note: e.note.trim() };
     const err = validate(clean);
     if (err) return err;
-    set((s) => {
+    store.set((s) => {
       const id = e.id ?? `CL-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
       const rec: CalEntry = { ...clean, id, createdBy: by };
       return {
+        ...s,
         entries: e.id ? s.entries.map((x) => (x.id === e.id ? rec : x)) : [...s.entries, rec],
       };
     });
     return null;
   },
   remove(id: string) {
-    set((s) => ({ entries: s.entries.filter((x) => x.id !== id) }));
+    store.set((s) => archiveRow(s, "entries", id));
   },
 };
 
@@ -572,36 +547,54 @@ export const onDay = (items: CalItem[], day: string) =>
 
 // ---- Who may see an entry in the guardian app ----
 const STAFF_ONLY = /\b(staff|teachers?|employees?|admin|hr|management|department|coordinators?)\b/i;
-const CLASS_ORDER = [
-  "PG",
-  "Nursery",
-  "KG",
-  ...Array.from({ length: 10 }, (_, i) => `Grade ${i + 1}`),
-];
-const classIdx = (t: string) => {
-  const v = t
-    .trim()
+const CLASS = "pg|nursery|kg|grade \\d{1,2}";
+const CLASS_RANGE = new RegExp(
+  `\\b(${CLASS}|\\d{1,2})\\s*(?:to|-|–)\\s*(${CLASS}|\\d{1,2})\\b`,
+  "g",
+);
+const ANY_CLASS = new RegExp(`\\b(?:${CLASS})\\b`, "g");
+const FAMILIES = /\b(all|everyone|school|students?|guardians?|parents?)\b/i;
+
+/** One spelling for every way staff write classes: "Playgroup" → "pg", "Classes 1, 2 and 3" → "grade 1, grade 2 and grade 3". */
+function plainClasses(text: string): string {
+  let plain = text
     .toLowerCase()
-    .replace(/^play( group)?$/, "pg")
-    .replace(/^class /, "grade ");
-  return CLASS_ORDER.findIndex((c) => c.toLowerCase() === v);
-};
-/** Meetings and staff-only entries are hidden; "Play to Grade 5" style ranges or a listed class limit it to those classes. */
+    .replace(/\bearly years\b/g, "pg to kg")
+    .replace(/\bplay ?group\b|\bplay\b(?=\s*(?:$|[,/&–-]|to\b|and\b))/g, "pg")
+    .replace(/\b(?:grades?|class(?:es)?)\s*(?=\d)/g, "grade ");
+  for (let before = ""; before !== plain;) {
+    before = plain;
+    plain = plain.replace(
+      /(grade \d{1,2}\s*(?:,|\/|&|and\b)(?:\s*and\b)?\s*)(?=\d{1,2}\b)/g,
+      "$1grade ",
+    );
+  }
+  return plain;
+}
+/** Position of a class in the school, lowest first. -1 when the text is not a class. */
+function classLevel(name: string): number {
+  const early = ["pg", "nursery", "kg"].indexOf(name);
+  if (early >= 0) return early;
+  const grade = /^(?:grade )?(\d{1,2})$/.exec(name);
+  return grade ? Number(grade[1]) + 2 : -1;
+}
+
+/**
+ * Meetings and staff-only entries are hidden. A class or a range such as "Play to Grade 5" limits the
+ * entry to those classes. Text that names neither a class nor the families stays hidden.
+ */
 export function forGuardian(item: Pick<CalItem, "kind" | "audience">, className: string): boolean {
   if (item.kind === "Meeting") return false;
-  const a = item.audience.trim();
-  if (!a || /^(all|everyone|guardians?|parents?|students?)$/i.test(a)) return true;
-  if (STAFF_ONLY.test(a) && !/(student|guardian|parent)/i.test(a)) return false;
-  const me = classIdx(className);
-  const range = a.match(/^(.+?)\s*(?:to|-|–)\s*(.+)$/i);
-  if (range) {
-    const lo = classIdx(range[1]!),
-      hi = classIdx(range[2]!);
-    if (lo >= 0 && hi >= 0) return me >= lo && me <= hi;
-  }
-  const listed = a
-    .split(/[,/&]| and /i)
-    .map(classIdx)
-    .filter((i) => i >= 0);
-  return listed.length ? listed.includes(me) : true;
+  const audience = item.audience.trim();
+  if (!audience) return true;
+  if (STAFF_ONLY.test(audience) && !/(student|guardian|parent)/i.test(audience)) return false;
+  const plain = plainClasses(audience);
+  const mine = classLevel(plainClasses(className.trim()));
+  const ranges = [...plain.matchAll(CLASS_RANGE)];
+  const single = plain.replace(CLASS_RANGE, " ").match(ANY_CLASS) ?? [];
+  if (!ranges.length && !single.length) return FAMILIES.test(audience);
+  return (
+    ranges.some((r) => mine >= classLevel(r[1]!) && mine <= classLevel(r[2]!)) ||
+    single.some((name) => classLevel(name) === mine)
+  );
 }

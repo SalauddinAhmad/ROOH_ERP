@@ -59,7 +59,7 @@ Home: same personal-home layout as above with the teacher's own data.
 
 ## 7. Accountants
 - Accountant (demo `EMP-014`): My work · Sections (Fees, Finance & Accounts). Collects fees and makes entries; **never** approves, deletes or closes a month.
-- Senior Head Accountant: adds Store & Operations and HR & Payroll sections; may approve within the limit (default ৳25,000), close months, view reports, recommend discounts.
+- Senior Head Accountant: adds Store & Operations and HR & Payroll sections; may prepare the salary sheet but not approve it (only the Managing Director does); may approve within the limit (default ৳25,000), close months, view reports, recommend discounts.
 
 ## 8. General staff
 Only the personal home and self-service. Anything else shows the "No access" card.

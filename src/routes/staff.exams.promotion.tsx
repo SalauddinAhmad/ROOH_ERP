@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
 import { ExamsPage, useExamSubjects } from "@/components/app/exams-ui";
@@ -33,6 +33,11 @@ function Promotion() {
     [type, setType] = useState<string>("Passed");
   const [sel, setSel] = useState<string[]>([]),
     [sure, setSure] = useState(false);
+  // A selection belongs to one class and section only.
+  useEffect(() => {
+    setSel([]);
+    setSure(false);
+  }, [pick.cls, pick.sec]);
   const final = TERMS[TERMS.length - 1]!;
   const selectPassed = () =>
     setSel(
@@ -56,7 +61,9 @@ function Promotion() {
       type as PromotionType,
     );
     if (n < sel.length)
-      toast.warning(`${sel.length - n} already promoted for ${toSession} — skipped`);
+      toast.warning(
+        `${sel.length - n} skipped: already in ${toSession} or a later session, or already promoted`,
+      );
     if (!n) return;
     toast.success(`${n} student${n === 1 ? "" : "s"} moved to ${cls} - ${sec} (${toSession})`);
     setSel([]);

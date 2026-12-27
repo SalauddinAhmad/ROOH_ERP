@@ -9,6 +9,7 @@ import { DataTable, FilterSelect, PrintBtn, inputCls } from "@/components/app/fo
 import { CLASSES, SECTIONS_LIST, fullName, useStudents } from "@/lib/student-store";
 import { balanceOf, monthLabel, smsText, useFees } from "@/lib/fee-store";
 import { fmtDate, taka } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/fees/due-report")({
   head: () => ({
@@ -57,8 +58,8 @@ function DueReportPage() {
       : "";
     if (cfg.smsProvider === "Not connected")
       return void toast.warning("SMS service not connected yet. Set it up in Fees → SMS Settings.");
-    toast.success(
-      `${rows.length} reminders queued via ${cfg.smsProvider} (sender ${cfg.smsSenderId}).`,
+    toast.warning(
+      `${rows.length} reminders are ready but not sent. Sending starts when the school server is connected.`,
       { description: sample },
     );
   };
@@ -86,11 +87,7 @@ function DueReportPage() {
         <StatCard
           icon={AlertTriangle}
           label="Overdue (past due date)"
-          value={String(
-            rows.filter((r) =>
-              r.open.some((x) => x.i.dueDate < new Date().toISOString().slice(0, 10)),
-            ).length,
-          )}
+          value={String(rows.filter((r) => r.open.some((x) => x.i.dueDate < today())).length)}
           tone="brand"
         />
       </div>

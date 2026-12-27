@@ -32,7 +32,8 @@ const clubSchema = z.object({ name: v.req(60), confirm: confirmSchema });
 
 function EcaEnrollPage() {
   const clubs = useSpr((s) => s.clubs);
-  const members = useSpr((s) => s.members);
+  const allMembers = useSpr((s) => s.members);
+  const members = allMembers.filter((m) => m.session === CURRENT_SESSION);
   const [club, setClub] = useState(""),
     [sel, setSel] = useState<string[]>([]),
     [key, setKey] = useState(0);

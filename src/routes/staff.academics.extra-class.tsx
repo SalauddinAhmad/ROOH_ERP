@@ -23,7 +23,8 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import { academics, today } from "@/lib/academic-store";
+import { academics } from "@/lib/academic-store";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/academics/extra-class")({
   head: () => ({

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const memory = new Map<string, string>();
 Object.assign(globalThis, {
   window: globalThis,
@@ -27,6 +27,7 @@ beforeEach(() => {
   ] as const)
     hr.setRolePerm("accountant", p, true);
 });
+afterEach(() => vi.useRealTimers());
 function setup() {
   expect(canteen.open(cashier, 100).ok).toBe(true);
 }
@@ -109,7 +110,11 @@ describe("Hybrid cash and ID-wallet live POS", () => {
     ).toBe(false);
     expect(walletBalance(student)).toBe(200);
   });
-  it("configured daily limit rejects spending above that exact limit", () => {
+  it.each([
+    ["in the afternoon", "2026-12-26T09:00:00Z"],
+    ["after midnight in Dhaka", "2026-12-26T19:05:00Z"],
+  ])("daily limit rejects spending above that exact limit %s", (_, now) => {
+    vi.useFakeTimers({ now: new Date(now) });
     setup();
     canteen.recharge(student, 200, "R-3", cashier);
     canteen.control(student, false, 100, [], cashier);

@@ -12,7 +12,8 @@ import {
 import { DateField } from "@/components/app/DateField";
 import { DataTable } from "@/components/app/forms";
 import { fullName } from "@/lib/student-store";
-import { classKey, today, useAcademics } from "@/lib/academic-store";
+import { classKey, useAcademics } from "@/lib/academic-store";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/academics/attendance-device")({
   head: () => ({

@@ -2,7 +2,8 @@
 // tasks with three independent statuses, requests with approval/acknowledgement, append-only audit log.
 // Demo store (localStorage). The real server must enforce the same rules: no auto-approve, evidence before
 // submit, comment on return/reject, re-approval when an approved payload changes, restricted incident access.
-import { useSyncExternalStore } from "react";
+import { createBrowserStore } from "./browser-store";
+import { addDays, today } from "./dates";
 
 export const ROLES = [
   { code: "CHAIRMAN", name: "Chairman", reportsTo: null },
@@ -156,8 +157,6 @@ interface State {
   audit: Audit[];
   notices: Notice[];
 }
-const KEY = "rooh-workflow-v1";
-const today = () => new Date().toISOString().slice(0, 10);
 const nowIso = () => new Date().toISOString();
 
 const seed = (): State => ({
@@ -252,39 +251,10 @@ const seed = (): State => ({
   notices: [],
 });
 
-let state: State | null = null;
-const listeners = new Set<() => void>();
-function load(): State {
-  if (state) return state;
-  if (typeof window === "undefined") return seed();
-  try {
-    const raw = localStorage.getItem(KEY);
-    state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
-  } catch {
-    state = seed();
-  }
-  return state!;
-}
-function set(fn: (s: State) => State) {
-  state = fn(load());
-  if (typeof localStorage !== "undefined") localStorage.setItem(KEY, JSON.stringify(state));
-  listeners.forEach((l) => l());
-}
-const SERVER = seed();
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
-export function useWorkflow<T>(sel: (s: State) => T): T {
-  return sel(useSyncExternalStore(subscribe, load, () => SERVER));
-}
-export const getWorkflow = () => load();
-export function __resetWorkflow() {
-  state = null;
-  if (typeof localStorage !== "undefined") localStorage.removeItem(KEY);
-}
+const store = createBrowserStore<State>({ key: "rooh-workflow-v1", seed });
+export const useWorkflow = store.use;
+export const getWorkflow = store.get;
+export const __resetWorkflow = store.reset;
 let n = 0;
 const uid = (p: string) =>
   `${p}-${Date.now().toString(36)}${(n++).toString(36)}${Math.random().toString(36).slice(2, 4)}`;
@@ -323,7 +293,6 @@ export const isOverdue = (t: Task, d = today()) =>
 const done = (t: Task) => t.status === "verified" || (t.status === "submitted" && !t.reviewerRole);
 
 // ---------- scheduler ----------
-/** Create today's tasks from templates for whoever holds the role today. Idempotent. */
 type AutoCtx = { attendanceTaken?: boolean; diaryWritten?: boolean };
 // Seed templates saved before auto-checks existed still get them.
 const SEED_AUTO: Record<string, AutoCheck> = { "TT-1": "student_attendance", "TT-2": "diary" };
@@ -335,7 +304,7 @@ const autoNote = (a: AutoCheck) => `Completed from the ${AUTO_LABEL[a]} module`;
 
 /** Create today's tasks from templates for whoever holds the role today. Idempotent. */
 export function generateTasks(d = today(), ctx: AutoCtx = {}) {
-  const s = load();
+  const s = store.get();
   const fresh: Task[] = [];
   for (const t of s.templates) {
     if (t.retired) continue;
@@ -369,14 +338,14 @@ export function generateTasks(d = today(), ctx: AutoCtx = {}) {
       createdAt: nowIso(),
     });
   }
-  if (fresh.length) set((st) => ({ ...st, tasks: [...st.tasks, ...fresh] }));
+  if (fresh.length) store.set((st) => ({ ...st, tasks: [...st.tasks, ...fresh] }));
   autoComplete(d, ctx);
   return fresh.length;
 }
 /** Record exists in its module -> open/in-progress/returned tasks of that day submit themselves with a linked record.
  *  Reviewed tasks still go to the reviewer; nothing is ever auto-approved. */
 export function autoComplete(d: string, ctx: AutoCtx) {
-  const s = load();
+  const s = store.get();
   const hits = s.tasks.filter(
     (t) =>
       t.dueAt === d &&
@@ -385,7 +354,7 @@ export function autoComplete(d: string, ctx: AutoCtx) {
   );
   if (!hits.length) return 0;
   const ids = new Set(hits.map((t) => t.id));
-  set((st) => ({
+  store.set((st) => ({
     ...st,
     tasks: st.tasks.map((t) => {
       if (!ids.has(t.id)) return t;
@@ -429,13 +398,11 @@ export function autoComplete(d: string, ctx: AutoCtx) {
   }));
   return hits.length;
 }
-/** Kept for older callers. */
-export const autoCompleteAttendance = (d: string) => autoComplete(d, { attendanceTaken: true });
 
 // ---------- task actions ----------
 type Res = string | null;
 function updateTask(id: string, by: string, patch: Partial<Task>, field: string, reason?: string) {
-  set((s) => {
+  store.set((s) => {
     const t = s.tasks.find((x) => x.id === id)!;
     return {
       ...s,
@@ -452,7 +419,7 @@ function updateTask(id: string, by: string, patch: Partial<Task>, field: string,
     };
   });
 }
-const task = (id: string) => load().tasks.find((t) => t.id === id);
+const task = (id: string) => store.get().tasks.find((t) => t.id === id);
 
 export function startTask(id: string, by: string): Res {
   const t = task(id);
@@ -504,7 +471,7 @@ export function blockTask(id: string, by: string, reason: string, told: string):
     "status",
     reason.trim(),
   );
-  set((s) => ({
+  store.set((s) => ({
     ...s,
     notices: notify(
       s,
@@ -522,7 +489,7 @@ export function reviewTask(
   result: "accepted" | "returned",
   comment: string,
 ): Res {
-  const s = load();
+  const s = store.get();
   const t = task(id);
   if (!t) return "Task not found";
   if (t.status !== "submitted" || !t.reviewerRole) return "Nothing to review";
@@ -546,7 +513,7 @@ export function reviewTask(
   return null;
 }
 export function cancelTask(id: string, by: string, reason: string): Res {
-  const s = load();
+  const s = store.get();
   const t = task(id);
   if (!t) return "Task not found";
   if (!reason.trim()) return "Give a reason";
@@ -580,7 +547,7 @@ export const hashOf = (p: Record<string, string>) =>
 export const LEAVE_POLICY_DAYS = 3;
 
 export function createRequest(type: RequestType, by: string, payload: Record<string, string>): Res {
-  const s = load();
+  const s = store.get();
   const p = Object.fromEntries(Object.entries(payload).map(([k, v]) => [k, v.trim()]));
   const role = rolesOf(s, by)[0] ?? "SUBJECT_TEACHER";
   const id = uid("RQ");
@@ -730,7 +697,7 @@ export function createRequest(type: RequestType, by: string, payload: Record<str
       approval: { status: "pending", approverRole },
     };
     if (zt) {
-      const plus = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+      const plus = (n: number) => addDays(today(), n);
       tasks.push(
         mk("Record suspension (zero-tolerance)", "PRINCIPAL", {
           priority: "urgent",
@@ -762,6 +729,8 @@ export function createRequest(type: RequestType, by: string, payload: Record<str
       );
   } else {
     if (!p["details"]) return "Describe the concern";
+    // A concern about the safeguarding lead goes to the Chairman and stays hidden from the lead.
+    const aboutDsl = isDsl(s, (p["accusedId"] ?? "").toUpperCase());
     req = {
       id,
       type,
@@ -774,16 +743,23 @@ export function createRequest(type: RequestType, by: string, payload: Record<str
       ack: { status: "pending", toRole: "CHAIRMAN" },
     };
     tasks.push(
-      mk("DSL review of safety concern", "PRINCIPAL", {
+      mk("DSL review of safety concern", aboutDsl ? "CHAIRMAN" : "PRINCIPAL", {
         priority: "urgent",
         confidentiality: "restricted_safety",
         title: "DSL review of safety concern",
       }),
     );
-    notices = notify({ ...s, notices }, "PRINCIPAL", "urgent", "Child-safety concern reported", id);
+    if (!aboutDsl)
+      notices = notify(
+        { ...s, notices },
+        "PRINCIPAL",
+        "urgent",
+        "Child-safety concern reported",
+        id,
+      );
     notices = notify({ ...s, notices }, "CHAIRMAN", "urgent", "Child-safety concern reported", id);
   }
-  set((st) => ({
+  store.set((st) => ({
     ...st,
     requests: [req, ...st.requests],
     tasks: [...st.tasks, ...tasks],
@@ -807,14 +783,14 @@ export function decide(
   decision: "approved" | "rejected" | "returned_for_change",
   comment = "",
 ): Res {
-  const s = load();
+  const s = store.get();
   const r = s.requests.find((x) => x.id === id);
   if (!r?.approval) return "Nothing to decide";
   if (r.approval.status !== "pending") return "Already decided";
   if (!rolesOf(s, by).includes(r.approval.approverRole)) return "You cannot decide this request";
   if (r.requester === by) return "You cannot approve your own request";
   if (decision !== "approved" && !comment.trim()) return "Write a reason";
-  set((st) => ({
+  store.set((st) => ({
     ...st,
     requests: st.requests.map((x) =>
       x.id === id
@@ -845,7 +821,7 @@ export function decide(
 }
 /** Edit a request; if an approved payload changes, approval goes back to pending. */
 export function editRequest(id: string, by: string, payload: Record<string, string>): Res {
-  const s = load();
+  const s = store.get();
   const r = s.requests.find((x) => x.id === id);
   if (!r) return "Not found";
   if (r.requester !== by) return "Only the requester can edit";
@@ -853,7 +829,7 @@ export function editRequest(id: string, by: string, payload: Record<string, stri
   const changed = Object.keys(next).filter((k) => next[k] !== r.payload[k]);
   if (!changed.length) return null;
   const reopen = r.approval && r.approval.status !== "pending" && r.approval.hash !== hashOf(next);
-  set((st) => ({
+  store.set((st) => ({
     ...st,
     requests: st.requests.map((x) =>
       x.id === id
@@ -890,10 +866,10 @@ export function editRequest(id: string, by: string, payload: Record<string, stri
   return null;
 }
 export function markSeen(id: string, by: string) {
-  const s = load();
+  const s = store.get();
   const r = s.requests.find((x) => x.id === id);
   if (!r?.ack || r.ack.status !== "pending" || !rolesOf(s, by).includes(r.ack.toRole)) return;
-  set((st) => ({
+  store.set((st) => ({
     ...st,
     requests: st.requests.map((x) =>
       x.id === id ? { ...x, ack: { ...x.ack!, status: "seen", seenAt: nowIso() } } : x,
@@ -910,12 +886,12 @@ export function markSeen(id: string, by: string) {
 }
 /** Acknowledge never changes approval. */
 export function acknowledge(id: string, by: string, comment = ""): Res {
-  const s = load();
+  const s = store.get();
   const r = s.requests.find((x) => x.id === id);
   if (!r?.ack) return "Nothing to acknowledge";
   if (!rolesOf(s, by).includes(r.ack.toRole)) return "Not yours to acknowledge";
   if (r.ack.status === "acknowledged") return "Already acknowledged";
-  set((st) => ({
+  store.set((st) => ({
     ...st,
     requests: st.requests.map((x) =>
       x.id === id
@@ -969,7 +945,7 @@ export function canSeeTask(s: State, empId: string, t: Task) {
     : t.assignee === empId;
 }
 export function logOpen(entityId: string, by: string) {
-  set((s) => ({
+  store.set((s) => ({
     ...s,
     audit: log(s, {
       entity: "Request",
@@ -988,7 +964,13 @@ export function chairmanView(s: State, empId: string) {
   const visible = s.requests.filter((r) => canSee(s, empId, r));
   const urgent = [
     ...visible
-      .filter((r) => r.priority === "urgent" && !r.closed && r.ack?.status !== "acknowledged")
+      .filter(
+        (r) =>
+          r.priority === "urgent" &&
+          !r.closed &&
+          r.ack?.status !== "acknowledged" &&
+          (!r.approval || r.approval.status === "pending"),
+      )
       .map((r) => ({ id: r.id, text: r.title, at: r.createdAt })),
     ...s.tasks
       .filter(
@@ -1051,7 +1033,7 @@ export function assignRole(
     dsl?: boolean;
   },
 ): Res {
-  const s = load();
+  const s = store.get();
   if (!isAdmin(s, by)) return "Only the Chairman or Principal can assign posts";
   if (!a.empId.trim() || !a.start) return "Choose the person and start date";
   if (a.end && a.end < a.start) return "End date is before start date";
@@ -1063,7 +1045,7 @@ export function assignRole(
       scope: a.scope.trim() || "SCHOOL",
     }).filter(([, v]) => v !== undefined && v !== ""),
   ) as unknown as Assignment;
-  set((st) => ({
+  store.set((st) => ({
     ...st,
     assignments: [...st.assignments, { ...clean, id }],
     audit: log(st, {
@@ -1079,14 +1061,14 @@ export function assignRole(
 }
 /** Ending an assignment keeps the row (history); open tasks move to the new holder or line manager. */
 export function endAssignment(id: string, by: string, end = today()): Res {
-  const s = load();
+  const s = store.get();
   if (!isAdmin(s, by)) return "Only the Chairman or Principal can end posts";
   const a = s.assignments.find((x) => x.id === id);
   if (!a) return "Not found";
-  set((st) => {
+  store.set((st) => {
     const assignments = st.assignments.map((x) => (x.id === id ? { ...x, end } : x));
     const next = { ...st, assignments };
-    const tomorrow = new Date(Date.parse(end) + 864e5).toISOString().slice(0, 10);
+    const tomorrow = addDays(end, 1);
     const heir =
       holderOf(next, a.role, tomorrow) ??
       holderOf(next, managerRoleOf(next, a.role) ?? "CHAIRMAN", tomorrow);
@@ -1113,7 +1095,7 @@ export function endAssignment(id: string, by: string, end = today()): Res {
   return null;
 }
 export function addTemplate(by: string, t: Omit<Template, "id">): Res {
-  const s = load();
+  const s = store.get();
   if (!isAdmin(s, by)) return "Only the Chairman or Principal can edit JD tasks";
   if (!t.name.trim() || !t.expected.trim()) return "Enter task name and expected result";
   const id = uid("TT");
@@ -1122,7 +1104,7 @@ export function addTemplate(by: string, t: Omit<Template, "id">): Res {
       ([, v]) => v !== undefined && v !== "",
     ),
   ) as unknown as Template;
-  set((st) => ({
+  store.set((st) => ({
     ...st,
     templates: [...st.templates, { ...clean, id }],
     audit: log(st, {
@@ -1138,9 +1120,9 @@ export function addTemplate(by: string, t: Omit<Template, "id">): Res {
 }
 /** Retire, never delete: old tasks stay linked to the old template. */
 export function retireTemplate(id: string, by: string): Res {
-  const s = load();
+  const s = store.get();
   if (!isAdmin(s, by)) return "Only the Chairman or Principal can edit JD tasks";
-  set((st) => ({
+  store.set((st) => ({
     ...st,
     templates: st.templates.map((t) => (t.id === id ? { ...t, retired: true } : t)),
     audit: log(st, {
@@ -1163,11 +1145,12 @@ export function updateSafetyCase(
   by: string,
   u: { action: string; severity?: string; followUp?: string; close?: boolean },
 ): Res {
-  const s = load();
+  const s = store.get();
   const r = s.requests.find((x) => x.id === id && x.type === "incident");
   if (!r) return "Case not found";
   if (!(isDsl(s, by) || rolesOf(s, by).includes("CHAIRMAN")))
     return "Only the DSL or Chairman can update safety cases";
+  if (!canSee(s, by, r)) return "You cannot update a case that names you";
   if (r.closed) return "Case is already closed";
   const action = u.action.trim();
   if (action.length < 5) return "Write the action taken (at least 5 characters)";
@@ -1180,7 +1163,7 @@ export function updateSafetyCase(
   };
   if (u.severity) payload["severity"] = u.severity;
   if (u.followUp) payload["followUp"] = u.followUp;
-  set((st) => ({
+  store.set((st) => ({
     ...st,
     requests: st.requests.map((x) => (x.id === id ? { ...x, payload, closed: !!u.close } : x)),
     audit: log(st, {

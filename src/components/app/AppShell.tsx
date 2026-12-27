@@ -2,10 +2,12 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronRight, LogOut, Menu } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Brand, PoweredBy } from "./Brand";
 import { TaskNavigator } from "./TaskNavigator";
 import { Button } from "@/components/ui/button";
+import { SAVE_FAILED_EVENT } from "@/lib/browser-store";
 import { getSection, SECTIONS } from "@/lib/modules";
 
 import { PrintLetterhead } from "./PrintLetterhead";
@@ -60,6 +62,16 @@ export function AppShell({
     const open = (event: Event) => setTaskSection((event as CustomEvent<string>).detail);
     window.addEventListener("rooh:open-task-navigator", open);
     return () => window.removeEventListener("rooh:open-task-navigator", open);
+  }, []);
+
+  useEffect(() => {
+    const warn = () =>
+      toast.error(
+        "This browser could not save your last entry. Do not close this page; free some space and enter it again.",
+        { id: SAVE_FAILED_EVENT },
+      );
+    window.addEventListener(SAVE_FAILED_EVENT, warn);
+    return () => window.removeEventListener(SAVE_FAILED_EVENT, warn);
   }, []);
 
   const sectionId = (to: string) =>

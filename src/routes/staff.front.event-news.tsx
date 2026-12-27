@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Megaphone } from "lucide-react";
 import { CrudPage, FileChip, FrontGate, Pill } from "@/components/app/front-ui";
 import { front, NOTICE_FOR, useFront, type Draft, type Notice } from "@/lib/front-store";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/front/event-news")({
   head: () => ({
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/staff/front/event-news")({
 
 function Page() {
   const rows = useFront((s) => s.notices);
-  const t = new Date().toISOString().slice(0, 10);
+  const t = today();
   return (
     <CrudPage<Notice>
       title="Event News"

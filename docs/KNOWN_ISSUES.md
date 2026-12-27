@@ -47,20 +47,74 @@ Severity: **C** critical before real data · **H** high · **M** medium · **L**
 | F11 | Signing out or changing user in one tab left the old person's staff panel open in other tabs | Every staff tab follows the login stored in the browser; an old tab can no longer end a newer login |
 | F12 | `staff-login.ts` reset the role to Staff when it was not typed, and `emp-050` made a second person beside `EMP-050` | A password reset keeps name and role; IDs and usernames are matched without regard to capitals |
 | F13 | A new staff member with no checklist or work history saw "NaN%" on the home page | Empty lists show 0% or a dash |
+| F14 | 17 stores each had their own copy of the save code; a full browser storage lost data without a word | One `browser-store.ts` for all, with a message when saving fails and live updates between tabs |
+| F15 | Dates came from UTC, so before 6 a.m. in Dhaka a record got yesterday's date | `dates.ts` uses Dhaka time everywhere |
+| F16 | Record numbers came from the list length and could repeat | `record-ids.ts` |
+| F17 | Leave, exit, transfer certificate, lesson plan, pass, evaluation and resignation could be decided twice, or by the person who asked | Refused in the store, with tests |
+| F18 | Leave left was not counted per year, so an employee could get more than the yearly days | Counted per year and refused when used up |
+| F19 | A safety report about the safeguarding lead went to that same person | Goes to the Chairman, and the lead is not told |
+| F20 | Changing the amount of an approved facility kept the approval | A new amount waits for approval again |
+| F21 | Bills and purchases could be added to a month that was already closed | Refused |
+| F22 | The guardian calendar matched class names loosely and showed other classes' events | Exact match, meetings never shown |
+| F23 | Wrong passwords sent at the same moment could pass the limit of 5 | Counted under a database lock. Not yet tried on a real PostgreSQL |
+| F24 | The server sent no security headers; database errors could show connection details | `security-headers.ts` and `safeDbMessage` |
+| F25 | Payroll number boxes dropped the decimal point: 1500.50 became 150050 and 7.5% became 75% (was A8) | `amount.ts` and `AmountInput` keep up to two decimals. `amount.test.ts` |
+| F26 | HR could approve the salary increment they had made, or their own, and more than once | Another person with HR access must decide. The store checks it and saves who made and who decided it. An increment made before this change has no maker, so only the employee is stopped there |
+| F27 | Between midnight and 6 a.m. the canteen daily limit did not count that day's purchases, and lists showed the day before. The limit fault came with the date change of F15 on this branch and never reached the live site | Saved times are read as Dhaka dates with `dateOf` in `dates.ts`, with a test |
+| F28 | Salary increment (was A6): the start month was ignored, and the gross salary could be typed in without any approval | Decided by the owner on 27 Dec 2026. A change counts from its start month (`grossOf`). For months already submitted the difference is paid once, as arrears with the next salary (`arrearsOf`), with its income tax. The gross can only change in Salary Management, and a second person approves it, also for the first salary and for a cut |
+| F29 | The settlement page suggested a newly calculated salary for a month that was already submitted, and the bank list of a submitted month followed today's payment type | Both read the submitted sheet |
+| F30 | Salary period (was A7 and A23): full salary for months before joining and after leaving, leave over two months counted wholly in one of them, and a month that has not started could be submitted | Decided by the owner on 27 Dec 2026. Nobody is on the salary sheet before the joining month or after the last working day of an approved resignation (`salarySheet`), and the last month is paid up to that day (`exitDeduction`): last day 10 March, ৳30,000 a month → ৳10,000. Attendance and leave count only the employed days of that month. `submitRun` refuses a month that has not started. The last salary is paid by the salary sheet only; the settlement suggests what the sheets leave over: arrears no sheet will pay, and money already paid for days after leaving (`finalPayOf`). The sheet keeps the attendance, leave and late rule it was made with (`record`), so a last day approved later counts the same days. A new joining date after the last working day is refused until the last month is submitted and the settlement is saved (`joiningDateProblem`) |
+| F31 | One person alone could enter and submit the month's salary (was A22), and the payroll writes did not check permission in the store | Decided by the owner on 27 Dec 2026: HR prepares, only the Managing Director approves. `submitRun` sends the sheet, `approveRun` makes it final, `returnRun` sends it back with a written reason so HR can correct it and send it again. Nobody decides a sheet they sent. The amounts are frozen while the sheet waits, and a sheet that no longer matches the rules, salaries, leaves or staff list must be returned. `saveAit`, `setManual`, `setOvertime`, `setFestival`, `setAdjustment` and `settle` check permission. Months submitted before this rule stay final. This is still a browser check: the server must repeat it (B4–B8) |
+| F32 | The same fee could be billed twice to a student in one month when the description was different (was A9) | Decided by the owner on 27 Dec 2026. `fees.forward` skips a student who already has the same fee type for the month, whatever the description or kind (`dupKey`), and the forward form lists the students it skipped. The check is in the browser store; the server must repeat it (B4–B8) |
+| F33 | A new discount also changed old, paid invoices (was A10) | Decided by the owner on 27 Dec 2026. An approved discount applies only to bills made on or after the day the Chairman approved it (`decidedOn`, `discountOn`). Older bills keep their amount, paid or not; a correction is a separate adjustment entry, not built yet. Same-day bills count as new, because bill dates are days only. The check is in the browser store; the server must repeat it (B4–B8) |
 
-## Open (O1–O3 found 5 Dec 2026, O7–O8 found 25 Dec 2026)
+## Waiting for the owner's decision (found 25 Dec 2026)
+The code was left as it is, because `CLAUDE.md` asks for approval for these rules and files.
+
+**Deploy files**
+| # | Sev | Issue |
+|---|---|---|
+| A1 | H | `deploy.sh`: when the build fails, the old version is not put back |
+| A2 | H | `deploy.sh`: a failed database migration is hidden and the deploy goes on |
+| A3 | H | The deploy workflow does not run tests, typecheck or lint first |
+| A4 | M | The retired sync workflow still has its 15-minute schedule in the file. It is switched off on GitHub only |
+| A5 | L | Old asset files pile up on the server; the health check ignores `PORT` from `.env` |
+
+**Money**
+| # | Sev | Issue |
+|---|---|---|
+| A24 | M | Gross salaries typed in before F28 were never approved. They still count. Salary Generate lists these people, and an amount of 0 in Salary Management sends such a salary for approval as it is. To be cleared before real salaries are paid |
+| A25 | L | Salary, small open points after F30: approved leave days are set against absences by their number, not by date. Someone who joins on day 31 gets ৳0 for that month, because a month's salary is for 30 days. Allowance, lunch, loan and tax are not reduced in a partial month. A settlement saved before F30 may already contain the last salary, so compare it with the salary sheet. Joining dates moved after a last working day before this check existed must also be looked at by hand: Resign C&B then suggests nothing and says so |
+| A11 | H | Bills, transfers, petty cash and karz payments need no second person |
+| A12 | M | A canteen shift with a cash difference can never be settled; a rejected settlement gets stuck; the daily limit depends on the order of entries |
+| A13 | M | The due report leaves out students who left the school with dues |
+| A14 | M | Fee targets in the manual form ignore the campus |
+
+**Exams, HR and approvals**
+| # | Sev | Issue |
+|---|---|---|
+| A15 | H | Exam marks have no session in their key, so next year's marks would replace this year's |
+| A16 | M | The result treats a class without subjects, or an exam weight of zero, as a normal result |
+| A17 | H | An HR admin can give themselves the head accountant role; a principal can decide their own warning. An HR admin can also add a second HR admin on the Staff page, sign in as that person and approve their own salary change |
+| A18 | M | When two people hold a role, only the first gets the tasks; some tasks are submitted automatically; a returned request cannot be corrected |
+| A19 | M | Decide who approves exits, transfer certificates, lesson plans and exam passes, and whether class teachers may change photos |
+| A20 | M | Student IDs typed in small letters are not recognised everywhere |
+| A21 | M | After the demo login is removed, an unknown ID must get the same answer as a wrong password |
+
+## Open (O1–O3 found 5 Dec 2026, O8 found 25 Dec 2026)
 - O1 | M | `students.view` is also held by HR and accountant roles, but they still get no record. Decide whether they should. Today only Super Admin (`module.students`) and teachers (own class) can open a record.
 - O2 | H | My Class (`staff.class.tsx`) uses `CLASS_ROSTER` with IDs like `RIS-4A-01`, saves to the HR store, and no portal or student page reads it. Attendance and homework entered there never reach guardians. Needs a fix that uses real Student IDs and the academic store.
 - O3 | M | The record access check runs in the browser only (same as S1). The school server must check the same rule.
-- O7 | L | ESLint still reports Prettier formatting differences in `src` (about 6,400 on 25 Dec 2026). The Windows line-ending errors are gone (see F3). No other rule reports an error.
 - O8 | L | A staff member with no KPIs yet is rated "Unsatisfactory" (`kpiRating(0)`). HR should decide what to show before the first KPI is set; scoring rules need approval.
+- O9 | L | The number boxes for exam weights and grade marks also drop the decimal point (12.5 becomes 125). Decide whether decimals are wanted there; if so use `AmountInput`.
 
 ## Functionality gaps
 Thermal receipt layout; staff CSV import page (the command `scripts/staff-import.ts` exists); biometric attendance; real SMS; multi-computer sync; real data migration; absence reason tracker (partial); fee advance wallet; CSV row-level error report; policy sign-offs.
 
 ## Technical debt
 - `bun test` fails (Vitest-only APIs like `vi.resetModules`); use `bunx vitest run`. Make `package.json test` the only documented command.
-- No tests for academic, payroll, talent, calendar, student stores.
+- Four UI files are over 1,300 lines (`ops-ui`, `finance-ui`, `workflow-ui`, `talent-ui`). Split them when the module moves to the server.
+- 30 files in `components/ui/` and the packages `@hookform/resolvers` and `date-fns` are not used.
 - Large stores (`workflow-store.ts` 34 KB) mix state, rules and permissions; extract pure rule functions when moving to server.
 - Attachments/photos stored as data URLs in localStorage → quota limits (~5 MB).
 
@@ -74,9 +128,9 @@ Thermal receipt layout; staff CSV import page (the command `scripts/staff-import
 - DB container is mapped to a random host port; `.env` must match it after container recreation.
 
 ## Doc vs code contradictions
-- Blueprint says "~110 tests" → actual 143 in 18 files (25 Dec 2026).
+- Blueprint says "~110 tests" → actual 347 in 34 files (27 Dec 2026).
 - Blueprint/roadmap mark sections "done" — true for UI and browser logic, **not** for server persistence.
 - Schema comment on `fee_payments` claims a DB check that does not exist (D1).
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 143/143. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 347/347. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { Card, PageHeader, Pill, StatCard } from "./ui";
 import { useEmployeeCtx } from "./context";
 import { useAcademics } from "@/lib/academic-store";
-import { useHR } from "@/lib/hr-store";
+import { useEmployeeName, useHR } from "@/lib/hr-store";
 import { fmtDate } from "@/lib/portal-data";
 import {
   acknowledge,
@@ -52,8 +52,8 @@ import {
   type Task,
   AUTO_LABEL,
 } from "@/lib/workflow-store";
+import { daysAgo, today } from "@/lib/dates";
 
-const today = () => new Date().toISOString().slice(0, 10);
 const inp =
   "w-full rounded-xl border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring";
 const btn =
@@ -269,7 +269,7 @@ export function ConcernButton() {
             className={`${btn} bg-destructive text-destructive-foreground`}
             onClick={() => {
               const r = createRequest("incident", e.id, { details, accusedId: accused });
-              ok(r, "Reported. The DSL and Chairman have been alerted.");
+              ok(r, "Reported. The people responsible for child safety have been alerted.");
               if (!r) {
                 setDetails("");
                 setAccused("");
@@ -363,7 +363,7 @@ export function ReviewQueuePage() {
   useScheduler();
   const e = useEmployeeCtx();
   const s = useWorkflow((x) => x);
-  const emps = useHR((x) => x.employees);
+  const nameOf = useEmployeeName();
   const q = reviewQueue(s, e.id);
   const [comment, setComment] = useState<Record<string, string>>({});
   return (
@@ -379,7 +379,7 @@ export function ReviewQueuePage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold">{t.title}</p>
                   <span className="text-xs text-muted-foreground">
-                    {emps.find((x) => x.id === t.assignee)?.name ?? t.assignee} · {fmtDate(t.dueAt)}
+                    {nameOf(t.assignee)} · {fmtDate(t.dueAt)}
                   </span>
                 </div>
                 {t.evidence.map((ev, i) => (
@@ -659,20 +659,12 @@ export function ChairmanPanels() {
   useScheduler();
   const e = useEmployeeCtx();
   const s = useWorkflow((x) => x);
-  const emps = useHR((x) => x.employees);
   const { urgent, decisions, acks } = chairmanView(s, e.id);
   const [comment, setComment] = useState<Record<string, string>>({});
-  const d = new Date();
-  const iso = (x: Date) => x.toISOString().slice(0, 10);
-  const wk = executionStats(s, iso(new Date(d.getTime() - 6 * 864e5)), iso(d));
-  const prev = executionStats(
-    s,
-    iso(new Date(d.getTime() - 13 * 864e5)),
-    iso(new Date(d.getTime() - 7 * 864e5)),
-  );
+  const wk = executionStats(s, daysAgo(6), today());
+  const prev = executionStats(s, daysAgo(13), daysAgo(7));
   const incidents = s.requests.filter((r) => r.type === "incident" && !r.closed).length;
   const complaints = s.requests.filter((r) => r.type === "complaint" && !r.closed);
-  const name = (id: string) => emps.find((x) => x.id === id)?.name ?? id;
 
   return (
     <div className="space-y-4">
@@ -784,7 +776,7 @@ export function RolesAdminPage() {
   const e = useEmployeeCtx();
   const s = useWorkflow((x) => x);
   const emps = useHR((x) => x.employees);
-  const name = (id: string) => emps.find((x) => x.id === id)?.name ?? id;
+  const name = useEmployeeName();
   const [a, setA] = useState({
     empId: "",
     role: "CLASS_TEACHER" as RoleCode,
@@ -1032,10 +1024,10 @@ export function PrincipalDashboardPage() {
   const emps = useHR((x) => x.employees);
   const [role, setRole] = useState("");
   const [dept, setDept] = useState("");
-  const name = (id: string) => emps.find((x) => x.id === id)?.name ?? id;
+  const name = useEmployeeName();
   const deptOf = (id: string) => emps.find((x) => x.id === id)?.department ?? "—";
   const d = today();
-  const wk = executionStats(s, new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10), d);
+  const wk = executionStats(s, daysAgo(6), d);
   const problems = s.tasks
     .filter((t) => t.confidentiality === "normal" && (t.status === "blocked" || isOverdue(t)))
     .filter((t) => (!role || t.role === role) && (!dept || deptOf(t.assignee) === dept));
@@ -1144,10 +1136,9 @@ export function PrincipalDashboardPage() {
 export function DecisionsCard({ title }: { title: string }) {
   const e = useEmployeeCtx();
   const s = useWorkflow((x) => x);
-  const emps = useHR((x) => x.employees);
   const { decisions } = chairmanView(s, e.id);
   const [comment, setComment] = useState<Record<string, string>>({});
-  const name = (id: string) => emps.find((x) => x.id === id)?.name ?? id;
+  const name = useEmployeeName();
   return (
     <Card title={title}>
       {decisions.length === 0 ? (
@@ -1220,11 +1211,10 @@ export function DecisionsCard({ title }: { title: string }) {
 export function SafeguardingPage() {
   const e = useEmployeeCtx();
   const s = useWorkflow((x) => x);
-  const emps = useHR((x) => x.employees);
   const [draft, setDraft] = useState<
     Record<string, { action: string; severity: string; followUp: string }>
   >({});
-  const name = (id: string) => emps.find((x) => x.id === id)?.name ?? id;
+  const name = useEmployeeName();
   const allowed =
     rolesOf(s, e.id).includes("CHAIRMAN") ||
     s.assignments.some((a) => a.empId === e.id && a.dsl && (!a.end || a.end >= today()));
@@ -1393,6 +1383,7 @@ export function UrgentNoticeAlert({ empId }: { empId: string }) {
       /* browser blocked sound until first tap */
     }
     fresh.forEach((n) => toast.error(`Urgent: ${n.text}`, { duration: 10000 }));
+    // `ids` stands for the list of alerts, which is a new array on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids, empId]);
   return null;

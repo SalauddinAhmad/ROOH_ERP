@@ -7,6 +7,7 @@ import { DataTable, FilterSelect, PrintBtn } from "@/components/app/forms";
 import { CalendarCheck, Clock, UserX } from "lucide-react";
 import { empAttendance, hhmm, usePayroll } from "@/lib/payroll-store";
 import { fmtDate } from "@/lib/portal-data";
+import { daysAgo } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/hr/daily-attendance")({
   head: () => ({
@@ -18,9 +19,7 @@ export const Route = createFileRoute("/staff/hr/daily-attendance")({
 function Daily() {
   const f = useStaffFilter();
   const ps = usePayroll((s) => s);
-  const y = new Date();
-  y.setDate(y.getDate() - 1);
-  const [date, setDate] = useState(y.toISOString().slice(0, 10)),
+  const [date, setDate] = useState(() => daysAgo(1)),
     [status, setStatus] = useState("");
   const rows = f.list.map((e) => ({ e, r: empAttendance(e, ps).find((x) => x.date === date) }));
   const shown = rows.filter(

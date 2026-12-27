@@ -1,7 +1,9 @@
 // Demo HR store kept in this browser (localStorage). Replace with the school's own API.
 // Holds staff records, role permissions, leave requests, check-ins and teacher class data.
-import { useSyncExternalStore } from "react";
+import { createBrowserStore } from "./browser-store";
+import { archiveRow, type WithArchive } from "./archive";
 import { SEED_EMPLOYEES, type Employee, type LeaveType, type Role } from "./staff-data";
+import { daysAgo, today } from "./dates";
 
 // ---------- Permissions ----------
 export const PERMISSIONS = [
@@ -143,7 +145,7 @@ export interface Branch {
   buildings: Building[];
 }
 
-interface State {
+interface State extends WithArchive {
   branches: Branch[];
   employees: Employee[];
   rolePerms: Record<Role, Permission[]>;
@@ -154,14 +156,6 @@ interface State {
   /** Highest amount (৳) a non-Super-Admin approver may approve; larger entries go to the Chairman. Set by the Chairman. */
   financeLimit: number;
 }
-
-const KEY = "rooh-hr-store-v2";
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-const daysAgo = (n: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return iso(d);
-};
 
 const seed = (): State => ({
   branches: [
@@ -235,76 +229,39 @@ const seed = (): State => ({
   },
 });
 
-let state: State | null = null;
-const listeners = new Set<() => void>();
+function migrate(saved: State): State {
+  // Saved before the accountant role existed: move the Accounts Officer to it once, so that a role
+  // changed by hand later stays.
+  const hadAccountantRole = !!saved.rolePerms.accountant;
+  const accountant = saved.rolePerms.accountant ?? DEFAULT_ROLE_PERMS.accountant;
+  // The first demo version had a placeholder address for the main branch.
+  const mainBranchAddress = seed().branches[0]!.address;
+  return {
+    ...saved,
+    rolePerms: {
+      ...DEFAULT_ROLE_PERMS,
+      ...saved.rolePerms,
+      accountant,
+    },
+    employees: saved.employees.map((e) =>
+      !hadAccountantRole && e.id === "EMP-014" && e.role === "staff"
+        ? { ...e, role: "accountant" }
+        : e,
+    ),
+    branches: saved.branches.map((b) =>
+      b.id === "BR-1" ? { ...b, address: mainBranchAddress } : b,
+    ),
+  };
+}
 
-function load(): State {
-  if (state) return state;
-  if (typeof window === "undefined") return seed();
-  try {
-    const raw = localStorage.getItem(KEY);
-    state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
-    const beforeAccountantRole = !state!.rolePerms.accountant;
-    // Fill permissions for roles added after the user first saved (e.g. Accountant),
-    // and move the Accounts Officer onto the new accountant role (once; later role changes stay).
-    if (raw)
-      state = {
-        ...state!,
-        rolePerms: {
-          ...DEFAULT_ROLE_PERMS,
-          ...state!.rolePerms,
-          accountant: [
-            ...new Set([
-              ...(state!.rolePerms.accountant ?? DEFAULT_ROLE_PERMS.accountant),
-              "finance.entry" as Permission,
-            ]),
-          ],
-        },
-        employees: state!.employees.map((e) =>
-          beforeAccountantRole && e.id === "EMP-014" && e.role === "staff"
-            ? { ...e, role: "accountant" }
-            : e,
-        ),
-      };
-    // Migrate the old placeholder branch address to the school's real location.
-    const addr = seed().branches[0]!.address;
-    if (state!.branches.some((b) => b.id === "BR-1" && b.address !== addr)) {
-      state = {
-        ...state!,
-        branches: state!.branches.map((b) => (b.id === "BR-1" ? { ...b, address: addr } : b)),
-      };
-    }
-  } catch {
-    state = seed();
-  }
-  return state!;
+const store = createBrowserStore<State>({ key: "rooh-hr-store-v2", seed, migrate });
+export const useHR = store.use;
+export const getHR = store.get;
+/** Employee ID → name for lists; an ID that is not in the staff list is shown as it is. */
+export function useEmployeeName(): (id: string) => string {
+  const employees = useHR((s) => s.employees);
+  return (id) => employees.find((e) => e.id === id)?.name ?? id;
 }
-function set(fn: (s: State) => State) {
-  state = fn(load());
-  localStorage.setItem(KEY, JSON.stringify(state));
-  listeners.forEach((l) => l());
-}
-const SERVER_STATE = seed();
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  const refresh = (event: StorageEvent) => {
-    if (event.key === KEY) {
-      state = null;
-      listeners.forEach((notify) => notify());
-    }
-  };
-  window.addEventListener?.("storage", refresh);
-  return () => {
-    listeners.delete(l);
-    window.removeEventListener?.("storage", refresh);
-  };
-};
-export function useHR<T>(select: (s: State) => T): T {
-  // Subscribe to the whole (immutable) state, then select — keeps snapshots stable.
-  const s = useSyncExternalStore(subscribe, load, () => SERVER_STATE);
-  return select(s);
-}
-export const getHR = () => load();
 
 // ---------- Queries ----------
 const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -331,7 +288,9 @@ export async function hashStaffPassword(password: string) {
   return `pbkdf2:${hex(salt)}:${await derivePassword(password, salt)}`;
 }
 export async function findEmployee(id: string, password: string) {
-  const employee = load().employees.find((e) => e.id.toLowerCase() === id.trim().toLowerCase());
+  const employee = store
+    .get()
+    .employees.find((e) => e.id.toLowerCase() === id.trim().toLowerCase());
   if (!employee || employee.loginActive === false || !password) return null;
   if (employee.passwordHash) {
     const [scheme, saltHex, expected] = employee.passwordHash.split(":");
@@ -347,9 +306,9 @@ export async function findEmployee(id: string, password: string) {
     : null;
 }
 export function getEmployee(id: string) {
-  return load().employees.find((e) => e.id === id) ?? null;
+  return store.get().employees.find((e) => e.id === id) ?? null;
 }
-export function permsOf(e: Employee, s: State = load()): Permission[] {
+export function permsOf(e: Employee, s: Pick<State, "rolePerms"> = store.get()): Permission[] {
   return e.role === "super_admin" ? ALL : (s.rolePerms[e.role] ?? []);
 }
 /** Server-side permission rule: the role from the central database with the standard role permissions.
@@ -361,7 +320,7 @@ export const isRole = (role: string): role is Role => Object.hasOwn(ROLE_LABEL, 
 export const can = (e: Employee, p: Permission, s?: State) =>
   e.loginActive !== false && permsOf(e, s).includes(p);
 /** Finance approval rule: needs finance.approve; Super Admin has no limit, others up to the Chairman-set limit. */
-export function approvalCheck(e: Employee, amount: number, s: State = load()): string | null {
+export function approvalCheck(e: Employee, amount: number, s: State = store.get()): string | null {
   if (e.role === "accountant" || !can(e, "finance.approve", s))
     return "You do not have approval permission";
   if (e.role !== "super_admin" && amount > s.financeLimit)
@@ -377,13 +336,24 @@ export function deletionCheck(byId: string): string | null {
   return null;
 }
 
-export function leaveUsed(empId: string, leaves: LeaveRequest[]) {
+/** The calendar year a leave belongs to: the year it starts in. */
+export const leaveYear = (l: Pick<LeaveRequest, "from">) => l.from.slice(0, 4);
+
+/** Approved leave days per type in one calendar year (this year unless told otherwise). */
+export function leaveUsed(empId: string, leaves: LeaveRequest[], year = today().slice(0, 4)) {
   const used: Record<LeaveType, number> = { Annual: 0, Special: 0, Short: 0, Early: 0 };
   leaves
-    .filter((l) => l.empId === empId && l.status === "Approved")
+    .filter((l) => l.empId === empId && l.status === "Approved" && leaveYear(l) === year)
     .forEach((l) => (used[l.type] += l.days));
   return used;
 }
+
+/** Days of this type the employee can still take in the year. */
+export const leaveLeft = (e: Employee, type: LeaveType, leaves: LeaveRequest[], year?: string) =>
+  e.leaveQuota[type] - leaveUsed(e.id, leaves, year)[type];
+
+export const leaveTone = (s: LeaveStatus) =>
+  s === "Approved" ? "success" : s === "Rejected" ? "danger" : "brand";
 
 /** Demo attendance history (last 20 working days) + any real check-ins. */
 export function attendanceLog(e: Employee, checkins: CheckIn[] = []) {
@@ -404,32 +374,32 @@ export function attendanceLog(e: Employee, checkins: CheckIn[] = []) {
   const fmt = (m: number) =>
     `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   for (let i = 28; i >= 1 && rows.length < 20; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    if (d.getDay() === 5 || d.getDay() === 6) continue; // Fri/Sat weekend
+    const date = daysAgo(i);
+    const weekday = new Date(date).getUTCDay();
+    if (weekday === 5 || weekday === 6) continue; // Fri/Sat weekend
     const r = rnd();
     if (r < 0.04) {
-      rows.push({ date: iso(d), inTime: "—", outTime: "—", late: 0, status: "Absent" });
+      rows.push({ date, inTime: "—", outTime: "—", late: 0, status: "Absent" });
       continue;
     }
     const inM = toMin(start) - 15 + Math.floor(rnd() * (r > 0.85 ? 45 : 18));
     const outM = toMin(end) + Math.floor(rnd() * 30) - 5;
     const late = Math.max(0, inM - toMin(start));
     rows.push({
-      date: iso(d),
+      date,
       inTime: fmt(inM),
       outTime: fmt(outM),
       late,
       status: late > 0 ? "Late" : "Present",
     });
   }
-  const today = checkins.find((c) => c.date === iso(new Date()));
-  if (today?.inTime) {
-    const late = Math.max(0, toMin(today.inTime) - toMin(start));
+  const checkIn = checkins.find((c) => c.date === today());
+  if (checkIn?.inTime) {
+    const late = Math.max(0, toMin(checkIn.inTime) - toMin(start));
     rows.push({
-      date: today.date,
-      inTime: today.inTime,
-      outTime: today.outTime ?? "—",
+      date: checkIn.date,
+      inTime: checkIn.inTime,
+      outTime: checkIn.outTime ?? "—",
       late,
       status: late > 0 ? "Late" : "Present",
     });
@@ -447,7 +417,7 @@ export const hr = {
   addBranch(name: string, address: string) {
     const n = clean(name);
     if (!n) return false;
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       branches: [
         ...s.branches,
@@ -456,15 +426,18 @@ export const hr = {
     }));
     return true;
   },
-  removeBranch(id: string) {
-    set((s) =>
-      s.branches.length <= 1 ? s : { ...s, branches: s.branches.filter((b) => b.id !== id) },
-    );
+  /** `studentCount` comes from the caller, because the student store is a separate module. */
+  removeBranch(id: string, studentCount: number): string | null {
+    if (store.get().branches.length <= 1) return "The school needs at least one branch";
+    if (studentCount > 0)
+      return `${studentCount} student(s) belong to this branch. Move them to another branch first`;
+    store.set((s) => archiveRow(s, "branches", id));
+    return null;
   },
   addBuilding(branchId: string, name: string) {
     const n = clean(name);
     if (!n) return false;
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       branches: s.branches.map((b) =>
         b.id === branchId ? { ...b, buildings: [...b.buildings, { id: uid("BL-"), name: n }] } : b,
@@ -473,7 +446,7 @@ export const hr = {
     return true;
   },
   removeBuilding(branchId: string, id: string) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       branches: s.branches.map((b) =>
         b.id === branchId ? { ...b, buildings: b.buildings.filter((x) => x.id !== id) } : b,
@@ -481,48 +454,65 @@ export const hr = {
     }));
   },
   checkIn(empId: string) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       checkins: {
         ...s.checkins,
         [empId]: [
-          ...(s.checkins[empId] ?? []).filter((c) => c.date !== iso(new Date())),
-          { date: iso(new Date()), inTime: nowTime() },
+          ...(s.checkins[empId] ?? []).filter((c) => c.date !== today()),
+          { date: today(), inTime: nowTime() },
         ],
       },
     }));
   },
   checkOut(empId: string) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       checkins: {
         ...s.checkins,
         [empId]: (s.checkins[empId] ?? []).map((c) =>
-          c.date === iso(new Date()) ? { ...c, outTime: nowTime() } : c,
+          c.date === today() ? { ...c, outTime: nowTime() } : c,
         ),
       },
     }));
   },
   applyLeave(r: Omit<LeaveRequest, "id" | "status" | "appliedOn">) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
-      leaves: [{ ...r, id: uid("L"), status: "Pending", appliedOn: iso(new Date()) }, ...s.leaves],
+      leaves: [{ ...r, id: uid("L"), status: "Pending", appliedOn: today() }, ...s.leaves],
     }));
   },
-  decideLeave(id: string, status: "Approved" | "Rejected", by: string) {
-    set((s) => ({
+  /** Returns why the request cannot be decided, or null when it is saved. */
+  decideLeave(id: string, status: "Approved" | "Rejected", byId: string): string | null {
+    const { leaves, employees } = store.get();
+    const leave = leaves.find((l) => l.id === id);
+    if (!leave) return "Leave request not found";
+    if (leave.status !== "Pending") return "This request is already decided";
+    const decider = employees.find((e) => e.id === byId);
+    if (!decider || !can(decider, "leave.approve"))
+      return "You do not have permission to decide leave requests";
+    if (leave.empId === byId) return "You cannot decide your own leave request";
+    const applicant = employees.find((e) => e.id === leave.empId);
+    if (status === "Approved") {
+      if (!applicant) return "The applicant is not in the staff list";
+      const left = leaveLeft(applicant, leave.type, leaves, leaveYear(leave));
+      if (leave.days > left)
+        return `Only ${left} ${leave.type.toLowerCase()} leave day(s) left in ${leaveYear(leave)}`;
+    }
+    store.set((s) => ({
       ...s,
-      leaves: s.leaves.map((l) => (l.id === id ? { ...l, status, decidedBy: by } : l)),
+      leaves: s.leaves.map((l) => (l.id === id ? { ...l, status, decidedBy: decider.name } : l)),
     }));
+    return null;
   },
   cancelLeave(id: string) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       leaves: s.leaves.filter((l) => !(l.id === id && l.status === "Pending")),
     }));
   },
   upsertEmployee(e: Employee) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       employees: s.employees.some((x) => x.id === e.id)
         ? s.employees.map((x) => (x.id === e.id ? e : x))
@@ -533,8 +523,7 @@ export const hr = {
    *  An unknown role gets the lowest access. A login turned off in this browser stays off. */
   syncServerStaff(srv: { employeeId: string; name: string; role: string }) {
     const role: Role = isRole(srv.role) ? srv.role : "staff";
-    // The login page does not listen for changes from other tabs, so read the newest copy before writing.
-    if (typeof window !== "undefined") state = null;
+    store.reload();
     const known = getEmployee(srv.employeeId);
     if (known) {
       if (known.role !== role || known.name !== srv.name)
@@ -565,11 +554,11 @@ export const hr = {
   },
   setFinanceLimit(n: number) {
     if (!Number.isFinite(n) || n < 0) return;
-    set((s) => ({ ...s, financeLimit: Math.round(n) }));
+    store.set((s) => ({ ...s, financeLimit: Math.round(n) }));
   },
   setRolePerm(role: Role, p: Permission, on: boolean) {
     if (role === "super_admin") return;
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       rolePerms: {
         ...s.rolePerms,
@@ -581,7 +570,7 @@ export const hr = {
   },
   markClass(cls: string, date: string, studentId: string, mark: "P" | "A" | "L") {
     const k = `${cls}|${date}`;
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       classAttendance: {
         ...s.classAttendance,
@@ -590,13 +579,14 @@ export const hr = {
     }));
   },
   addHomework(cls: string, hw: Omit<Homework, "id">) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       homework: { ...s.homework, [cls]: [{ ...hw, id: uid("H") }, ...(s.homework[cls] ?? [])] },
     }));
   },
   nextEmployeeId() {
-    const n = Math.max(...load().employees.map((e) => Number(e.id.replace(/\D/g, "")) || 0)) + 1;
+    const n =
+      Math.max(...store.get().employees.map((e) => Number(e.id.replace(/\D/g, "")) || 0)) + 1;
     return `EMP-${String(n).padStart(3, "0")}`;
   },
 };
@@ -619,7 +609,4 @@ export const CLASS_ROSTER: Record<string, { id: string; name: string; roll: numb
 };
 
 /** Test helper: reset browser demo records. */
-export function __resetHR() {
-  state = null;
-  if (typeof localStorage !== "undefined") localStorage.removeItem(KEY);
-}
+export const __resetHR = store.reset;

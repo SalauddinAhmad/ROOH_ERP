@@ -16,8 +16,9 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import { fees, useFees, type Facility } from "@/lib/fee-store";
+import { fees, priceApprovalCheck, useFees, type Facility } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
+import { useEmployee } from "@/lib/session";
 
 export const Route = createFileRoute("/staff/fees/facilities")({
   head: () => ({
@@ -34,6 +35,7 @@ const schema = z.object({
 });
 
 function FacilitiesPage() {
+  const me = useEmployee();
   const rows = useFees((s) => s.facilities);
   const members = useFees((s) => s.members);
   const [edit, setEdit] = useState<Facility | null>(null),
@@ -43,15 +45,21 @@ function FacilitiesPage() {
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
     if (d.amount <= 0) return void toast.error("Amount must be more than 0");
-    const err = fees.saveFacility({
-      id: edit?.id,
-      name: d.name,
-      amount: Math.round(d.amount),
-      recurring: d.recurring === "Yes",
-      active: d.status === "Active",
-    });
+    const err = fees.saveFacility(
+      {
+        id: edit?.id,
+        name: d.name,
+        amount: Math.round(d.amount),
+        recurring: d.recurring === "Yes",
+        active: d.status === "Active",
+      },
+      me?.id ?? "",
+    );
     if (err) return void toast.error(err);
-    toast.success(edit ? "Facility updated" : "Facility added — waiting for principal approval");
+    const sameAmount = edit?.amount === Math.round(d.amount);
+    toast.success(
+      sameAmount ? "Facility updated" : "Facility saved — the amount waits for approval",
+    );
     setEdit(null);
     setKey((k) => k + 1);
   };
@@ -124,8 +132,14 @@ function FacilitiesPage() {
               label: "Action",
               cell: (r) => (
                 <div className="flex gap-2">
-                  {!r.approved && (
-                    <GhostBtn tone="success" onClick={() => fees.approveFacility(r.id)}>
+                  {me && !priceApprovalCheck(r, me.id) && (
+                    <GhostBtn
+                      tone="success"
+                      onClick={() => {
+                        const err = fees.approveFacility(r.id, me.id);
+                        if (err) toast.error(err);
+                      }}
+                    >
                       Approve
                     </GhostBtn>
                   )}

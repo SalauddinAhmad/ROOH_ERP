@@ -6,6 +6,8 @@ import { DateField } from "@/components/app/DateField";
 import { DataTable, FilterSelect, PrintBtn } from "@/components/app/forms";
 import { empAttendance, hhmm, usePayroll } from "@/lib/payroll-store";
 import { fmtDate } from "@/lib/portal-data";
+import { daysAgo, today } from "@/lib/dates";
+import { downloadCsv } from "@/lib/download";
 
 export const Route = createFileRoute("/staff/hr/attendance-report")({
   head: () => ({
@@ -14,20 +16,12 @@ export const Route = createFileRoute("/staff/hr/attendance-report")({
   component: Report,
 });
 
-const csvCell = (v: string | number) =>
-  `"${String(v)
-    .replace(/"/g, '""')
-    .replace(/^[=+\-@]/, "'$&")}"`;
-
 function Report() {
   const f = useStaffFilter();
   const ps = usePayroll((s) => s);
-  const d = new Date();
-  const to0 = d.toISOString().slice(0, 10);
-  d.setDate(d.getDate() - 30);
   const [type, setType] = useState("Summary"),
-    [from, setFrom] = useState(d.toISOString().slice(0, 10)),
-    [to, setTo] = useState(to0);
+    [from, setFrom] = useState(() => daysAgo(30)),
+    [to, setTo] = useState(() => today());
   const data = f.list.map((e) => {
     const rows = empAttendance(e, ps).filter((r) => r.date >= from && r.date <= to);
     return {
@@ -40,21 +34,18 @@ function Report() {
     };
   });
   const csv = () => {
-    const lines = [
-      ["Employee ID", "Name", "Designation", "Present", "Late", "Overtime days", "Worked"]
-        .map(csvCell)
-        .join(","),
-      ...data.map((x) =>
-        [x.e.id, x.e.name, x.e.designation, x.present, x.late, x.ot, hhmm(x.worked)]
-          .map(csvCell)
-          .join(","),
-      ),
-    ];
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
-    a.download = `attendance-${from}-to-${to}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    downloadCsv(`attendance-${from}-to-${to}.csv`, [
+      ["Employee ID", "Name", "Designation", "Present", "Late", "Overtime days", "Worked"],
+      ...data.map((x) => [
+        x.e.id,
+        x.e.name,
+        x.e.designation,
+        x.present,
+        x.late,
+        x.ot,
+        hhmm(x.worked),
+      ]),
+    ]);
   };
   return (
     <HRPage

@@ -48,6 +48,9 @@ Stores: academic, calendar, canteen, exam, fee, finance, front, guardian, hr, le
 
 Dependencies: hr → permissions for all; student → everything by studentId; fee → finance ledger + portal; academic → exams, workflow, portal; ops and canteen → pending finance entries.
 
+## Shared tools
+Stores save only through `createBrowserStore` (`browser-store.ts`). Dates: `dates.ts`. Record numbers: `record-ids.ts`. Hiding records: `archive.ts`. CSV and downloads: `csv.ts`, `download.ts`. All code rules: `docs/CODE_STANDARD.md`.
+
 ## Adding a module or page
 1. Add the page to `modules.ts` (`{ name, built: "/staff/..." }`).
 2. Create route file; use the section wrapper; set `head` title + noindex.

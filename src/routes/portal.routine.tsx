@@ -2,8 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { usePortalStudent } from "@/components/app/context";
 import { Empty, ListCard, PortalPage } from "@/components/app/portal-ui";
-import { DAYS, classKey, dayOf, today, useAcademics, type Day } from "@/lib/academic-store";
+import { DAYS, classKey, dayOf, useAcademics, type Day } from "@/lib/academic-store";
 import { useHR } from "@/lib/hr-store";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/portal/routine")({
   head: () => ({

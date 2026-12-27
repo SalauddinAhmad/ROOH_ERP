@@ -2,7 +2,7 @@
 
 Legend: **V** fully implemented & verified (tests or recorded click-test) · **I** implemented, not fully verified · **P** partial · **D** frontend demo only (browser storage) · **M** backend migration pending · **N** not implemented · **B** blocked by external requirement.
 
-Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass (25 Dec 2026: 18 files, 143 tests). 246 route files. DB health `ok` on VPS (from user screenshots, not re-checked here).
+Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass (27 Dec 2026: 34 files, 347 tests). 246 route files. DB health `ok` on VPS (from user screenshots, not re-checked here).
 
 | Feature | Status | Evidence / note |
 |---|---|---|
@@ -18,7 +18,7 @@ Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass (25 Dec 2026: 
 | Academics (classes, routine, attendance, HW, diary, plans) | D | no academic-store tests |
 | Hifz/Arabic SPR, ECA, Library | D | 2 spr tests |
 | Exams & Results, class grading | V (grading) / D | 4 exam tests |
-| HR & Payroll (29 pages), payslip maths | I / D | no payroll tests |
+| HR & Payroll (29 pages), payslip maths | I / D | `payroll-store.test.ts`: salary changes, arrears, payslip totals, resignation |
 | HR Evaluation, Recruitment, Daily Task | I / D | no talent tests |
 | Finance & Accounts, reconciliation, month close | V (logic) / D | 12 finance tests |
 | Purchase-bill checker | V | 12 bill-check tests |
@@ -53,4 +53,4 @@ Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass (25 Dec 2026: 
 | B8 restore drill + offsite encrypted backup | Pending |
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 143/143. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 347/347. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

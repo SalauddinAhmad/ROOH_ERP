@@ -1,11 +1,12 @@
 import { CalendarDays } from "lucide-react";
 import { CrudPage, Pill } from "@/components/app/front-ui";
 import { EVENT_TYPES, front, useFront, type Draft, type SchoolEvent } from "@/lib/front-store";
+import { today } from "@/lib/dates";
 
 /** Events List (records first) and Create Events (form first) share one implementation. */
 export function EventsPage({ create }: { create?: boolean }) {
   const rows = useFront((s) => s.events);
-  const t = new Date().toISOString().slice(0, 10);
+  const t = today();
   const sorted = [...rows].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
   return (
     <CrudPage<SchoolEvent>

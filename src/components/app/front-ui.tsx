@@ -178,11 +178,11 @@ export function CrudPage<T extends { id: string }>(c: CrudConfig<T>) {
         </div>
       )}
       <div className={c.formOnly ? "space-y-5" : "grid gap-5 xl:grid-cols-5"}>
-        <div className={c.formOnly ? "" : "xl:col-span-3"}>
+        <div className={c.formOnly ? "" : "min-w-0 xl:col-span-3"}>
           <Card
             title={`${c.noun} records`}
             action={
-              <div className="flex gap-2">
+              <div className="flex min-w-0 flex-wrap justify-end gap-2 sm:flex-nowrap">
                 {c.filter && (
                   <select
                     aria-label={c.filter.label}

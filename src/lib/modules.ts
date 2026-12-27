@@ -31,8 +31,6 @@ export interface Section {
   menus: OldMenu[];
 }
 
-const p = (...names: string[]): ModulePage[] => names.map((name) => ({ name }));
-
 export const SECTIONS = [
   {
     id: "front-office",

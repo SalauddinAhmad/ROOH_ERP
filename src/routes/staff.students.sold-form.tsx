@@ -35,6 +35,7 @@ import {
 import { fmtDate, taka } from "@/lib/portal-data";
 import { amountInWords, printPad } from "@/lib/print-pad";
 import type { SoldForm } from "@/lib/student-store";
+import { today } from "@/lib/dates";
 
 function printReceipt(f: SoldForm) {
   const rows = [
@@ -129,13 +130,7 @@ function SoldFormPage() {
             <Field label="Date of Birth" name="dob" type="date" required />
             <Field label="Father Contact" name="fatherPhone" type="tel" required />
             <Field label="Mother Contact" name="motherPhone" type="tel" required />
-            <Field
-              label="Sold Date"
-              name="soldDate"
-              type="date"
-              required
-              defaultValue={new Date().toISOString().slice(0, 10)}
-            />
+            <Field label="Sold Date" name="soldDate" type="date" required defaultValue={today()} />
             <Field
               label="Form Price (৳)"
               name="price"

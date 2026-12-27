@@ -1,6 +1,8 @@
 // Front Office demo store (localStorage): complaints, postal dispatch/receive, visitors, event news, school events.
 // The real server must apply the same validate() rules, store attachments privately and send SMS server-side only.
-import { useSyncExternalStore } from "react";
+import { createBrowserStore } from "./browser-store";
+import { archiveRow, type WithArchive } from "./archive";
+import { today } from "./dates";
 
 export interface FileInfo {
   name: string;
@@ -88,15 +90,13 @@ export interface SchoolEvent {
   createdBy: string;
 }
 
-interface State {
+interface State extends WithArchive {
   complaints: Complaint[];
   posts: Post[];
   visitors: Visitor[];
   notices: Notice[];
   events: SchoolEvent[];
 }
-const KEY = "rooh-front-store-v1";
-const today = () => new Date().toISOString().slice(0, 10);
 const seed = (): State => ({
   complaints: [
     {
@@ -167,39 +167,10 @@ const seed = (): State => ({
   ],
 });
 
-let state: State | null = null;
-const listeners = new Set<() => void>();
-function load(): State {
-  if (state) return state;
-  if (typeof window === "undefined") return seed();
-  try {
-    const raw = localStorage.getItem(KEY);
-    state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
-  } catch {
-    state = seed();
-  }
-  return state!;
-}
-function set(fn: (s: State) => State) {
-  state = fn(load());
-  localStorage.setItem(KEY, JSON.stringify(state));
-  listeners.forEach((l) => l());
-}
-const SERVER = seed();
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
-export function useFront<T>(sel: (s: State) => T): T {
-  return sel(useSyncExternalStore(subscribe, load, () => SERVER));
-}
-export const getFront = () => load();
-export function __resetFront() {
-  state = null;
-  if (typeof localStorage !== "undefined") localStorage.removeItem(KEY);
-}
+const store = createBrowserStore<State>({ key: "rooh-front-store-v1", seed });
+export const useFront = store.use;
+export const getFront = store.get;
+export const __resetFront = store.reset;
 const uid = (p: string) =>
   `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
@@ -229,16 +200,16 @@ const clean = <T extends Record<string, unknown>>(o: T): T =>
     Object.entries(o).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v]),
   ) as T;
 
-type Coll = keyof State;
+type Coll = Exclude<keyof State, "archive">;
 function upsert<K extends Coll>(k: K, rec: State[K][number]) {
-  set((s) => {
+  store.set((s) => {
     const list = s[k] as State[K][number][];
     const exists = list.some((o) => o.id === rec.id);
     return { ...s, [k]: exists ? list.map((o) => (o.id === rec.id ? rec : o)) : [rec, ...list] };
   });
 }
 function remove(k: Coll, id: string) {
-  set((s) => ({ ...s, [k]: (s[k] as { id: string }[]).filter((o) => o.id !== id) }));
+  store.set((s) => archiveRow(s, k, id));
 }
 const keep = <T extends { id?: string | undefined; createdBy?: string }>(
   k: Coll,
@@ -249,7 +220,8 @@ const keep = <T extends { id?: string | undefined; createdBy?: string }>(
   id: x.id || uid(k.slice(0, 2).toUpperCase()),
   createdBy:
     (x.id &&
-      (load()[k] as { id: string; createdBy: string }[]).find((o) => o.id === x.id)?.createdBy) ||
+      (store.get()[k] as { id: string; createdBy: string }[]).find((o) => o.id === x.id)
+        ?.createdBy) ||
     by,
 });
 
@@ -269,7 +241,7 @@ export const front = {
       c.resolution.length > 1000 ? "Resolution is too long" : null,
     );
     if (err) return err;
-    if (x.id && !load().complaints.some((o) => o.id === x.id)) return "Complaint not found";
+    if (x.id && !store.get().complaints.some((o) => o.id === x.id)) return "Complaint not found";
     upsert(
       "complaints",
       keep("complaints", { ...c, mobile: c.mobile.replace(/[\s-]/g, "") }, by) as Complaint,
@@ -289,9 +261,11 @@ export const front = {
     );
     if (err) return err;
     if (
-      load().posts.some(
-        (o) => o.kind === p.kind && o.ref.toLowerCase() === p.ref.toLowerCase() && o.id !== x.id,
-      )
+      store
+        .get()
+        .posts.some(
+          (o) => o.kind === p.kind && o.ref.toLowerCase() === p.ref.toLowerCase() && o.id !== x.id,
+        )
     )
       return "This reference no is already recorded";
     upsert("posts", keep("posts", p, by) as Post);
@@ -318,7 +292,7 @@ export const front = {
     return null;
   },
   checkOut(id: string, time: string): R {
-    const v = load().visitors.find((o) => o.id === id);
+    const v = store.get().visitors.find((o) => o.id === id);
     if (!v) return "Visitor not found";
     if (v.outTime) return "Already checked out";
     if (!TIME.test(time) || time <= v.inTime) return "Out time must be after in time";
@@ -363,14 +337,16 @@ export const front = {
       e.description.length > 2000 ? "Description is too long" : null,
     );
     if (err) return err;
-    const clash = load().events.find(
-      (o) =>
-        o.id !== x.id &&
-        o.date === e.date &&
-        o.venue.toLowerCase() === e.venue.toLowerCase() &&
-        e.start < o.end &&
-        o.start < e.end,
-    );
+    const clash = store
+      .get()
+      .events.find(
+        (o) =>
+          o.id !== x.id &&
+          o.date === e.date &&
+          o.venue.toLowerCase() === e.venue.toLowerCase() &&
+          e.start < o.end &&
+          o.start < e.end,
+      );
     if (clash) return `${e.venue} is already booked for "${clash.name}" at that time`;
     upsert("events", keep("events", e, by) as SchoolEvent);
     return null;

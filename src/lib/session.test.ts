@@ -112,4 +112,13 @@ describe("staff login made by the central server", () => {
     expect(JSON.parse(mem.get("rooh-hr-store-v2")!).financeLimit).toBe(777);
     expect(getEmployee("EMP-014")).toMatchObject({ role: "staff", name: "Karim" });
   });
+  it("an open login ends when it is turned off or its password changes", () => {
+    saveStaffSession("EMP-001");
+    expect(staffSessionValid("EMP-001")).toBe(true);
+    settings.toggleUser("EMP-001");
+    expect(staffSessionValid("EMP-001")).toBe(false);
+    settings.toggleUser("EMP-001");
+    mem.set("rooh-staff-session-version", "99");
+    expect(staffSessionValid("EMP-001")).toBe(false);
+  });
 });

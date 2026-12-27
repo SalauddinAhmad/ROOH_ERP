@@ -20,12 +20,12 @@ import { DataTable, FilterSelect, GhostBtn, PrintBtn, inputCls } from "./forms";
 import { DateField } from "./DateField";
 import { EmpCell, empOptions } from "./hr-ui";
 import { StudentIdLink } from "./StudentId";
-import { Sel, Sure, Txt, btn, isApprover, lbl, ok, tone, useCampuses } from "./finance-ui";
+import { Sel, Sure, Txt, btn, lbl, ok, tone, useCampuses } from "./finance-ui";
 import { useEmployee } from "@/lib/session";
 import { deletionCheck, useHR } from "@/lib/hr-store";
 import { fullName, useStudents } from "@/lib/student-store";
 import { fmtDate, taka } from "@/lib/portal-data";
-import { ACCOUNTS, type Account } from "@/lib/finance-store";
+import { ACCOUNTS, isFinalApprover, type Account } from "@/lib/finance-store";
 import {
   UNITS,
   bestQuote,
@@ -37,7 +37,6 @@ import {
   ops,
   poTotal,
   spentOnFr,
-  today,
   useOps,
   type CsItem,
   type Deal,
@@ -49,6 +48,7 @@ import {
   type Quote,
   type ReqLine,
 } from "@/lib/ops-store";
+import { today } from "@/lib/dates";
 
 export function OpsPage(props: {
   title: string;
@@ -1181,26 +1181,29 @@ export function RequisitionListPage() {
               cell: (r) => (
                 <span className="flex gap-1">
                   <GhostBtn onClick={() => setOpen(r.id)}>View</GhostBtn>
-                  {r.status === "Pending" && isApprover(me?.role) && r.byId !== me?.id && me && (
-                    <>
-                      <GhostBtn
-                        tone="success"
-                        onClick={() =>
-                          ok(ops.decideRequisition(r.id, "Approved", me.id), "Approved")
-                        }
-                      >
-                        Approve
-                      </GhostBtn>
-                      <GhostBtn
-                        tone="danger"
-                        onClick={() =>
-                          ok(ops.decideRequisition(r.id, "Rejected", me.id), "Rejected")
-                        }
-                      >
-                        Reject
-                      </GhostBtn>
-                    </>
-                  )}
+                  {r.status === "Pending" &&
+                    isFinalApprover(me?.role) &&
+                    r.byId !== me?.id &&
+                    me && (
+                      <>
+                        <GhostBtn
+                          tone="success"
+                          onClick={() =>
+                            ok(ops.decideRequisition(r.id, "Approved", me.id), "Approved")
+                          }
+                        >
+                          Approve
+                        </GhostBtn>
+                        <GhostBtn
+                          tone="danger"
+                          onClick={() =>
+                            ok(ops.decideRequisition(r.id, "Rejected", me.id), "Rejected")
+                          }
+                        >
+                          Reject
+                        </GhostBtn>
+                      </>
+                    )}
                 </span>
               ),
             },
@@ -1617,22 +1620,25 @@ export function CsListPage() {
               cell: (c) => (
                 <span className="flex gap-1">
                   <GhostBtn onClick={() => setOpen(c.id)}>View</GhostBtn>
-                  {c.status === "Pending" && isApprover(me?.role) && c.byId !== me?.id && me && (
-                    <>
-                      <GhostBtn
-                        tone="success"
-                        onClick={() => ok(ops.decideCS(c.id, "Approved", me.id), "CS approved")}
-                      >
-                        Approve
-                      </GhostBtn>
-                      <GhostBtn
-                        tone="danger"
-                        onClick={() => ok(ops.decideCS(c.id, "Rejected", me.id), "CS rejected")}
-                      >
-                        Reject
-                      </GhostBtn>
-                    </>
-                  )}
+                  {c.status === "Pending" &&
+                    isFinalApprover(me?.role) &&
+                    c.byId !== me?.id &&
+                    me && (
+                      <>
+                        <GhostBtn
+                          tone="success"
+                          onClick={() => ok(ops.decideCS(c.id, "Approved", me.id), "CS approved")}
+                        >
+                          Approve
+                        </GhostBtn>
+                        <GhostBtn
+                          tone="danger"
+                          onClick={() => ok(ops.decideCS(c.id, "Rejected", me.id), "CS rejected")}
+                        >
+                          Reject
+                        </GhostBtn>
+                      </>
+                    )}
                 </span>
               ),
             },
@@ -2130,7 +2136,7 @@ export function FrListPage({ kind }: { kind: FR["kind"] }) {
             {
               label: "Action",
               cell: (f) =>
-                f.status === "Pending" && isApprover(me?.role) && f.byId !== me?.id && me ? (
+                f.status === "Pending" && isFinalApprover(me?.role) && f.byId !== me?.id && me ? (
                   <span className="flex gap-1">
                     <GhostBtn
                       tone="success"

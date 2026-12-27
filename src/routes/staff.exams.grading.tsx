@@ -25,7 +25,9 @@ function Grading() {
   const [rows, setRows] = useState<GradeBand[]>(source);
   useEffect(() => {
     setRows(source);
-  }, [scope, own]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Not on `source`: a save elsewhere must not overwrite the rows being edited here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope, own]);
   const upd = (i: number, p: Partial<GradeBand>) =>
     setRows((r) => r.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const sorted = [...rows].sort((a, b) => b.min - a.min);

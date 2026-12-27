@@ -1,9 +1,11 @@
 // Exams & Results (old ERP "Student Progress Report" + "Examination" menus).
 // Demo store in localStorage; the school's server must apply the same result maths,
 // eligibility and promotion rules. Every record is keyed by Student ID.
-import { useSyncExternalStore } from "react";
+import { createBrowserStore } from "./browser-store";
+import { archiveRow, type WithArchive } from "./archive";
 import { getAcademics, type Term } from "./academic-store";
 import { getStudents, students as studentActions, type FileMeta } from "./student-store";
+import { today } from "./dates";
 
 export const EXAM_TYPES = ["Class Test", "Mid Term", "Final Term"] as const;
 export const RATINGS = ["Excellent", "Very Good", "Good", "Needs Improvement"] as const;
@@ -63,6 +65,8 @@ export interface TempPass {
   start: string;
   end: string;
   status: Approval;
+  /** Employee ID of who approved or rejected it. */
+  decidedBy?: string | undefined;
 }
 export interface ExamSchedule {
   id: string;
@@ -73,7 +77,7 @@ export interface ExamSchedule {
   addedOn: string;
 }
 
-interface State {
+interface State extends WithArchive {
   weights: Record<string, Record<string, Weights>>; // class → subject → weights
   grades: GradeBand[];
   /** Class-specific grading scales (old ERP "School Type/Class"); classes without one use `grades`. */
@@ -100,8 +104,6 @@ export const DEFAULT_GRADES: GradeBand[] = [
   { grade: "F", min: 0, point: 0 },
 ];
 
-const KEY = "rooh-exam-store-v1";
-const iso = () => new Date().toISOString().slice(0, 10);
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
 export const rKey = (...parts: string[]) => parts.join("|");
 
@@ -120,46 +122,26 @@ const seed = (): State => ({
   schedules: [],
 });
 
-let state: State | null = null;
-let SERVER: State | null = null;
-const listeners = new Set<() => void>();
-function load(): State {
-  if (state) return state;
-  if (typeof window === "undefined") return (SERVER ??= seed());
-  try {
-    const raw = localStorage.getItem(KEY);
-    state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
-  } catch {
-    state = seed();
-  }
-  return state!;
-}
-function set(fn: (s: State) => State) {
-  state = fn(load());
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* keep in memory */
-  }
-  listeners.forEach((l) => l());
-}
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
-export function useExams<T>(select: (s: State) => T): T {
-  return select(useSyncExternalStore(subscribe, load, () => (SERVER ??= seed())));
-}
-export const getExams = () => load();
+const store = createBrowserStore<State>({ key: "rooh-exam-store-v1", seed });
+export const useExams = store.use;
+export const getExams = store.get;
 
 // ---------- Result maths (one place) ----------
-export const weightsOf = (cls: string, subject: string, s: State = load()) =>
+/** True when any term holds exam or class-performance marks for the subject. */
+export const subjectHasMarks = (className: string, subject: string): boolean => {
+  const s = store.get();
+  return [s.examMarks, s.classPerf].some((marks) =>
+    Object.entries(marks).some(([key, byStudent]) => {
+      const [, cls, , name] = key.split("|");
+      return cls === className && name === subject && Object.keys(byStudent).length > 0;
+    }),
+  );
+};
+export const weightsOf = (cls: string, subject: string, s: State = store.get()) =>
   s.weights[cls]?.[subject] ?? DEFAULT_WEIGHTS;
-export const gradesFor = (cls: string | undefined, s: State = load()) =>
+export const gradesFor = (cls: string | undefined, s: State = store.get()) =>
   cls && s.classGrades?.[cls]?.length ? s.classGrades[cls]! : s.grades;
-export const gradeOf = (pct: number, s: State = load(), cls?: string) => {
+export const gradeOf = (pct: number, s: State = store.get(), cls?: string) => {
   const bands = [...gradesFor(cls, s)].sort((a, b) => b.min - a.min);
   return (
     bands.find((b) => pct >= b.min) ?? bands[bands.length - 1] ?? { grade: "F", min: 0, point: 0 }
@@ -206,7 +188,7 @@ export function termResult(
   cls: string,
   sec: string,
   subjects: string[],
-  s: State = load(),
+  s: State = store.get(),
 ) {
   const rows: SubjectResult[] = subjects.map((subject) => {
     const w = weightsOf(cls, subject, s);
@@ -260,7 +242,7 @@ export function termResult(
 }
 
 /** Can sit the exam: eligibility approved, or a valid temporary pass on that date. */
-export function canSit(term: string, studentId: string, on = iso(), s: State = load()) {
+export function canSit(term: string, studentId: string, on = today(), s: State = store.get()) {
   if (s.eligibility[rKey(term, studentId)]?.status === "Approved") return "Eligible";
   if (
     s.passes.some(
@@ -280,7 +262,10 @@ export function canSit(term: string, studentId: string, on = iso(), s: State = l
 export const exams = {
   saveWeights(cls: string, subject: string, w: Weights) {
     if (w.exam + w.ct + w.cw + w.hw !== 100) return "The four parts must add up to 100";
-    set((s) => ({ ...s, weights: { ...s.weights, [cls]: { ...s.weights[cls], [subject]: w } } }));
+    store.set((s) => ({
+      ...s,
+      weights: { ...s.weights, [cls]: { ...s.weights[cls], [subject]: w } },
+    }));
     return null;
   },
   /** Save the default scale (no class) or one class's own scale; max of each band is the next band's min − 1. */
@@ -300,69 +285,75 @@ export const exams = {
       }));
     if (sorted.some((b, i) => i > 0 && b.point > sorted[i - 1]!.point))
       return "A lower grade cannot have a higher point";
-    set((s) =>
+    store.set((s) =>
       cls ? { ...s, classGrades: { ...s.classGrades, [cls]: sorted } } : { ...s, grades: sorted },
     );
     return null;
   },
   /** Remove a class's own scale so it falls back to the default. */
   clearClassGrades(cls: string) {
-    set((s) => {
+    store.set((s) => {
       const c = { ...s.classGrades };
       delete c[cls];
       return { ...s, classGrades: c };
     });
   },
   setExamMarks(key: string, marks: Record<string, number>) {
-    set((s) => ({ ...s, examMarks: { ...s.examMarks, [key]: marks } }));
+    store.set((s) => ({ ...s, examMarks: { ...s.examMarks, [key]: marks } }));
   },
   setClassPerf(key: string, marks: Record<string, number>) {
-    set((s) => ({ ...s, classPerf: { ...s.classPerf, [key]: marks } }));
+    store.set((s) => ({ ...s, classPerf: { ...s.classPerf, [key]: marks } }));
   },
   setBehaviour(key: string, rows: Record<string, Behaviour>) {
-    set((s) => ({ ...s, behaviour: { ...s.behaviour, [key]: rows } }));
+    store.set((s) => ({ ...s, behaviour: { ...s.behaviour, [key]: rows } }));
   },
   publish(key: string, on: boolean) {
-    set((s) => ({ ...s, published: { ...s.published, [key]: on } }));
+    store.set((s) => ({ ...s, published: { ...s.published, [key]: on } }));
   },
   addMonthly(m: Omit<MonthlyReport, "id" | "published">) {
     if (m.to < m.from) return "End date cannot be before start date";
     if (
-      load().monthly.some(
-        (x) =>
-          x.className === m.className &&
-          x.section === m.section &&
-          x.from === m.from &&
-          x.to === m.to,
-      )
+      store
+        .get()
+        .monthly.some(
+          (x) =>
+            x.className === m.className &&
+            x.section === m.section &&
+            x.from === m.from &&
+            x.to === m.to,
+        )
     )
       return "This report period already exists";
-    set((s) => ({ ...s, monthly: [{ ...m, id: uid("MR-"), published: false }, ...s.monthly] }));
+    store.set((s) => ({
+      ...s,
+      monthly: [{ ...m, id: uid("MR-"), published: false }, ...s.monthly],
+    }));
     return null;
   },
   toggleMonthly(id: string) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       monthly: s.monthly.map((m) => (m.id === id ? { ...m, published: !m.published } : m)),
     }));
   },
   removeMonthly(id: string) {
-    set((s) => ({ ...s, monthly: s.monthly.filter((m) => m.id !== id) }));
+    store.set((s) => archiveRow(s, "monthly", id));
   },
   /** Moves students to the new session/class/section and keeps a promotion record per Student ID. */
+  /** Moves students to a later session. Returns how many moved; the others are skipped. */
   promote(ids: string[], to: Promotion["to"], type: PromotionType) {
     const all = getStudents().students;
     const recs: Promotion[] = [];
     for (const id of ids) {
       const st = all.find((x) => x.id === id);
-      if (!st) continue;
+      if (!st || to.session <= st.session) continue;
       // One promotion per student per destination session — prevents double moves.
-      if (load().promotions.some((p) => p.studentId === id && p.to.session === to.session))
+      if (store.get().promotions.some((p) => p.studentId === id && p.to.session === to.session))
         continue;
       recs.push({
         id: uid("PR-"),
         studentId: id,
-        date: iso(),
+        date: today(),
         type,
         from: { session: st.session, className: st.className, section: st.section },
         to,
@@ -376,36 +367,51 @@ export const exams = {
         });
       else studentActions.updateStudent({ ...st, session: to.session });
     }
-    set((s) => ({ ...s, promotions: [...recs, ...s.promotions] }));
+    store.set((s) => ({ ...s, promotions: [...recs, ...s.promotions] }));
     return recs.length;
   },
   setEligibility(term: string, ids: string[], status: Approval, by: string) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       eligibility: {
         ...s.eligibility,
-        ...Object.fromEntries(ids.map((id) => [rKey(term, id), { status, by, date: iso() }])),
+        ...Object.fromEntries(ids.map((id) => [rKey(term, id), { status, by, date: today() }])),
       },
     }));
   },
   addPass(p: Omit<TempPass, "id" | "status">) {
     if (p.end < p.start) return "Pass end cannot be before pass start";
     if (
-      load().passes.some(
-        (x) => x.studentId === p.studentId && x.term === p.term && x.status !== "Rejected",
-      )
+      store
+        .get()
+        .passes.some(
+          (x) => x.studentId === p.studentId && x.term === p.term && x.status !== "Rejected",
+        )
     )
       return "This student already has a pass for the term";
-    set((s) => ({ ...s, passes: [{ ...p, id: uid("TP-"), status: "Pending" }, ...s.passes] }));
+    store.set((s) => ({
+      ...s,
+      passes: [{ ...p, id: uid("TP-"), status: "Pending" }, ...s.passes],
+    }));
     return null;
   },
-  decidePass(id: string, status: Approval) {
-    set((s) => ({ ...s, passes: s.passes.map((p) => (p.id === id ? { ...p, status } : p)) }));
+  decidePass(id: string, status: "Approved" | "Rejected", byId: string): string | null {
+    const pass = store.get().passes.find((p) => p.id === id);
+    if (!pass) return "Pass not found";
+    if (pass.status !== "Pending") return "This pass is already decided";
+    store.set((s) => ({
+      ...s,
+      passes: s.passes.map((p) => (p.id === id ? { ...p, status, decidedBy: byId } : p)),
+    }));
+    return null;
   },
   addSchedule(x: Omit<ExamSchedule, "id" | "addedOn">) {
-    set((s) => ({ ...s, schedules: [{ ...x, id: uid("ES-"), addedOn: iso() }, ...s.schedules] }));
+    store.set((s) => ({
+      ...s,
+      schedules: [{ ...x, id: uid("ES-"), addedOn: today() }, ...s.schedules],
+    }));
   },
   removeSchedule(id: string) {
-    set((s) => ({ ...s, schedules: s.schedules.filter((x) => x.id !== id) }));
+    store.set((s) => archiveRow(s, "schedules", id));
   },
 };

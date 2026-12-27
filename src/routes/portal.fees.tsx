@@ -3,6 +3,7 @@ import { Building2, CheckCircle2, Clock, Phone, Receipt, AlertCircle } from "luc
 import { usePortalStudent } from "@/components/app/context";
 import { Card } from "@/components/app/ui";
 import { feeSummary, fmtDate, SCHOOL_SETTINGS, taka } from "@/lib/portal-data";
+import { isoDate } from "@/lib/dates";
 
 export const Route = createFileRoute("/portal/fees")({
   head: () => ({
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/portal/fees")({
   component: FeesPage,
 });
 
-const today = new Date().toISOString().slice(0, 10);
+const today = isoDate();
 
 function FeesPage() {
   const s = usePortalStudent();

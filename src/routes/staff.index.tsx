@@ -14,6 +14,7 @@ import { useChecklist } from "@/components/app/useChecklist";
 import { AdminDashboard } from "@/components/app/AdminDashboard";
 import { kpiRating, kpiTotal } from "@/lib/staff-data";
 import { fmtDate } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/")({
   head: () => ({ meta: [{ title: "Overview — ROOH Staff Workspace" }] }),
@@ -37,9 +38,7 @@ function PersonalHome() {
   return (
     <div className="space-y-5">
       <HeroCard>
-        <p className="text-sm text-primary-foreground/70">
-          Today, {fmtDate(new Date().toISOString())}
-        </p>
+        <p className="text-sm text-primary-foreground/70">Today, {fmtDate(today())}</p>
         <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Hello, {e.name.split(" ")[0]}</h1>
         <p className="mt-1 text-sm text-primary-foreground/70">
           {e.designation} · {e.department}

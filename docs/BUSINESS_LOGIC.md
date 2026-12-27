@@ -11,11 +11,12 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 
 ## 2. Fees and dues — `fee-store.ts`
 - Fee setup (heads, class amounts) → **forward** creates invoices per student/month.
-- Discounts apply inside `balanceOf()`; recommendations ≥20% need Principal/Chairman.
+- Facility prices need approval. Changing the amount of an approved facility sends it back to approval.
+- Discounts apply inside `balanceOf()`, and only to bills made on or after the day the Chairman approved them; older bills keep their amount. Recommendations ≥20% need Principal/Chairman.
 - `balanceOf()` / `studentDues()` are the only dues maths. **Only approved payments reduce due.**
 - Pending payments **reserve** the collectible amount: a second collection cannot exceed `due − pending`.
 - Guardian lock: `feeSummary()` locks the portal when dues are older than admin-set grace days (settings).
-- Invoice with pending money cannot be deleted. Duplicate lines and non-finite amounts rejected.
+- Invoice with pending money cannot be deleted. A student billed twice for the same fee type in the same month is skipped and named on screen, whatever the description or kind. Non-finite amounts rejected.
 
 ## 3. Payment collection & maker–checker — `fee-store.ts`
 - Collector must be an identified Employee ID with collect permission (display names ignored).
@@ -47,7 +48,15 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 - Roles: super_admin (MD, multiple), head_accountant, accountant, HR/admin, teacher, staff. `permsOf()` drives access.
 - Employee ID auto-generated (next EMP-nnn), editable only on create, unique.
 - `payslipOf()` = pay profile + allowances − deductions, half-day/pay proration, overtime; `aitOf()` tax.
+- Salary sheet: HR or the Senior Head Accountant prepares and sends it (`submitRun`); only the Managing Director (role `super_admin`) approves it (`approveRun`) or returns it with a written reason (`returnRun`), never the person who sent it. While it waits, no amount of that month can change. Only an approved sheet is final and may be paid; "submitted" in the rules below means sent and approved.
 - Salary run → salary sheet, payslip, bank list, settlement. Resignation flow, letters, increments.
+- Salary change (first salary, raise or cut): another person with HR access must decide it, never the maker or the employee (`decideIncrement`). It counts from its start month (`grossOf`), not before the joining month.
+- Arrears: when that month is already submitted, the difference is paid once with the next submitted salary, with its income tax and without unpaid days (`arrearsOf`). Deductions that a month's pay was too small for are taken from it. A cut can only start after the last submitted month; paid salary is never taken back.
+- Salary period: from the joining date to the last working day of an approved resignation, at gross ÷ 30 a day (`salarySheet`, `payslipOf`). Nobody is on the sheet of a month outside it. Leave and absence count only inside the month and the period. A month that has not started cannot be submitted.
+- Final settlement: the last salary is paid by the salary sheet, never by the settlement. The settlement suggests only arrears that no sheet will pay and money already paid for days after leaving (`finalPayOf`). An absence after the last working day that the sheet already deducted is paid back there too. After it no salary change is accepted.
+- Employed again: a joining date after the last working day must be in a later month, and only once the last month is submitted and the settlement is saved (`joiningDateProblem`). It cannot be in a month that was submitted with the old job on the sheet.
+- A salary change of 0 approves an old salary as it is, or pays an approved salary for a submitted month that the person was missing from. It needs a second person like any other. For a leaver it must be approved before the settlement is saved; Resign C&B says so when the last month was submitted without the person.
+- Leave left = yearly quota − approved days of the calendar year the leave starts in (`leaveLeft`); approval is refused when too few days are left.
 - Evaluation: no self-evaluation, one per month (`evalScore`); recruitment `applicantScore`.
 - **Pending:** school sign-off on deductions.
 
@@ -67,13 +76,14 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 ## 10. Guardian portal — `guardian-store.ts`, `portal-data.ts`
 - Login: office-set password (hashed in browser) + SMS code (6-digit, 10 min); 5 fails → 5-minute lock.
 - Without an SMS provider, codes go to an in-browser outbox only — **not real verification**.
-- Fees from `portalFeeItems()`; calendar via `forGuardian()`; canteen history; delete-account requests.
+- Fees from `portalFeeItems()`; calendar via `forGuardian()` (class names, lists and ranges in the audience text limit an entry to those classes); canteen history; delete-account requests.
 
 ## 11. Workflow engine — `workflow-store.ts`
 - Roles/assignments, JD task templates; tasks carry separate task/ack/approval status.
 - Never auto-approve; evidence before submit; `is_overdue` flag; restricted incidents.
+- A safety concern about the safeguarding lead goes to the Chairman, not to the lead.
 - Attendance/diary saves auto-complete My Day tasks but still require review.
 - Append-only audit (in browser storage — tamperable).
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 143/143. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 347/347. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

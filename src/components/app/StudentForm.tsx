@@ -24,6 +24,7 @@ import {
   type StudentProfile,
   type StudentRec,
 } from "@/lib/student-store";
+import { today } from "@/lib/dates";
 
 export const studentSchema = z.object({
   id: z
@@ -54,7 +55,7 @@ export const toRecord = (d: StudentInput, base: Partial<StudentRec> = {}): Stude
   const { campus, ...rest } = d;
   return {
     status: "Active",
-    admittedOn: new Date().toISOString().slice(0, 10),
+    admittedOn: today(),
     ...base,
     ...rest,
     ...splitCampus(campus),

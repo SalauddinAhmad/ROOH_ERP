@@ -2,7 +2,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Eye, Trash2 } from "lucide-react";
-import { Card, Pill, StatCard } from "./ui";
+import { Card, PageHeader, Pill, StatCard } from "./ui";
 import { DataTable, FilterSelect, GhostBtn, inputCls } from "./forms";
 import { DateField } from "./DateField";
 import { EmpCell, HRPage, MonthSelect, empOptions } from "./hr-ui";
@@ -10,6 +10,7 @@ import { useEmployee } from "@/lib/session";
 import { useHR } from "@/lib/hr-store";
 import { usePayroll } from "@/lib/payroll-store";
 import { CLASSES } from "@/lib/student-store";
+import { isFinalApprover } from "@/lib/finance-store";
 import { monthLabel } from "@/lib/fee-store";
 import { fmtDate } from "@/lib/portal-data";
 import {
@@ -34,8 +35,8 @@ import {
   type Task,
 } from "@/lib/talent-store";
 import { ClipboardCheck, ListChecks, Star, Users } from "lucide-react";
+import { today } from "@/lib/dates";
 
-const today = () => new Date().toISOString().slice(0, 10);
 const lbl = "block space-y-1.5 text-xs font-semibold text-muted-foreground";
 const btn =
   "h-12 rounded-xl bg-brand px-6 text-sm font-semibold text-brand-foreground transition hover:opacity-90";
@@ -216,10 +217,15 @@ export function EvaluationPage({ kind }: { kind: EvalKind }) {
     [view, setView] = useState<Evaluation | null>(null),
     [q, setQ] = useState("");
   const live = evalScore({ lines });
+  const decide = (id: string, approval: "Approved" | "Rejected") => {
+    if (!me) return;
+    const error = talent.decideEvaluation(id, approval, me.id);
+    if (error) toast.error(error);
+    else toast.success(`Evaluation ${approval.toLowerCase()}`);
+  };
   const submit = () => {
     if (!me) return;
     if (!target) return void toast.error("Choose the employee to evaluate");
-    if (target === me.id) return void toast.error("You cannot evaluate yourself");
     const r = talent.addEvaluation({
       kind,
       targetId: target,
@@ -347,18 +353,12 @@ export function EvaluationPage({ kind }: { kind: EvalKind }) {
                   {
                     label: "Principal Approval",
                     cell: (e: Evaluation) =>
-                      e.approval === "Pending" && me?.role === "super_admin" ? (
+                      e.approval === "Pending" && isFinalApprover(me?.role) ? (
                         <span className="flex gap-1">
-                          <GhostBtn
-                            tone="success"
-                            onClick={() => talent.setApproval(e.id, "Approved")}
-                          >
+                          <GhostBtn tone="success" onClick={() => decide(e.id, "Approved")}>
                             Approve
                           </GhostBtn>
-                          <GhostBtn
-                            tone="danger"
-                            onClick={() => talent.setApproval(e.id, "Rejected")}
-                          >
+                          <GhostBtn tone="danger" onClick={() => decide(e.id, "Rejected")}>
                             Reject
                           </GhostBtn>
                         </span>
@@ -384,6 +384,7 @@ export function EvaluationPage({ kind }: { kind: EvalKind }) {
                     type="button"
                     aria-label="Delete"
                     onClick={() => {
+                      if (!confirm(`Delete evaluation ${e.id}?`)) return;
                       talent.removeEvaluation(e.id);
                       toast.success("Deleted");
                     }}
@@ -552,7 +553,10 @@ export function StudentFeedbackPage() {
             {
               label: "Action",
               cell: (f) => (
-                <GhostBtn tone="danger" onClick={() => talent.removeFeedback(f.id)}>
+                <GhostBtn
+                  tone="danger"
+                  onClick={() => confirm("Delete this feedback?") && talent.removeFeedback(f.id)}
+                >
                   Delete
                 </GhostBtn>
               ),
@@ -919,7 +923,9 @@ export function ApplicantListPage() {
                 <button
                   type="button"
                   aria-label="Delete"
-                  onClick={() => talent.removeApplicant(a.id)}
+                  onClick={() =>
+                    confirm(`Delete applicant ${a.id}?`) && talent.removeApplicant(a.id)
+                  }
                   className="grid size-10 place-items-center rounded-xl text-destructive hover:bg-destructive/10"
                 >
                   <Trash2 className="size-4" />
@@ -1199,7 +1205,7 @@ function TaskTable({ rows, manage, extra }: { rows: Task[]; manage?: boolean; ex
                     <button
                       type="button"
                       aria-label="Delete task"
-                      onClick={() => talent.removeTask(t.id)}
+                      onClick={() => confirm(`Delete task ${t.id}?`) && talent.removeTask(t.id)}
                       className="grid size-10 place-items-center rounded-xl text-destructive hover:bg-destructive/10"
                     >
                       <Trash2 className="size-4" />
@@ -1284,13 +1290,18 @@ export function AddTaskPage() {
   );
 }
 
+/** Every employee's own tasks, so it does not need the HR permission. */
 export function TaskViewPage() {
   const me = useEmployee(),
     tasks = useTalent((s) => s.tasks);
   const mine = me ? tasks.filter((t) => t.empId === me.id) : [];
   const open = mine.filter((t) => t.status !== "Done");
   return (
-    <HRPage title="Task View" subtitle="Your tasks — update progress and mark done when finished.">
+    <div className="space-y-5">
+      <PageHeader
+        title="Task View"
+        subtitle="Your tasks — update progress and mark done when finished."
+      />
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard icon={ListChecks} label="Open tasks" value={String(open.length)} tone="brand" />
         <StatCard
@@ -1309,7 +1320,7 @@ export function TaskViewPage() {
       <Card title="My tasks">
         <TaskTable rows={mine} />
       </Card>
-    </HRPage>
+    </div>
   );
 }
 

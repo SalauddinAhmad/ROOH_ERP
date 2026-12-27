@@ -2,6 +2,7 @@ import { StudentIdLink } from "@/components/app/StudentId";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { useEmployeeCtx } from "@/components/app/context";
 import { z } from "zod";
 import { Card, Pill } from "@/components/app/ui";
 import { StudentsPage } from "@/components/app/ModulePage";
@@ -20,6 +21,7 @@ import {
 import { StudentSelect } from "@/components/app/StudentForm";
 import { fullName, statusTone, students, useStudents } from "@/lib/student-store";
 import { fmtDate } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/students/exit")({
   head: () => ({
@@ -36,6 +38,7 @@ const schema = z.object({
 });
 
 function ExitPage() {
+  const me = useEmployeeCtx();
   const exits = useStudents((s) => s.exits);
   const all = useStudents((s) => s.students);
   const [key, setKey] = useState(0);
@@ -58,13 +61,7 @@ function ExitPage() {
         <form key={key} onSubmit={submit} className="space-y-4" noValidate>
           <FormGrid>
             <StudentSelect />
-            <Field
-              label="Exit Date"
-              name="exitDate"
-              type="date"
-              required
-              defaultValue={new Date().toISOString().slice(0, 10)}
-            />
+            <Field label="Exit Date" name="exitDate" type="date" required defaultValue={today()} />
           </FormGrid>
           <div className="grid gap-4 md:grid-cols-2">
             <TextArea label="Reason For TC" name="reason" required />
@@ -109,13 +106,21 @@ function ExitPage() {
                     <GhostBtn
                       tone="success"
                       onClick={() => {
-                        students.decideExit(r.id, "Approved");
-                        toast.success("Moved to Alumni");
+                        const error = students.decideExit(r.id, "Approved", me.id);
+                        if (error) toast.error(error);
+                        else toast.success("Moved to Alumni");
                       }}
                     >
                       Approve
                     </GhostBtn>
-                    <GhostBtn tone="danger" onClick={() => students.decideExit(r.id, "Rejected")}>
+                    <GhostBtn
+                      tone="danger"
+                      onClick={() => {
+                        const error = students.decideExit(r.id, "Rejected", me.id);
+                        if (error) toast.error(error);
+                        else toast("Exit request rejected");
+                      }}
+                    >
                       Reject
                     </GhostBtn>
                   </div>

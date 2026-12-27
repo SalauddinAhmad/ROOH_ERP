@@ -1,9 +1,10 @@
 // Guardian (student app) logins, SMS verification codes and account-delete requests.
 // Demo: kept in this browser. The real server must hash passwords (bcrypt/argon2),
 // send the SMS code itself and enforce the same lockout / expiry / one-pending-request rules.
-import { useSyncExternalStore } from "react";
+import { createBrowserStore } from "./browser-store";
 import { getFees } from "./fee-store";
 import { findStudentRec } from "./student-store";
+import { today } from "./dates";
 
 export type Decision = "Pending" | "Approved" | "Rejected";
 export interface GuardianLogin {
@@ -44,8 +45,6 @@ interface State {
   otps: Otp[];
 }
 
-const KEY = "rooh-guardian-store-v1";
-const iso = () => new Date().toISOString().slice(0, 10);
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
 export const MIN_PASSWORD = 6;
 const MAX_FAILS = 5,
@@ -72,43 +71,12 @@ const seed = (): State => ({
   otps: [],
 });
 
-let state: State | null = null;
-const listeners = new Set<() => void>();
-function load(): State {
-  if (state) return state;
-  if (typeof window === "undefined") return seed();
-  try {
-    const raw = localStorage.getItem(KEY);
-    state = raw ? { ...seed(), ...(JSON.parse(raw) as Partial<State>) } : seed();
-  } catch {
-    state = seed();
-  }
-  return state;
-}
-function set(fn: (s: State) => State) {
-  state = fn(load());
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* keep in memory */
-  }
-  listeners.forEach((l) => l());
-}
-const SERVER = seed();
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
-export function useGuardians<T>(sel: (s: State) => T): T {
-  return sel(useSyncExternalStore(subscribe, load, () => SERVER));
-}
-export const getGuardians = () => load();
+const store = createBrowserStore<State>({ key: "rooh-guardian-store-v1", seed });
+export const useGuardians = store.use;
+export const getGuardians = store.get;
 export function __resetGuardians() {
-  state = null;
   fails.clear();
-  if (typeof localStorage !== "undefined") localStorage.removeItem(KEY);
+  store.reset();
 }
 
 const norm = (id: string) => id.trim().toUpperCase();
@@ -155,13 +123,13 @@ export const guardians = {
     if (pw.length > 64) return "Password is too long";
     if (/^(\d)\1+$/.test(pw)) return "Choose a less obvious password";
     const hash = await pwHash(id, pw);
-    set((s) => {
+    store.set((s) => {
       const cur = s.logins.find((l) => l.studentId === id);
       const next: GuardianLogin = {
         studentId: id,
         hash,
         active: cur?.active ?? true,
-        setOn: iso(),
+        setOn: today(),
         setBy: by,
         phoneVerified: false,
       };
@@ -173,7 +141,7 @@ export const guardians = {
     return null;
   },
   toggle(studentId: string) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       logins: s.logins.map((l) => (l.studentId === studentId ? { ...l, active: !l.active } : l)),
     }));
@@ -182,7 +150,7 @@ export const guardians = {
   async signIn(rawId: string, pw: string): Promise<SignIn> {
     const id = norm(rawId);
     if (locked(id)) return { error: "Too many wrong tries. Please wait 5 minutes." };
-    const login = load().logins.find((l) => l.studentId === id);
+    const login = store.get().logins.find((l) => l.studentId === id);
     const rec = findStudentRec(id);
     if (!login || !rec || !pw || (await pwHash(id, pw)) !== login.hash) {
       fail(id);
@@ -202,7 +170,7 @@ export const guardians = {
       "0",
     );
     const codeHash = await sha(`otp:${id}:${code}`);
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       otps: [
         ...s.otps.filter((o) => o.studentId !== id),
@@ -224,20 +192,20 @@ export const guardians = {
     return { studentId: id, needCode: true, phone: maskPhone(phone) };
   },
   async verifyCode(studentId: string, code: string): Promise<string | null> {
-    const otp = load().otps.find((o) => o.studentId === studentId);
+    const otp = store.get().otps.find((o) => o.studentId === studentId);
     if (!otp || otp.expires < Date.now()) return "The code has expired. Please sign in again.";
     if (otp.tries >= MAX_FAILS) return "Too many wrong codes. Please sign in again.";
     if (
       !/^\d{6}$/.test(code.trim()) ||
       (await sha(`otp:${studentId}:${code.trim()}`)) !== otp.codeHash
     ) {
-      set((s) => ({
+      store.set((s) => ({
         ...s,
         otps: s.otps.map((o) => (o.studentId === studentId ? { ...o, tries: o.tries + 1 } : o)),
       }));
       return "The code is not correct.";
     }
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       otps: s.otps.filter((o) => o.studentId !== studentId),
       logins: s.logins.map((l) => (l.studentId === studentId ? { ...l, phoneVerified: true } : l)),
@@ -248,12 +216,12 @@ export const guardians = {
   requestDelete(studentId: string, reason: string): string | null {
     const r = reason.trim().slice(0, 500);
     if (r.length < 5) return "Please write a short reason";
-    if (load().deleteRequests.some((d) => d.studentId === studentId && d.status === "Pending"))
+    if (store.get().deleteRequests.some((d) => d.studentId === studentId && d.status === "Pending"))
       return "A request is already waiting for the office";
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       deleteRequests: [
-        { id: uid("DR-"), studentId, reason: r, requestedOn: iso(), status: "Pending" },
+        { id: uid("DR-"), studentId, reason: r, requestedOn: today(), status: "Pending" },
         ...s.deleteRequests,
       ],
     }));
@@ -261,12 +229,12 @@ export const guardians = {
   },
   /** Approving closes the app login only; school records are never deleted. */
   decideDelete(id: string, status: "Approved" | "Rejected", by: string) {
-    const req = load().deleteRequests.find((d) => d.id === id);
+    const req = store.get().deleteRequests.find((d) => d.id === id);
     if (!req || req.status !== "Pending") return;
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       deleteRequests: s.deleteRequests.map((d) =>
-        d.id === id ? { ...d, status, decidedBy: by, decidedOn: iso() } : d,
+        d.id === id ? { ...d, status, decidedBy: by, decidedOn: today() } : d,
       ),
       logins:
         status === "Approved"
@@ -278,6 +246,6 @@ export const guardians = {
 
 /** Called by the student app on every load: a closed or missing login ends the session. */
 export const canUsePortal = (studentId: string) => {
-  const l = load().logins.find((x) => x.studentId === studentId);
+  const l = store.get().logins.find((x) => x.studentId === studentId);
   return !!l?.active && findStudentRec(studentId)?.status === "Active";
 };

@@ -1,6 +1,7 @@
-// Demo data layer. Replace these functions with calls to the school's own API
-// when the backend is ready — every screen reads data only through this file.
+// Demo students with their fee lines, plus the fee summary and money/date formats of the guardian portal.
+// All other school data lives in the module stores (`*-store.ts`).
 
+import { addDays, today } from "./dates";
 export type FeeStatus = "paid" | "due" | "upcoming";
 export interface FeeItem {
   id: string;
@@ -65,13 +66,7 @@ export const SCHOOL_SETTINGS = {
   accountsPhone: "+880 1XXX-XXXXXX",
 };
 
-const today = new Date();
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-const addDays = (n: number) => {
-  const d = new Date(today);
-  d.setDate(d.getDate() + n);
-  return iso(d);
-};
+const daysFromNow = (n: number) => addDays(today(), n);
 
 export const STUDENTS: Student[] = [
   {
@@ -129,7 +124,7 @@ export const STUDENTS: Student[] = [
         month: "October 2026",
         type: "Tuition Fee",
         amount: 6500,
-        dueDate: addDays(5),
+        dueDate: daysFromNow(5),
         status: "due",
       },
       {
@@ -137,7 +132,7 @@ export const STUDENTS: Student[] = [
         month: "October 2026",
         type: "Transport Fee",
         amount: 1500,
-        dueDate: addDays(5),
+        dueDate: daysFromNow(5),
         status: "due",
       },
       {
@@ -185,7 +180,7 @@ export const STUDENTS: Student[] = [
         month: "September 2026",
         type: "Tuition Fee",
         amount: 5800,
-        dueDate: addDays(-20),
+        dueDate: daysFromNow(-20),
         status: "due",
       },
       {
@@ -193,50 +188,15 @@ export const STUDENTS: Student[] = [
         month: "October 2026",
         type: "Tuition Fee",
         amount: 5800,
-        dueDate: addDays(5),
+        dueDate: daysFromNow(5),
         status: "due",
       },
     ],
   },
 ];
 
-export const ROUTINE = [
-  { time: "08:00", end: "08:45", subject: "English", teacher: "Ms. Farzana Akter", room: "201" },
-  { time: "08:45", end: "09:30", subject: "Mathematics", teacher: "Mr. Rakib Hasan", room: "201" },
-  { time: "09:45", end: "10:30", subject: "Science", teacher: "Ms. Tahmina Islam", room: "Lab 1" },
-  { time: "10:30", end: "11:15", subject: "Quran & Arabic", teacher: "Ustadh Ajmin", room: "103" },
-  { time: "11:30", end: "12:15", subject: "Bangla", teacher: "Ms. Shirin Sultana", room: "201" },
-  { time: "12:15", end: "13:00", subject: "Islamic Studies", teacher: "Ustadh Kamal", room: "201" },
-];
-
-export const HOMEWORK = [
-  {
-    subject: "Mathematics",
-    title: "Fractions — Exercise 4.2 (Q1–10)",
-    due: "Tomorrow",
-    done: false,
-  },
-  { subject: "English", title: "Write a paragraph: My Favourite Season", due: "Thu", done: false },
-  { subject: "Science", title: "Label the parts of a plant", due: "Today", done: true },
-];
-
-export const RESULTS = [
-  { subject: "English", mid: 86, final: 91 },
-  { subject: "Mathematics", mid: 92, final: 95 },
-  { subject: "Science", mid: 81, final: 88 },
-  { subject: "Bangla", mid: 78, final: 84 },
-  { subject: "Quran & Arabic", mid: 94, final: 96 },
-  { subject: "Islamic Studies", mid: 89, final: 90 },
-];
-
-export const NOTICES = [
-  { date: "2026-10-12", title: "Mid Term Assessment begins", tag: "Exam" },
-  { date: "2026-10-18", title: "STEM Exhibition — parents welcome", tag: "Event" },
-  { date: "2026-10-24", title: "Parent–Teacher Meeting", tag: "Meeting" },
-];
-
 export function feeSummary(s: Student) {
-  const now = new Date(iso(new Date()));
+  const now = new Date(today());
   const due = s.fees.filter((f) => f.status === "due");
   const total = due.reduce((a, f) => a + f.amount, 0);
   const overdue = due.filter((f) => new Date(f.dueDate) < now);

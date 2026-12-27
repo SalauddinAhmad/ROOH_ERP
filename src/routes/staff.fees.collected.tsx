@@ -9,6 +9,8 @@ import { Banknote, Landmark, Wallet } from "lucide-react";
 import { CLASSES, SECTIONS_LIST, fullName, useStudents } from "@/lib/student-store";
 import { PAY_MODES, monthLabel, useFees } from "@/lib/fee-store";
 import { fmtDate, taka } from "@/lib/portal-data";
+import { thisMonth, today } from "@/lib/dates";
+import { downloadCsv } from "@/lib/download";
 
 export const Route = createFileRoute("/staff/fees/collected")({
   head: () => ({
@@ -16,24 +18,12 @@ export const Route = createFileRoute("/staff/fees/collected")({
   }),
   component: CollectedPage,
 });
-const first = () => {
-  const d = new Date();
-  return `${d.toISOString().slice(0, 7)}-01`;
-};
-const csvCell = (v: string | number) => {
-  const s = String(v);
-  return /^[=+\-@]/.test(s)
-    ? `'${s}`
-    : s.includes(",") || s.includes('"')
-      ? `"${s.replace(/"/g, '""')}"`
-      : s;
-};
-
+const firstOfMonth = () => `${thisMonth()}-01`;
 function CollectedPage() {
   const st = useFees((s) => s);
   const studs = useStudents((s) => s.students);
-  const [from, setFrom] = useState(first()),
-    [to, setTo] = useState(new Date().toISOString().slice(0, 10));
+  const [from, setFrom] = useState(firstOfMonth()),
+    [to, setTo] = useState(today());
   const [cls, setCls] = useState(""),
     [sec, setSec] = useState(""),
     [type, setType] = useState(""),
@@ -62,7 +52,7 @@ function CollectedPage() {
   const by = (m: string) => rows.filter((r) => r.p.mode === m).reduce((a, r) => a + r.l.amount, 0);
 
   const csv = () => {
-    const lines = [
+    downloadCsv(`collected-fees-${from}-to-${to}.csv`, [
       ["Receipt", "Date", "Student ID", "Student", "Class", "Fee", "Month", "Mode", "Amount"],
       ...rows.map((r) => [
         r.p.receiptNo,
@@ -75,15 +65,7 @@ function CollectedPage() {
         r.p.mode,
         r.l.amount,
       ]),
-    ];
-    const url = URL.createObjectURL(
-      new Blob([lines.map((l) => l.map(csvCell).join(",")).join("\n")], { type: "text/csv" }),
-    );
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `collected-fees-${from}-to-${to}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    ]);
   };
 
   return (

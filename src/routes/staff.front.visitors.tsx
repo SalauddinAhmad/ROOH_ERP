@@ -3,6 +3,7 @@ import { LogOut, UserRound } from "lucide-react";
 import { CrudPage, FrontGate, Pill } from "@/components/app/front-ui";
 import { report } from "@/components/app/settings-ui";
 import { front, useFront, type Draft, type Visitor } from "@/lib/front-store";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/front/visitors")({
   head: () => ({
@@ -16,7 +17,6 @@ export const Route = createFileRoute("/staff/front/visitors")({
 });
 
 const now = () => new Date().toTimeString().slice(0, 5);
-const today = () => new Date().toISOString().slice(0, 10);
 
 function Page() {
   const rows = useFront((s) => s.visitors);

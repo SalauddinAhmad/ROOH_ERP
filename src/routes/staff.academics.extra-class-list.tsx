@@ -6,8 +6,9 @@ import { Card, Pill } from "@/components/app/ui";
 import { AcademicsPage } from "@/components/app/academics-ui";
 import { FilterSelect, GhostBtn, SearchBar, matches } from "@/components/app/forms";
 import { CLASSES, SECTIONS_LIST, fullName, useStudents } from "@/lib/student-store";
-import { academics, today, useAcademics } from "@/lib/academic-store";
+import { academics, useAcademics } from "@/lib/academic-store";
 import { fmtDate } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/academics/extra-class-list")({
   head: () => ({

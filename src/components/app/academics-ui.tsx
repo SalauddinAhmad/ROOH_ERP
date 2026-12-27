@@ -34,13 +34,13 @@ import {
   TERMS,
   academics,
   classesOfType,
-  today,
   useAcademics,
   type Task,
   type TaskKind,
   type Term,
 } from "@/lib/academic-store";
 import { fmtDate } from "@/lib/portal-data";
+import { today } from "@/lib/dates";
 
 export function AcademicsPage(props: {
   title: string;
@@ -354,7 +354,12 @@ export function TaskPage({ kind }: { kind: TaskKind }) {
                       <GhostBtn onClick={() => setEdit(t)}>
                         <Pencil className="inline size-4" />
                       </GhostBtn>
-                      <GhostBtn tone="danger" onClick={() => academics.removeTask(t.id)}>
+                      <GhostBtn
+                        tone="danger"
+                        onClick={() =>
+                          confirm("Delete this work and its marks?") && academics.removeTask(t.id)
+                        }
+                      >
                         <Trash2 className="inline size-4" />
                       </GhostBtn>
                     </div>

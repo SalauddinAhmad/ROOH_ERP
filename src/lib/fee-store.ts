@@ -1,9 +1,11 @@
 // Demo Fees store kept in this browser (localStorage), same pattern as student-store.
 // Replace with the school's own API; the server must re-validate everything and enforce `module.fees`.
-import { useSyncExternalStore } from "react";
+import { createBrowserStore } from "./browser-store";
+import { archiveRow, type WithArchive } from "./archive";
 import { getStudents } from "./student-store";
 import { approvalCheck, deletionCheck, can, getEmployee } from "./hr-store";
-import { closedDate } from "./finance-store";
+import { closedDate, entryDateError } from "./finance-store";
+import { addMonths, isoDate, thisMonth, today } from "./dates";
 
 export const PAY_MODES = ["Cash", "Bank", "bKash", "Nagad", "Other"] as const;
 export type Approval = "Pending" | "Approved" | "Rejected";
@@ -12,6 +14,8 @@ export interface FeeType {
   id: string;
   name: string;
   approved: boolean;
+  addedBy?: string | undefined;
+  approvedBy?: string | undefined;
 }
 /** Global = every class; Specific = one class (and optionally one campus). */
 export interface FeeInfo {
@@ -32,6 +36,8 @@ export interface Facility {
   recurring: boolean;
   active: boolean;
   approved: boolean;
+  addedBy?: string | undefined;
+  approvedBy?: string | undefined;
 }
 export interface FacilityMember {
   studentId: string;
@@ -85,11 +91,13 @@ export interface Discount {
   value: number;
   status: Approval;
   createdOn: string;
+  /** Day the Chairman approved it. A discount applies only to bills made on or after this day. */
+  decidedOn?: string | undefined;
   recommendedBy?: string;
   reason?: string;
 }
 
-interface State {
+interface State extends WithArchive {
   feeTypes: FeeType[];
   feeInfos: FeeInfo[];
   facilities: Facility[];
@@ -139,14 +147,6 @@ export const DEFAULT_FEE_SETTINGS: FeeSettings = {
 export const activeSmsProfile = (s: FeeSettings): SmsProfile =>
   s.smsProfiles[s.smsProvider] ?? { senderId: s.smsSenderId, apiUrl: s.smsApiUrl, username: "" };
 
-const KEY = "rooh-fee-store-v1";
-const iso = (d = new Date()) => d.toISOString().slice(0, 10);
-export const thisMonth = () => iso().slice(0, 7);
-const monthShift = (m: string, by: number) => {
-  const [y, mo] = m.split("-").map(Number);
-  const d = new Date(y!, mo! - 1 + by, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-};
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
 
 const seed = (): State => {
@@ -219,7 +219,7 @@ const seed = (): State => {
   const studs = getStudents().students.filter((s) => s.status === "Active");
   const invoices: Invoice[] = [];
   const payments: Payment[] = [];
-  const m0 = monthShift(thisMonth(), -1),
+  const m0 = addMonths(thisMonth(), -1),
     m1 = thisMonth();
   let seq = 0;
   studs.forEach((s) => {
@@ -240,7 +240,7 @@ const seed = (): State => {
     seq++;
     payments.push({
       id: `PY-${seq}`,
-      receiptNo: `RCT-${new Date().getFullYear()}-${String(seq).padStart(4, "0")}`,
+      receiptNo: `RCT-${today().slice(0, 4)}-${String(seq).padStart(4, "0")}`,
       studentId: s.id,
       date: `${m0}-08`,
       mode: "Cash",
@@ -276,7 +276,8 @@ const seed = (): State => {
             mode: "%",
             value: 10,
             status: "Approved",
-            createdOn: iso(),
+            createdOn: today(),
+            decidedOn: "2000-01-01",
           },
         ]
       : [],
@@ -285,81 +286,55 @@ const seed = (): State => {
   };
 };
 
-let state: State | null = null;
-const listeners = new Set<() => void>();
-function load(): State {
-  if (state) return state;
-  if (typeof window === "undefined") return seed();
-  try {
-    const raw = localStorage.getItem(KEY);
-    state = raw ? { ...seed(), ...(JSON.parse(raw) as Partial<State>) } : seed();
-    // Migrate: older saves have no per-provider SMS profiles; seed the active one from the flat fields.
-    const st = state.settings;
-    if (!st.smsProfiles || typeof st.smsProfiles !== "object") st.smsProfiles = {};
-    if (
-      st.smsProvider !== "Not connected" &&
-      !st.smsProfiles[st.smsProvider] &&
-      (st.smsApiUrl || st.smsSenderId !== "ROOH")
-    )
-      st.smsProfiles[st.smsProvider] = {
-        senderId: st.smsSenderId,
-        apiUrl: st.smsApiUrl,
-        username: "",
-      };
-  } catch {
-    state = seed();
-  }
-  return state;
+/** Saves from before each SMS provider had its own settings kept one flat set; give it to the active provider. */
+function migrate(saved: State): State {
+  const { smsProvider, smsApiUrl, smsSenderId } = saved.settings;
+  const smsProfiles = { ...saved.settings.smsProfiles };
+  if (
+    smsProvider !== "Not connected" &&
+    !smsProfiles[smsProvider] &&
+    (smsApiUrl || smsSenderId !== "ROOH")
+  )
+    smsProfiles[smsProvider] = { senderId: smsSenderId, apiUrl: smsApiUrl, username: "" };
+  return { ...saved, settings: { ...saved.settings, smsProfiles } };
 }
-function set(fn: (s: State) => State) {
-  state = fn(load());
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* storage full — keep in memory */
-  }
-  listeners.forEach((l) => l());
-}
-let SERVER_STATE: State | null = null;
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
-export function useFees<T>(select: (s: State) => T): T {
-  return select(useSyncExternalStore(subscribe, load, () => (SERVER_STATE ??= seed())));
-}
-export const getFees = () => load();
+
+const store = createBrowserStore<State>({ key: "rooh-fee-store-v1", seed, migrate });
+export const useFees = store.use;
+export const getFees = store.get;
 
 // ---------- Money maths (one place, the server must use the same rules) ----------
-/** Discount on an invoice from approved financial aid for the same fee type. */
-export function discountOn(inv: Invoice, s: State = load()) {
+/**
+ * Discount on an invoice from approved financial aid for the same fee type. Only bills made on or
+ * after the day the discount was approved get it; older bills, paid or not, keep their amount.
+ */
+export function discountOn(inv: Invoice, s: State = store.get()) {
   return s.discounts
     .filter(
       (d) =>
         d.status === "Approved" &&
         d.studentId === inv.studentId &&
-        d.applicableFor === inv.typeName,
+        d.applicableFor === inv.typeName &&
+        inv.createdOn >= (d.decidedOn ?? d.createdOn),
     )
     .reduce((a, d) => a + (d.mode === "%" ? Math.round((inv.amount * d.value) / 100) : d.value), 0);
 }
 /** Paid balances use approved collections only. The explicit false option includes reservations. */
-export function paidOn(invId: string, s: State = load(), approvedOnly = true) {
+export function paidOn(invId: string, s: State = store.get(), approvedOnly = true) {
   return s.payments
     .filter((p) => (approvedOnly ? p.status === "Approved" : p.status !== "Rejected"))
     .flatMap((p) => p.lines)
     .filter((l) => l.invoiceId === invId)
     .reduce((a, l) => a + l.amount, 0);
 }
-export function pendingOn(invId: string, s: State = load()) {
+export function pendingOn(invId: string, s: State = store.get()) {
   return s.payments
     .filter((p) => p.status === "Pending")
     .flatMap((p) => p.lines)
     .filter((l) => l.invoiceId === invId)
     .reduce((a, l) => a + l.amount, 0);
 }
-export function balanceOf(inv: Invoice, s: State = load()) {
+export function balanceOf(inv: Invoice, s: State = store.get()) {
   const net = Math.max(0, inv.amount - discountOn(inv, s));
   const paid = paidOn(inv.id, s);
   const pending = pendingOn(inv.id, s);
@@ -372,7 +347,7 @@ export function balanceOf(inv: Invoice, s: State = load()) {
     due: Math.max(0, net - paid),
   };
 }
-export function studentDues(studentId: string, s: State = load()) {
+export function studentDues(studentId: string, s: State = store.get()) {
   const rows = s.invoices
     .filter((i) => i.studentId === studentId)
     .map((i) => ({ inv: i, ...balanceOf(i, s) }))
@@ -390,8 +365,8 @@ export function studentDues(studentId: string, s: State = load()) {
   };
 }
 /** Guardian-app view of a student's forwarded fees (same maths as staff pages). */
-export function portalFeeItems(studentId: string, s: State = load()) {
-  const today = iso();
+export function portalFeeItems(studentId: string, s: State = store.get()) {
+  const today = isoDate();
   return s.invoices
     .filter((i) => i.studentId === studentId)
     .map((inv) => {
@@ -427,32 +402,52 @@ export const monthLabel = (m: string) => {
 };
 
 // ---------- Actions ----------
-const dupKey = (i: Pick<Invoice, "studentId" | "month" | "typeName" | "kind" | "description">) =>
-  `${i.studentId}|${i.month}|${i.typeName}|${i.kind}|${i.description}`;
+/** One student pays one fee type once a month, whatever its kind or description. */
+const dupKey = (i: Pick<Invoice, "studentId" | "month" | "typeName">) =>
+  `${i.studentId}|${i.month}|${i.typeName}`;
+/** Maker-checker for the price list: an approver other than the person who added the row. */
+export function priceApprovalCheck(row: FeeType | Facility | undefined, byId: string) {
+  if (!row || row.approved) return "Already approved or missing";
+  const employee = getEmployee(byId);
+  if (!employee) return "Unknown approver";
+  if (row.addedBy === byId) return "You added this — another person must approve it";
+  return approvalCheck(employee, 0);
+}
 export const fees = {
-  addFeeType(name: string) {
-    if (load().feeTypes.some((t) => t.name.toLowerCase() === name.toLowerCase()))
+  addFeeType(name: string, byId: string) {
+    if (store.get().feeTypes.some((t) => t.name.toLowerCase() === name.toLowerCase()))
       return "This fee type already exists";
-    set((s) => ({ ...s, feeTypes: [...s.feeTypes, { id: uid("FT-"), name, approved: false }] }));
+    store.set((s) => ({
+      ...s,
+      feeTypes: [...s.feeTypes, { id: uid("FT-"), name, approved: false, addedBy: byId }],
+    }));
     return null;
   },
-  approveFeeType(id: string) {
-    set((s) => ({
+  approveFeeType(id: string, byId: string) {
+    const denied = priceApprovalCheck(
+      store.get().feeTypes.find((t) => t.id === id),
+      byId,
+    );
+    if (denied) return denied;
+    store.set((s) => ({
       ...s,
-      feeTypes: s.feeTypes.map((t) => (t.id === id ? { ...t, approved: true } : t)),
+      feeTypes: s.feeTypes.map((t) =>
+        t.id === id ? { ...t, approved: true, approvedBy: byId } : t,
+      ),
     }));
+    return null;
   },
   removeFeeType(id: string, byId: string) {
     const denied = deletionCheck(byId);
     if (denied) return denied;
-    const t = load().feeTypes.find((x) => x.id === id);
-    if (t && load().feeInfos.some((f) => f.typeName === t.name))
+    const t = store.get().feeTypes.find((x) => x.id === id);
+    if (t && store.get().feeInfos.some((f) => f.typeName === t.name))
       return "Fee amounts still use this type";
-    set((s) => ({ ...s, feeTypes: s.feeTypes.filter((x) => x.id !== id) }));
+    store.set((s) => archiveRow(s, "feeTypes", id));
     return null;
   },
   saveFeeInfo(f: Omit<FeeInfo, "id"> & { id?: string | undefined }) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       feeInfos: f.id
         ? s.feeInfos.map((x) => (x.id === f.id ? { ...x, ...f, id: x.id } : x))
@@ -460,66 +455,101 @@ export const fees = {
     }));
   },
   toggleFeeInfo(id: string) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       feeInfos: s.feeInfos.map((x) => (x.id === id ? { ...x, active: !x.active } : x)),
     }));
   },
-  saveFacility(f: Omit<Facility, "id" | "approved"> & { id?: string | undefined }) {
+  /** A changed amount is a new price, so another person has to approve it again. */
+  saveFacility(
+    f: Pick<Facility, "name" | "amount" | "recurring" | "active"> & { id?: string | undefined },
+    byId: string,
+  ) {
     if (
-      load().facilities.some((x) => x.id !== f.id && x.name.toLowerCase() === f.name.toLowerCase())
+      store
+        .get()
+        .facilities.some((x) => x.id !== f.id && x.name.toLowerCase() === f.name.toLowerCase())
     )
       return "This facility already exists";
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       facilities: f.id
-        ? s.facilities.map((x) => (x.id === f.id ? { ...x, ...f, id: x.id } : x))
-        : [...s.facilities, { ...f, id: uid("FC-"), approved: false }],
+        ? s.facilities.map((x) => {
+            if (x.id !== f.id) return x;
+            const saved = { ...x, ...f, id: x.id };
+            return f.amount === x.amount
+              ? saved
+              : { ...saved, approved: false, addedBy: byId, approvedBy: undefined };
+          })
+        : [...s.facilities, { ...f, id: uid("FC-"), approved: false, addedBy: byId }],
     }));
     return null;
   },
-  approveFacility(id: string) {
-    set((s) => ({
+  approveFacility(id: string, byId: string) {
+    const denied = priceApprovalCheck(
+      store.get().facilities.find((x) => x.id === id),
+      byId,
+    );
+    if (denied) return denied;
+    store.set((s) => ({
       ...s,
-      facilities: s.facilities.map((x) => (x.id === id ? { ...x, approved: true } : x)),
+      facilities: s.facilities.map((x) =>
+        x.id === id ? { ...x, approved: true, approvedBy: byId } : x,
+      ),
     }));
+    return null;
   },
   join(studentId: string, facilityId: string) {
-    if (load().members.some((m) => m.studentId === studentId && m.facilityId === facilityId))
+    if (store.get().members.some((m) => m.studentId === studentId && m.facilityId === facilityId))
       return "Already enrolled";
-    set((s) => ({ ...s, members: [...s.members, { studentId, facilityId, since: thisMonth() }] }));
+    store.set((s) => ({
+      ...s,
+      members: [...s.members, { studentId, facilityId, since: thisMonth() }],
+    }));
     return null;
   },
   leave(studentId: string, facilityId: string) {
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       members: s.members.filter((m) => !(m.studentId === studentId && m.facilityId === facilityId)),
     }));
   },
-  /** Adds invoices, skipping any that already exist. Returns how many were added. */
+  /**
+   * Adds invoices. A student who already has the same fee type for the month is skipped and listed in
+   * `skipped`, whatever the description or kind. Closed months and zero amounts are skipped too.
+   */
   forward(list: Omit<Invoice, "id" | "createdOn">[]) {
-    const have = new Set(load().invoices.map(dupKey));
-    const add = list
-      .filter((i) => i.amount > 0 && !have.has(dupKey(i)) && (have.add(dupKey(i)), true))
-      .map((i) => ({ ...i, id: uid("IN-"), createdOn: iso() }));
-    if (add.length) set((s) => ({ ...s, invoices: [...s.invoices, ...add] }));
-    return add.length;
+    const have = new Set(store.get().invoices.map(dupKey));
+    const skipped = new Set<string>();
+    const add: Invoice[] = [];
+    for (const i of list) {
+      if (i.amount <= 0 || closedDate(`${i.month}-01`)) continue;
+      const key = dupKey(i);
+      if (have.has(key)) skipped.add(i.studentId);
+      else {
+        have.add(key);
+        add.push({ ...i, id: uid("IN-"), createdOn: today() });
+      }
+    }
+    if (add.length) store.set((s) => ({ ...s, invoices: [...s.invoices, ...add] }));
+    return { added: add.length, skipped: [...skipped] };
   },
   removeInvoice(id: string, byId: string) {
     const denied = deletionCheck(byId);
     if (denied) return denied;
-    const invoice = load().invoices.find((i) => i.id === id);
+    const invoice = store.get().invoices.find((i) => i.id === id);
     if (invoice && closedDate(`${invoice.month}-01`)) return "This accounting period is closed";
-    if (paidOn(id, load(), false) > 0) return "Money was already collected against this fee";
-    set((s) => ({ ...s, invoices: s.invoices.filter((i) => i.id !== id) }));
+    if (paidOn(id, store.get(), false) > 0) return "Money was already collected against this fee";
+    store.set((s) => archiveRow(s, "invoices", id));
     return null;
   },
   collect(p: Omit<Payment, "id" | "receiptNo" | "total" | "status">) {
-    const s = load();
+    const s = store.get();
     const collector = p.collectedById ? getEmployee(p.collectedById) : null;
     if (!collector || !can(collector, "fees.collect"))
       return { error: "You do not have fee collection permission" };
-    if (closedDate(p.date)) return { error: "This accounting period is closed" };
+    const wrongDate = entryDateError(p.date);
+    if (wrongDate) return { error: wrongDate };
     if (p.lines.some((l) => !Number.isFinite(l.amount) || l.amount < 0))
       return { error: "Enter valid collection amounts" };
     const lines = p.lines.filter((l) => l.amount > 0);
@@ -543,15 +573,15 @@ export const fees = {
       decidedOn: undefined,
       lines,
       id: uid("PY-"),
-      receiptNo: `RCT-${new Date().getFullYear()}-${String(seq).padStart(4, "0")}`,
+      receiptNo: `RCT-${today().slice(0, 4)}-${String(seq).padStart(4, "0")}`,
       total: lines.reduce((a, l) => a + l.amount, 0),
       status: "Pending",
     };
-    set((x) => ({ ...x, payments: [pay, ...x.payments], receiptSeq: seq }));
+    store.set((x) => ({ ...x, payments: [pay, ...x.payments], receiptSeq: seq }));
     return { payment: pay };
   },
   paymentDecisionCheck(id: string, byId: string): string | null {
-    const payment = load().payments.find((p) => p.id === id),
+    const payment = store.get().payments.find((p) => p.id === id),
       employee = getEmployee(byId);
     if (!payment || payment.status !== "Pending")
       return "This payment is already decided or missing";
@@ -568,17 +598,17 @@ export const fees = {
     const denied = fees.paymentDecisionCheck(id, byId);
     if (denied) return denied;
     if (status === "Approved") {
-      const payment = load().payments.find((p) => p.id === id);
+      const payment = store.get().payments.find((p) => p.id === id);
       if (!payment) return "Payment not found";
       for (const line of payment.lines) {
-        const invoice = load().invoices.find(
-          (i) => i.id === line.invoiceId && i.studentId === payment.studentId,
-        );
+        const invoice = store
+          .get()
+          .invoices.find((i) => i.id === line.invoiceId && i.studentId === payment.studentId);
         if (!invoice || line.amount > balanceOf(invoice).due)
           return "Collection exceeds the current approved balance; review this payment";
       }
     }
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       payments: s.payments.map((p) =>
         p.id === id ? { ...p, status, decidedBy: byId, decidedOn: new Date().toISOString() } : p,
@@ -587,18 +617,18 @@ export const fees = {
     return null;
   },
   addDiscountType(name: string) {
-    if (load().discountTypes.some((t) => t.name.toLowerCase() === name.toLowerCase()))
+    if (store.get().discountTypes.some((t) => t.name.toLowerCase() === name.toLowerCase()))
       return "This discount type already exists";
-    set((s) => ({ ...s, discountTypes: [...s.discountTypes, { id: uid("DT-"), name }] }));
+    store.set((s) => ({ ...s, discountTypes: [...s.discountTypes, { id: uid("DT-"), name }] }));
     return null;
   },
   removeDiscountType(id: string, byId: string) {
     const denied = deletionCheck(byId);
     if (denied) return denied;
-    const t = load().discountTypes.find((x) => x.id === id);
-    if (t && load().discounts.some((d) => d.typeName === t.name))
+    const t = store.get().discountTypes.find((x) => x.id === id);
+    if (t && store.get().discounts.some((d) => d.typeName === t.name))
       return "Students still have this discount";
-    set((s) => ({ ...s, discountTypes: s.discountTypes.filter((x) => x.id !== id) }));
+    store.set((s) => archiveRow(s, "discountTypes", id));
     return null;
   },
   recommendDiscount(
@@ -623,7 +653,7 @@ export const fees = {
     studentIds: string[],
     d: Omit<Discount, "id" | "studentId" | "status" | "createdOn">,
   ) {
-    const have = load().discounts;
+    const have = store.get().discounts;
     const add = studentIds
       .filter(
         (id) =>
@@ -640,35 +670,38 @@ export const fees = {
         studentId,
         id: uid("DS-"),
         status: "Pending" as const,
-        createdOn: iso(),
+        createdOn: today(),
       }));
-    if (add.length) set((s) => ({ ...s, discounts: [...add, ...s.discounts] }));
+    if (add.length) store.set((s) => ({ ...s, discounts: [...add, ...s.discounts] }));
     return add.length;
   },
   decideDiscount(id: string, status: "Approved" | "Rejected", byId: string) {
     const employee = getEmployee(byId),
-      row = load().discounts.find((d) => d.id === id);
+      row = store.get().discounts.find((d) => d.id === id);
     if (employee?.role !== "super_admin") return "Only the Chairman may decide this recommendation";
     if (!row || row.status !== "Pending") return "This recommendation is already decided";
     if (row.recommendedBy === byId) return "Another approver must decide your recommendation";
-    set((s) => ({ ...s, discounts: s.discounts.map((d) => (d.id === id ? { ...d, status } : d)) }));
+    store.set((s) => ({
+      ...s,
+      discounts: s.discounts.map((d) =>
+        d.id === id
+          ? { ...d, status, decidedOn: status === "Approved" ? today() : d.decidedOn }
+          : d,
+      ),
+    }));
     return null;
   },
   saveSettings(patch: Partial<FeeSettings>) {
-    set((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+    store.set((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
   },
   removeDiscount(id: string, byId: string) {
     const denied = deletionCheck(byId);
     if (denied) return denied;
-    const row = load().discounts.find((d) => d.id === id);
+    const row = store.get().discounts.find((d) => d.id === id);
     if (!row || row.status === "Approved") return "Approved discounts cannot be removed";
-    set((s) => ({ ...s, discounts: s.discounts.filter((d) => d.id !== id) }));
+    store.set((s) => archiveRow(s, "discounts", id));
     return null;
   },
 };
 
-export function __resetFees() {
-  state = null;
-  SERVER_STATE = null;
-  if (typeof localStorage !== "undefined") localStorage.removeItem(KEY);
-}
+export const __resetFees = store.reset;

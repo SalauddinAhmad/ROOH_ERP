@@ -13,21 +13,16 @@ import {
   finance,
   monthBounds,
   monthSummary,
-  today,
   useFinance,
   type Account,
 } from "@/lib/finance-store";
 import { useFees } from "@/lib/fee-store";
-import { useHR } from "@/lib/hr-store";
+import { useEmployeeName } from "@/lib/hr-store";
 import { useEmployee } from "@/lib/session";
 import { fmtDate, taka } from "@/lib/portal-data";
+import { addMonths, dateTimeOf, thisMonth, today } from "@/lib/dates";
 
-const previousMonth = () => {
-  const d = new Date();
-  d.setUTCDate(1);
-  d.setUTCMonth(d.getUTCMonth() - 1);
-  return d.toISOString().slice(0, 7);
-};
+const previousMonth = () => addMonths(thisMonth(), -1);
 const actionClass = "h-11 rounded-xl bg-brand text-brand-foreground hover:bg-brand/90";
 
 export function ReconciliationPage() {
@@ -159,7 +154,7 @@ export function MonthEndPage({ report = false }: { report?: boolean }) {
   const me = useEmployee(),
     state = useFinance((s) => s),
     payments = useFees((s) => s.payments);
-  const employees = useHR((s) => s.employees);
+  const nameOf = useEmployeeName();
   const [month, setMonth] = useState(previousMonth()),
     [confirmed, setConfirmed] = useState(false);
   const bounds = monthBounds(month),
@@ -275,9 +270,9 @@ export function MonthEndPage({ report = false }: { report?: boolean }) {
             { label: "Month", cell: (r) => r.month, primary: true },
             {
               label: "Closed by",
-              cell: (r) => employees.find((e) => e.id === r.byId)?.name ?? r.byId,
+              cell: (r) => nameOf(r.byId),
             },
-            { label: "Closed at", cell: (r) => r.closedAt.replace("T", " ").slice(0, 19) },
+            { label: "Closed at", cell: (r) => dateTimeOf(r.closedAt) },
             {
               label: "Action",
               cell: (r) => (

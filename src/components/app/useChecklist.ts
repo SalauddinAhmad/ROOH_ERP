@@ -6,11 +6,10 @@ import {
   type DaySubmissions,
   type TaskSubmission,
 } from "@/lib/session";
-
-export const todayIso = () => new Date().toISOString().slice(0, 10);
+import { today } from "@/lib/dates";
 
 export function useChecklist(emp: Employee) {
-  const date = todayIso();
+  const date = today();
   const [subs, setSubs] = useState<DaySubmissions>({});
   useEffect(() => setSubs(loadSubmissions(emp.id, date)), [emp.id, date]);
 

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { closeJanuary2020 } from "./test-helpers";
 
 const memory = new Map<string, string>();
 Object.assign(globalThis, {
@@ -9,7 +10,8 @@ Object.assign(globalThis, {
     removeItem: (key: string) => void memory.delete(key),
   },
 });
-const { fees, getFees, balanceOf, portalFeeItems, __resetFees } = await import("./fee-store");
+const { fees, getFees, balanceOf, discountOn, portalFeeItems, __resetFees } =
+  await import("./fee-store");
 const { __resetHR, getEmployee, hr } = await import("./hr-store");
 const { feeSummary, STUDENTS } = await import("./portal-data");
 
@@ -149,5 +151,94 @@ describe("approved fee balances and independent approval", () => {
     expect(fees.decidePayment(id, "Approved", "EMP-002")).toMatch(/Chairman/);
     hr.setFinanceLimit(1000);
     expect(fees.decidePayment(id, "Approved", "EMP-002")).toBeNull();
+  });
+});
+
+describe("prices and closed months", () => {
+  const bus = { name: "River bus", amount: 1500, recurring: true, active: true };
+  const saved = () => getFees().facilities.find((f) => f.name === bus.name)!;
+
+  it("another person with approval rights approves a price, also after it changes", () => {
+    const base = getEmployee("EMP-014")!;
+    hr.upsertEmployee({ ...base, id: "EMP-HEAD", role: "head_accountant" });
+    expect(fees.saveFacility(bus, "EMP-HEAD")).toBeNull();
+    expect(saved().approved).toBe(false);
+    expect(fees.approveFacility(saved().id, "EMP-HEAD")).toMatch(/You added this/);
+    expect(fees.approveFacility(saved().id, "EMP-014")).not.toBeNull();
+    expect(fees.approveFacility(saved().id, "EMP-000")).toBeNull();
+    expect(fees.approveFacility(saved().id, "EMP-000")).toMatch(/Already approved/);
+
+    fees.saveFacility({ ...bus, id: saved().id, active: false }, "EMP-000");
+    expect(saved().approved).toBe(true);
+    fees.saveFacility({ ...bus, id: saved().id, amount: 1800 }, "EMP-000");
+    expect(saved()).toMatchObject({ approved: false, amount: 1800, addedBy: "EMP-000" });
+  });
+  it("bills one fee type once per student and month, whatever the description, and names who was skipped", () => {
+    const tuition = {
+      studentId: "RIS-2026-001",
+      month: "2026-01",
+      typeName: "Tuition Fee",
+      description: "Monthly tuition",
+      amount: 5000,
+      dueDate: "2026-01-10",
+      kind: "Regular" as const,
+    };
+    expect(fees.forward([tuition])).toEqual({ added: 1, skipped: [] });
+    expect(fees.forward([{ ...tuition, description: "Tuition January" }])).toEqual({
+      added: 0,
+      skipped: ["RIS-2026-001"],
+    });
+    expect(fees.forward([{ ...tuition, kind: "Dues" as const }])).toEqual({
+      added: 0,
+      skipped: ["RIS-2026-001"],
+    });
+    expect(fees.forward([{ ...tuition, typeName: "Session Fee" }])).toEqual({
+      added: 1,
+      skipped: [],
+    });
+    expect(fees.forward([{ ...tuition, month: "2026-02" }])).toEqual({ added: 1, skipped: [] });
+    const billed = getFees().invoices.filter(
+      (i) =>
+        i.studentId === "RIS-2026-001" && i.month === "2026-01" && i.typeName === "Tuition Fee",
+    );
+    expect(billed).toHaveLength(1);
+  });
+  it("an approved discount applies only to bills made on or after the approval day", () => {
+    const fee = (createdOn: string) => ({
+      id: `IN-${createdOn}`,
+      studentId: "RIS-2026-002",
+      month: "2026-02",
+      typeName: "Tuition Fee",
+      description: "Monthly tuition",
+      amount: 5000,
+      dueDate: "2026-02-10",
+      kind: "Regular" as const,
+      createdOn,
+    });
+    const old = fee("2026-01-05");
+    const later = fee("2026-03-01");
+    const discount = {
+      id: "DS-TEST",
+      studentId: "RIS-2026-002",
+      typeName: "Special Discount",
+      applicableFor: "Tuition Fee",
+      mode: "%" as const,
+      value: 10,
+      status: "Approved" as const,
+      createdOn: "2026-01-01",
+      decidedOn: "2026-02-15",
+    };
+    const s = { ...getFees(), discounts: [discount] };
+    expect(discountOn(old, s)).toBe(0);
+    expect(balanceOf(old, s)).toMatchObject({ net: 5000, due: 5000, discount: 0 });
+    expect(discountOn(later, s)).toBe(500);
+    expect(balanceOf(later, s)).toMatchObject({ net: 4500, due: 4500, discount: 500 });
+  });
+  it("does not bill a month that accounts already closed", async () => {
+    const bill = { studentId: "RIS-2026-001", typeName: "Test Fee", description: "Closed month" };
+    const row = { ...bill, amount: 100, dueDate: "2020-01-10", kind: "Extra" as const };
+    await closeJanuary2020();
+    expect(fees.forward([{ ...row, month: "2020-01" }]).added).toBe(0);
+    expect(fees.forward([{ ...row, month: "2020-02" }]).added).toBe(1);
   });
 });

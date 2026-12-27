@@ -19,6 +19,8 @@ import {
   type Role,
   type StaffProfile,
 } from "@/lib/staff-data";
+import { isoDate, today } from "@/lib/dates";
+import { joiningDateProblem } from "@/lib/payroll-store";
 
 export const Route = createFileRoute("/staff/team")({
   head: () => ({ meta: [{ title: "Staff Directory — ROOH Staff Workspace" }] }),
@@ -47,7 +49,7 @@ function Team() {
   const list = state.employees.filter((e) =>
     `${e.name} ${e.id} ${e.designation} ${e.department}`.toLowerCase().includes(q.toLowerCase()),
   );
-  const today = new Date().toISOString().slice(0, 10);
+  const today = isoDate();
 
   return (
     <div className="space-y-5">
@@ -159,7 +161,7 @@ function blank(id: string): Employee {
     reportsTo: "",
     phone: "",
     email: "",
-    joined: new Date().toISOString().slice(0, 10),
+    joined: today(),
     workingHours: "08:00-16:00",
     leaveQuota: { Annual: 14, Special: 5, Short: 6, Early: 6 },
     jobSummary: "",
@@ -209,6 +211,11 @@ function EmployeeDialog({
     }
     if (isNew && employees.some((x) => x.id.toUpperCase() === id)) {
       toast.error(`Employee ID ${id} already exists`);
+      return;
+    }
+    const problem = isNew ? null : joiningDateProblem(id, e.joined);
+    if (problem) {
+      toast.error(problem);
       return;
     }
     hr.upsertEmployee({
@@ -464,18 +471,19 @@ function ProfileSections({
   onChange: (p: StaffProfile) => void;
 }) {
   const u = <K extends keyof StaffProfile>(k: K, v: StaffProfile[K]) => onChange({ ...p, [k]: v });
-  const txt = (k: keyof StaffProfile, label: string, ph = "") => (
+  type TextField = Exclude<keyof StaffProfile, "stage" | "experience">;
+  const txt = (k: TextField, label: string, ph = "") => (
     <F label={label}>
       <Input
-        value={p[k] as string}
+        value={p[k]}
         placeholder={ph}
-        onChange={(v) => u(k, v.target.value as never)}
+        onChange={(v) => u(k, v.target.value)}
         className="h-11 rounded-xl"
       />
     </F>
   );
-  const date = (k: keyof StaffProfile, label: string) => (
-    <DateField label={label} value={p[k] as string} onChange={(v) => u(k, v as never)} />
+  const date = (k: TextField, label: string) => (
+    <DateField label={label} value={p[k]} onChange={(v) => u(k, v)} />
   );
   const exp = (i: number, patch: Partial<StaffProfile["experience"][number]>) =>
     u(
@@ -678,10 +686,10 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 function F({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1.5">
-      <Label className="text-xs">{label}</Label>
+    <Label className="block space-y-1.5 font-normal">
+      <span className="block text-xs font-medium">{label}</span>
       {children}
-    </div>
+    </Label>
   );
 }
 function Sel({

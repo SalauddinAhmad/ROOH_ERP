@@ -1,8 +1,11 @@
 // Admission leads (Facebook ads, website, walk-in, referral …) from first contact to admission.
 // Demo store in localStorage, synced across open tabs. The real server must receive Facebook leads via a
 // verified webhook, apply the same validation/dedupe rules and keep every activity as an append-only log.
-import { useSyncExternalStore } from "react";
+import { createBrowserStore } from "./browser-store";
+import { archiveRow, type WithArchive } from "./archive";
+import { parseCsv } from "./csv";
 import { getStudents } from "./student-store";
+import { isoDate } from "./dates";
 
 export const LEAD_SOURCES = [
   "Facebook Ads",
@@ -65,11 +68,10 @@ export interface Lead {
   studentId: string;
   activities: LeadActivity[];
 }
-interface State {
+interface State extends WithArchive {
   leads: Lead[];
 }
 
-const KEY = "rooh-lead-store-v1";
 const iso = () => new Date().toISOString();
 const seed = (): State => ({
   leads: [
@@ -140,48 +142,10 @@ const seed = (): State => ({
   ],
 });
 
-let state: State | null = null;
-const listeners = new Set<() => void>();
-function load(): State {
-  if (state) return state;
-  if (typeof window === "undefined") return seed();
-  try {
-    const raw = localStorage.getItem(KEY);
-    state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
-  } catch {
-    state = seed();
-  }
-  return state!;
-}
-function set(fn: (s: State) => State) {
-  state = fn(load());
-  localStorage.setItem(KEY, JSON.stringify(state));
-  listeners.forEach((l) => l());
-}
-// Live updates: another open tab/device-window saving leads refreshes this one instantly.
-if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-  window.addEventListener("storage", (e) => {
-    if (e.key === KEY) {
-      state = null;
-      listeners.forEach((l) => l());
-    }
-  });
-}
-const SERVER = seed();
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
-export function useLeads<T>(sel: (s: State) => T): T {
-  return sel(useSyncExternalStore(subscribe, load, () => SERVER));
-}
-export const getLeads = () => load();
-export function __resetLeads() {
-  state = null;
-  if (typeof localStorage !== "undefined") localStorage.removeItem(KEY);
-}
+const store = createBrowserStore<State>({ key: "rooh-lead-store-v1", seed });
+export const useLeads = store.use;
+export const getLeads = store.get;
+export const __resetLeads = store.reset;
 
 // ---------- rules ----------
 type R = string | null;
@@ -202,7 +166,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const nextId = (s: State) =>
   `LD-${Math.max(1000, ...s.leads.map((l) => Number(l.id.slice(3)) || 0)) + 1}`;
 export const duplicateOf = (phone: string, exceptId?: string) =>
-  load().leads.find((l) => l.phone === normPhone(phone) && l.id !== exceptId);
+  store.get().leads.find((l) => l.phone === normPhone(phone) && l.id !== exceptId);
 
 export type LeadInput = Pick<
   Lead,
@@ -242,7 +206,7 @@ const act = (kind: LeadActivity["kind"], note: string, by: string, outcome = "")
   by,
 });
 const patch = (id: string, fn: (l: Lead) => Lead) =>
-  set((s) => ({ ...s, leads: s.leads.map((l) => (l.id === id ? fn(l) : l)) }));
+  store.set((s) => ({ ...s, leads: s.leads.map((l) => (l.id === id ? fn(l) : l)) }));
 
 export const leads = {
   save(x: LeadInput, by: string): R {
@@ -262,10 +226,10 @@ export const leads = {
       area: x.area.trim(),
     };
     if (x.id) {
-      if (!load().leads.some((l) => l.id === x.id)) return "Lead not found";
+      if (!store.get().leads.some((l) => l.id === x.id)) return "Lead not found";
       patch(x.id, (l) => ({ ...l, ...clean, id: l.id }));
     } else {
-      set((s) => ({
+      store.set((s) => ({
         ...s,
         leads: [
           {
@@ -292,7 +256,7 @@ export const leads = {
     by: string,
     nextFollowUp?: string,
   ): R {
-    const l = load().leads.find((o) => o.id === id);
+    const l = store.get().leads.find((o) => o.id === id);
     if (!l) return "Lead not found";
     if (!ACTIVITY.includes(kind)) return "Choose the activity type";
     if (outcome && !(OUTCOMES as readonly string[]).includes(outcome))
@@ -313,7 +277,7 @@ export const leads = {
     by: string,
     opts: { lostReason?: string; applicantId?: string; studentId?: string } = {},
   ): R {
-    const l = load().leads.find((o) => o.id === id);
+    const l = store.get().leads.find((o) => o.id === id);
     if (!l) return "Lead not found";
     if (!STAGES.includes(stage)) return "Unknown stage";
     if (l.stage === stage) return null;
@@ -345,7 +309,7 @@ export const leads = {
     return null;
   },
   remove(id: string) {
-    set((s) => ({ ...s, leads: s.leads.filter((l) => l.id !== id) }));
+    store.set((s) => archiveRow(s, "leads", id));
   },
 
   /** Imports CSV text (Facebook Lead Ads export or any sheet). Skips invalid rows and duplicate numbers. */
@@ -385,7 +349,7 @@ export const leads = {
         invalid: 0,
         error: "File needs a name column and a phone column",
       };
-    const s = load();
+    const s = store.get();
     const seen = new Set(s.leads.map((l) => l.phone));
     let n = Math.max(1000, ...s.leads.map((l) => Number(l.id.slice(3)) || 0));
     const out: Lead[] = [];
@@ -433,47 +397,12 @@ export const leads = {
         activities: [act("Import", `Imported from ${source} file`, by)],
       });
     }
-    if (out.length) set((st) => ({ ...st, leads: [...out.reverse(), ...st.leads] }));
+    if (out.length) store.set((st) => ({ ...st, leads: [...out.reverse(), ...st.leads] }));
     return { added: out.length, duplicates, invalid };
   },
 };
 
-/** RFC 4180 CSV parser (quotes, escaped quotes, CRLF, BOM). */
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = "";
-  let q = false;
-  const t = text.replace(/^\uFEFF/, "");
-  for (let i = 0; i < t.length; i++) {
-    const ch = t[i]!;
-    if (q) {
-      if (ch === '"') {
-        if (t[i + 1] === '"') {
-          cell += '"';
-          i++;
-        } else q = false;
-      } else cell += ch;
-    } else if (ch === '"') q = true;
-    else if (ch === "," || ch === "\t") {
-      row.push(cell);
-      cell = "";
-    } else if (ch === "\n" || ch === "\r") {
-      if (ch === "\r" && t[i + 1] === "\n") i++;
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = "";
-    } else cell += ch;
-  }
-  if (cell || row.length) {
-    row.push(cell);
-    rows.push(row);
-  }
-  return rows;
-}
-
-export const stats = (list: Lead[], today = new Date().toISOString().slice(0, 10)) => {
+export const stats = (list: Lead[], today = isoDate()) => {
   const admitted = list.filter((l) => l.stage === "Admitted").length;
   const closed = admitted + list.filter((l) => l.stage === "Lost").length;
   return {

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Card, IconTile, PageHeader, Pill } from "@/components/app/ui";
 import { RequirePerm } from "@/components/app/RequirePerm";
 import { hr, useHR, type Branch } from "@/lib/hr-store";
+import { studentsInBranch } from "@/lib/student-store";
 
 export const Route = createFileRoute("/staff/branches")({
   head: () => ({
@@ -88,7 +89,9 @@ function BranchCard({ b, canRemove }: { b: Branch; canRemove: boolean }) {
         canRemove ? (
           <button
             onClick={() => {
-              if (confirm(`Remove ${b.name}?`)) hr.removeBranch(b.id);
+              if (!confirm(`Remove ${b.name}?`)) return;
+              const error = hr.removeBranch(b.id, studentsInBranch(b.id));
+              if (error) toast.error(error);
             }}
             className="rounded-full p-2 text-destructive hover:bg-destructive/10"
             aria-label={`Remove ${b.name}`}

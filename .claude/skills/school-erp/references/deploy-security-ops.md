@@ -28,7 +28,7 @@ The repository is enough to continue: `docs/NEW_PC_SETUP.md` (owner, Bengali) an
 - Child data: private media, no fabricated photos.
 
 ## Health and backups
-`/api/health` → `{"app":"ok","database":"ok"|"down"|"not-configured"}`. Nightly `pg_dump` with 30-day retention is documented; cron execution, offsite copy and restore drill are **unverified / not done**.
+`/api/health` → `{"app":"ok","database":"ok"|"down"|"not-configured"}`, status 503 when the database is down. Nightly `pg_dump` with 30-day retention is documented; cron execution, offsite copy and restore drill are **unverified / not done**.
 
 ## Real data migration (`docs/migration-school-data.md`)
 School supplies exports; keep original IDs and receipt numbers; staging trial import; reconcile counts and money; school written sign-off; keep old ERP read-only. Never switch off the old ERP without sign-off.

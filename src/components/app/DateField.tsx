@@ -58,7 +58,7 @@ export function DateField({
         <PopoverTrigger asChild disabled={disabled}>
           <button
             type="button"
-            aria-label={label}
+            aria-label={`${label || "Date"}: ${date ? nice(date) : "not chosen"}`}
             className="group flex h-11 w-full items-center gap-3 rounded-xl border bg-background px-3 text-left text-sm outline-none transition hover:border-brand focus:border-brand focus:ring-2 focus:ring-brand/20 data-[state=open]:border-brand"
           >
             <span className="grid size-7 place-items-center rounded-lg bg-brand-soft text-brand transition group-hover:bg-brand group-hover:text-brand-foreground">

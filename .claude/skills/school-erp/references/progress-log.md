@@ -8,6 +8,50 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-27 — Discounts apply only to bills made on or after the day the Chairman approved them; older bills keep their amount (was A10, F33).
+- Pending: Next owner decision A11 (bills, transfers, petty cash and karz need no second person).
+- Checks: 347 tests in 34 files pass, tsc, eslint and prettier clean
+
+## 2026-12-27 — Fee forward duplicate rule and skipped-student list (F32), with the 346 tests
+- Pending: Next owner decision A10 (a new discount changes old paid invoices), then A11 and the other open items.
+- Checks: 346 tests in 34 files pass, tsc and eslint clean; browser check of the skipped list not done
+
+## 2026-12-27 — Fee forward: a student billed twice for the same fee type and month is skipped whatever the description or kind (was A9, F32); the forward form lists who was skipped.
+- Pending: Next owner decision A10 (a new discount changes old paid invoices), then A11 and the other open items.
+- Checks: 346 tests in 34 files pass, tsc and eslint clean; browser check of the skipped list not done
+
+## 2026-12-27 — Salary sheet approval (F31, was A22): HR prepares and sends the month's salary, only the Managing Director approves it or returns it with a reason; amounts are frozen while it waits; every payroll write checks permission in the store.
+- Pending: Next owner decision A9 (same fee billed twice), then A10 and the other open items.
+- Checks: 346 tests in 34 files pass, tsc and eslint clean, node-server build ok; send, return, resend and approve checked in the browser at 390px
+
+## 2026-12-27 — Finished the review of F30 (salary between joining and leaving) and fixed its four findings: an absence after the last working day in a 31-day month is paid back in the settlement; a new joining date cannot be in a month submitted with the old job on the sheet; Resign C&B says when the last month was submitted without the person; Late Warning uses the late rule of the submitted sheet.
+- Pending: A22 is next: a second person for the salary sheet (owner decides). Then A9, A10 and the other open items.
+- Checks: 336 tests in 34 files pass, tsc and eslint clean, node-server build ok, settlement and late warning checked in the browser at 390px
+
+## 2026-12-27 — Salary period (F30), second round: one shared calculation of what is still owed for a submitted month; the sheet keeps the attendance, leave and late rule it was made with; a new joining date after the last working day is refused until the old job is settled; overtime payroll, late warning, comparison and month inputs follow the salary sheet; Resign C&B says when nothing can be suggested
+- Pending: Independent review of this round is still running, its findings are not in yet; then final checks, commit and push to chore/dev-setup; next owner decision A22
+- Checks: vitest 34 files, 332 tests pass (before a last change of one message text; the 67 payroll tests pass after it); tsc and eslint 0 before that change; node-server build 0; pay pages looked at in the browser at desktop width with demo data
+
+## 2026-12-27 — Salary period (was A7 and A23): no salary before joining or after the last working day, leave counted per month, a month that has not started cannot be submitted, last salary paid by the salary sheet only and the settlement suggests what is left over (finalPayOf).
+- Pending: Independent review of this change is still running; its findings, the commit and the push follow. Then owner decision A22 (one person enters and submits payroll).
+- Checks: vitest 34 files, 318 tests pass; tsc --noEmit exit 0; eslint exit 0; node-server build exit 0; salary pages checked in a local browser with test data
+
+## 2026-12-27 — A6: a salary change counts from its start month, months already submitted are paid once as arrears with the next salary, and every change of the gross salary (first salary, raise, cut) needs a second person. Settlement and bank list read the submitted sheet. Old salaries that nobody approved are listed
+- Pending: Owner decisions, next A7 with A23 (joining and leaving dates in the salary), then A22 (one person enters and submits payroll). Real staff list on the VPS, then remove the demo login
+- Checks: vitest 34 files, 294 tests pass; tsc --noEmit exit 0; eslint exit 0; node-server build exit 0 (before the last label class change); browser with demo data: salary, payslip, bank list, 390 px without sideways scroll
+
+## 2026-12-27 — Waiting items, jobs 1 and 2: number boxes in payroll keep decimals (F25), a salary increment needs another person to decide and saves who made and decided it (F26), and saved times show the Dhaka date after midnight, which also fixes the canteen daily limit (F27). Leading zeros are dropped in number boxes; the real password tests got more time on slow PCs.
+- Pending: Owner answers on A1-A7 and A9-A21, one by one; O9 exam weight and grade boxes drop decimals; merge of chore/dev-setup into main (deploys the live site); real staff list and VPS access for B3.
+- Checks: vitest 34 files, 271 tests pass; tsc --noEmit exit 0; eslint exit 0; node-server build exit 0; browser at 390 px: salary, allowances, canteen sales, reports and shifts, month-end, dashboard. Canteen and closing pages had no records, resign settlement had no approved case, so their date and amount cells were not seen in a browser.
+
+## 2026-12-25 — Second review of the change, five faults fixed: calendar archive kept on save, audience text with class lists and ranges, clear message for a closed month in fee forward, true safety-report message, a section of another session can be deleted; a try without a server login is no longer counted
+- Pending: Owner's decisions A1-A21 in docs/KNOWN_ISSUES.md; try staff login and import on a real PostgreSQL; real staff list, then remove the demo login; B4-B8 move module data to the server
+- Checks: 33 files, 247 tests passed; tsc and lint clean; production build ok; touched pages opened at 1440 and 390 px
+
+## 2026-12-25 — Full code check: 17 stores share one save tool; Dhaka dates, record numbers, CSV and downloads in shared files; decisions cannot be made twice or by the asker; login limit and security headers; facility amount change needs approval again; Front Office lists fit a phone; coding rules in docs/CODE_STANDARD.md, enforced by lint and 'bun run check'
+- Pending: Owner's decisions A1-A21 in docs/KNOWN_ISSUES.md; try staff login and import on a real PostgreSQL; real staff list, then remove the demo login; B4-B8 move module data to the server
+- Checks: 33 files, 232 tests passed; tsc and lint clean; production build ok; 217 staff and 22 portal pages opened at 1440 and 390 px
+
 ## 2026-12-25 — Mac setup guide corrected. B3 code: requireStaff(perm) middleware, server logins re-checked on open and focus, tabs follow the current login, staff list import command, safer staff-login command, no NaN for new staff.
 - Pending: B3: load the real staff list on the VPS, then remove the demo login with approval. Login and import not yet tried on a real PostgreSQL; the Mac guide not yet tried on a Mac. Merge chore/dev-setup to main (deploys) needs approval.
 - Checks: vitest 18 files / 143 tests pass; tsc clean; production build ok; browser check of guardian login, demo login, two tabs, server down.

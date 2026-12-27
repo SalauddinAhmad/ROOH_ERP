@@ -1,9 +1,11 @@
 // Finance & Accounts from the old ERP: income, expenses, accounts (cash book), budget, Karz-e-Hassana.
 // Demo store in localStorage. Money only counts in the books after approval by someone other than
 // the person who entered it. The school's server must apply the same `ledger()` and approval rules.
-import { useSyncExternalStore } from "react";
+import { createBrowserStore } from "./browser-store";
+import { createIdMaker, repairIds } from "./record-ids";
 import { getFees, type Payment } from "./fee-store";
 import { can, getEmployee, approvalCheck } from "./hr-store";
+import { daysAgo, today } from "./dates";
 
 export const ACCOUNTS = ["Cash", "Bank", "Other"] as const;
 export type Account = (typeof ACCOUNTS)[number];
@@ -113,6 +115,7 @@ export interface Budget {
   lines: BudgetLine[];
   status: "Draft" | "Submitted" | "Approved" | "Rejected";
   byId: string;
+  decidedBy?: string | undefined;
 }
 export const KARZ_STEPS = ["HR", "Manager", "Super Admin"] as const;
 export type KarzStep = (typeof KARZ_STEPS)[number];
@@ -130,6 +133,8 @@ export interface Karz {
   months: number;
   monthly: number;
   approvals: Record<KarzStep, Approval>;
+  /** Employee ID of the person who decided each step. */
+  signedBy?: Partial<Record<KarzStep, string>> | undefined;
   disbursed?: { date: string; account: Account } | undefined;
   repayments: Repay[];
   session: string;
@@ -169,14 +174,6 @@ interface State {
   opening: Record<Account, number>;
   seq: number;
 }
-
-const KEY = "rooh-finance-store-v1";
-export const today = () => new Date().toISOString().slice(0, 10);
-const ago = (n: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
-};
 
 function seed(): State {
   const ih = (name: string, type: IncomeHead["type"], price = 0): IncomeHead => ({
@@ -222,7 +219,7 @@ function seed(): State {
       {
         id: "IN-0001",
         kind: "Student",
-        date: ago(2),
+        date: daysAgo(2),
         head: "Diary",
         studentId: "RIS-2026-001",
         qty: 1,
@@ -238,7 +235,7 @@ function seed(): State {
       {
         id: "IN-0002",
         kind: "General",
-        date: ago(1),
+        date: daysAgo(1),
         head: "Donation",
         studentId: "",
         qty: 1,
@@ -255,7 +252,7 @@ function seed(): State {
     expenses: [
       {
         id: "EX-0001",
-        date: ago(3),
+        date: daysAgo(3),
         head: "Utility Bills",
         subHead: "Electricity",
         type: "Monthly bill",
@@ -270,7 +267,7 @@ function seed(): State {
       },
       {
         id: "EX-0002",
-        date: ago(1),
+        date: daysAgo(1),
         head: "Cleaning & Hygiene",
         subHead: "",
         type: "Supplies",
@@ -293,7 +290,7 @@ function seed(): State {
         supplier: "Dhaka Stationers",
         contact: "01700000000",
         billNo: "DS-552",
-        date: ago(4),
+        date: daysAgo(4),
         amount: 12500,
         status: "Unpaid",
         byId: "EMP-002",
@@ -304,44 +301,24 @@ function seed(): State {
   };
 }
 
-let state: State | null = null;
-let SERVER: State | null = null;
-const listeners = new Set<() => void>();
-function load(): State {
-  if (state) return state;
-  if (typeof window === "undefined") return (SERVER ??= seed());
-  try {
-    const raw = localStorage.getItem(KEY);
-    state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
-  } catch {
-    state = seed();
-  }
-  return state ?? (state = seed());
-}
-function set(fn: (s: State) => State) {
-  state = fn(load());
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* keep in memory */
-  }
-  listeners.forEach((l) => l());
-}
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
-export function useFinance<T>(select: (s: State) => T): T {
-  return select(useSyncExternalStore(subscribe, load, () => (SERVER ??= seed())));
-}
-export const getFinance = () => load();
-const nextId = (p: string) => {
-  const n = load().seq + 1;
-  set((s) => ({ ...s, seq: n }));
-  return `${p}-${String(n).padStart(4, "0")}`;
-};
+const store = createBrowserStore<State>({
+  key: "rooh-finance-store-v1",
+  seed,
+  migrate: (saved) =>
+    repairIds(saved, [
+      "incomes",
+      "expenses",
+      "transfers",
+      "petty",
+      "bills",
+      "budgets",
+      "karz",
+      "reconciliations",
+    ]),
+});
+export const useFinance = store.use;
+export const getFinance = store.get;
+const nextId = createIdMaker(store);
 type R = { ok: true } | { ok: false; error: string };
 const fail = (error: string): R => ({ ok: false, error });
 const money = (n: number) => Number.isFinite(n) && n > 0 && n <= 100_000_000;
@@ -358,7 +335,7 @@ export interface LedgerRow {
 }
 /** Every approved money movement. Fee payments come from the Fees section (approved only). */
 export function ledger(
-  s: State = load(),
+  s: State = store.get(),
   feePayments: Payment[] = getFees().payments,
 ): LedgerRow[] {
   const rows: LedgerRow[] = [];
@@ -485,7 +462,7 @@ export function ledger(
   }
   return rows.sort((a, b) => a.date.localeCompare(b.date) || a.ref.localeCompare(b.ref));
 }
-export function balanceOfAccount(acc: Account, upTo = "9999-12-31", s: State = load()) {
+export function balanceOfAccount(acc: Account, upTo = "9999-12-31", s: State = store.get()) {
   return ledger(s)
     .filter((r) => r.account === acc && r.date <= upTo)
     .reduce((b, r) => b + r.inAmt - r.outAmt, s.opening[acc]);
@@ -504,9 +481,11 @@ export const karzStatus = (k: Karz) =>
           : "Running"
         : "Approved"
       : "Pending";
-/** Which approval step a role may sign. */
-export const karzStepOf = (role: string): KarzStep | null =>
-  role === "super_admin" ? "Super Admin" : role === "hr_admin" ? "HR" : null;
+/** Budgets, loans and payouts are decided by the Chairman (Super Admin) only. */
+export const isFinalApprover = (role?: string) => role === "super_admin";
+/** HR signs the HR step; the Chairman signs the Manager and Super Admin steps. */
+export const canSignKarz = (role: string | undefined, step: KarzStep) =>
+  step === "HR" ? role === "hr_admin" : isFinalApprover(role);
 
 export function monthBounds(month: string) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return null;
@@ -519,7 +498,7 @@ export function monthBounds(month: string) {
 }
 export function monthSummary(
   month: string,
-  s: State = load(),
+  s: State = store.get(),
   payments: Payment[] = getFees().payments,
 ) {
   const bounds = monthBounds(month);
@@ -537,26 +516,34 @@ export function monthSummary(
   });
 }
 export function closedDate(date: string): boolean {
-  return load().closes.some((c) => date.slice(0, 7) <= c.month);
+  return store.get().closes.some((c) => date.slice(0, 7) <= c.month);
 }
-const locked = (date: string): R | null =>
-  closedDate(date) ? fail("This accounting period is closed") : null;
+const PERIOD_CLOSED = "This accounting period is closed";
+const locked = (date: string): R | null => (closedDate(date) ? fail(PERIOD_CLOSED) : null);
+/** Why money cannot be entered on this date (null when it can). Every module that posts money asks this. */
+export function entryDateError(date: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today())
+    return "Choose a valid date, not in the future";
+  return closedDate(date) ? PERIOD_CLOSED : null;
+}
+/** Date and amount together; other stores call it before they change their own records. */
+export const postingError = (date: string, amount: number): string | null =>
+  entryDateError(date) ?? (money(amount) ? null : "Amount must be more than 0");
 
 export const finance = {
   reconcile(input: Omit<Reconciliation, "id" | "book" | "difference" | "savedAt">): R {
     const employee = getEmployee(input.byId);
     if (!employee || !can(employee, "finance.close"))
       return fail("You do not have closing permission");
-    if (locked(input.date)) return fail("This accounting period is closed");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || input.date > today())
-      return fail("Choose a valid date, not in the future");
+    const wrongDate = entryDateError(input.date);
+    if (wrongDate) return fail(wrongDate);
     if (![input.statement, input.adjustment].every(Number.isFinite) || input.statement < 0)
       return fail("Enter valid balances");
     if (!input.note.trim()) return fail("Statement reference or cash-count note is required");
     const book = balanceOfAccount(input.account, input.date),
       difference = Math.round((input.statement + input.adjustment - book) * 100) / 100;
     const id = nextId("RC");
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       reconciliations: [
         { ...input, id, book, difference, savedAt: new Date().toISOString() },
@@ -568,7 +555,7 @@ export const finance = {
   closeMonth(month: string, byId: string): R {
     const employee = getEmployee(byId),
       bounds = monthBounds(month),
-      s = load();
+      s = store.get();
     if (!employee || !can(employee, "finance.close"))
       return fail("You do not have closing permission");
     if (!bounds || bounds.to >= today()) return fail("Only a completed month can be closed");
@@ -583,59 +570,62 @@ export const finance = {
         return fail(`Reconcile ${account} at month-end with zero difference first`);
     }
     const accounts = monthSummary(month);
-    set((x) => ({
+    store.set((x) => ({
       ...x,
       closes: [{ month, byId, closedAt: new Date().toISOString(), accounts }, ...x.closes],
     }));
     return { ok: true };
   },
   addIncomeHead(h: Omit<IncomeHead, "id" | "active">): R {
-    if (load().incomeHeads.some((x) => x.name.toLowerCase() === h.name.toLowerCase()))
+    if (store.get().incomeHeads.some((x) => x.name.toLowerCase() === h.name.toLowerCase()))
       return fail("This income head already exists");
-    set((s) => ({ ...s, incomeHeads: [...s.incomeHeads, { ...h, id: h.name, active: true }] }));
+    store.set((s) => ({
+      ...s,
+      incomeHeads: [...s.incomeHeads, { ...h, id: h.name, active: true }],
+    }));
     return { ok: true };
   },
   toggleIncomeHead: (id: string) =>
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       incomeHeads: s.incomeHeads.map((h) => (h.id === id ? { ...h, active: !h.active } : h)),
     })),
   addExpenseHead(h: Omit<ExpenseHead, "id" | "active">): R {
     const id = h.parent ? `${h.parent}/${h.name}` : h.name;
-    if (load().expenseHeads.some((x) => x.id.toLowerCase() === id.toLowerCase()))
+    if (store.get().expenseHeads.some((x) => x.id.toLowerCase() === id.toLowerCase()))
       return fail("This expense head already exists");
-    set((s) => ({ ...s, expenseHeads: [...s.expenseHeads, { ...h, id, active: true }] }));
+    store.set((s) => ({ ...s, expenseHeads: [...s.expenseHeads, { ...h, id, active: true }] }));
     return { ok: true };
   },
   toggleExpenseHead: (id: string) =>
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       expenseHeads: s.expenseHeads.map((h) => (h.id === id ? { ...h, active: !h.active } : h)),
     })),
 
   addIncome(i: Omit<Income, "id" | "status" | "checkedBy">): R {
-    const lock = locked(i.date);
-    if (lock) return lock;
-    if (!money(i.amount)) return fail("Amount must be more than 0");
-    set((s) => ({
+    const refused = postingError(i.date, i.amount);
+    if (refused) return fail(refused);
+    const id = nextId("IN");
+    store.set((s) => ({
       ...s,
-      incomes: [{ ...i, id: nextId("IN"), status: "Pending", checkedBy: "" }, ...s.incomes],
+      incomes: [{ ...i, id, status: "Pending", checkedBy: "" }, ...s.incomes],
     }));
     return { ok: true };
   },
   addExpense(e: Omit<Expense, "id" | "status" | "checkedBy">): R {
-    const lock = locked(e.date);
-    if (lock) return lock;
-    if (!money(e.amount)) return fail("Amount must be more than 0");
-    set((s) => ({
+    const refused = postingError(e.date, e.amount);
+    if (refused) return fail(refused);
+    const id = nextId("EX");
+    store.set((s) => ({
       ...s,
-      expenses: [{ ...e, id: nextId("EX"), status: "Pending", checkedBy: "" }, ...s.expenses],
+      expenses: [{ ...e, id, status: "Pending", checkedBy: "" }, ...s.expenses],
     }));
     return { ok: true };
   },
   /** Maker-checker: the person who entered it cannot approve it; expenses cannot overdraw the account. */
   decide(kind: "incomes" | "expenses", id: string, status: "Approved" | "Rejected", by: string): R {
-    const s = load(),
+    const s = store.get(),
       row = s[kind].find((x) => x.id === id);
     if (!row || row.status !== "Pending") return fail("Already decided");
     const employee = getEmployee(by);
@@ -647,7 +637,7 @@ export const finance = {
     if (row.byId === by) return fail("You entered this — another person must approve it");
     if (kind === "expenses" && status === "Approved" && balanceOfAccount(row.account) < row.amount)
       return fail(`Not enough money in ${row.account}`);
-    set((x) => ({
+    store.set((x) => ({
       ...x,
       [kind]: (x[kind] as (Income | Expense)[]).map((r) =>
         r.id === id ? { ...r, status, checkedBy: by } : r,
@@ -656,67 +646,77 @@ export const finance = {
     return { ok: true };
   },
   addTransfer(t: Omit<Transfer, "id">): R {
-    const lock = locked(t.date);
-    if (lock) return lock;
+    const refused = postingError(t.date, t.amount);
+    if (refused) return fail(refused);
     if (t.from === t.to) return fail("Choose two different accounts");
-    if (!money(t.amount)) return fail("Amount must be more than 0");
     if (balanceOfAccount(t.from) < t.amount)
       return fail(`Only ৳${balanceOfAccount(t.from).toLocaleString("en-IN")} is in ${t.from}`);
-    set((s) => ({ ...s, transfers: [{ ...t, id: nextId("TR") }, ...s.transfers] }));
+    const id = nextId("TR");
+    store.set((s) => ({ ...s, transfers: [{ ...t, id }, ...s.transfers] }));
     return { ok: true };
   },
   assignPetty(p: Omit<Petty, "id" | "lines" | "settled">): R {
-    const lock = locked(p.date);
-    if (lock) return lock;
-    if (!money(p.assigned)) return fail("Amount must be more than 0");
-    if (load().petty.some((x) => x.empId === p.empId && !x.settled))
+    const refused = postingError(p.date, p.assigned);
+    if (refused) return fail(refused);
+    if (store.get().petty.some((x) => x.empId === p.empId && !x.settled))
       return fail("This person must settle the previous petty cash first");
     if (balanceOfAccount("Cash") < p.assigned) return fail("Not enough cash in hand");
-    set((s) => ({
+    const id = nextId("PC");
+    store.set((s) => ({
       ...s,
-      petty: [{ ...p, id: nextId("PC"), lines: [], settled: false }, ...s.petty],
+      petty: [{ ...p, id, lines: [], settled: false }, ...s.petty],
     }));
     return { ok: true };
   },
   addPettyLine(id: string, l: PettyLine): R {
-    const lock = locked(l.date);
-    if (lock) return lock;
-    if (!money(l.amount)) return fail("Amount must be more than 0");
-    set((s) => ({
+    const refused = postingError(l.date, l.amount);
+    if (refused) return fail(refused);
+    const petty = store.get().petty.find((p) => p.id === id);
+    if (!petty || petty.settled) return fail("This petty cash is already settled or missing");
+    store.set((s) => ({
       ...s,
-      petty: s.petty.map((p) => (p.id === id && !p.settled ? { ...p, lines: [...p.lines, l] } : p)),
+      petty: s.petty.map((p) => (p.id === id ? { ...p, lines: [...p.lines, l] } : p)),
     }));
     return { ok: true };
   },
-  settlePetty: (id: string) => {
-    if (closedDate(today())) return;
-    set((s) => ({
+  /** Returns what is left to Cash, or pays back what the employee spent above the amount given. */
+  settlePetty(id: string): R {
+    const lock = locked(today());
+    if (lock) return lock;
+    const petty = store.get().petty.find((p) => p.id === id);
+    if (!petty || petty.settled) return fail("This petty cash is already settled or missing");
+    if (pettySpent(petty) - petty.assigned > balanceOfAccount("Cash"))
+      return fail("Not enough cash in hand to reimburse the extra spending");
+    store.set((s) => ({
       ...s,
       petty: s.petty.map((p) => (p.id === id ? { ...p, settled: true, settledOn: today() } : p)),
     }));
+    return { ok: true };
   },
   addBill(b: Omit<Bill, "id" | "status">): R {
-    const lock = locked(b.date);
-    if (lock) return lock;
-    if (!money(b.amount)) return fail("Amount must be more than 0");
+    const refused = postingError(b.date, b.amount);
+    if (refused) return fail(refused);
     if (
-      load().bills.some(
-        (x) =>
-          x.billNo.toLowerCase() === b.billNo.toLowerCase() &&
-          x.supplier.toLowerCase() === b.supplier.toLowerCase(),
-      )
+      store
+        .get()
+        .bills.some(
+          (x) =>
+            x.billNo.toLowerCase() === b.billNo.toLowerCase() &&
+            x.supplier.toLowerCase() === b.supplier.toLowerCase(),
+        )
     )
       return fail("This bill number is already entered for the supplier");
-    set((s) => ({ ...s, bills: [{ ...b, id: nextId("BL"), status: "Unpaid" }, ...s.bills] }));
+    const id = nextId("BL");
+    store.set((s) => ({ ...s, bills: [{ ...b, id, status: "Unpaid" }, ...s.bills] }));
     return { ok: true };
   },
   payBill(id: string, from: Account): R {
     const lock = locked(today());
     if (lock) return lock;
-    const b = load().bills.find((x) => x.id === id);
+    const b = store.get().bills.find((x) => x.id === id);
     if (!b || b.status === "Paid") return fail("Already paid");
     if (balanceOfAccount(from) < b.amount) return fail(`Not enough money in ${from}`);
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       bills: s.bills.map((x) =>
         x.id === id ? { ...x, status: "Paid", paidFrom: from, paidOn: today() } : x,
@@ -727,10 +727,12 @@ export const finance = {
   saveBudget(b: Omit<Budget, "id"> & { id?: string }): R {
     const lock = locked(b.date);
     if (lock) return lock;
-    if (!b.lines.length || b.lines.some((l) => !l.purpose.trim() || l.unit <= 0 || l.qty <= 0))
+    if (!b.lines.length || b.lines.some((l) => !l.purpose.trim() || !(l.unit > 0) || !(l.qty > 0)))
       return fail("Each line needs a purpose, unit cost and quantity");
+    const saved = store.get().budgets.find((x) => x.id === b.id);
+    if (saved && saved.status !== "Draft") return fail("Only a draft budget can be changed");
     const id = b.id ?? nextId("BG");
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       budgets: s.budgets.some((x) => x.id === id)
         ? s.budgets.map((x) => (x.id === id ? { ...b, id } : x))
@@ -738,25 +740,48 @@ export const finance = {
     }));
     return { ok: true };
   },
-  setBudget: (id: string, status: Budget["status"]) =>
-    set((s) => ({ ...s, budgets: s.budgets.map((b) => (b.id === id ? { ...b, status } : b)) })),
+  submitBudget(id: string, byId: string): R {
+    const budget = store.get().budgets.find((b) => b.id === id);
+    if (!budget || budget.status !== "Draft") return fail("Only a draft budget can be submitted");
+    if (budget.byId !== byId) return fail("Only the person who made this budget can submit it");
+    store.set((s) => ({
+      ...s,
+      budgets: s.budgets.map((b) => (b.id === id ? { ...b, status: "Submitted" } : b)),
+    }));
+    return { ok: true };
+  },
+  /** Maker-checker: the Chairman decides, and never on a budget of their own. */
+  decideBudget(id: string, status: "Approved" | "Rejected", byId: string): R {
+    const budget = store.get().budgets.find((b) => b.id === id);
+    if (!budget || budget.status !== "Submitted") return fail("Already decided");
+    if (budget.byId === byId) return fail("You made this budget — another person must approve it");
+    if (!isFinalApprover(getEmployee(byId)?.role)) return fail("You cannot approve budgets");
+    store.set((s) => ({
+      ...s,
+      budgets: s.budgets.map((b) => (b.id === id ? { ...b, status, decidedBy: byId } : b)),
+    }));
+    return { ok: true };
+  },
   requestKarz(k: Omit<Karz, "id" | "approvals" | "repayments" | "monthly">): R {
     if (!money(k.amount) || k.amount > 500000)
       return fail("Amount must be between ৳1 and ৳5,00,000");
     if (!Number.isInteger(k.months) || k.months < 1 || k.months > 36)
       return fail("Return period must be 1–36 months");
     if (
-      load().karz.some(
-        (x) => x.empId === k.empId && ["Pending", "Approved", "Running"].includes(karzStatus(x)),
-      )
+      store
+        .get()
+        .karz.some(
+          (x) => x.empId === k.empId && ["Pending", "Approved", "Running"].includes(karzStatus(x)),
+        )
     )
       return fail("You already have an open Karz request or loan");
-    set((s) => ({
+    const id = nextId("KZ");
+    store.set((s) => ({
       ...s,
       karz: [
         {
           ...k,
-          id: nextId("KZ"),
+          id,
           monthly: Math.ceil(k.amount / k.months),
           approvals: { HR: "Pending", Manager: "Pending", "Super Admin": "Pending" },
           repayments: [],
@@ -766,17 +791,26 @@ export const finance = {
     }));
     return { ok: true };
   },
-  signKarz(id: string, step: KarzStep, a: Approval, byId: string): R {
-    const k = load().karz.find((x) => x.id === id);
+  signKarz(id: string, step: KarzStep, a: "Approved" | "Rejected", byId: string): R {
+    const k = store.get().karz.find((x) => x.id === id);
     if (!k) return fail("Not found");
     if (k.empId === byId) return fail("You cannot approve your own request");
+    if (!canSignKarz(getEmployee(byId)?.role, step))
+      return fail(`You cannot sign the ${step} step`);
+    if (k.approvals[step] !== "Pending") return fail("Already decided");
     const i = KARZ_STEPS.indexOf(step);
     if (KARZ_STEPS.slice(0, i).some((p) => k.approvals[p] !== "Approved"))
       return fail("Earlier approvals are still pending");
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       karz: s.karz.map((x) =>
-        x.id === id ? { ...x, approvals: { ...x.approvals, [step]: a } } : x,
+        x.id === id
+          ? {
+              ...x,
+              approvals: { ...x.approvals, [step]: a },
+              signedBy: { ...x.signedBy, [step]: byId },
+            }
+          : x,
       ),
     }));
     return { ok: true };
@@ -784,10 +818,10 @@ export const finance = {
   disburseKarz(id: string, account: Account): R {
     const lock = locked(today());
     if (lock) return lock;
-    const k = load().karz.find((x) => x.id === id);
+    const k = store.get().karz.find((x) => x.id === id);
     if (!k || karzStatus(k) !== "Approved") return fail("All three approvals are needed first");
     if (balanceOfAccount(account) < k.amount) return fail(`Not enough money in ${account}`);
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       karz: s.karz.map((x) => (x.id === id ? { ...x, disbursed: { date: today(), account } } : x)),
     }));
@@ -796,11 +830,11 @@ export const finance = {
   repayKarz(id: string, amount: number): R {
     const lock = locked(today());
     if (lock) return lock;
-    const k = load().karz.find((x) => x.id === id);
+    const k = store.get().karz.find((x) => x.id === id);
     if (!k || !k.disbursed) return fail("Loan not paid out yet");
     if (!money(amount) || amount > k.amount - karzPaid(k))
       return fail("Amount is more than what remains");
-    set((s) => ({
+    store.set((s) => ({
       ...s,
       karz: s.karz.map((x) =>
         x.id === id ? { ...x, repayments: [...x.repayments, { date: today(), amount }] } : x,

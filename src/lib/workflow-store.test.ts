@@ -72,6 +72,26 @@ describe("workflow rules", () => {
     expect(canSee(s, "EMP-001", s.requests[0]!)).toBe(false);
     expect(canSee(s, "EMP-000", s.requests[0]!)).toBe(true);
   });
+  it("the accused cannot update the case either", () => {
+    createRequest("incident", "EMP-014", {
+      details: "x",
+      accusedId: holderOf(getWorkflow(), "PRINCIPAL")!,
+    });
+    const { id } = getWorkflow().requests[0]!;
+    const action = { action: "Spoke to the family" };
+    expect(updateSafetyCase(id, holderOf(getWorkflow(), "PRINCIPAL")!, action)).toMatch(
+      /names you/,
+    );
+    expect(updateSafetyCase(id, "EMP-000", action)).toBeNull();
+  });
+  it("a concern about the safeguarding lead goes to the Chairman, without telling the lead", () => {
+    const lead = holderOf(getWorkflow(), "PRINCIPAL")!;
+    createRequest("incident", "EMP-014", { details: "x", accusedId: lead });
+    const s = getWorkflow();
+    const { id } = s.requests[0]!;
+    expect(s.tasks.filter((t) => t.requestId === id).map((t) => t.assignee)).toEqual(["EMP-000"]);
+    expect(s.notices.some((n) => n.ref === id && n.toRole === "PRINCIPAL")).toBe(false);
+  });
   it("leave over 3 days goes to the Chairman", () => {
     createRequest("leave", "EMP-001", { from: D, days: "5" });
     expect(getWorkflow().requests[0]!.approval!.approverRole).toBe("CHAIRMAN");

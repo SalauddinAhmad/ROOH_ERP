@@ -1,13 +1,14 @@
 import { Mail } from "lucide-react";
 import { CrudPage, FileChip } from "@/components/app/front-ui";
 import { front, useFront, type Draft, type Post } from "@/lib/front-store";
+import { thisMonth, today } from "@/lib/dates";
 
 /** Postal Dispatch and Postal Receive share one page; only direction and field order differ. */
 export function PostalPage({ kind }: { kind: Post["kind"] }) {
   const all = useFront((s) => s.posts);
   const rows = all.filter((p) => p.kind === kind);
   const out = kind === "dispatch";
-  const month = new Date().toISOString().slice(0, 7);
+  const month = thisMonth();
   const party = out
     ? ({ key: "to", label: "Post To" } as const)
     : ({ key: "from", label: "Post From" } as const);
@@ -32,7 +33,7 @@ export function PostalPage({ kind }: { kind: Post["kind"] }) {
       ]}
       blank={() => ({
         kind,
-        date: new Date().toISOString().slice(0, 10),
+        date: today(),
         from: out ? "ROOH International School" : "",
         to: out ? "" : "ROOH International School",
         ref: "",

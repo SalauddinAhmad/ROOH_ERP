@@ -10,17 +10,17 @@ Verified 10 Nov 2026. The server surface is deliberately small: **3 server funct
 - **Input (zod):** `{ id: string ≤100, password: string ≤200 }` — id = Employee ID or username (case-insensitive).
 - **Logic (`staffLogin` in `auth.server.ts`):**
   1. If `DATABASE_URL` unset → `{status:"no-account"}`.
-  2. Count failed `login_attempts` for identifier in last 15 min; ≥5 → error "Too many attempts".
-  3. Find employee; no row or no hash → `no-account` (no attempt recorded).
-  4. Verify `login_active`, `status='active'`, PBKDF2 password; insert attempt row.
+  2. Find employee; no row or no hash → `no-account` (no attempt recorded).
+  3. Under a database lock per person: the last 5 `login_attempts` within 15 min all failed → error "Too many attempts"; otherwise insert this attempt as failed.
+  4. Verify PBKDF2 password, `login_active` and `status='active'`; on success mark the attempt as ok.
   5. On success insert `auth_sessions` (SHA-256 of 32-byte token, 7 days) and set cookie `rooh_sid` (HttpOnly, SameSite=Lax, Secure when `x-forwarded-proto` https).
 - **Response:** `{status:"ok", employee:{employeeId,name,role}}` | `{status:"no-account"}` | `{status:"error", message}`.
-- **Errors:** any exception is logged and returned as `no-account` → the login page then **falls back to browser demo login** (`src/routes/index.tsx` ~line 61).
+- **Errors:** any exception is logged and returned as `no-account` → the login page then **falls back to browser demo login** (the submit handler in `src/routes/index.tsx`).
 
 ### serverMe — GET
 - Checks the cookie via `staffFromToken` (expiry, kind=staff, authVersion match, active).
 - Returns `{status:"ok", employee}` | `{status:"signed-out"}` | `{status:"no-db"}` | `{status:"error"}`. An outage (`error`) is not a sign-out.
-- Called by the staff layout (`src/routes/staff.tsx`) on opening and on window focus, **only for logins made by the server**. A demo login has no server session and is not checked; that ends when the demo login is removed.
+- Called by the staff layout (`src/routes/staff.tsx`) once on opening for every login, and again on window focus for logins made by the server. **Only a server login is ended by the answer.** A demo login has no server session and stays signed in; that ends when the demo login is removed.
 
 ### serverLogout — POST
 - Deletes the session row (if DB configured) and the cookie. Called on staff logout, and before a demo or guardian login so an earlier staff cookie does not stay.
@@ -35,10 +35,10 @@ Verified 10 Nov 2026. The server surface is deliberately small: **3 server funct
 
 ### GET /api/health (`src/routes/api/health.ts`)
 - Public, no private data. `cache-control: no-store`.
-- Response: `{ app:"ok", database:"ok"|"down"|"not-configured" }`. Used by `deploy.sh` checks and uptime.
+- Response: `{ app:"ok", database:"ok"|"down"|"not-configured" }`. Status 503 when the database is down. For uptime checks; `deploy.sh` does not call it.
 
 ## CLI
-`scripts/staff-login.ts <EmployeeID> ["<Name>" <role> [username]]` — run on the VPS with `.env` loaded; prompts for a password (≥8 chars). New person: name and role are required. Existing person: the ID alone resets the password, name and role change only when typed, and old sessions end. IDs match without regard to capitals; an unknown role or a name belonging to someone else is refused.
+`scripts/staff-login.ts <EmployeeID> ["<Name>" <role> [username]]` — run on the VPS with `.env` loaded; prompts for a password (≥8 chars). New person: name and role are required. Existing person: the ID alone resets the password, name and role change only when typed, and old sessions end. `--enable` turns a login on again after it was turned off. Each run adds a row to `audit_log`. IDs match without regard to capitals; an unknown role or a name belonging to someone else is refused.
 
 `scripts/staff-import.ts staff.csv [--apply]` — adds the staff list to `employees`. Without `--apply` it only checks and shows the result. Columns: `employee_id`, `name`, `role`, and optionally `username`, `phone`, `email`. It skips people who are already there, refuses password columns and Super Admins, and adds nobody if one row is wrong. Take a backup first and keep the CSV outside the Git folder. Not run against a real database yet.
 
@@ -55,4 +55,4 @@ Verified 10 Nov 2026. The server surface is deliberately small: **3 server funct
 Rules for new endpoints: zod-validate input, verify session + permission server-side, run money writes in `db.transaction`, write `audit_log`, return no secrets.
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 143/143. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 347/347. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

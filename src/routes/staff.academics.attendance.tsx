@@ -20,10 +20,10 @@ import {
   classKey,
   dayOf,
   getAcademics,
-  today,
   useAcademics,
   type Mark,
 } from "@/lib/academic-store";
+import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/academics/attendance")({
   head: () => ({

@@ -51,7 +51,7 @@ function Page() {
     <div className="space-y-5">
       <PageHeader
         title="Employee Attendance Period"
-        subtitle={`Office shifts used for late / early checks · session ${activeSessionName(st)}`}
+        subtitle={`Office shifts used for late / early checks · session ${activeSessionName(st)}. Saved for the school server; attendance uses each employee’s working hours for now.`}
       />
       <div className="grid gap-5 lg:grid-cols-3">
         <Card title="Periods" className="lg:col-span-2">

@@ -144,3 +144,34 @@ describe("Voucher summary", () => {
     );
   });
 });
+
+describe("Words and numbers that look alike", () => {
+  const check = (notes: string, amount = 5000) => checkBill({ ...base, notes, amount }, HEADS);
+  it("does not take ordinary words for goods", () => {
+    expect(suggestHead("", "weekly follow-ups with vendor", HEADS).head).toBe("");
+    expect(suggestHead("", "delivery date 3 Oct", HEADS).head).toBe("");
+  });
+  it("still knows UPS in capitals, small-letter brands and plurals", () => {
+    expect(suggestHead("", "one UPS for the office", HEADS).head).toBe("Asset Purchase");
+    expect(suggestHead("desco", "", HEADS).head).toBe("Utility Bills / Electricity");
+    expect(suggestHead("", "bought 10 chairs and 5 tables", HEADS).head).toBe("Asset Purchase");
+  });
+  it("chairs 20 is a quantity, not Rs 20", () => {
+    const r = check("office chairs 20 pcs");
+    expect(r.missing).toContain("Unit price of each item");
+    expect(r.summary).toContain("office chairs");
+  });
+  it("total 100 notebooks is not a total of 100 taka", () => {
+    const differs = (notes: string) =>
+      check(notes).missing.some((m) => m.startsWith("Amount differs"));
+    expect(differs("total 100 notebooks at tk 50 each")).toBe(false);
+    expect(differs("total 4,500 taka")).toBe(true);
+    expect(differs("total tk 4500 paid by cheque")).toBe(true);
+    expect(differs("total 5,000 only")).toBe(false);
+  });
+  it("shows paisa in the summary", () => {
+    expect(check("10 pens", 1250.75).summary).toContain(
+      "৳1,250.75 (One Thousand Two Hundred Fifty Taka and Seventy Five Paisa Only)",
+    );
+  });
+});

@@ -6,7 +6,7 @@ import { Card, PageHeader, Pill } from "@/components/app/ui";
 import { RequirePerm } from "@/components/app/RequirePerm";
 import { useEmployeeCtx } from "@/components/app/context";
 import { Button } from "@/components/ui/button";
-import { hr, leaveUsed, useHR, type LeaveStatus } from "@/lib/hr-store";
+import { hr, leaveLeft, leaveTone, leaveYear, useHR, type LeaveStatus } from "@/lib/hr-store";
 import { fmtDate } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/leave-requests")({
@@ -51,23 +51,13 @@ function LeaveRequests() {
           <div className="divide-y">
             {list.map((l) => {
               const emp = employees.find((e) => e.id === l.empId);
-              const left = emp ? emp.leaveQuota[l.type] - leaveUsed(emp.id, leaves)[l.type] : 0;
+              const left = emp ? leaveLeft(emp, l.type, leaves, leaveYear(l)) : 0;
               return (
                 <div key={l.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-semibold">{emp?.name ?? l.empId}</p>
-                      <Pill
-                        tone={
-                          l.status === "Approved"
-                            ? "success"
-                            : l.status === "Rejected"
-                              ? "danger"
-                              : "brand"
-                        }
-                      >
-                        {l.status}
-                      </Pill>
+                      <Pill tone={leaveTone(l.status)}>{l.status}</Pill>
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {emp?.designation} · {l.type} leave · {l.days} day{l.days > 1 ? "s" : ""} ·{" "}
@@ -87,8 +77,9 @@ function LeaveRequests() {
                         variant="outline"
                         className="rounded-lg"
                         onClick={() => {
-                          hr.decideLeave(l.id, "Rejected", me.name);
-                          toast("Leave rejected");
+                          const error = hr.decideLeave(l.id, "Rejected", me.id);
+                          if (error) toast.error(error);
+                          else toast("Leave rejected");
                         }}
                       >
                         <X className="size-4" /> Reject
@@ -97,8 +88,9 @@ function LeaveRequests() {
                         size="sm"
                         className="rounded-lg bg-success text-primary-foreground hover:bg-success/90"
                         onClick={() => {
-                          hr.decideLeave(l.id, "Approved", me.name);
-                          toast.success("Leave approved");
+                          const error = hr.decideLeave(l.id, "Approved", me.id);
+                          if (error) toast.error(error);
+                          else toast.success("Leave approved");
                         }}
                       >
                         <Check className="size-4" /> Approve

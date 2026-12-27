@@ -1,7 +1,7 @@
 // Server-only staff authentication against the central PostgreSQL database.
 // Passwords: salted PBKDF2-SHA256 (210k). Sessions: random token in an HttpOnly
 // cookie; only its SHA-256 hash is stored in auth_sessions.
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import { authSessions, employees, loginAttempts } from "./db/schema";
 import { serverPermsOf, type Permission } from "./hr-store";
@@ -55,6 +55,32 @@ export type LoginResult =
   | { status: "no-account" }
   | { status: "error"; message: string };
 
+const WRONG = "ID or password is incorrect.";
+
+/**
+ * Writes the attempt down as failed BEFORE the password is checked, one at a time per person,
+ * so many requests sent together cannot all slip under the limit.
+ * Returns the attempt's id, or null when the last MAX_FAILS attempts in the window all failed.
+ */
+async function reserveAttempt(identifier: string, ip: string | null): Promise<number | null> {
+  const since = new Date(Date.now() - WINDOW_MIN * 60_000);
+  return getDb().db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${identifier}, 0))`);
+    const last = await tx
+      .select({ ok: loginAttempts.ok })
+      .from(loginAttempts)
+      .where(and(eq(loginAttempts.identifier, identifier), gt(loginAttempts.at, since)))
+      .orderBy(desc(loginAttempts.id))
+      .limit(MAX_FAILS);
+    if (last.length === MAX_FAILS && last.every((a) => !a.ok)) return null;
+    const [row] = await tx
+      .insert(loginAttempts)
+      .values({ identifier, ip, ok: false })
+      .returning({ id: loginAttempts.id });
+    return row!.id;
+  });
+}
+
 export async function staffLogin(
   idOrUser: string,
   password: string,
@@ -63,21 +89,7 @@ export async function staffLogin(
 ): Promise<LoginResult> {
   const { db } = getDb();
   const ident = idOrUser.trim().toLowerCase();
-  if (!ident || !password) return { status: "error", message: "ID or password is incorrect." };
-
-  const since = new Date(Date.now() - WINDOW_MIN * 60_000);
-  const [{ fails } = { fails: 0 }] = await db
-    .select({ fails: sql<number>`count(*)::int` })
-    .from(loginAttempts)
-    .where(
-      and(
-        eq(loginAttempts.identifier, ident),
-        eq(loginAttempts.ok, false),
-        gt(loginAttempts.at, since),
-      ),
-    );
-  if (fails >= MAX_FAILS)
-    return { status: "error", message: `Too many attempts. Try again in ${WINDOW_MIN} minutes.` };
+  if (!ident || !password) return { status: "error", message: WRONG };
 
   const [emp] = await db
     .select()
@@ -86,24 +98,32 @@ export async function staffLogin(
       sql`lower(${employees.employeeId}) = ${ident} or lower(${employees.username}) = ${ident}`,
     )
     .limit(1);
-  if (!emp || !emp.passwordHash) return { status: "no-account" };
+  // "no-account" sends the caller to the demo login; it goes away together with that login.
+  // It is not counted, or a person who used the demo login could not use a new password at once.
+  if (!emp?.passwordHash) return { status: "no-account" };
+  // Counted per person: the Employee ID and the username share one set of tries.
+  const attempt = await reserveAttempt(emp.employeeId.toLowerCase(), ip);
+  if (attempt === null)
+    return { status: "error", message: `Too many attempts. Try again in ${WINDOW_MIN} minutes.` };
 
-  const ok =
-    emp.loginActive &&
-    emp.status === "active" &&
-    (await verifyPassword(password, emp.passwordHash));
-  await db.insert(loginAttempts).values({ identifier: ident, ip, ok });
-  if (!ok) return { status: "error", message: "ID or password is incorrect." };
+  // The password is always checked, so a turned-off login does not answer faster.
+  const passwordOk = await verifyPassword(password, emp.passwordHash);
+  if (!passwordOk || !emp.loginActive || emp.status !== "active")
+    return { status: "error", message: WRONG };
 
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
-  await db.insert(authSessions).values({
-    tokenHash: await sha256(token),
-    kind: "staff",
-    subjectId: emp.employeeId,
-    authVersion: emp.authVersion,
-    expiresAt: new Date(Date.now() + SESSION_DAYS * 86_400_000),
-    ip,
-    userAgent: ua?.slice(0, 300) ?? null,
+  const tokenHash = await sha256(token);
+  await db.transaction(async (tx) => {
+    await tx.update(loginAttempts).set({ ok: true }).where(eq(loginAttempts.id, attempt));
+    await tx.insert(authSessions).values({
+      tokenHash,
+      kind: "staff",
+      subjectId: emp.employeeId,
+      authVersion: emp.authVersion,
+      expiresAt: new Date(Date.now() + SESSION_DAYS * 86_400_000),
+      ip,
+      userAgent: ua?.slice(0, 300) ?? null,
+    });
   });
   return {
     status: "ok",

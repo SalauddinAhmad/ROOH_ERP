@@ -11,8 +11,19 @@ import {
 import { toast } from "sonner";
 import { downloadPadPdf, printPad } from "@/lib/print-pad";
 import { useEmployee } from "@/lib/session";
+import { today } from "@/lib/dates";
+import { saveFile } from "@/lib/download";
 
-const cellText = (c: Element) => (c.textContent ?? "").replace(/\s+/g, " ").trim();
+const UNPRINTED_INPUTS = ["checkbox", "radio", "hidden", "file", "password"];
+/** What a person reads in the node: form fields count with their chosen value. */
+function shownText(n: Node): string {
+  if (n instanceof HTMLSelectElement) return n.selectedOptions[0]?.text ?? "";
+  if (n instanceof HTMLTextAreaElement) return n.value;
+  if (n instanceof HTMLInputElement) return UNPRINTED_INPUTS.includes(n.type) ? "" : n.value;
+  if (n.nodeType === Node.TEXT_NODE) return n.textContent ?? "";
+  return Array.from(n.childNodes, shownText).join("");
+}
+const cellText = (c: Element) => shownText(c).replace(/\s+/g, " ").trim();
 /** Neutralise spreadsheet formula injection. */
 const safe = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
 const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -40,11 +51,12 @@ function rowsOf(t: HTMLTableElement, only?: HTMLTableRowElement[]): string[][] {
       .map((c) => safe(cellText(c))),
   );
 }
-function download(name: string, type: string, body: string) {
-  const url = URL.createObjectURL(new Blob(["\ufeff" + body], { type }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: name });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+/** Hides the rows without the searched text. */
+function filterRows(root: Element | null, query: string) {
+  const needle = query.trim().toLowerCase();
+  for (const t of tablesOf(root))
+    for (const r of Array.from(t.tBodies).flatMap((b) => Array.from(b.rows)))
+      r.style.display = !needle || cellText(r).toLowerCase().includes(needle) ? "" : "none";
 }
 const slug = (s: string) =>
   s
@@ -77,22 +89,23 @@ export function PageTools({ title }: { title: string }) {
     return () => mo.disconnect();
   }, []);
 
+  // Again whenever the table changes: new rows would otherwise ignore the search.
   useEffect(() => {
-    const needle = q.trim().toLowerCase();
-    for (const t of tablesOf(root())) {
-      for (const body of Array.from(t.tBodies))
-        for (const r of Array.from(body.rows)) {
-          r.style.display = !needle || cellText(r).toLowerCase().includes(needle) ? "" : "none";
-        }
-    }
+    const r = root();
+    if (!r) return;
+    const apply = () => filterRows(r, q);
+    apply();
+    const mo = new MutationObserver(apply);
+    mo.observe(r, { childList: true, subtree: true });
+    return () => mo.disconnect();
   }, [q, hasTable]);
 
   if (!hasTable) return <div ref={ref} className="hidden" />;
   const all = () => tablesOf(root()).map((t) => rowsOf(t));
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = today();
 
   const csv = () =>
-    download(
+    saveFile(
       `${slug(title)}-${stamp}.csv`,
       "text/csv;charset=utf-8",
       all()
@@ -102,7 +115,7 @@ export function PageTools({ title }: { title: string }) {
         .join("\n\n"),
     );
   const excel = () =>
-    download(
+    saveFile(
       `${slug(title)}-${stamp}.xls`,
       "application/vnd.ms-excel",
       `<html><head><meta charset="utf-8"></head><body><h3>${esc(title)}</h3>${all()
