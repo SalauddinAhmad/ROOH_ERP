@@ -16,7 +16,7 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 - `balanceOf()` / `studentDues()` are the only dues maths. **Only approved payments reduce due.**
 - Pending payments **reserve** the collectible amount: a second collection cannot exceed `due − pending`.
 - Guardian lock: `feeSummary()` locks the portal when dues are older than admin-set grace days (settings).
-- Invoice with pending money cannot be deleted. Duplicate lines and non-finite amounts rejected.
+- Invoice with pending money cannot be deleted. A student billed twice for the same fee type in the same month is skipped and named on screen, whatever the description or kind. Non-finite amounts rejected.
 
 ## 3. Payment collection & maker–checker — `fee-store.ts`
 - Collector must be an identified Employee ID with collect permission (display names ignored).
@@ -86,4 +86,4 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 - Append-only audit (in browser storage — tamperable).
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 345/345. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 346/346. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

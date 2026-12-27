@@ -21,7 +21,7 @@ Leave types: Annual, Special, Short, Early (per-employee quota; default new staf
 Lead (manual / Facebook / CSV, BD phone normalised, deduped, formulas stripped) → call/message timeline → applicant (sold form → admission form → test) → Eligible → Admitted with Student ID. Statuses Active/Alumni. Promotion blocks duplicates. TC and exit keep history. Classes: PG, Nursery, KG, Grade 1–10; sections A/B/C. PG–KG = "Early Years", rest "Primary School". Subjects and routine Sunday–Thursday.
 
 ## Fees (`fee-store.ts`)
-- Setup → forward (duplicate month/type/kind/description skipped) → invoices.
+- Setup → forward (same student + fee type + month is skipped and named on screen, whatever description or kind) → invoices.
 - `balanceOf`: net = amount − approved discounts; due = net − **approved** paid; collectible = net − paid − pending.
 - Pay modes: Cash, Bank, bKash, Nagad, Other.
 - Collection: collector must be a real Employee ID with `fees.collect`; no negative/duplicate lines; cannot exceed collectible; closed periods blocked; status Pending.

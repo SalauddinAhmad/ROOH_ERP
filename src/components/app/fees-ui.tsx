@@ -373,7 +373,8 @@ export function ForwardForm({ kind }: { kind: InvoiceKind }) {
   const [cls, setCls] = useState(""),
     [type, setType] = useState(""),
     [infoId, setInfoId] = useState(""),
-    [key, setKey] = useState(0);
+    [key, setKey] = useState(0),
+    [skipped, setSkipped] = useState<string[]>([]);
   const info = infos.find((f) => f.id === infoId);
   const fac = facilities.find((f) => f.id === infoId);
   const infoOpts =
@@ -423,7 +424,7 @@ export function ForwardForm({ kind }: { kind: InvoiceKind }) {
           ? "No students are enrolled in this facility"
           : "No active students in this class",
       );
-    const n = fees.forward(
+    const result = fees.forward(
       targets.map((s) => ({
         studentId: s.id,
         month: d.month,
@@ -434,8 +435,9 @@ export function ForwardForm({ kind }: { kind: InvoiceKind }) {
         kind,
       })),
     );
-    toast[n ? "success" : "info"](
-      n ? `Forwarded to ${n} students` : "Already forwarded for this month",
+    setSkipped(result.skipped);
+    toast[result.added ? "success" : "info"](
+      result.added ? `Forwarded to ${result.added} students` : "Already forwarded for this month",
     );
     setKey((k) => k + 1);
     setInfoId("");
@@ -462,10 +464,11 @@ export function ForwardForm({ kind }: { kind: InvoiceKind }) {
           kind: "Regular" as const,
         })),
     );
-    const n = fees.forward(list);
-    toast[n ? "success" : "info"](
-      n
-        ? `${n} monthly fees forwarded for ${monthLabel(m)}`
+    const result = fees.forward(list);
+    setSkipped(result.skipped);
+    toast[result.added ? "success" : "info"](
+      result.added
+        ? `${result.added} monthly fees forwarded for ${monthLabel(m)}`
         : `Monthly fees for ${monthLabel(m)} are already forwarded`,
     );
   };
@@ -578,11 +581,24 @@ export function ForwardForm({ kind }: { kind: InvoiceKind }) {
         <p className="text-xs text-muted-foreground">
           {kind === "Extra"
             ? "Only students enrolled in the facility (Extra Fee List) get this fee."
-            : "Every active student in the class gets this fee. Fees already forwarded for the same month are skipped."}
+            : "Every active student in the class gets this fee. A student who already has this fee type for the month is skipped and listed below."}
         </p>
         <ConfirmBox />
         <SubmitBtn>Add Fees</SubmitBtn>
       </form>
+      {skipped.length > 0 && (
+        <div className="mt-4 rounded-xl border border-brand/40 bg-brand/[0.06] p-3 text-sm">
+          <p className="font-semibold">
+            Not added, already billed for this fee and month ({skipped.length}):
+          </p>
+          <ul className="mt-1 list-disc pl-5 text-muted-foreground">
+            {skipped.map((id) => {
+              const s = studs.find((x) => x.id === id);
+              return <li key={id}>{s ? `${fullName(s)} (${id})` : id}</li>;
+            })}
+          </ul>
+        </div>
+      )}
     </Card>
   );
 }

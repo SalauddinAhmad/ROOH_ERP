@@ -172,11 +172,41 @@ describe("prices and closed months", () => {
     fees.saveFacility({ ...bus, id: saved().id, amount: 1800 }, "EMP-000");
     expect(saved()).toMatchObject({ approved: false, amount: 1800, addedBy: "EMP-000" });
   });
+  it("bills one fee type once per student and month, whatever the description, and names who was skipped", () => {
+    const tuition = {
+      studentId: "RIS-2026-001",
+      month: "2026-01",
+      typeName: "Tuition Fee",
+      description: "Monthly tuition",
+      amount: 5000,
+      dueDate: "2026-01-10",
+      kind: "Regular" as const,
+    };
+    expect(fees.forward([tuition])).toEqual({ added: 1, skipped: [] });
+    expect(fees.forward([{ ...tuition, description: "Tuition January" }])).toEqual({
+      added: 0,
+      skipped: ["RIS-2026-001"],
+    });
+    expect(fees.forward([{ ...tuition, kind: "Dues" as const }])).toEqual({
+      added: 0,
+      skipped: ["RIS-2026-001"],
+    });
+    expect(fees.forward([{ ...tuition, typeName: "Session Fee" }])).toEqual({
+      added: 1,
+      skipped: [],
+    });
+    expect(fees.forward([{ ...tuition, month: "2026-02" }])).toEqual({ added: 1, skipped: [] });
+    const billed = getFees().invoices.filter(
+      (i) =>
+        i.studentId === "RIS-2026-001" && i.month === "2026-01" && i.typeName === "Tuition Fee",
+    );
+    expect(billed).toHaveLength(1);
+  });
   it("does not bill a month that accounts already closed", async () => {
     const bill = { studentId: "RIS-2026-001", typeName: "Test Fee", description: "Closed month" };
     const row = { ...bill, amount: 100, dueDate: "2020-01-10", kind: "Extra" as const };
     await closeJanuary2020();
-    expect(fees.forward([{ ...row, month: "2020-01" }])).toBe(0);
-    expect(fees.forward([{ ...row, month: "2020-02" }])).toBe(1);
+    expect(fees.forward([{ ...row, month: "2020-01" }]).added).toBe(0);
+    expect(fees.forward([{ ...row, month: "2020-02" }]).added).toBe(1);
   });
 });

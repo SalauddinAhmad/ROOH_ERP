@@ -57,7 +57,7 @@ At the start of a task read `references/progress-log.md` to see where work stopp
 1. Read the reference that matches the task (table below). For any UI work read `design-system.md` and `layout-and-screens.md` first, and look at the screenshots in `assets/screenshots/`.
 2. Find the closest existing page and copy its structure. A new page should be a sibling of an old one, not a new invention.
 3. Ask the owner before changing files, installing, committing, pushing or deploying if their standing rules require it. A push to `main` deploys the live site.
-4. Run `bunx vitest run` before and after (baseline: 34 files, 345 tests pass). Not `bun test`. Typecheck with `bunx tsc --noEmit`. Code is written as `docs/CODE_STANDARD.md` says; `bun run check` runs typecheck, lint and tests.
+4. Run `bunx vitest run` before and after (baseline: 34 files, 346 tests pass). Not `bun test`. Typecheck with `bunx tsc --noEmit`. Code is written as `docs/CODE_STANDARD.md` says; `bun run check` runs typecheck, lint and tests.
 5. Any changed rule (price, limit, permission, approval, date) gets a test with concrete values.
 6. Check the UI at **1440px and 390px**.
 7. Report exactly which files changed and which checks really ran. Say plainly that module data is still browser-only when it matters (see `status-and-known-issues.md`).

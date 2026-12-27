@@ -395,8 +395,9 @@ export const monthLabel = (m: string) => {
 };
 
 // ---------- Actions ----------
-const dupKey = (i: Pick<Invoice, "studentId" | "month" | "typeName" | "kind" | "description">) =>
-  `${i.studentId}|${i.month}|${i.typeName}|${i.kind}|${i.description}`;
+/** One student pays one fee type once a month, whatever its kind or description. */
+const dupKey = (i: Pick<Invoice, "studentId" | "month" | "typeName">) =>
+  `${i.studentId}|${i.month}|${i.typeName}`;
 /** Maker-checker for the price list: an approver other than the person who added the row. */
 export function priceApprovalCheck(row: FeeType | Facility | undefined, byId: string) {
   if (!row || row.approved) return "Already approved or missing";
@@ -506,15 +507,25 @@ export const fees = {
       members: s.members.filter((m) => !(m.studentId === studentId && m.facilityId === facilityId)),
     }));
   },
-  /** Adds invoices, skipping any that already exist or fall in a closed month. Returns how many were added. */
+  /**
+   * Adds invoices. A student who already has the same fee type for the month is skipped and listed in
+   * `skipped`, whatever the description or kind. Closed months and zero amounts are skipped too.
+   */
   forward(list: Omit<Invoice, "id" | "createdOn">[]) {
     const have = new Set(store.get().invoices.map(dupKey));
-    const add = list
-      .filter((i) => i.amount > 0 && !closedDate(`${i.month}-01`))
-      .filter((i) => !have.has(dupKey(i)) && (have.add(dupKey(i)), true))
-      .map((i) => ({ ...i, id: uid("IN-"), createdOn: today() }));
+    const skipped = new Set<string>();
+    const add: Invoice[] = [];
+    for (const i of list) {
+      if (i.amount <= 0 || closedDate(`${i.month}-01`)) continue;
+      const key = dupKey(i);
+      if (have.has(key)) skipped.add(i.studentId);
+      else {
+        have.add(key);
+        add.push({ ...i, id: uid("IN-"), createdOn: today() });
+      }
+    }
     if (add.length) store.set((s) => ({ ...s, invoices: [...s.invoices, ...add] }));
-    return add.length;
+    return { added: add.length, skipped: [...skipped] };
   },
   removeInvoice(id: string, byId: string) {
     const denied = deletionCheck(byId);
