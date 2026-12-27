@@ -6,15 +6,9 @@ import { EmpCell, HRPage } from "@/components/app/hr-ui";
 import { DataTable, GhostBtn, inputCls } from "@/components/app/forms";
 import { amountOf, cleanAmount } from "@/lib/amount";
 import { useHR } from "@/lib/hr-store";
-import {
-  CLEARANCE_DEPTS,
-  payroll,
-  salarySheet,
-  usePayroll,
-  type Resign,
-} from "@/lib/payroll-store";
+import { monthLabel } from "@/lib/fee-store";
+import { CLEARANCE_DEPTS, finalPayOf, payroll, usePayroll, type Resign } from "@/lib/payroll-store";
 import { fmtDate, taka } from "@/lib/portal-data";
-import { thisMonth } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/hr/resign-cb")({
   head: () => ({
@@ -80,10 +74,9 @@ function ResignCB() {
 function Settle({ r, onClose }: { r: Resign; onClose: () => void }) {
   const e = useHR((s) => s.employees.find((x) => x.id === r.empId));
   const ps = usePayroll((s) => s);
-  const lastMonth = r.lastDay.slice(0, 7) || thisMonth();
-  const slip = salarySheet(lastMonth, ps).find((x) => x.empId === r.empId);
-  const [payable, setPayable] = useState(String(slip?.net ?? 0)),
-    [deduction, setDeduction] = useState("0"),
+  const final = finalPayOf(r, ps);
+  const [payable, setPayable] = useState(String(final?.arrears ?? 0)),
+    [deduction, setDeduction] = useState(String(final?.overpaid ?? 0)),
     [note, setNote] = useState("");
   const save = () => {
     const p = amountOf(payable),
@@ -98,10 +91,42 @@ function Settle({ r, onClose }: { r: Resign; onClose: () => void }) {
       title={`Settlement — ${e?.name ?? r.empId}`}
       action={<GhostBtn onClick={onClose}>Close</GhostBtn>}
     >
-      <p className="mb-3 text-sm text-muted-foreground">
-        Suggested payable is the last month's net salary from the payroll rule. Add leave encashment
-        or gratuity if applicable.
-      </p>
+      <div className="mb-3 space-y-1 text-sm text-muted-foreground">
+        {final?.missing ? (
+          <p className="text-destructive">
+            Last working day {fmtDate(r.lastDay)}. The salary sheet of {monthLabel(final.month)} was
+            submitted without this employee, so it paid nothing. If that month is not in the arrears
+            below, first send a salary change with an empty amount for it in Salary Management and
+            have it approved. No salary change is possible after the settlement.
+          </p>
+        ) : final ? (
+          <p>
+            Last working day {fmtDate(r.lastDay)}. The salary of {monthLabel(final.month)} (
+            {taka(final.salary)}) {final.submitted ? "was paid" : "will be paid"} with the salary
+            sheet, so do not add it here.
+          </p>
+        ) : (
+          <p className="text-destructive">
+            Last working day {fmtDate(r.lastDay)}.{" "}
+            {e
+              ? `This employee has a new joining date, ${fmtDate(e.joined)}, so nothing can be suggested.`
+              : "This employee is not in the staff list, so nothing can be suggested."}{" "}
+            Check the salary sheets from {monthLabel(r.lastDay.slice(0, 7))} by hand.
+          </p>
+        )}
+        {final && final.arrears > 0 && (
+          <p>
+            Suggested payable: {taka(final.arrears)} arrears after tax that no salary sheet pays.
+          </p>
+        )}
+        {final && final.overpaid > 0 && (
+          <p>
+            Suggested deduction: {taka(final.overpaid)} already paid for days after the last working
+            day.
+          </p>
+        )}
+        <p>Add leave encashment or gratuity if applicable.</p>
+      </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="space-y-1 text-xs text-muted-foreground">
           Total payable (৳)

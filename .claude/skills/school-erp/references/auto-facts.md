@@ -7,4 +7,4 @@ Written by `scripts/sync.py` on 2026-12-27. Do not edit by hand.
 - Test files: 34
 - Database tables: 13
 - Migrations: 0000_init.sql
-- Fingerprint: `7df5f217ddca2ab3`
+- Fingerprint: `54e927cf3f668f89`

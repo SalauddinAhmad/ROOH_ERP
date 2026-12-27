@@ -6,7 +6,7 @@ import { EmpCell, HRPage, MonthSelect, useMonth, useStaffFilter } from "./hr-ui"
 import { inputCls } from "./forms";
 import type { Employee } from "@/lib/staff-data";
 import { amountOf, cleanAmount } from "@/lib/amount";
-import { pKey, payroll, usePayroll } from "@/lib/payroll-store";
+import { pKey, payroll, salarySheet, usePayroll } from "@/lib/payroll-store";
 import { taka } from "@/lib/portal-data";
 
 export function MonthInputTable({
@@ -21,7 +21,10 @@ export function MonthInputTable({
 }) {
   const f = useStaffFilter();
   const [month, setMonth] = useMonth();
-  const locked = usePayroll((s) => Boolean(s.runs[month]?.submitted));
+  const ps = usePayroll((s) => s);
+  const locked = Boolean(ps.runs[month]?.submitted);
+  const onSheet = new Set(salarySheet(month, ps).map((r) => r.empId));
+  const staff = f.list.filter((e) => onSheet.has(e.id));
   return (
     <HRPage title={title} subtitle={subtitle}>
       <Card>
@@ -37,7 +40,12 @@ export function MonthInputTable({
       )}
       <Card>
         <div className="space-y-2">
-          {f.list.map((e) =>
+          {!staff.length && (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              Nobody here is on the salary sheet of this month
+            </p>
+          )}
+          {staff.map((e) =>
             field === "overtime" ? (
               <OtRow key={`${e.id}-${month}`} e={e} month={month} locked={locked} />
             ) : (

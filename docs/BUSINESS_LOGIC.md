@@ -51,6 +51,10 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 - Salary run → salary sheet, payslip, bank list, settlement. Resignation flow, letters, increments.
 - Salary change (first salary, raise or cut): another person with HR access must decide it, never the maker or the employee (`decideIncrement`). It counts from its start month (`grossOf`), not before the joining month.
 - Arrears: when that month is already submitted, the difference is paid once with the next submitted salary, with its income tax and without unpaid days (`arrearsOf`). Deductions that a month's pay was too small for are taken from it. A cut can only start after the last submitted month; paid salary is never taken back.
+- Salary period: from the joining date to the last working day of an approved resignation, at gross ÷ 30 a day (`salarySheet`, `payslipOf`). Nobody is on the sheet of a month outside it. Leave and absence count only inside the month and the period. A month that has not started cannot be submitted.
+- Final settlement: the last salary is paid by the salary sheet, never by the settlement. The settlement suggests only arrears that no sheet will pay and money already paid for days after leaving (`finalPayOf`). An absence after the last working day that the sheet already deducted is paid back there too. After it no salary change is accepted.
+- Employed again: a joining date after the last working day must be in a later month, and only once the last month is submitted and the settlement is saved (`joiningDateProblem`). It cannot be in a month that was submitted with the old job on the sheet.
+- A salary change of 0 approves an old salary as it is, or pays an approved salary for a submitted month that the person was missing from. It needs a second person like any other. For a leaver it must be approved before the settlement is saved; Resign C&B says so when the last month was submitted without the person.
 - Leave left = yearly quota − approved days of the calendar year the leave starts in (`leaveLeft`); approval is refused when too few days are left.
 - Evaluation: no self-evaluation, one per month (`evalScore`); recruitment `applicantScore`.
 - **Pending:** school sign-off on deductions.
@@ -81,4 +85,4 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 - Append-only audit (in browser storage — tamperable).
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 294/294. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 336/336. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

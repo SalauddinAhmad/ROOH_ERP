@@ -20,6 +20,7 @@ import {
   type StaffProfile,
 } from "@/lib/staff-data";
 import { isoDate, today } from "@/lib/dates";
+import { joiningDateProblem } from "@/lib/payroll-store";
 
 export const Route = createFileRoute("/staff/team")({
   head: () => ({ meta: [{ title: "Staff Directory — ROOH Staff Workspace" }] }),
@@ -210,6 +211,11 @@ function EmployeeDialog({
     }
     if (isNew && employees.some((x) => x.id.toUpperCase() === id)) {
       toast.error(`Employee ID ${id} already exists`);
+      return;
+    }
+    const problem = isNew ? null : joiningDateProblem(id, e.joined);
+    if (problem) {
+      toast.error(problem);
       return;
     }
     hr.upsertEmployee({

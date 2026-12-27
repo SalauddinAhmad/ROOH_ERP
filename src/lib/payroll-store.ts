@@ -7,7 +7,7 @@ import { can, attendanceLog, getEmployee, getHR, type LeaveRequest } from "./hr-
 import { monthLabel } from "./fee-store";
 import type { Employee } from "./staff-data";
 import { roundTaka } from "./amount";
-import { today } from "./dates";
+import { addDays, addMonths, DAY_MS, thisMonth, today } from "./dates";
 
 export const EMP_TYPES = ["Academic", "Admin", "Support Staff"] as const;
 export const PAY_TYPES = ["Bank Account", "Cash"] as const;
@@ -66,7 +66,10 @@ export interface Arrears {
   pay: number;
   tax: number;
 }
-/** A first salary (previous 0), a raise, a cut (negative) or an old salary approved as it is (0). */
+/**
+ * A first salary (previous 0), a raise or a cut (negative). An amount of 0 approves an old salary as it is,
+ * or pays an approved one for a submitted month that the person was not paid for.
+ */
 export interface Increment {
   id: string;
   empId: string;
@@ -84,11 +87,25 @@ export interface Increment {
   arrears?: Arrears[];
   /** The month whose salary paid the arrears. */
   arrearsPaidIn?: string;
+  /** The final settlement took the arrears over, because no salary sheet follows them. */
+  arrearsSettled?: boolean;
 }
 export interface Adjustment {
   add: number;
   deduct: number;
   note: string;
+}
+export interface Period {
+  from: string;
+  to: string;
+}
+/** The dates and the rule that decided the unpaid days of a month. */
+export interface DayRecord {
+  absent: string[];
+  late: string[];
+  halfDays: string[];
+  leaves: Period[];
+  lateRule: number;
 }
 export interface PayRow {
   empId: string;
@@ -121,6 +138,9 @@ export interface PayRow {
   halfDayDeduction?: number;
   preJoinDays?: number;
   joinDeduction?: number;
+  /** Days of the month after the last working day, and what they take off the salary. */
+  postExitDays?: number;
+  exitDeduction?: number;
   lunch: number;
   otherDeduction: number;
   loan: number;
@@ -129,6 +149,8 @@ export interface PayRow {
   net: number;
   payType: string;
   remarks: string;
+  /** Kept with the sheet, so a last working day approved later counts the same days again. */
+  record?: DayRecord;
 }
 export interface PayRun {
   month: string;
@@ -276,9 +298,35 @@ export function hasApprovedSalary(e: Employee, s: State = store.get()) {
     )
   );
 }
-/** Who already worked here in a month but has no approved salary, so HR can send it for approval. */
+
+// ---------- Employed days (joining date to last working day) ----------
+/**
+ * The approved resignation that ends this job. One from before the joining date ended an earlier job:
+ * that person was employed again.
+ */
+const exitOf = (e: Employee, s: State) =>
+  s.resigns.find(
+    (r) =>
+      r.empId === e.id && r.status === "Approved" && Boolean(r.lastDay) && r.lastDay >= e.joined,
+  );
+/** The days of a month on which the person is employed. `from` is after `to` when there are none. */
+function employedDays(e: Employee, month: string, s: State): Period {
+  const first = `${month}-01`;
+  const last = addDays(`${addMonths(month, 1)}-01`, -1);
+  const lastDay = exitOf(e, s)?.lastDay ?? last;
+  return {
+    from: e.joined > first ? e.joined : first,
+    to: lastDay < last ? lastDay : last,
+  };
+}
+/** Whether the person is employed on at least one day of the month. Only then is there a salary. */
+function worksIn(e: Employee, month: string, s: State = store.get()) {
+  const { from, to } = employedDays(e, month, s);
+  return from <= to;
+}
+/** Who works here in a month but has no approved salary, so HR can send it for approval. */
 export const withoutApprovedSalary = (month: string, s: State = store.get()) =>
-  getHR().employees.filter((e) => e.joined.slice(0, 7) <= month && !hasApprovedSalary(e, s));
+  getHR().employees.filter((e) => worksIn(e, month, s) && !hasApprovedSalary(e, s));
 
 // ---------- Attendance (device/demo log + HR corrections) ----------
 const toMin = (t: string) => {
@@ -333,27 +381,28 @@ export function empAttendance(e: Employee, s: State = store.get()): DayRow[] {
 export const hhmm = (min: number) =>
   min ? `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}m` : "—";
 
-/** School working days (Sun–Thu) in a YYYY-MM month. */
-export function workingDays(month: string) {
-  const [y = 0, m = 1] = month.split("-").map(Number);
-  const days = new Date(y, m, 0).getDate();
+/** School working days (Sun–Thu) in a period. */
+function workingDays({ from, to }: Period) {
   let n = 0;
-  for (let d = 1; d <= days; d++) {
-    const w = new Date(y, m - 1, d).getDay();
-    if (w !== 5 && w !== 6) n++;
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    const weekday = new Date(date).getUTCDay();
+    if (weekday !== 5 && weekday !== 6) n++;
   }
   return n;
 }
-const leaveDaysIn = (leaves: LeaveRequest[], empId: string, month: string, type?: string) =>
-  leaves
-    .filter(
-      (l) =>
-        l.empId === empId &&
-        l.status === "Approved" &&
-        (!type || l.type === type) &&
-        (l.from.startsWith(month) || l.to.startsWith(month)),
-    )
-    .reduce((a, l) => a + l.days, 0);
+const approvedLeaves = (empId: string, type?: LeaveRequest["type"]) =>
+  getHR().leaves.filter(
+    (l) => l.empId === empId && l.status === "Approved" && (!type || l.type === type),
+  );
+/** Leave days that fall inside the period. A leave over two months counts in each for its own days. */
+const leaveDaysIn = (leaves: Period[], period: Period) =>
+  leaves.reduce((total, l) => {
+    const from = l.from > period.from ? l.from : period.from;
+    const to = l.to < period.to ? l.to : period.to;
+    return from <= to
+      ? total + Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS) + 1
+      : total;
+  }, 0);
 
 /** Monthly income tax: yearly taxable (after exemption % and gender threshold) × rate, ÷ 12. */
 export function aitOf(gross: number, gender: string, s: State = store.get()) {
@@ -370,6 +419,7 @@ interface UnpaidDays {
   lateDays: number;
   halfDay: number;
   preJoinDays: number;
+  postExitDays: number;
 }
 /** What unpaid days cost: a day is gross ÷ 30, a half day half of that. */
 function dayDeductions(gross: number, days: UnpaidDays) {
@@ -380,53 +430,132 @@ function dayDeductions(gross: number, days: UnpaidDays) {
     lateDeduction: days.lateDays * perDay,
     halfDayDeduction: Math.round((days.halfDay * perDay) / 2),
     joinDeduction: days.preJoinDays * perDay,
+    exitDeduction: days.postExitDays * perDay,
   };
 }
 /** The part of a month's salary that was earned on the days that count. */
 function earnedOf(gross: number, days: UnpaidDays) {
   const d = dayDeductions(gross, days);
-  const unpaid = d.absentDeduction + d.lateDeduction + d.halfDayDeduction + d.joinDeduction;
+  const unpaid =
+    d.absentDeduction + d.lateDeduction + d.halfDayDeduction + d.joinDeduction + d.exitDeduction;
   return Math.max(0, gross - unpaid);
+}
+const unpaidDaysOf = (r: PayRow): UnpaidDays => ({
+  unauthorised: r.unauthorised,
+  lateDays: Math.max(0, r.workingDays - r.unauthorised - r.payableDays),
+  halfDay: r.halfDay ?? 0,
+  preJoinDays: r.preJoinDays ?? 0,
+  postExitDays: r.postExitDays ?? 0,
+});
+/** What the attendance, the leave list and the late rule say now about a month. */
+function dayRecordOf(e: Employee, month: string, s: State): DayRecord {
+  const rows = empAttendance(e, s).filter((r) => r.date.startsWith(month));
+  const datesOf = (list: DayRow[]) => list.map((r) => r.date);
+  const [start = "08:00", end = "16:00"] = e.workingHours.split("-");
+  const shift = Math.max(60, toMin(end) - toMin(start));
+  return {
+    absent: datesOf(rows.filter((r) => r.status === "Absent")),
+    late: datesOf(rows.filter((r) => r.status === "Late")),
+    // Half day: attended but worked less than half of the scheduled office hours.
+    halfDays: datesOf(
+      rows.filter(
+        (r) =>
+          (r.status === "Present" || r.status === "Late") && r.worked > 0 && r.worked < shift / 2,
+      ),
+    ),
+    leaves: approvedLeaves(e.id)
+      .filter((l) => l.from.slice(0, 7) <= month && l.to.slice(0, 7) >= month)
+      .map(({ from, to }) => ({ from, to })),
+    lateRule: s.lateRule,
+  };
+}
+/** Counts a period: absence without approved leave and every `lateRule` lates cost a day. */
+function countDays(record: DayRecord, period: Period) {
+  const daysIn = (dates: string[]) =>
+    dates.filter((date) => date >= period.from && date <= period.to).length;
+  const absent = daysIn(record.absent);
+  const late = daysIn(record.late);
+  return {
+    absent,
+    late,
+    halfDay: daysIn(record.halfDays),
+    unauthorised: Math.max(0, absent - leaveDaysIn(record.leaves, period)),
+    lateDays: record.lateRule > 0 ? Math.floor(late / record.lateRule) : 0,
+  };
+}
+/**
+ * The unpaid days of a submitted month. In the month somebody leaves they are counted again up to the last
+ * working day, from the record on the sheet. Only people who are not on the sheet are counted live.
+ */
+function unpaidDaysNow(e: Employee, month: string, paid: PayRow | undefined, s: State): UnpaidDays {
+  const leavesNow = exitOf(e, s)?.lastDay.startsWith(month);
+  if (paid && !leavesNow) return unpaidDaysOf(paid);
+  const record = paid?.record ?? dayRecordOf(e, month, s);
+  return { ...countDays(record, employedDays(e, month, s)), ...daysNotEmployed(e, month, s) };
 }
 const sumOf = (list: Arrears[], key: "pay" | "tax") =>
   roundTaka(list.reduce((total, a) => total + a[key], 0));
 /** Loan, lunch and other deductions that a month's pay was too small for. Its net stopped at 0. */
 function deductionsNotTaken(r: PayRow) {
   const unpaidDays =
-    r.absentDeduction + r.lateDeduction + (r.halfDayDeduction ?? 0) + (r.joinDeduction ?? 0);
+    r.absentDeduction +
+    r.lateDeduction +
+    (r.halfDayDeduction ?? 0) +
+    (r.joinDeduction ?? 0) +
+    (r.exitDeduction ?? 0);
   const earned = Math.max(0, r.gross - unpaidDays) + r.totalEarning - r.gross;
   return Math.max(0, r.totalDeduction - unpaidDays - earned);
 }
 
+/** Salary paid for days after the last working day, on a sheet submitted before the resignation counted. */
+const paidAfterExit = (paid: PayRow, days: UnpaidDays) =>
+  Math.max(0, earnedOf(paid.gross, unpaidDaysOf(paid)) - earnedOf(paid.gross, days));
 /**
- * What a salary change still owes for months that are already submitted: the salary these months should
- * have had, minus what was paid and the deductions it was too small for. Paid salary is never taken back.
+ * What a submitted month still owes at this salary, before any arrears: the salary it should have had,
+ * minus what was paid and the deductions it was too small for. Paid salary is never taken back here.
  */
-export function arrearsOf(change: Increment, s: State = store.get()): Arrears[] {
+function owedFor(
+  e: Employee,
+  month: string,
+  gross: number,
+  paid: PayRow | undefined,
+  s: State,
+): number {
+  const days = unpaidDaysNow(e, month, paid, s);
+  // Whoever was not on that month's sheet was paid nothing for it.
+  if (!paid) return earnedOf(gross, days);
+  const notTaken = deductionsNotTaken(paid) + Math.max(0, paidAfterExit(paid, days) - paid.net);
+  const paidForDays = Math.min(
+    earnedOf(paid.gross, days),
+    earnedOf(paid.gross, unpaidDaysOf(paid)),
+  );
+  return Math.max(0, roundTaka(earnedOf(gross, days) - paidForDays - notTaken));
+}
+
+/** What a salary change still owes for months that are already submitted. */
+export function arrearsOf(
+  change: Pick<Increment, "empId" | "previous" | "next" | "month">,
+  s: State = store.get(),
+): Arrears[] {
   const e = getEmployee(change.empId);
   if (!e) return [];
   const { gender } = profileOf(e, s);
+  const lastMonth = exitOf(e, s)?.lastDay.slice(0, 7);
   const granted = approvedChanges(e.id, s).flatMap((i) => i.arrears ?? []);
   return Object.values(s.runs)
-    .filter((run) => run.submitted && run.month >= change.month)
+    .filter((run) => run.submitted && run.month >= change.month && worksIn(e, run.month, s))
     .sort((a, b) => a.month.localeCompare(b.month))
     .flatMap(({ month, rows }) => {
       const paid = rows.find((r) => r.empId === e.id);
-      // Whoever was not on that month's sheet was paid nothing for it.
-      const paidGross = paid?.gross ?? 0;
-      const row = paid ?? payslipOf(e, month, s);
-      const days = {
-        unauthorised: row.unauthorised,
-        lateDays: Math.max(0, row.workingDays - row.unauthorised - row.payableDays),
-        halfDay: row.halfDay ?? 0,
-        preJoinDays: row.preJoinDays ?? 0,
-      };
-      const before = granted.filter((a) => a.month === month);
-      const owed = earnedOf(change.next, days) - (paid ? deductionsNotTaken(paid) : 0);
-      const pay = roundTaka(owed - earnedOf(paidGross, days) - sumOf(before, "pay"));
+      const earlier = granted.filter((a) => a.month === month);
+      let before = sumOf(earlier, "pay");
+      // Arrears approved before the resignation counted the whole month. The settlement corrects them.
+      if (month === lastMonth)
+        before = Math.min(before, owedFor(e, month, change.previous, paid, s));
+      const pay = roundTaka(owedFor(e, month, change.next, paid, s) - before);
       if (pay <= 0) return [];
       // What an earlier change added to this month is taxed already, so only the new step counts.
-      const taxedGross = before.length ? change.previous : paidGross;
+      const taxedGross = earlier.length ? change.previous : (paid?.gross ?? 0);
       const tax = aitOf(change.next, gender, s) - aitOf(taxedGross, gender, s);
       return [{ month, pay, tax: Math.min(pay, Math.max(0, tax)) }];
     });
@@ -435,36 +564,34 @@ export function arrearsOf(change: Increment, s: State = store.get()): Arrears[] 
 const arrearsDueIn = (empId: string, month: string, s: State) =>
   s.increments.filter((i) => {
     const last = i.arrears?.at(-1);
-    if (i.empId !== empId || !last) return false;
+    if (i.empId !== empId || !last || i.arrearsSettled) return false;
     if (i.arrearsPaidIn) return i.arrearsPaidIn === month;
     return last.month < month && !s.runs[month]?.submitted;
   });
 
-/** The one salary rule: per-day = gross ÷ 30; unauthorised absence and every `lateRule` lates cost a day. */
+/** Unpaid days before joining and after the last working day, of the 30 days that a month's salary is for. */
+function daysNotEmployed(e: Employee, month: string, s: State) {
+  const lastDay = exitOf(e, s)?.lastDay;
+  // Whoever stays until the last date of the month gets all of it, also in February.
+  const leavesEarly = lastDay && lastDay.startsWith(month) && addDays(lastDay, 1).startsWith(month);
+  return {
+    preJoinDays: e.joined.startsWith(month) ? Number(e.joined.slice(8, 10)) - 1 : 0,
+    postExitDays: leavesEarly ? Math.max(0, 30 - Number(lastDay.slice(8, 10))) : 0,
+  };
+}
+
+/** The one salary rule: a day is gross ÷ 30, and `countDays` says which days are not paid. */
 export function payslipOf(e: Employee, month: string, s: State = store.get()): PayRow {
   const p = profileOf(e, s);
   const gross = grossOf(e, month, s);
-  const hrs = getHR();
-  const rows = empAttendance(e, s).filter((r) => r.date.startsWith(month));
-  const absentDays = rows.filter((r) => r.status === "Absent").length;
-  const late = rows.filter((r) => r.status === "Late").length;
-  // Half day: attended but worked less than half of the scheduled office hours.
-  const [st = "08:00", en = "16:00"] = e.workingHours.split("-");
-  const mins = (t: string) => {
-    const [h = 0, m = 0] = t.split(":").map(Number);
-    return h * 60 + m;
-  };
-  const shift = Math.max(60, mins(en) - mins(st));
-  const halfDay = rows.filter(
-    (r) => (r.status === "Present" || r.status === "Late") && r.worked > 0 && r.worked < shift / 2,
-  ).length;
-  const specialLeave = leaveDaysIn(hrs.leaves, e.id, month, "Special");
+  const employed = employedDays(e, month, s);
+  const record = dayRecordOf(e, month, s);
+  const { absent, late, halfDay, unauthorised, lateDays } = countDays(record, employed);
+  const specialLeave = leaveDaysIn(approvedLeaves(e.id, "Special"), employed);
   const shortLeave =
-    leaveDaysIn(hrs.leaves, e.id, month, "Short") + leaveDaysIn(hrs.leaves, e.id, month, "Early");
-  const allLeave = leaveDaysIn(hrs.leaves, e.id, month);
-  const unauthorised = Math.max(0, absentDays - allLeave);
-  const wd = workingDays(month);
-  const lateDays = s.lateRule > 0 ? Math.floor(late / s.lateRule) : 0;
+    leaveDaysIn(approvedLeaves(e.id, "Short"), employed) +
+    leaveDaysIn(approvedLeaves(e.id, "Early"), employed);
+  const wd = workingDays(employed);
   const adj = s.adjustments[pKey(e.id, month)];
   const overtime = Math.round((s.overtime[pKey(e.id, month)] ?? 0) * s.otRate);
   const festival = s.festival[pKey(e.id, month)] ?? 0;
@@ -475,14 +602,9 @@ export function payslipOf(e: Employee, month: string, s: State = store.get()): P
   const totalEarning = roundTaka(
     gross + p.allowance + overtime + festival + (adj?.add ?? 0) + arrears,
   );
-  // Joined during this month: days before the joining date are not paid.
-  const preJoinDays = e.joined.startsWith(month)
-    ? Math.max(0, Number(e.joined.slice(8, 10)) - 1)
-    : 0;
-  const { perDay, absentDeduction, lateDeduction, halfDayDeduction, joinDeduction } = dayDeductions(
-    gross,
-    { unauthorised, lateDays, halfDay, preJoinDays },
-  );
+  const { preJoinDays, postExitDays } = daysNotEmployed(e, month, s);
+  const { perDay, absentDeduction, lateDeduction, halfDayDeduction, joinDeduction, exitDeduction } =
+    dayDeductions(gross, { unauthorised, lateDays, halfDay, preJoinDays, postExitDays });
   const ait = aitOf(gross, p.gender, s);
   const otherDeduction = p.otherDeduction + (adj?.deduct ?? 0);
   const totalDeduction = roundTaka(
@@ -490,6 +612,7 @@ export function payslipOf(e: Employee, month: string, s: State = store.get()): P
       lateDeduction +
       halfDayDeduction +
       joinDeduction +
+      exitDeduction +
       p.lunch +
       otherDeduction +
       p.loan +
@@ -503,7 +626,7 @@ export function payslipOf(e: Employee, month: string, s: State = store.get()): P
     designation: e.designation,
     joined: e.joined,
     workingDays: wd,
-    absent: absentDays,
+    absent,
     late,
     specialLeave,
     shortLeave,
@@ -526,6 +649,8 @@ export function payslipOf(e: Employee, month: string, s: State = store.get()): P
     halfDayDeduction,
     preJoinDays,
     joinDeduction,
+    postExitDays,
+    exitDeduction,
     lunch: p.lunch,
     otherDeduction,
     loan: p.loan,
@@ -534,12 +659,127 @@ export function payslipOf(e: Employee, month: string, s: State = store.get()): P
     net: Math.max(0, roundTaka(totalEarning - totalDeduction)),
     payType: p.payType,
     remarks: adj?.note ?? "",
+    record,
   };
 }
-/** The salary sheet of a month: as it was submitted, or calculated live until then. */
+/** The salary sheet of a month: as it was submitted, or live for everybody employed in it until then. */
 export function salarySheet(month: string, s: State = store.get()): PayRow[] {
   const run = s.runs[month];
-  return run?.submitted ? run.rows : getHR().employees.map((e) => payslipOf(e, month, s));
+  if (run?.submitted) return run.rows;
+  return getHR()
+    .employees.filter((e) => worksIn(e, month, s))
+    .map((e) => payslipOf(e, month, s));
+}
+
+// ---------- Final settlement ----------
+/** True when a leaver's arrears up to this month are for the final settlement: no salary sheet follows them. */
+export function arrearsLeftToSettle(empId: string, upTo: string, s: State = store.get()) {
+  const e = getEmployee(empId);
+  const lastMonth = e && exitOf(e, s)?.lastDay.slice(0, 7);
+  return Boolean(lastMonth && (upTo >= lastMonth || s.runs[lastMonth]?.submitted));
+}
+const isLeftToSettle = (i: Increment, s: State) => {
+  const last = i.arrears?.at(-1);
+  if (!last || i.arrearsPaidIn || i.arrearsSettled) return false;
+  return arrearsLeftToSettle(i.empId, last.month, s);
+};
+const afterTax = (list: Arrears[]) => roundTaka(sumOf(list, "pay") - sumOf(list, "tax"));
+/** The part of a month's arrears, up to `most`, that was really earned. */
+function earnedPart(list: Arrears[], month: string, most: number): Arrears {
+  const inMonth = list.filter((a) => a.month === month);
+  const pay = Math.min(sumOf(inMonth, "pay"), most);
+  return { month, pay, tax: Math.min(pay, sumOf(inMonth, "tax")) };
+}
+
+export interface FinalPay {
+  /** The last month worked. Its salary is paid by the salary sheet only, never by the settlement. */
+  month: string;
+  submitted: boolean;
+  /** The month was submitted without the employee, so nobody was paid for it. Only a salary change can. */
+  missing: boolean;
+  salary: number;
+  /** Arrears that no salary sheet will pay any more, after tax. */
+  arrears: number;
+  /** Paid for days after the last working day, because the sheet was submitted before the approval. */
+  overpaid: number;
+}
+/**
+ * What the salary sheets leave for the final settlement of an approved resignation. Null when it does not
+ * end the present job: the joining date was moved after the last working day.
+ */
+export function finalPayOf(r: Resign, s: State = store.get()): FinalPay | null {
+  const e = getEmployee(r.empId);
+  if (!e || exitOf(e, s)?.id !== r.id) return null;
+  const month = r.lastDay.slice(0, 7);
+  const submitted = Boolean(s.runs[month]?.submitted);
+  const lastRow = salarySheet(month, s).find((x) => x.empId === e.id);
+  const paid = submitted ? lastRow : undefined;
+
+  let overpaid = paid
+    ? Math.min(paid.net, paidAfterExit(paid, unpaidDaysNow(e, month, paid, s)))
+    : 0;
+  for (const run of Object.values(s.runs)) {
+    if (!run.submitted || run.month <= month) continue;
+    const row = run.rows.find((x) => x.empId === e.id);
+    // Arrears on a later sheet are for earlier months. They are looked at below.
+    if (row) overpaid += Math.max(0, row.net - (row.arrears ?? 0) + (row.arrearsAit ?? 0));
+  }
+
+  // Arrears approved before the resignation may count days after the last working day.
+  const changes = s.increments.filter((i) => i.empId === e.id);
+  const paidArrears = changes.filter((i) => i.arrearsPaidIn).flatMap((i) => i.arrears ?? []);
+  const unpaidArrears = changes.filter((i) => isLeftToSettle(i, s)).flatMap((i) => i.arrears ?? []);
+  const earlier = (list: Arrears[]) => list.filter((a) => a.month < month);
+  const gross = grossOf(e, month, s);
+  const owed = submitted ? owedFor(e, month, gross, paid, s) : 0;
+  const kept = earnedPart(paidArrears, month, owed);
+  const left = earnedPart(unpaidArrears, month, owed - kept.pay);
+  overpaid += afterTax(paidArrears) - afterTax([...earlier(paidArrears), kept]);
+  // An absence after the last working day may cost more on the sheet than the days not worked. That needs
+  // no salary change: the salary was approved, only the days were counted wrong.
+  const deductedAfterExit = paid
+    ? earnedOf(gross, unpaidDaysNow(e, month, paid, s)) - earnedOf(gross, unpaidDaysOf(paid))
+    : 0;
+  const paidBack = Math.max(0, Math.min(deductedAfterExit, owed - kept.pay - left.pay));
+  return {
+    month,
+    submitted,
+    missing: submitted && !lastRow,
+    salary: lastRow?.net ?? 0,
+    arrears: roundTaka(afterTax([...earlier(unpaidArrears), left]) + paidBack),
+    overpaid: roundTaka(overpaid),
+  };
+}
+/**
+ * Why an employee cannot get this joining date, or null. A date after the last working day starts a new job,
+ * so the old one must be finished first: its last salary and its final settlement.
+ */
+export function joiningDateProblem(empId: string, joined: string, s: State = store.get()) {
+  const e = getEmployee(empId);
+  const r =
+    e &&
+    s.resigns.find(
+      (x) =>
+        x.empId === empId && x.status !== "Rejected" && x.lastDay >= e.joined && x.lastDay < joined,
+    );
+  if (!r) return null;
+  const lastMonth = r.lastDay.slice(0, 7);
+  if (r.status === "Pending") return "A resignation of this employee is waiting for a decision";
+  if (joined.startsWith(lastMonth))
+    return `This employee still works here in ${monthLabel(lastMonth)}. A new job can start in the month after it`;
+  if (!s.runs[lastMonth]?.submitted)
+    return `Submit the salary of ${monthLabel(lastMonth)} first: it is the last one of the old job`;
+  if (!r.settlement) return "Save the final settlement of the old job first";
+  // The settlement took this salary back, but the sheet still counts the month as paid.
+  const paidMonth = Object.values(s.runs).find(
+    (run) =>
+      run.submitted &&
+      run.month >= joined.slice(0, 7) &&
+      run.rows.some((row) => row.empId === empId),
+  )?.month;
+  if (paidMonth)
+    return `The salary of ${monthLabel(paidMonth)} is already submitted with the old job on it. Choose a date in a later month and pay the earlier days as an adjustment`;
+  return null;
 }
 export interface PayLine {
   label: string;
@@ -563,6 +803,7 @@ export function payslipLines(r: PayRow): { earnings: PayLine[]; deductions: PayL
       ...line("Late deduction", r.lateDeduction),
       ...line("Half-day deduction", r.halfDayDeduction),
       ...line("Days before joining", r.joinDeduction),
+      ...line("Days after the last working day", r.exitDeduction),
       ...line("Lunch", r.lunch),
       ...line("Loan adjustment", r.loan),
       ...line("AIT (income tax)", r.ait),
@@ -583,13 +824,18 @@ function salaryChangeProblem(empId: string, increment: number, month: string, s:
   if (!e) return "The employee is not in the staff list";
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return "Choose the month the new salary starts from";
   if (month < e.joined.slice(0, 7)) return "The new salary cannot start before the joining month";
+  const exit = exitOf(e, s);
+  if (exit?.settlement) return "The final settlement of this employee is already saved";
+  if (exit && month > exit.lastDay.slice(0, 7))
+    return `This employee leaves in ${monthLabel(exit.lastDay.slice(0, 7))}. The new salary cannot start after that month`;
   const latest = approvedChanges(empId, s)[0];
   if (latest && month < latest.month)
     return `The salary already changes in ${monthLabel(latest.month)}. Choose that month or a later one`;
-  // An amount of 0 only makes sense to have an old salary approved as it is.
-  const changesNothing = increment === 0 && hasApprovedSalary(e, s);
-  if (!Number.isFinite(increment) || changesNothing || grossOf(e, month, s) + increment <= 0)
-    return "Enter a valid amount";
+  const gross = grossOf(e, month, s);
+  if (!Number.isFinite(increment) || gross + increment <= 0) return "Enter a valid amount";
+  // An amount of 0 approves an old salary as it is, or pays an approved one for a month that was missed.
+  const nothingOwed = !arrearsOf({ empId, previous: gross, next: gross, month }, s).length;
+  if (increment === 0 && hasApprovedSalary(e, s) && nothingOwed) return "Enter a valid amount";
   const submitted = Object.values(s.runs).filter((run) => run.submitted && run.month >= month);
   const lastPaid = submitted
     .map((run) => run.month)
@@ -713,6 +959,7 @@ export const payroll = {
     if (!mayManageSalary(byId)) return "You do not have permission to submit salaries";
     const saved = store.get();
     if (saved.runs[month]?.submitted) return "This month's salary is already submitted";
+    if (month > thisMonth()) return `${monthLabel(month)} has not started yet`;
     const rows = salarySheet(month, saved);
     const paid = new Set(
       rows.flatMap((r) => arrearsDueIn(r.empId, month, saved)).map((change) => change.id),
@@ -726,7 +973,11 @@ export const payroll = {
     return null;
   },
   requestResign(r: Omit<Resign, "id" | "status" | "clearance" | "createdOn">) {
-    if (store.get().resigns.some((x) => x.empId === r.empId && x.status !== "Rejected"))
+    const joined = getEmployee(r.empId)?.joined ?? "";
+    if (r.lastDay < joined) return "The last working day cannot be before the joining date";
+    // A resignation from before the joining date ended an earlier job here.
+    const thisJob = store.get().resigns.filter((x) => x.empId === r.empId && x.lastDay >= joined);
+    if (thisJob.some((x) => x.status !== "Rejected"))
       return "A resignation for this employee already exists";
     store.set((s) => ({
       ...s,
@@ -755,8 +1006,10 @@ export const payroll = {
       ),
     }));
   },
+  /** Saves the final settlement. The arrears that `finalPayOf` leaves to it count as paid from now on. */
   settle(id: string, payable: number, deduction: number, note: string) {
-    const r = store.get().resigns.find((x) => x.id === id);
+    const saved = store.get();
+    const r = saved.resigns.find((x) => x.id === id);
     if (!r || r.status !== "Approved") return "The resignation must be approved first";
     if (r.settlement) return "The final settlement is already saved";
     if (CLEARANCE_DEPTS.some((d) => !r.clearance[d]))
@@ -765,6 +1018,9 @@ export const payroll = {
       ...s,
       resigns: s.resigns.map((x) =>
         x.id === id ? { ...x, settlement: { payable, deduction, note, settledOn: today() } } : x,
+      ),
+      increments: s.increments.map((i) =>
+        i.empId === r.empId && isLeftToSettle(i, saved) ? { ...i, arrearsSettled: true } : i,
       ),
     }));
     return null;

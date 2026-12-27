@@ -16,6 +16,7 @@ import {
 } from "@/lib/payroll-store";
 import { monthLabel } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
+import { thisMonth } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/hr/salary-generate")({
   head: () => ({
@@ -30,6 +31,7 @@ const COLS: [keyof PayRow, string][] = [
   ["late", "Late"],
   ["halfDay", "Half day"],
   ["preJoinDays", "Before joining"],
+  ["postExitDays", "After last day"],
   ["specialLeave", "Special leave"],
   ["shortLeave", "Short leave"],
   ["unauthorised", "Unauthorised"],
@@ -47,6 +49,7 @@ const COLS: [keyof PayRow, string][] = [
   ["lateDeduction", "Late ded."],
   ["halfDayDeduction", "Half-day ded."],
   ["joinDeduction", "Joining ded."],
+  ["exitDeduction", "Leaving ded."],
   ["lunch", "Lunch"],
   ["otherDeduction", "Other ded."],
   ["loan", "Loan"],
@@ -69,6 +72,7 @@ const MONEY = new Set<keyof PayRow>([
   "lateDeduction",
   "halfDayDeduction",
   "joinDeduction",
+  "exitDeduction",
   "lunch",
   "otherDeduction",
   "loan",
@@ -148,7 +152,7 @@ function SalaryGenerate() {
           Scroll sideways — the employee name stays fixed on the left.
         </p>
         <div className="max-h-[70vh] overflow-auto">
-          <table className="w-full min-w-[2450px] text-xs">
+          <table className="w-full min-w-[2600px] text-xs">
             <thead className="sticky top-0 z-20 bg-card">
               <tr className="border-b text-left text-muted-foreground">
                 <th className="sticky left-0 z-10 w-10 bg-card py-2 pr-2">Sl.</th>
@@ -192,7 +196,12 @@ function SalaryGenerate() {
             </tbody>
           </table>
         </div>
-        {!run?.submitted && (
+        {!run?.submitted && month > thisMonth() && (
+          <p className="mt-4 rounded-2xl bg-muted p-4 text-sm print:hidden">
+            {monthLabel(month)} has not started yet. This is only a preview and cannot be submitted.
+          </p>
+        )}
+        {!run?.submitted && month <= thisMonth() && (
           <div className="mt-4 flex flex-wrap items-center gap-4">
             <label className="flex items-center gap-2 text-sm">
               <input

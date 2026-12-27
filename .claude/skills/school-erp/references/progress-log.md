@@ -8,6 +8,18 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-27 — Finished the review of F30 (salary between joining and leaving) and fixed its four findings: an absence after the last working day in a 31-day month is paid back in the settlement; a new joining date cannot be in a month submitted with the old job on the sheet; Resign C&B says when the last month was submitted without the person; Late Warning uses the late rule of the submitted sheet.
+- Pending: A22 is next: a second person for the salary sheet (owner decides). Then A9, A10 and the other open items.
+- Checks: 336 tests in 34 files pass, tsc and eslint clean, node-server build ok, settlement and late warning checked in the browser at 390px
+
+## 2026-12-27 — Salary period (F30), second round: one shared calculation of what is still owed for a submitted month; the sheet keeps the attendance, leave and late rule it was made with; a new joining date after the last working day is refused until the old job is settled; overtime payroll, late warning, comparison and month inputs follow the salary sheet; Resign C&B says when nothing can be suggested
+- Pending: Independent review of this round is still running, its findings are not in yet; then final checks, commit and push to chore/dev-setup; next owner decision A22
+- Checks: vitest 34 files, 332 tests pass (before a last change of one message text; the 67 payroll tests pass after it); tsc and eslint 0 before that change; node-server build 0; pay pages looked at in the browser at desktop width with demo data
+
+## 2026-12-27 — Salary period (was A7 and A23): no salary before joining or after the last working day, leave counted per month, a month that has not started cannot be submitted, last salary paid by the salary sheet only and the settlement suggests what is left over (finalPayOf).
+- Pending: Independent review of this change is still running; its findings, the commit and the push follow. Then owner decision A22 (one person enters and submits payroll).
+- Checks: vitest 34 files, 318 tests pass; tsc --noEmit exit 0; eslint exit 0; node-server build exit 0; salary pages checked in a local browser with test data
+
 ## 2026-12-27 — A6: a salary change counts from its start month, months already submitted are paid once as arrears with the next salary, and every change of the gross salary (first salary, raise, cut) needs a second person. Settlement and bank list read the submitted sheet. Old salaries that nobody approved are listed
 - Pending: Owner decisions, next A7 with A23 (joining and leaving dates in the salary), then A22 (one person enters and submits payroll). Real staff list on the VPS, then remove the demo login
 - Checks: vitest 34 files, 294 tests pass; tsc --noEmit exit 0; eslint exit 0; node-server build exit 0 (before the last label class change); browser with demo data: salary, payslip, bank list, 390 px without sideways scroll

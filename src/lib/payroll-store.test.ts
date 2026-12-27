@@ -36,6 +36,8 @@ describe("resignation", () => {
 const savedBefore = (data: object) =>
   localStorage.setItem("rooh-payroll-store-v1", JSON.stringify(data));
 
+const resignation = { empId: "EMP-T1", reason: "Moving away", approverId: "EMP-H2" };
+
 /**
  * EMP-T1 joined in 2020 and has no salary yet; EMP-H1 and EMP-H2 work in HR. The tests use months in
  * 2024, where the demo data has no attendance.
@@ -71,6 +73,21 @@ async function setup() {
     paidRow: (month: string, empId = "EMP-T1") =>
       getPayroll().runs[month]!.rows.find((r) => r.empId === empId)!,
     newest: () => getPayroll().increments[0]!,
+    /** EMP-T1 leaves: writes the resignation, approves it as EMP-H2 and returns its ID. */
+    leave: (lastDay: string) => {
+      expect(payroll.requestResign({ ...resignation, lastDay })).toBeNull();
+      const { id } = getPayroll().resigns[0]!;
+      expect(payroll.decideResign(id, "Approved", "EMP-H2")).toBeNull();
+      return id;
+    },
+    /** What the salary sheets leave for the settlement of the newest resignation. */
+    finalPay: () => store.finalPayOf(getPayroll().resigns[0]!)!,
+    /** Gives every clearance and saves the settlement. */
+    settle: (id: string, payable: number, deduction: number) => {
+      for (const dept of store.CLEARANCE_DEPTS) payroll.setClearance(id, dept, true);
+      expect(payroll.settle(id, payable, deduction, "")).toBeNull();
+    },
+    onSheet: (month: string) => store.salarySheet(month).some((r) => r.empId === "EMP-T1"),
   };
 }
 
@@ -284,6 +301,21 @@ describe("arrears of a month that is already submitted", () => {
     change(25000, "2024-03", "EMP-T2");
     expect(slip("2024-04", "EMP-T2").arrears).toBe(25000);
   });
+  it("pay an approved salary for a month that was submitted without the person, once", async () => {
+    const { payroll, hr, base, change, submit, newest, slip } = await setup();
+    const joins = (joined: string) =>
+      hr.upsertEmployee({ ...base, id: "EMP-T1", role: "teacher", joined });
+    joins("2024-06-10");
+    change(30000, "2024-06");
+    // June is submitted while the joining date is wrong.
+    joins("2024-07-01");
+    submit("2024-06");
+    joins("2024-06-10");
+    change(0, "2024-06");
+    expect(newest().arrears).toEqual([{ month: "2024-06", pay: 21000, tax: 0 }]);
+    expect(slip("2024-07")).toMatchObject({ arrears: 21000, net: 51000 });
+    expect(payroll.addIncrement("EMP-T1", 0, "2024-06", "EMP-H1")).toMatch(/valid amount/);
+  });
   it("compare with what was really paid, not with the salary on file", async () => {
     const paid = {
       empId: "EMP-T1",
@@ -295,6 +327,7 @@ describe("arrears of a month that is already submitted", () => {
       absentDeduction: 0,
       lateDeduction: 0,
       totalDeduction: 0,
+      net: 32000,
     };
     savedBefore({ runs: { "2024-03": { month: "2024-03", submitted: true, rows: [paid] } } });
     const { change, newest } = await setup();
@@ -344,6 +377,14 @@ describe("salary sheet", () => {
     submit("2024-03");
     expect(getPayroll().runs["2024-03"]).toMatchObject({ submitted: true, submittedBy: "EMP-H1" });
     expect(payroll.submitRun("2024-03", "EMP-H2")).toMatch(/already submitted/);
+  });
+  it("can be submitted for this month, but not for a month that has not started", async () => {
+    const { payroll, getPayroll } = await setup();
+    const { addMonths, thisMonth } = await import("./dates");
+    const next = addMonths(thisMonth(), 1);
+    expect(payroll.submitRun(next, "EMP-H1")).toMatch(/has not started yet/);
+    expect(getPayroll().runs[next]).toBeUndefined();
+    expect(payroll.submitRun(thisMonth(), "EMP-H1")).toBeNull();
   });
   it("stays as it was submitted", async () => {
     const { payroll, change, submit, salarySheet } = await setup();
@@ -406,5 +447,396 @@ describe("payslip", () => {
     expect(sum(earnings)).toBeCloseTo(row.totalEarning, 2);
     expect(sum(deductions)).toBeCloseTo(row.totalDeduction, 2);
     expect(row.net).toBeCloseTo(row.totalEarning - row.totalDeduction, 2);
+  });
+});
+
+describe("salary between joining and leaving", () => {
+  it("does not exist before the joining month", async () => {
+    const { hr, base, onSheet } = await setup();
+    hr.upsertEmployee({ ...base, id: "EMP-T1", role: "teacher", joined: "2024-03-16" });
+    expect(["2024-02", "2024-03", "2024-04"].map(onSheet)).toEqual([false, true, true]);
+  });
+  it("is paid until the last working day, and never again after that month", async () => {
+    const { change, leave, slip, onSheet, submit, paidRow } = await setup();
+    change(30000, "2024-01");
+    leave("2024-03-10");
+    expect(slip("2024-02")).toMatchObject({ postExitDays: 0, exitDeduction: 0, net: 30000 });
+    expect(slip("2024-03")).toMatchObject({ postExitDays: 20, exitDeduction: 20000, net: 10000 });
+    expect(["2024-02", "2024-03", "2024-04"].map(onSheet)).toEqual([true, true, false]);
+    submit("2024-03");
+    submit("2024-04");
+    expect(paidRow("2024-03").net).toBe(10000);
+    expect(onSheet("2024-04")).toBe(false);
+  });
+  it.each(["2024-02-29", "2024-03-30", "2024-03-31", "2024-04-30"])(
+    "is whole when the last working day is %s",
+    async (lastDay) => {
+      const { change, leave, slip } = await setup();
+      change(30000, "2024-01");
+      leave(lastDay);
+      expect(slip(lastDay.slice(0, 7))).toMatchObject({ postExitDays: 0, net: 30000 });
+    },
+  );
+  it("covers the days between both dates when they are in one month", async () => {
+    const { hr, base, change, leave, slip } = await setup();
+    hr.upsertEmployee({ ...base, id: "EMP-T1", role: "teacher", joined: "2024-03-06" });
+    change(30000, "2024-03");
+    leave("2024-03-20");
+    expect(slip("2024-03")).toMatchObject({ preJoinDays: 5, postExitDays: 10, net: 15000 });
+  });
+  it("does not change for a resignation that is waiting or rejected", async () => {
+    const { payroll, getPayroll, change, slip, onSheet } = await setup();
+    change(30000, "2024-01");
+    payroll.requestResign({ ...resignation, lastDay: "2024-03-10" });
+    expect([slip("2024-03").net, onSheet("2024-04")]).toEqual([30000, true]);
+    payroll.decideResign(getPayroll().resigns[0]!.id, "Rejected", "EMP-H2");
+    expect([slip("2024-03").net, onSheet("2024-04")]).toEqual([30000, true]);
+  });
+  it("starts again for someone who is employed again", async () => {
+    const { payroll, hr, base, leave, onSheet } = await setup();
+    leave("2024-03-10");
+    hr.upsertEmployee({ ...base, id: "EMP-T1", role: "teacher", joined: "2024-06-01" });
+    expect(["2024-05", "2024-06", "2024-07"].map(onSheet)).toEqual([false, true, true]);
+    expect(payroll.requestResign({ ...resignation, lastDay: "2024-08-31" })).toBeNull();
+  });
+  it("counts working days and absences only while employed", async () => {
+    const { payroll, change, leave, slip } = await setup();
+    change(30000, "2024-01");
+    payroll.setManual("EMP-T1", "2024-03-05", { inTime: "", outTime: "" });
+    payroll.setManual("EMP-T1", "2024-03-12", { inTime: "", outTime: "" });
+    expect(slip("2024-03")).toMatchObject({ workingDays: 21, unauthorised: 2, net: 28000 });
+    leave("2024-03-10");
+    expect(slip("2024-03")).toMatchObject({ workingDays: 6, unauthorised: 1, net: 9000 });
+  });
+  it("has a payslip that adds up in the last month", async () => {
+    const { payroll, change, leave, slip, payslipLines } = await setup();
+    change(65000.5, "2024-01");
+    payroll.saveProfile("EMP-T1", { lunch: 700, loan: 2000 }, "EMP-H1");
+    leave("2024-03-10");
+    const { deductions } = payslipLines(slip("2024-03"));
+    expect(deductions).toContainEqual({ label: "Days after the last working day", amount: 43340 });
+    expect(deductions.reduce((total, l) => total + l.amount, 0)).toBeCloseTo(
+      slip("2024-03").totalDeduction,
+      2,
+    );
+  });
+  it("does not count an absence from before the joining date", async () => {
+    const { payroll, hr, base, change, slip } = await setup();
+    hr.upsertEmployee({ ...base, id: "EMP-T1", role: "teacher", joined: "2024-03-16" });
+    change(30000, "2024-03");
+    payroll.setManual("EMP-T1", "2024-03-05", { inTime: "", outTime: "" });
+    expect(slip("2024-03")).toMatchObject({ unauthorised: 0, preJoinDays: 15, net: 15000 });
+  });
+  it("ends once: a second resignation is refused", async () => {
+    const { payroll, getPayroll } = await setup();
+    const ask = () => payroll.requestResign({ ...resignation, lastDay: "2024-03-10" });
+    expect(ask()).toBeNull();
+    expect(ask()).toMatch(/already exists/);
+    payroll.decideResign(getPayroll().resigns[0]!.id, "Approved", "EMP-H2");
+    expect(ask()).toMatch(/already exists/);
+  });
+  it("cannot end before the joining date", async () => {
+    const { payroll } = await setup();
+    expect(payroll.requestResign({ ...resignation, lastDay: "2019-12-31" })).toMatch(
+      /before the joining date/,
+    );
+  });
+});
+
+describe("a joining date after the last working day", () => {
+  it("needs the old job to be finished first", async () => {
+    const { change, leave, submit, settle, joiningDateProblem } = await setup();
+    change(30000, "2024-01");
+    const id = leave("2024-03-10");
+    const again = () => joiningDateProblem("EMP-T1", "2024-06-01");
+    expect(again()).toMatch(/Submit the salary of Mar 2024/);
+    submit("2024-03");
+    expect(again()).toMatch(/final settlement/);
+    settle(id, 0, 0);
+    expect(again()).toBeNull();
+    expect(joiningDateProblem("EMP-T1", "2024-03-20")).toMatch(/month after/);
+  });
+  it("cannot be in a month that is submitted with the old job on it", async () => {
+    const { change, leave, submit, settle, joiningDateProblem } = await setup();
+    change(30000, "2024-01");
+    submit("2024-03");
+    submit("2024-04");
+    settle(leave("2024-03-20"), 0, 40000);
+    expect(joiningDateProblem("EMP-T1", "2024-04-15")).toMatch(/salary of Apr 2024 is already/);
+    expect(joiningDateProblem("EMP-T1", "2024-05-01")).toBeNull();
+  });
+  it("waits for the decision on a resignation", async () => {
+    const { payroll, joiningDateProblem } = await setup();
+    payroll.requestResign({ ...resignation, lastDay: "2024-03-10" });
+    expect(joiningDateProblem("EMP-T1", "2024-06-01")).toMatch(/waiting for a decision/);
+  });
+  it("is no matter for anybody else, or for a date within the job", async () => {
+    const { leave, joiningDateProblem } = await setup();
+    leave("2024-03-10");
+    expect(joiningDateProblem("EMP-T1", "2021-01-01")).toBeNull();
+    expect(joiningDateProblem("EMP-H1", "2024-06-01")).toBeNull();
+    expect(joiningDateProblem("EMP-X", "2024-06-01")).toBeNull();
+  });
+  it("leaves nothing to suggest for the old job", async () => {
+    const { hr, base, leave, finalPay } = await setup();
+    leave("2024-03-10");
+    hr.upsertEmployee({ ...base, id: "EMP-T1", role: "teacher", joined: "2024-06-01" });
+    expect(finalPay()).toBeNull();
+  });
+});
+
+describe("leave and absence", () => {
+  it("share out a leave over two months by its own days in each", async () => {
+    const { payroll, hr, change, slip } = await setup();
+    const { getHR } = await import("./hr-store");
+    change(30000, "2024-01");
+    hr.applyLeave({
+      empId: "EMP-T1",
+      type: "Special",
+      from: "2024-03-30",
+      to: "2024-04-02",
+      days: 4,
+      reason: "Family",
+      contact: "",
+    });
+    expect(hr.decideLeave(getHR().leaves[0]!.id, "Approved", "EMP-000")).toBeNull();
+    for (const day of ["01", "02", "03", "04"])
+      payroll.setManual("EMP-T1", `2024-04-${day}`, { inTime: "", outTime: "" });
+    expect(["2024-02", "2024-03", "2024-04"].map((m) => slip(m).specialLeave)).toEqual([0, 2, 2]);
+    // Four absences in April, two of them on leave.
+    expect(slip("2024-04")).toMatchObject({ absent: 4, unauthorised: 2, net: 28000 });
+  });
+  it("count the months in the middle of a long leave", async () => {
+    const { slip, payroll } = await setup();
+    const { getHR } = await import("./hr-store");
+    getHR().leaves.push({
+      id: "L-LONG",
+      empId: "EMP-T1",
+      type: "Special",
+      from: "2024-01-30",
+      to: "2024-03-02",
+      days: 33,
+      reason: "Illness",
+      contact: "",
+      status: "Approved",
+      appliedOn: "2024-01-01",
+    });
+    payroll.setManual("EMP-T1", "2024-02-05", { inTime: "", outTime: "" });
+    expect(["2024-01", "2024-02", "2024-03"].map((m) => slip(m).specialLeave)).toEqual([2, 29, 2]);
+    expect(slip("2024-02")).toMatchObject({ absent: 1, unauthorised: 0 });
+  });
+});
+
+describe("final settlement", () => {
+  it("leaves the last salary to the salary sheet", async () => {
+    const { change, leave, finalPay, submit } = await setup();
+    change(30000, "2024-01");
+    leave("2024-03-10");
+    const final = { month: "2024-03", missing: false, salary: 10000, arrears: 0, overpaid: 0 };
+    expect(finalPay()).toEqual({ ...final, submitted: false });
+    submit("2024-03");
+    expect(finalPay()).toEqual({ ...final, submitted: true });
+  });
+  it("takes back what was paid for days after the last working day", async () => {
+    const { change, leave, finalPay, submit } = await setup();
+    change(30000, "2024-01");
+    submit("2024-03");
+    submit("2024-04");
+    leave("2024-03-10");
+    // 20 days of March and all of April.
+    expect(finalPay()).toMatchObject({ salary: 30000, arrears: 0, overpaid: 50000 });
+  });
+  it("does not take back an absence after the last working day twice", async () => {
+    const { payroll, change, leave, finalPay, submit } = await setup();
+    change(30000, "2024-01");
+    for (const day of ["05", "12", "13"])
+      payroll.setManual("EMP-T1", `2024-03-${day}`, { inTime: "", outTime: "" });
+    submit("2024-03");
+    leave("2024-03-10");
+    // Paid 27,000; earned nine days, 9,000.
+    expect(finalPay()).toMatchObject({ salary: 27000, overpaid: 18000 });
+  });
+  it("pays back an absence after the last working day in a month of 31 days", async () => {
+    const { payroll, change, leave, submit, paidRow, finalPay } = await setup();
+    change(30000, "2024-01");
+    for (const date of ["2024-08-31", "2024-10-30", "2024-10-31"])
+      payroll.setManual("EMP-T1", date, { inTime: "", outTime: "" });
+    submit("2024-08");
+    submit("2024-10");
+    expect(paidRow("2024-08").net).toBe(29000);
+    expect(paidRow("2024-10").net).toBe(28000);
+    leave("2024-10-29");
+    // Earned 29 days, 29,000.
+    expect(finalPay()).toMatchObject({ salary: 28000, arrears: 1000, overpaid: 0 });
+    // A change of 0 may pay the same day. It is still owed only once.
+    change(0, "2024-10");
+    expect(finalPay()).toMatchObject({ arrears: 1000, overpaid: 0 });
+  });
+  it("pays that day at the new salary when a raise was approved before the resignation", async () => {
+    const { payroll, change, leave, submit, finalPay } = await setup();
+    change(30000, "2024-01");
+    payroll.setManual("EMP-T1", "2024-10-31", { inTime: "", outTime: "" });
+    submit("2024-10");
+    change(3000, "2024-10");
+    leave("2024-10-30");
+    // Earned 33,000 and paid 29,000.
+    expect(finalPay()).toMatchObject({ salary: 29000, arrears: 4000, overpaid: 0 });
+  });
+  it("pays the arrears that no salary sheet pays any more, once", async () => {
+    const { payroll, hr, base, change, leave, finalPay, submit, settle, newest, slip } =
+      await setup();
+    change(30000, "2024-01");
+    const id = leave("2024-03-10");
+    submit("2024-03");
+    change(3000, "2024-03");
+    // A third of the month: 11,000 instead of 10,000.
+    expect(finalPay()).toMatchObject({ arrears: 1000, overpaid: 0 });
+    settle(id, 1000, 0);
+    expect(newest().arrearsSettled).toBe(true);
+    expect(finalPay().arrears).toBe(0);
+    hr.upsertEmployee({ ...base, id: "EMP-T1", role: "teacher", joined: "2024-06-01" });
+    expect(slip("2024-06").arrears).toBe(0);
+    expect(payroll.addIncrement("EMP-T1", 500, "2024-06", "EMP-H1")).toBeNull();
+  });
+  it("leaves arrears to the last salary sheet when that one is still to come", async () => {
+    const { change, leave, finalPay, submit, settle, slip, newest } = await setup();
+    change(30000, "2024-01");
+    submit("2024-02");
+    change(3000, "2024-02");
+    const id = leave("2024-03-10");
+    expect(slip("2024-03")).toMatchObject({ arrears: 3000, net: 14000 });
+    expect(finalPay()).toMatchObject({ salary: 14000, arrears: 0, overpaid: 0 });
+    settle(id, 0, 0);
+    expect(newest().arrearsSettled).toBeUndefined();
+    expect(slip("2024-03").net).toBe(14000);
+  });
+  it("counts arrears only up to the last working day when the resignation came later", async () => {
+    const { change, leave, finalPay, submit } = await setup();
+    change(30000, "2024-01");
+    submit("2024-03");
+    submit("2024-04");
+    change(3000, "2024-03");
+    leave("2024-03-10");
+    // Earned 11,000 for March, paid 60,000. Of the arrears 1,000 is right, so 49,000 is too much.
+    expect(finalPay()).toMatchObject({ arrears: 1000, overpaid: 50000 });
+  });
+  it("takes back arrears already paid for days after the last working day", async () => {
+    const { change, leave, finalPay, submit, paidRow } = await setup();
+    change(30000, "2024-01");
+    submit("2024-03");
+    change(3000, "2024-03");
+    submit("2024-04");
+    expect(paidRow("2024-04").net).toBe(36000);
+    leave("2024-03-10");
+    // Paid 30,000 + 36,000 in all; earned 11,000.
+    expect(finalPay()).toMatchObject({ arrears: 0, overpaid: 55000 });
+  });
+  it("adds no arrears for the months after the last one", async () => {
+    const { change, leave, submit, newest } = await setup();
+    change(30000, "2024-01");
+    leave("2024-03-10");
+    submit("2024-03");
+    submit("2024-04");
+    change(3000, "2024-03");
+    expect(newest().arrears).toEqual([{ month: "2024-03", pay: 1000, tax: 0 }]);
+  });
+  it("owes the same whether the raise or the resignation was approved first", async () => {
+    const { change, leave, submit, finalPay } = await setup();
+    change(30000, "2024-01");
+    submit("2024-03");
+    change(3000, "2024-03");
+    leave("2024-03-10");
+    expect(finalPay()).toMatchObject({ missing: false, arrears: 1000, overpaid: 20000 });
+    change(3000, "2024-03");
+    // A third of 36,000 is 12,000: paid 30,000, 20,000 back, 2,000 more.
+    expect(finalPay()).toMatchObject({ arrears: 2000, overpaid: 20000 });
+  });
+  it("owes the earned days once to someone who was not on the last sheet", async () => {
+    const { hr, base, change, leave, submit, finalPay } = await setup();
+    submit("2024-03");
+    hr.upsertEmployee({ ...base, id: "EMP-T1", role: "teacher", joined: "2024-03-01" });
+    change(30000, "2024-03");
+    change(6000, "2024-03");
+    leave("2024-03-10");
+    expect(finalPay()).toMatchObject({ arrears: 12000, overpaid: 0 });
+  });
+  it("says when the last month was submitted without the employee", async () => {
+    const { hr, base, change, leave, submit, finalPay } = await setup();
+    const joins = (joined: string) =>
+      hr.upsertEmployee({ ...base, id: "EMP-T1", role: "teacher", joined });
+    change(30000, "2024-03");
+    // March is submitted while the joining date is wrong.
+    joins("2024-04-01");
+    submit("2024-03");
+    joins("2024-03-01");
+    leave("2024-03-10");
+    expect(finalPay()).toMatchObject({ missing: true, salary: 0, arrears: 0 });
+    change(0, "2024-03");
+    expect(finalPay()).toMatchObject({ missing: true, arrears: 10000, overpaid: 0 });
+  });
+  it("takes a deduction that the last salary was too small for from the arrears", async () => {
+    const { payroll, change, leave, submit, finalPay } = await setup();
+    payroll.saveProfile("EMP-T1", { lunch: 3000 }, "EMP-H1");
+    submit("2024-03");
+    change(30000, "2024-03");
+    leave("2024-03-10");
+    expect(finalPay()).toMatchObject({ arrears: 7000, overpaid: 0 });
+  });
+  it("owes nothing when a loan is larger than the raise", async () => {
+    const { payroll, change, leave, submit, paidRow, newest } = await setup();
+    change(30000, "2024-01");
+    payroll.saveProfile("EMP-T1", { loan: 12000 }, "EMP-H1");
+    leave("2024-03-10");
+    submit("2024-03");
+    expect(paidRow("2024-03").net).toBe(0);
+    change(3000, "2024-03");
+    expect(newest().arrears).toEqual([]);
+  });
+  it("keeps the late rule and the attendance of the submitted sheet", async () => {
+    const { payroll, getPayroll, change, leave, submit, finalPay, paidRow } = await setup();
+    change(30000, "2024-01");
+    for (const day of ["03", "04", "05"])
+      payroll.setManual("EMP-T1", `2024-03-${day}`, { inTime: "09:00", outTime: "16:00" });
+    submit("2024-03");
+    expect(paidRow("2024-03").net).toBe(29000);
+    leave("2024-03-20");
+    // Earned 20 days less one for the lates: 19,000.
+    expect(finalPay().overpaid).toBe(10000);
+    payroll.saveAit(getPayroll().ait, 150, 0);
+    payroll.setManual("EMP-T1", "2024-03-06", { inTime: "", outTime: "" });
+    expect(finalPay().overpaid).toBe(10000);
+  });
+  it("settles only the arrears of the person who leaves", async () => {
+    const { payroll, getPayroll, hr, base, change, leave, submit, settle, finalPayOf } =
+      await setup();
+    hr.upsertEmployee({ ...base, id: "EMP-T2", role: "teacher" });
+    change(30000, "2024-01");
+    change(30000, "2024-01", "EMP-T2");
+    const id = leave("2024-03-10");
+    payroll.requestResign({ ...resignation, empId: "EMP-T2", lastDay: "2024-03-10" });
+    const other = getPayroll().resigns[0]!;
+    payroll.decideResign(other.id, "Approved", "EMP-H2");
+    submit("2024-03");
+    change(3000, "2024-03");
+    change(6000, "2024-03", "EMP-T2");
+    settle(id, 1000, 0);
+    expect(finalPayOf({ ...other, status: "Approved" })).toMatchObject({ arrears: 2000 });
+  });
+  it("closes the salary of the employee", async () => {
+    const { payroll, change, leave, settle, write } = await setup();
+    change(30000, "2024-01");
+    const waiting = write(1000, "2024-03");
+    const id = leave("2024-03-10");
+    settle(id, 0, 0);
+    expect(payroll.decideIncrement(waiting, "Approved", "EMP-H2")).toMatch(/already saved/);
+    expect(payroll.decideIncrement(waiting, "Rejected", "EMP-H2")).toBeNull();
+    expect(payroll.addIncrement("EMP-T1", 1000, "2024-03", "EMP-H1")).toMatch(/already saved/);
+  });
+  it("allows no salary change that starts after the last month", async () => {
+    const { payroll, change, leave } = await setup();
+    change(30000, "2024-01");
+    leave("2024-03-10");
+    expect(payroll.addIncrement("EMP-T1", 1000, "2024-04", "EMP-H1")).toMatch(/leaves in Mar 2024/);
+    expect(payroll.addIncrement("EMP-T1", 1000, "2024-03", "EMP-H1")).toBeNull();
   });
 });

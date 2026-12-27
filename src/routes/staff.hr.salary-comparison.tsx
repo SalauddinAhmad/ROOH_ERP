@@ -24,7 +24,7 @@ interface TwoMonths {
   first: PayRow | undefined;
   second: PayRow | undefined;
 }
-/** How much an amount changed. An employee who was not on a submitted sheet counts as 0 in that month. */
+/** How much an amount changed. An employee who is not on a month's sheet counts as 0 in it. */
 function diff(r: TwoMonths, amount: (row: PayRow) => number) {
   const n = roundTaka((r.second ? amount(r.second) : 0) - (r.first ? amount(r.first) : 0));
   return (
@@ -34,6 +34,12 @@ function diff(r: TwoMonths, amount: (row: PayRow) => number) {
     </span>
   );
 }
+/** Joining, leaving or a missed sheet is not a raise or a cut. */
+function increment(r: TwoMonths) {
+  if (!r.first) return "Not on the first sheet";
+  if (!r.second) return "Not on the second sheet";
+  return diff(r, (m) => m.gross);
+}
 
 function Comparison() {
   const emps = useHR((s) => s.employees);
@@ -42,11 +48,13 @@ function Comparison() {
     [b, setB] = useState(thisMonth());
   const firstSheet = salarySheet(a, ps),
     secondSheet = salarySheet(b, ps);
-  const rows: TwoMonths[] = emps.map((e) => ({
-    e,
-    first: firstSheet.find((r) => r.empId === e.id),
-    second: secondSheet.find((r) => r.empId === e.id),
-  }));
+  const rows: TwoMonths[] = emps
+    .map((e) => ({
+      e,
+      first: firstSheet.find((r) => r.empId === e.id),
+      second: secondSheet.find((r) => r.empId === e.id),
+    }))
+    .filter((r) => r.first || r.second);
   return (
     <HRPage
       title="Salary Comparison"
@@ -63,6 +71,7 @@ function Comparison() {
         <DataTable
           rowKey={(r) => r.e.id}
           rows={rows}
+          empty="Nobody is on the salary sheet of these months"
           cols={[
             { label: "Employee", cell: (r) => <EmpCell e={r.e} />, primary: true },
             { label: "Department", cell: (r) => r.e.department },
@@ -82,7 +91,7 @@ function Comparison() {
                 </span>
               ),
             },
-            { label: "Increment", cell: (r) => diff(r, (m) => m.gross) },
+            { label: "Increment", cell: increment },
             { label: "Arrears", cell: (r) => diff(r, (m) => m.arrears ?? 0) },
             {
               label: "Others",
@@ -99,6 +108,7 @@ function Comparison() {
                     m.lateDeduction +
                     (m.halfDayDeduction ?? 0) +
                     (m.joinDeduction ?? 0) +
+                    (m.exitDeduction ?? 0) +
                     m.otherDeduction,
                 ),
             },

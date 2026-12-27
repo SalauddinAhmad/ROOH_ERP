@@ -9,6 +9,7 @@ import { approvalTone } from "@/components/app/fees-ui";
 import { amountOf, cleanAmount, roundTaka } from "@/lib/amount";
 import { useEmployeeName, useHR } from "@/lib/hr-store";
 import {
+  arrearsLeftToSettle,
   arrearsOf,
   grossOf,
   hasApprovedSalary,
@@ -108,7 +109,8 @@ function SalaryManagement() {
         <p className="mt-2 text-xs text-muted-foreground">
           The new salary counts from the month you choose. If that month's salary is already
           submitted, the difference is paid as arrears with the next salary. Write a minus amount to
-          lower a salary.
+          lower a salary. Leave the amount empty to pay a submitted month that the employee was
+          missing from.
         </p>
         <button
           type="button"
@@ -184,7 +186,16 @@ function ArrearsCell({ change }: { change: Increment }) {
   const pending = change.status === "Pending";
   const ps = usePayroll((s) => s);
   const owed = pending ? arrearsOf(change, ps) : (change.arrears ?? []);
-  if (!owed.length) return "—";
+  const last = owed.at(-1);
+  if (!last) return "—";
+  const paidWith = arrearsLeftToSettle(change.empId, last.month, ps)
+    ? "the final settlement"
+    : "the next salary";
+  const status = change.arrearsPaidIn
+    ? `Paid with ${monthLabel(change.arrearsPaidIn)}`
+    : change.arrearsSettled
+      ? "Included in the final settlement"
+      : `${pending ? "If approved, with" : "With"} ${paidWith}`;
   return (
     <span>
       {owed.map((a) => (
@@ -192,13 +203,7 @@ function ArrearsCell({ change }: { change: Increment }) {
           {monthLabel(a.month)}: {taka(a.pay)}
         </span>
       ))}
-      <span className="block text-xs text-muted-foreground">
-        {change.arrearsPaidIn
-          ? `Paid with ${monthLabel(change.arrearsPaidIn)}`
-          : pending
-            ? "If approved, with the next salary"
-            : "With the next salary"}
-      </span>
+      <span className="block text-xs text-muted-foreground">{status}</span>
     </span>
   );
 }

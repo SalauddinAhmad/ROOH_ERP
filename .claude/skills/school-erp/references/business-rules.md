@@ -45,8 +45,9 @@ Lead (manual / Facebook / CSV, BD phone normalised, deduped, formulas stripped) 
 - Sitting an exam needs approved eligibility or a valid temporary pass.
 
 ## HR and payroll (`payroll-store.ts`, `talent-store.ts`)
-- `payslipOf`: per day = gross ÷ 30; unauthorised absence deducts a day; every **3** lates = 1 day; half day (worked < half shift) = half; days before joining unpaid; basic 60% of gross; overtime rate ৳150/hour.
+- `payslipOf`: per day = gross ÷ 30; unauthorised absence deducts a day; every **3** lates = 1 day; half day (worked < half shift) = half; days before joining and after the last working day unpaid, and not on the sheet of a month outside that period (`salarySheet`); leave counts only its days in that month; a month that has not started cannot be submitted; basic 60% of gross; overtime rate ৳150/hour.
 - Salary change (first salary, raise, cut): decided once, by another person with HR access, never by the maker or the employee. It counts from its start month (`grossOf`). Months already submitted get the difference once, as arrears with the next submitted salary (`arrearsOf`). A cut only starts after the last submitted month. The gross is never typed in directly.
+- Final settlement (`finalPayOf`): the last salary is paid by the salary sheet only. The settlement suggests arrears no sheet will pay and takes back money paid for days after leaving. An absence after the last working day that the sheet already deducted is paid back. After it no salary change is accepted. A new joining date after the last working day needs a later month, the last month submitted, the settlement saved, and no submitted sheet of that month with the old job on it (`joiningDateProblem`).
 - `aitOf`: exempt 33%, thresholds ৳350,000 (male) / ৳400,000 (female), rate 5%, monthly.
 - Evaluation: Excellent 4 / Good 3 / Fair 2 / Poor 1 → %; bands ≥85 Excellent, ≥70 Good, ≥50 Fair; no self-evaluation; one per person per month. `applicantScore` out of 5 per criterion.
 

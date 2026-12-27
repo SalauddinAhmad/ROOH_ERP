@@ -111,8 +111,9 @@ function PayslipPage() {
         <PickFirst what="an employee" />
       ) : !rows.length ? (
         <p className="rounded-2xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
-          The salary of {monthLabel(month)} was submitted without this employee, so there is no
-          payslip.
+          {submitted
+            ? `The salary of ${monthLabel(month)} was submitted without this employee, so there is no payslip.`
+            : `This employee does not work here in ${monthLabel(month)}, so there is no payslip.`}
         </p>
       ) : (
         <div className="space-y-6">
