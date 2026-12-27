@@ -30,3 +30,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Secrets and per-PC settings: never commit
+.env
+.env.*
+!.env.example
+.claude/settings.local.json

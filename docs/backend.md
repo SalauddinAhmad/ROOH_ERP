@@ -1,5 +1,7 @@
 # Backend — Step 1: central PostgreSQL (school VPS)
 
+> **The live server differs from this original plan.** The setup and backup commands below assume PostgreSQL installed with apt and a database named `rooh_erp_prod`. The live server is recorded as a Docker container with other names and another port: see section 5 of `PROJECT_MASTER_BLUEPRINT.md`. Do not run these commands on the live server without checking it first.
+
 ## One-time VPS setup (Ubuntu 24.04)
 ```bash
 apt install -y postgresql
@@ -33,3 +35,4 @@ echo '0 3 * * * postgres pg_dump rooh_erp_prod | gzip > /var/backups/rooh/rooh-$
 Create/reset a login on the VPS (password typed at prompt):
 `cd /var/www/rooh-erp/app && set -a && . ./.env && set +a && bun scripts/staff-login.ts EMP-000 "Munaem Billah" super_admin`
 Login checks the database first (HttpOnly cookie, 5 wrong tries = 15 min lock); IDs not in the database still use the demo login.
+Load the staff list (CSV without passwords; checks only until `--apply` is added): `bun scripts/staff-import.ts /path/outside/git/staff.csv`. Details in `API_REFERENCE.md`.

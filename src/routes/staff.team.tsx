@@ -12,14 +12,30 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ROLE_LABEL, attendanceLog, can, hr, useHR } from "@/lib/hr-store";
-import { blankProfile, type ChecklistItem, type Employee, type Role, type StaffProfile } from "@/lib/staff-data";
+import {
+  blankProfile,
+  type ChecklistItem,
+  type Employee,
+  type Role,
+  type StaffProfile,
+} from "@/lib/staff-data";
 
 export const Route = createFileRoute("/staff/team")({
   head: () => ({ meta: [{ title: "Staff Directory — ROOH Staff Workspace" }] }),
-  component: () => <RequirePerm perm="staff.view"><Team /></RequirePerm>,
+  component: () => (
+    <RequirePerm perm="staff.view">
+      <Team />
+    </RequirePerm>
+  ),
 });
 
-const DEPARTMENTS = ["School Administration", "Academic Department", "Hifz Department", "Human Resources & Administration", "Finance & Parent Relations"];
+const DEPARTMENTS = [
+  "School Administration",
+  "Academic Department",
+  "Hifz Department",
+  "Human Resources & Administration",
+  "Finance & Parent Relations",
+];
 const TYPES: Employee["employeeType"][] = ["Academic", "Admin", "Support Staff"];
 
 function Team() {
@@ -28,15 +44,35 @@ function Team() {
   const canManage = can(me, "staff.manage", state);
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Employee | null>(null);
-  const list = state.employees.filter((e) => `${e.name} ${e.id} ${e.designation} ${e.department}`.toLowerCase().includes(q.toLowerCase()));
+  const list = state.employees.filter((e) =>
+    `${e.name} ${e.id} ${e.designation} ${e.department}`.toLowerCase().includes(q.toLowerCase()),
+  );
   const today = new Date().toISOString().slice(0, 10);
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Staff" subtitle={`${state.employees.length} employees`} action={canManage && <Button onClick={() => setEditing(blank(hr.nextEmployeeId()))} className="h-11 rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"><Plus className="size-4" /> Add staff</Button>} />
+      <PageHeader
+        title="Staff"
+        subtitle={`${state.employees.length} employees`}
+        action={
+          canManage && (
+            <Button
+              onClick={() => setEditing(blank(hr.nextEmployeeId()))}
+              className="h-11 rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"
+            >
+              <Plus className="size-4" /> Add staff
+            </Button>
+          )
+        }
+      />
       <div className="relative">
         <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, ID, designation…" className="h-12 rounded-xl bg-card pl-10" />
+        <Input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search by name, ID, designation…"
+          className="h-12 rounded-xl bg-card pl-10"
+        />
       </div>
       <Card>
         <div className="divide-y">
@@ -44,106 +80,356 @@ function Team() {
             const t = attendanceLog(e, state.checkins[e.id]).find((r) => r.date === today);
             return (
               <div key={e.id} className="flex items-center gap-3 py-3.5">
-                {e.profile?.photo ? <img src={e.profile.photo} alt={e.name} className="size-10 shrink-0 rounded-full object-cover" /> : <div className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-bold text-accent-foreground">{e.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}</div>}
+                {e.profile?.photo ? (
+                  <img
+                    src={e.profile.photo}
+                    alt={e.name}
+                    className="size-10 shrink-0 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-bold text-accent-foreground">
+                    {e.name
+                      .split(" ")
+                      .map((p) => p[0])
+                      .slice(0, 2)
+                      .join("")}
+                  </div>
+                )}
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2"><p className="font-medium">{e.name}</p><Pill tone={e.role === "super_admin" ? "danger" : e.role === "hr_admin" ? "brand" : "info"}>{ROLE_LABEL[e.role]}</Pill></div>
-                  <p className="truncate text-xs text-muted-foreground">{e.profile?.title ? `${e.profile.title} ` : ""}{e.id} · {e.designation} · {e.department}{e.profile?.stage ? ` · ${e.profile.stage}` : ""}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-medium">{e.name}</p>
+                    <Pill
+                      tone={
+                        e.role === "super_admin"
+                          ? "danger"
+                          : e.role === "hr_admin"
+                            ? "brand"
+                            : "info"
+                      }
+                    >
+                      {ROLE_LABEL[e.role]}
+                    </Pill>
+                  </div>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {e.profile?.title ? `${e.profile.title} ` : ""}
+                    {e.id} · {e.designation} · {e.department}
+                    {e.profile?.stage ? ` · ${e.profile.stage}` : ""}
+                  </p>
                 </div>
                 <div className="hidden text-right text-xs sm:block">
                   <p className="text-muted-foreground">Today</p>
                   <p className="font-medium">{t ? `In ${t.inTime}` : "Not checked in"}</p>
                 </div>
                 {canManage && (e.role !== "super_admin" || me.role === "super_admin") && (
-                  <Button variant="ghost" size="icon" onClick={() => setEditing(e)} aria-label={`Edit ${e.name}`}><Pencil className="size-4" /></Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setEditing(e)}
+                    aria-label={`Edit ${e.name}`}
+                  >
+                    <Pencil className="size-4" />
+                  </Button>
                 )}
               </div>
             );
           })}
         </div>
       </Card>
-      {editing && <EmployeeDialog emp={editing} isNew={!state.employees.some((x) => x.id === editing.id)} allowSuper={me.role === "super_admin"} onClose={() => setEditing(null)} />}
+      {editing && (
+        <EmployeeDialog
+          emp={editing}
+          isNew={!state.employees.some((x) => x.id === editing.id)}
+          allowSuper={me.role === "super_admin"}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }
 
 function blank(id: string): Employee {
   return {
-    id, password: "123456", role: "teacher", employeeType: "Academic", name: "", designation: "", department: DEPARTMENTS[1]!, reportsTo: "", phone: "", email: "",
-    joined: new Date().toISOString().slice(0, 10), workingHours: "08:00-16:00", leaveQuota: { Annual: 14, Special: 5, Short: 6, Early: 6 },
-    jobSummary: "", responsibilities: [], checklist: [], kpis: [{ id: "k1", name: "Daily checklist completion", target: "≥ 95%", weight: 100, score: 0 }], history: [],
+    id,
+    password: "123456",
+    role: "teacher",
+    employeeType: "Academic",
+    name: "",
+    designation: "",
+    department: DEPARTMENTS[1]!,
+    reportsTo: "",
+    phone: "",
+    email: "",
+    joined: new Date().toISOString().slice(0, 10),
+    workingHours: "08:00-16:00",
+    leaveQuota: { Annual: 14, Special: 5, Short: 6, Early: 6 },
+    jobSummary: "",
+    responsibilities: [],
+    checklist: [],
+    kpis: [
+      { id: "k1", name: "Daily checklist completion", target: "≥ 95%", weight: 100, score: 0 },
+    ],
+    history: [],
   };
 }
 
-function EmployeeDialog({ emp, isNew, allowSuper, onClose }: { emp: Employee; isNew: boolean; allowSuper: boolean; onClose: () => void }) {
+function EmployeeDialog({
+  emp,
+  isNew,
+  allowSuper,
+  onClose,
+}: {
+  emp: Employee;
+  isNew: boolean;
+  allowSuper: boolean;
+  onClose: () => void;
+}) {
   const [e, setE] = useState<Employee>(emp);
   const employees = useHR((s) => s.employees);
   const [resp, setResp] = useState(emp.responsibilities.join("\n"));
   const set = <K extends keyof Employee>(k: K, v: Employee[K]) => setE((p) => ({ ...p, [k]: v }));
-  const roles: Role[] = allowSuper ? ["super_admin", "hr_admin", "teacher", "head_accountant", "accountant", "staff"] : ["hr_admin", "teacher", "head_accountant", "accountant", "staff"];
+  const roles: Role[] = allowSuper
+    ? ["super_admin", "hr_admin", "teacher", "head_accountant", "accountant", "staff"]
+    : ["hr_admin", "teacher", "head_accountant", "accountant", "staff"];
   const [start = "08:00", end = "16:00"] = e.workingHours.split("-");
 
   const save = () => {
-    const id = isNew ? (e.id.trim().toUpperCase() || hr.nextEmployeeId()) : e.id;
+    const id = isNew ? e.id.trim().toUpperCase() || hr.nextEmployeeId() : e.id;
     const pr = e.profile;
-    if (pr && ((pr.traineeFrom && pr.traineeTo && pr.traineeTo < pr.traineeFrom) || (pr.probationFrom && pr.probationTo && pr.probationTo < pr.probationFrom))) { toast.error("End date cannot be before start date"); return; }
-    if (pr?.nid && !/^\d{10}$|^\d{13}$|^\d{17}$/.test(pr.nid)) { toast.error("NID must be 10, 13 or 17 digits"); return; }
-    if (isNew && employees.some((x) => x.id.toUpperCase() === id)) { toast.error(`Employee ID ${id} already exists`); return; }
-    hr.upsertEmployee({ ...e, id, responsibilities: resp.split("\n").map((s) => s.trim()).filter(Boolean) });
-    toast.success(isNew ? `${e.name} added (${id}) · default password 123456` : "Staff record updated");
+    if (
+      pr &&
+      ((pr.traineeFrom && pr.traineeTo && pr.traineeTo < pr.traineeFrom) ||
+        (pr.probationFrom && pr.probationTo && pr.probationTo < pr.probationFrom))
+    ) {
+      toast.error("End date cannot be before start date");
+      return;
+    }
+    if (pr?.nid && !/^\d{10}$|^\d{13}$|^\d{17}$/.test(pr.nid)) {
+      toast.error("NID must be 10, 13 or 17 digits");
+      return;
+    }
+    if (isNew && employees.some((x) => x.id.toUpperCase() === id)) {
+      toast.error(`Employee ID ${id} already exists`);
+      return;
+    }
+    hr.upsertEmployee({
+      ...e,
+      id,
+      responsibilities: resp
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    });
+    toast.success(
+      isNew ? `${e.name} added (${id}) · default password 123456` : "Staff record updated",
+    );
     onClose();
   };
-  const updDuty = (i: number, p: Partial<ChecklistItem>) => set("checklist", e.checklist.map((c, j) => (j === i ? { ...c, ...p } : c)));
+  const updDuty = (i: number, p: Partial<ChecklistItem>) =>
+    set(
+      "checklist",
+      e.checklist.map((c, j) => (j === i ? { ...c, ...p } : c)),
+    );
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto rounded-2xl">
-        <DialogHeader><DialogTitle className="text-primary">{isNew ? "Add staff" : `Edit ${emp.name}`}</DialogTitle></DialogHeader>
+        <DialogHeader>
+          <DialogTitle className="text-primary">
+            {isNew ? "Add staff" : `Edit ${emp.name}`}
+          </DialogTitle>
+        </DialogHeader>
         <div className="space-y-6">
           <Section title="Basic information">
-            <F label={isNew ? "Employee ID (auto — editable)" : "Employee ID"}><Input value={e.id} disabled={!isNew} placeholder={hr.nextEmployeeId()} onChange={(v) => set("id", v.target.value)} className="h-11 rounded-xl" /></F>
-            <F label="Full name"><Input value={e.name} onChange={(v) => set("name", v.target.value)} className="h-11 rounded-xl" /></F>
-            <F label="Employee type"><Sel value={e.employeeType} options={TYPES} onChange={(v) => set("employeeType", v as Employee["employeeType"])} /></F>
-            <F label="Access role"><Sel value={e.role} options={roles} labels={ROLE_LABEL} onChange={(v) => set("role", v as Role)} /></F>
-            <F label="Designation"><Input value={e.designation} onChange={(v) => set("designation", v.target.value)} placeholder="e.g. Class Teacher" className="h-11 rounded-xl" /></F>
-            <F label="Department"><Sel value={e.department} options={DEPARTMENTS} onChange={(v) => set("department", v)} /></F>
-            <F label="Reports to"><Input value={e.reportsTo} onChange={(v) => set("reportsTo", v.target.value)} className="h-11 rounded-xl" /></F>
+            <F label={isNew ? "Employee ID (auto — editable)" : "Employee ID"}>
+              <Input
+                value={e.id}
+                disabled={!isNew}
+                placeholder={hr.nextEmployeeId()}
+                onChange={(v) => set("id", v.target.value)}
+                className="h-11 rounded-xl"
+              />
+            </F>
+            <F label="Full name">
+              <Input
+                value={e.name}
+                onChange={(v) => set("name", v.target.value)}
+                className="h-11 rounded-xl"
+              />
+            </F>
+            <F label="Employee type">
+              <Sel
+                value={e.employeeType}
+                options={TYPES}
+                onChange={(v) => set("employeeType", v as Employee["employeeType"])}
+              />
+            </F>
+            <F label="Access role">
+              <Sel
+                value={e.role}
+                options={roles}
+                labels={ROLE_LABEL}
+                onChange={(v) => set("role", v as Role)}
+              />
+            </F>
+            <F label="Designation">
+              <Input
+                value={e.designation}
+                onChange={(v) => set("designation", v.target.value)}
+                placeholder="e.g. Class Teacher"
+                className="h-11 rounded-xl"
+              />
+            </F>
+            <F label="Department">
+              <Sel
+                value={e.department}
+                options={DEPARTMENTS}
+                onChange={(v) => set("department", v)}
+              />
+            </F>
+            <F label="Reports to">
+              <Input
+                value={e.reportsTo}
+                onChange={(v) => set("reportsTo", v.target.value)}
+                className="h-11 rounded-xl"
+              />
+            </F>
             <DateField label="Joining date" value={e.joined} onChange={(v) => set("joined", v)} />
-            <F label="Phone"><Input value={e.phone} onChange={(v) => set("phone", v.target.value)} className="h-11 rounded-xl" /></F>
-            <F label="Email"><Input type="email" value={e.email} onChange={(v) => set("email", v.target.value)} className="h-11 rounded-xl" /></F>
-            <F label="Office start"><Input type="time" value={start} onChange={(v) => set("workingHours", `${v.target.value}-${end}`)} className="h-11 rounded-xl" /></F>
-            <F label="Office end"><Input type="time" value={end} onChange={(v) => set("workingHours", `${start}-${v.target.value}`)} className="h-11 rounded-xl" /></F>
-            {e.role === "teacher" && <F label="Assigned class"><Input value={e.assignedClass ?? ""} onChange={(v) => set("assignedClass", v.target.value || undefined)} placeholder="Grade 4-A" className="h-11 rounded-xl" /></F>}
+            <F label="Phone">
+              <Input
+                value={e.phone}
+                onChange={(v) => set("phone", v.target.value)}
+                className="h-11 rounded-xl"
+              />
+            </F>
+            <F label="Email">
+              <Input
+                type="email"
+                value={e.email}
+                onChange={(v) => set("email", v.target.value)}
+                className="h-11 rounded-xl"
+              />
+            </F>
+            <F label="Office start">
+              <Input
+                type="time"
+                value={start}
+                onChange={(v) => set("workingHours", `${v.target.value}-${end}`)}
+                className="h-11 rounded-xl"
+              />
+            </F>
+            <F label="Office end">
+              <Input
+                type="time"
+                value={end}
+                onChange={(v) => set("workingHours", `${start}-${v.target.value}`)}
+                className="h-11 rounded-xl"
+              />
+            </F>
+            {e.role === "teacher" && (
+              <F label="Assigned class">
+                <Input
+                  value={e.assignedClass ?? ""}
+                  onChange={(v) => set("assignedClass", v.target.value || undefined)}
+                  placeholder="Grade 4-A"
+                  className="h-11 rounded-xl"
+                />
+              </F>
+            )}
           </Section>
 
           <ProfileSections p={e.profile ?? blankProfile()} onChange={(p) => set("profile", p)} />
 
-
           <Section title="Yearly leave allowance">
             {(Object.keys(e.leaveQuota) as (keyof Employee["leaveQuota"])[]).map((t) => (
-              <F key={t} label={`${t} (days)`}><Input type="number" min={0} value={e.leaveQuota[t]} onChange={(v) => set("leaveQuota", { ...e.leaveQuota, [t]: Number(v.target.value) })} className="h-11 rounded-xl" /></F>
+              <F key={t} label={`${t} (days)`}>
+                <Input
+                  type="number"
+                  min={0}
+                  value={e.leaveQuota[t]}
+                  onChange={(v) =>
+                    set("leaveQuota", { ...e.leaveQuota, [t]: Number(v.target.value) })
+                  }
+                  className="h-11 rounded-xl"
+                />
+              </F>
             ))}
           </Section>
 
           <div className="space-y-3">
             <h3 className="text-sm font-semibold text-primary">Job description</h3>
-            <Textarea value={e.jobSummary} onChange={(v) => set("jobSummary", v.target.value)} placeholder="Short summary of the role" className="rounded-xl" />
-            <Textarea value={resp} onChange={(v) => setResp(v.target.value)} placeholder="Key responsibilities — one per line" className="min-h-28 rounded-xl" />
+            <Textarea
+              value={e.jobSummary}
+              onChange={(v) => set("jobSummary", v.target.value)}
+              placeholder="Short summary of the role"
+              className="rounded-xl"
+            />
+            <Textarea
+              value={resp}
+              onChange={(v) => setResp(v.target.value)}
+              placeholder="Key responsibilities — one per line"
+              className="min-h-28 rounded-xl"
+            />
           </div>
 
           <div className="space-y-3">
-            <div className="flex items-center justify-between"><h3 className="text-sm font-semibold text-primary">Daily duties (checklist)</h3>
-              <Button size="sm" variant="outline" className="rounded-lg" onClick={() => set("checklist", [...e.checklist, { id: "t" + Date.now(), title: "", proof: "check" }])}><Plus className="size-4" /> Add duty</Button></div>
-            {e.checklist.length === 0 && <p className="text-xs text-muted-foreground">No daily duties yet.</p>}
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-primary">Daily duties (checklist)</h3>
+              <Button
+                size="sm"
+                variant="outline"
+                className="rounded-lg"
+                onClick={() =>
+                  set("checklist", [
+                    ...e.checklist,
+                    { id: "t" + Date.now(), title: "", proof: "check" },
+                  ])
+                }
+              >
+                <Plus className="size-4" /> Add duty
+              </Button>
+            </div>
+            {e.checklist.length === 0 && (
+              <p className="text-xs text-muted-foreground">No daily duties yet.</p>
+            )}
             {e.checklist.map((c, i) => (
               <div key={c.id} className="flex gap-2">
-                <Input value={c.title} onChange={(v) => updDuty(i, { title: v.target.value })} placeholder="Duty" className="h-11 flex-1 rounded-xl" />
-                <Sel value={c.proof} options={["check", "note", "file"]} labels={{ check: "Tick", note: "Note", file: "File" }} onChange={(v) => updDuty(i, { proof: v as ChecklistItem["proof"] })} className="w-28" />
-                <Button variant="ghost" size="icon" onClick={() => set("checklist", e.checklist.filter((_, j) => j !== i))} aria-label="Remove duty"><Trash2 className="size-4" /></Button>
+                <Input
+                  value={c.title}
+                  onChange={(v) => updDuty(i, { title: v.target.value })}
+                  placeholder="Duty"
+                  className="h-11 flex-1 rounded-xl"
+                />
+                <Sel
+                  value={c.proof}
+                  options={["check", "note", "file"]}
+                  labels={{ check: "Tick", note: "Note", file: "File" }}
+                  onChange={(v) => updDuty(i, { proof: v as ChecklistItem["proof"] })}
+                  className="w-28"
+                />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() =>
+                    set(
+                      "checklist",
+                      e.checklist.filter((_, j) => j !== i),
+                    )
+                  }
+                  aria-label="Remove duty"
+                >
+                  <Trash2 className="size-4" />
+                </Button>
               </div>
             ))}
           </div>
 
-          <Button disabled={!e.name.trim() || !e.designation.trim()} onClick={save} className="h-11 w-full rounded-xl bg-brand text-brand-foreground hover:bg-brand/90">{isNew ? "Add staff" : "Save changes"}</Button>
+          <Button
+            disabled={!e.name.trim() || !e.designation.trim()}
+            onClick={save}
+            className="h-11 w-full rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"
+          >
+            {isNew ? "Add staff" : "Save changes"}
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
@@ -158,47 +444,107 @@ function resizePhoto(file: File): Promise<string> {
     const img = new Image();
     img.onload = () => {
       const s = 240 / Math.max(img.width, img.height);
-      const c = document.createElement("canvas"); c.width = Math.round(img.width * Math.min(1, s)); c.height = Math.round(img.height * Math.min(1, s));
-      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); res(c.toDataURL("image/jpeg", 0.82));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * Math.min(1, s));
+      c.height = Math.round(img.height * Math.min(1, s));
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      res(c.toDataURL("image/jpeg", 0.82));
     };
-    img.onerror = rej; img.src = URL.createObjectURL(file);
+    img.onerror = rej;
+    img.src = URL.createObjectURL(file);
   });
 }
 
-function ProfileSections({ p, onChange }: { p: StaffProfile; onChange: (p: StaffProfile) => void }) {
+function ProfileSections({
+  p,
+  onChange,
+}: {
+  p: StaffProfile;
+  onChange: (p: StaffProfile) => void;
+}) {
   const u = <K extends keyof StaffProfile>(k: K, v: StaffProfile[K]) => onChange({ ...p, [k]: v });
   const txt = (k: keyof StaffProfile, label: string, ph = "") => (
-    <F label={label}><Input value={p[k] as string} placeholder={ph} onChange={(v) => u(k, v.target.value as never)} className="h-11 rounded-xl" /></F>
+    <F label={label}>
+      <Input
+        value={p[k] as string}
+        placeholder={ph}
+        onChange={(v) => u(k, v.target.value as never)}
+        className="h-11 rounded-xl"
+      />
+    </F>
   );
-  const date = (k: keyof StaffProfile, label: string) => <DateField label={label} value={p[k] as string} onChange={(v) => u(k, v as never)} />;
-  const exp = (i: number, patch: Partial<StaffProfile["experience"][number]>) => u("experience", p.experience.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const date = (k: keyof StaffProfile, label: string) => (
+    <DateField label={label} value={p[k] as string} onChange={(v) => u(k, v as never)} />
+  );
+  const exp = (i: number, patch: Partial<StaffProfile["experience"][number]>) =>
+    u(
+      "experience",
+      p.experience.map((x, j) => (j === i ? { ...x, ...patch } : x)),
+    );
   return (
     <>
       <Section title="Office file">
         <div className="flex items-center gap-4 sm:col-span-2">
           <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl border bg-muted text-xs text-muted-foreground">
-            {p.photo ? <img src={p.photo} alt="Staff photo" className="size-full object-cover" /> : "No photo"}
+            {p.photo ? (
+              <img src={p.photo} alt="Staff photo" className="size-full object-cover" />
+            ) : (
+              "No photo"
+            )}
           </div>
           <div className="space-y-2">
             <Label className="text-xs">Staff photo (JPG/PNG)</Label>
             <div className="flex gap-2">
-              <Input type="file" accept="image/png,image/jpeg" className="h-11 rounded-xl" onChange={async (v) => {
-                const f = v.target.files?.[0]; if (!f) return;
-                if (f.size > 5_000_000) return void toast.error("Photo must be under 5 MB");
-                try { u("photo", await resizePhoto(f)); } catch { toast.error("Could not read this image"); }
-              }} />
-              {p.photo && <Button variant="ghost" onClick={() => u("photo", "")}>Remove</Button>}
+              <Input
+                type="file"
+                accept="image/png,image/jpeg"
+                className="h-11 rounded-xl"
+                onChange={async (v) => {
+                  const f = v.target.files?.[0];
+                  if (!f) return;
+                  if (f.size > 5_000_000) return void toast.error("Photo must be under 5 MB");
+                  try {
+                    u("photo", await resizePhoto(f));
+                  } catch {
+                    toast.error("Could not read this image");
+                  }
+                }}
+              />
+              {p.photo && (
+                <Button variant="ghost" onClick={() => u("photo", "")}>
+                  Remove
+                </Button>
+              )}
             </div>
           </div>
         </div>
-        <F label="Title"><Sel value={p.title} options={["", "Mr.", "Ms.", "Mrs.", "Dr.", "Maulana", "Hafez", "Ustaz", "Ustaza"]} onChange={(v) => u("title", v)} /></F>
+        <F label="Title">
+          <Sel
+            value={p.title}
+            options={["", "Mr.", "Ms.", "Mrs.", "Dr.", "Maulana", "Hafez", "Ustaz", "Ustaza"]}
+            onChange={(v) => u("title", v)}
+          />
+        </F>
         {txt("fileNo", "File number", "e.g. HR-2026-014")}
-        <F label="School / campus"><Sel value={p.campus} options={["Campus-1", "Old Campus"]} onChange={(v) => u("campus", v)} /></F>
+        <F label="School / campus">
+          <Sel
+            value={p.campus}
+            options={["Campus-1", "Old Campus"]}
+            onChange={(v) => u("campus", v)}
+          />
+        </F>
         {txt("subject", "Assigned subject", "e.g. Mathematics")}
       </Section>
 
       <Section title="Employment stage">
-        <F label="Current stage"><Sel value={p.stage} options={STAGES} onChange={(v) => u("stage", v as StaffProfile["stage"])} /></F>
+        <F label="Current stage">
+          <Sel
+            value={p.stage}
+            options={STAGES}
+            onChange={(v) => u("stage", v as StaffProfile["stage"])}
+          />
+        </F>
         {date("permanentOn", "Permanent from")}
         {date("traineeFrom", "Trainee start")}
         {date("traineeTo", "Trainee end")}
@@ -207,17 +553,51 @@ function ProfileSections({ p, onChange }: { p: StaffProfile; onChange: (p: Staff
       </Section>
 
       <Section title="Personal information">
-        <F label="Gender"><Sel value={p.gender} options={["", "Male", "Female"]} onChange={(v) => u("gender", v)} /></F>
+        <F label="Gender">
+          <Sel value={p.gender} options={["", "Male", "Female"]} onChange={(v) => u("gender", v)} />
+        </F>
         {date("dob", "Date of birth")}
-        <F label="Blood group"><Sel value={p.bloodGroup} options={BLOOD} onChange={(v) => u("bloodGroup", v)} /></F>
-        <F label="Religion"><Sel value={p.religion} options={["", "Islam", "Hinduism", "Buddhism", "Christianity"]} onChange={(v) => u("religion", v)} /></F>
+        <F label="Blood group">
+          <Sel value={p.bloodGroup} options={BLOOD} onChange={(v) => u("bloodGroup", v)} />
+        </F>
+        <F label="Religion">
+          <Sel
+            value={p.religion}
+            options={["", "Islam", "Hinduism", "Buddhism", "Christianity"]}
+            onChange={(v) => u("religion", v)}
+          />
+        </F>
         {txt("nationality", "Nationality")}
-        <F label="Marital status"><Sel value={p.marital} options={["", "Single", "Married", "Widowed", "Divorced"]} onChange={(v) => u("marital", v)} /></F>
+        <F label="Marital status">
+          <Sel
+            value={p.marital}
+            options={["", "Single", "Married", "Widowed", "Divorced"]}
+            onChange={(v) => u("marital", v)}
+          />
+        </F>
         {txt("nid", "NID number")}
         {txt("birthCert", "Birth certificate number")}
-        <div className="sm:col-span-2">{txt("qualification", "Educational qualification", "e.g. M.A. in English, Dhaka University")}</div>
-        <F label="Present address"><Textarea value={p.presentAddress} onChange={(v) => u("presentAddress", v.target.value)} className="rounded-xl" /></F>
-        <F label="Permanent address"><Textarea value={p.permanentAddress} onChange={(v) => u("permanentAddress", v.target.value)} className="rounded-xl" /></F>
+        <div className="sm:col-span-2">
+          {txt(
+            "qualification",
+            "Educational qualification",
+            "e.g. M.A. in English, Dhaka University",
+          )}
+        </div>
+        <F label="Present address">
+          <Textarea
+            value={p.presentAddress}
+            onChange={(v) => u("presentAddress", v.target.value)}
+            className="rounded-xl"
+          />
+        </F>
+        <F label="Permanent address">
+          <Textarea
+            value={p.permanentAddress}
+            onChange={(v) => u("permanentAddress", v.target.value)}
+            className="rounded-xl"
+          />
+        </F>
       </Section>
 
       <Section title="Guardian / emergency contact">
@@ -228,34 +608,106 @@ function ProfileSections({ p, onChange }: { p: StaffProfile; onChange: (p: Staff
       </Section>
 
       <div className="space-y-3">
-        <div className="flex items-center justify-between"><h3 className="text-sm font-semibold text-primary">Previous work experience</h3>
-          <Button size="sm" variant="outline" className="rounded-lg" onClick={() => u("experience", [...p.experience, { org: "", position: "", from: "", to: "" }])}><Plus className="size-4" /> Add experience</Button></div>
-        {p.experience.length === 0 && <p className="text-xs text-muted-foreground">No previous institution added.</p>}
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-primary">Previous work experience</h3>
+          <Button
+            size="sm"
+            variant="outline"
+            className="rounded-lg"
+            onClick={() =>
+              u("experience", [...p.experience, { org: "", position: "", from: "", to: "" }])
+            }
+          >
+            <Plus className="size-4" /> Add experience
+          </Button>
+        </div>
+        {p.experience.length === 0 && (
+          <p className="text-xs text-muted-foreground">No previous institution added.</p>
+        )}
         {p.experience.map((x, i) => (
           <div key={i} className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_1fr_auto]">
-            <Input value={x.org} onChange={(v) => exp(i, { org: v.target.value })} placeholder="Institution" className="h-11 rounded-xl" />
-            <Input value={x.position} onChange={(v) => exp(i, { position: v.target.value })} placeholder="Position" className="h-11 rounded-xl" />
-            <Button variant="ghost" size="icon" onClick={() => u("experience", p.experience.filter((_, j) => j !== i))} aria-label="Remove experience"><Trash2 className="size-4" /></Button>
+            <Input
+              value={x.org}
+              onChange={(v) => exp(i, { org: v.target.value })}
+              placeholder="Institution"
+              className="h-11 rounded-xl"
+            />
+            <Input
+              value={x.position}
+              onChange={(v) => exp(i, { position: v.target.value })}
+              placeholder="Position"
+              className="h-11 rounded-xl"
+            />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() =>
+                u(
+                  "experience",
+                  p.experience.filter((_, j) => j !== i),
+                )
+              }
+              aria-label="Remove experience"
+            >
+              <Trash2 className="size-4" />
+            </Button>
             <DateField label="From" value={x.from} onChange={(v) => exp(i, { from: v })} />
             <DateField label="To" value={x.to} onChange={(v) => exp(i, { to: v })} />
           </div>
         ))}
-        <F label="Special achievements"><Textarea value={p.achievements} onChange={(v) => u("achievements", v.target.value)} placeholder="Awards, certifications, Hifz completion…" className="rounded-xl" /></F>
+        <F label="Special achievements">
+          <Textarea
+            value={p.achievements}
+            onChange={(v) => u("achievements", v.target.value)}
+            placeholder="Awards, certifications, Hifz completion…"
+            className="rounded-xl"
+          />
+        </F>
       </div>
     </>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div><h3 className="mb-3 text-sm font-semibold text-primary">{title}</h3><div className="grid gap-3 sm:grid-cols-2">{children}</div></div>;
+  return (
+    <div>
+      <h3 className="mb-3 text-sm font-semibold text-primary">{title}</h3>
+      <div className="grid gap-3 sm:grid-cols-2">{children}</div>
+    </div>
+  );
 }
 function F({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="space-y-1.5"><Label className="text-xs">{label}</Label>{children}</div>;
-}
-function Sel({ value, options, labels, onChange, className = "" }: { value: string; options: readonly string[]; labels?: Record<string, string>; onChange: (v: string) => void; className?: string }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={`h-11 w-full rounded-xl border bg-background px-3 text-sm ${className}`}>
-      {options.map((o) => <option key={o} value={o}>{labels?.[o] ?? o}</option>)}
+    <div className="space-y-1.5">
+      <Label className="text-xs">{label}</Label>
+      {children}
+    </div>
+  );
+}
+function Sel({
+  value,
+  options,
+  labels,
+  onChange,
+  className = "",
+}: {
+  value: string;
+  options: readonly string[];
+  labels?: Record<string, string>;
+  onChange: (v: string) => void;
+  className?: string;
+}) {
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={`h-11 w-full rounded-xl border bg-background px-3 text-sm ${className}`}
+    >
+      {options.map((o) => (
+        <option key={o} value={o}>
+          {labels?.[o] ?? o}
+        </option>
+      ))}
     </select>
   );
 }

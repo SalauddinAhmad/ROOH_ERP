@@ -23,18 +23,43 @@ function Attendance() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="My attendance" subtitle={`Office hours ${e.workingHours.replace("-", " – ")}`} />
+      <PageHeader
+        title="My attendance"
+        subtitle={`Office hours ${e.workingHours.replace("-", " – ")}`}
+      />
       <HeroCard>
         <p className="text-sm text-primary-foreground/70">{fmtDate(new Date().toISOString())}</p>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
           <div className="flex gap-8">
-            <div><p className="text-xs text-primary-foreground/60">In time</p><p className="text-3xl font-bold">{today?.inTime ?? "--:--"}</p></div>
-            <div><p className="text-xs text-primary-foreground/60">Out time</p><p className="text-3xl font-bold">{today?.outTime ?? "--:--"}</p></div>
+            <div>
+              <p className="text-xs text-primary-foreground/60">In time</p>
+              <p className="text-3xl font-bold">{today?.inTime ?? "--:--"}</p>
+            </div>
+            <div>
+              <p className="text-xs text-primary-foreground/60">Out time</p>
+              <p className="text-3xl font-bold">{today?.outTime ?? "--:--"}</p>
+            </div>
           </div>
           {!today?.inTime ? (
-            <Button onClick={() => { hr.checkIn(e.id); toast.success("Checked in"); }} className="h-12 rounded-xl bg-brand px-6 text-brand-foreground hover:bg-brand/90"><LogIn className="size-4" /> Check in</Button>
+            <Button
+              onClick={() => {
+                hr.checkIn(e.id);
+                toast.success("Checked in");
+              }}
+              className="h-12 rounded-xl bg-brand px-6 text-brand-foreground hover:bg-brand/90"
+            >
+              <LogIn className="size-4" /> Check in
+            </Button>
           ) : !today.outTime ? (
-            <Button onClick={() => { hr.checkOut(e.id); toast.success("Checked out"); }} className="h-12 rounded-xl bg-brand px-6 text-brand-foreground hover:bg-brand/90"><LogOut className="size-4" /> Check out</Button>
+            <Button
+              onClick={() => {
+                hr.checkOut(e.id);
+                toast.success("Checked out");
+              }}
+              className="h-12 rounded-xl bg-brand px-6 text-brand-foreground hover:bg-brand/90"
+            >
+              <LogOut className="size-4" /> Check out
+            </Button>
           ) : (
             <Pill tone="success">Day complete</Pill>
           )}
@@ -42,24 +67,69 @@ function Attendance() {
       </HeroCard>
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard icon={CalendarCheck} label="Present" value={String(present)} sub={`of ${log.length} working days`} tone="success" />
-        <StatCard icon={Clock} label="Late" value={String(late)} sub="Arrived after start time" tone={late > 3 ? "danger" : "brand"} />
-        <StatCard icon={TimerOff} label="Absent" value={String(absent)} sub="No check-in" tone={absent ? "danger" : "default"} />
-        <StatCard icon={Clock} label="Avg. late" value={`${late ? Math.round(log.reduce((a, r) => a + r.late, 0) / late) : 0} min`} sub="When late" />
+        <StatCard
+          icon={CalendarCheck}
+          label="Present"
+          value={String(present)}
+          sub={`of ${log.length} working days`}
+          tone="success"
+        />
+        <StatCard
+          icon={Clock}
+          label="Late"
+          value={String(late)}
+          sub="Arrived after start time"
+          tone={late > 3 ? "danger" : "brand"}
+        />
+        <StatCard
+          icon={TimerOff}
+          label="Absent"
+          value={String(absent)}
+          sub="No check-in"
+          tone={absent ? "danger" : "default"}
+        />
+        <StatCard
+          icon={Clock}
+          label="Avg. late"
+          value={`${late ? Math.round(log.reduce((a, r) => a + r.late, 0) / late) : 0} min`}
+          sub="When late"
+        />
       </section>
 
       <Card title="In & out record">
         <div className="-mx-5 overflow-x-auto px-5">
           <table className="w-full min-w-[480px] text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2 font-medium">Date</th><th className="font-medium">In</th><th className="font-medium">Out</th><th className="font-medium">Late</th><th className="text-right font-medium">Status</th></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground">
+              <tr>
+                <th className="py-2 font-medium">Date</th>
+                <th className="font-medium">In</th>
+                <th className="font-medium">Out</th>
+                <th className="font-medium">Late</th>
+                <th className="text-right font-medium">Status</th>
+              </tr>
+            </thead>
             <tbody className="divide-y">
               {log.map((r) => (
                 <tr key={r.date}>
                   <td className="py-3 font-medium">{fmtDate(r.date)}</td>
                   <td>{r.inTime}</td>
                   <td>{r.outTime}</td>
-                  <td className={r.late ? "text-brand" : "text-muted-foreground"}>{r.late ? `${r.late} min` : "—"}</td>
-                  <td className="text-right"><Pill tone={r.status === "Present" ? "success" : r.status === "Late" ? "brand" : "danger"}>{r.status}</Pill></td>
+                  <td className={r.late ? "text-brand" : "text-muted-foreground"}>
+                    {r.late ? `${r.late} min` : "—"}
+                  </td>
+                  <td className="text-right">
+                    <Pill
+                      tone={
+                        r.status === "Present"
+                          ? "success"
+                          : r.status === "Late"
+                            ? "brand"
+                            : "danger"
+                      }
+                    >
+                      {r.status}
+                    </Pill>
+                  </td>
                 </tr>
               ))}
             </tbody>

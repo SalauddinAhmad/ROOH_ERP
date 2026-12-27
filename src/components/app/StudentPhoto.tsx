@@ -12,7 +12,10 @@ export function StudentPhoto({ student }: { student: StudentRec }) {
   const photo = student.photo?.dataUrl || student.photo?.url;
   const changePhoto = async (file?: File) => {
     if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+    if (
+      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+      file.size > 5 * 1024 * 1024
+    ) {
       toast.error("Choose a JPG, PNG or WebP photo up to 5 MB");
       return;
     }
@@ -30,7 +33,10 @@ export function StudentPhoto({ student }: { student: StudentRec }) {
       if (!context) throw new Error("Unable to prepare photo");
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL("image/webp", 0.85);
-      students.updateStudent({ ...student, photo: { name: file.name.slice(0, 120), size: file.size, type: file.type, dataUrl } });
+      students.updateStudent({
+        ...student,
+        photo: { name: file.name.slice(0, 120), size: file.size, type: file.type, dataUrl },
+      });
       setFailed(false);
       toast.success("Student photo updated");
     } catch {
@@ -41,11 +47,45 @@ export function StudentPhoto({ student }: { student: StudentRec }) {
       if (input.current) input.current.value = "";
     }
   };
-  return <div className="relative shrink-0">
-    <div className="flex size-28 flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-brand bg-primary-foreground/10">
-      {photo && !failed ? <img src={photo} alt={`${student.id} — ${student.firstName} ${student.lastName}`} className="h-full w-full object-cover" onError={() => setFailed(true)} /> : <><UserRound className="size-12 text-primary-foreground/50" /><span className="mt-2 px-2 text-center text-[10px] leading-tight text-primary-foreground/70">No photo</span></>}
+  return (
+    <div className="relative shrink-0">
+      <div className="flex size-28 flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-brand bg-primary-foreground/10">
+        {photo && !failed ? (
+          <img
+            src={photo}
+            alt={`${student.id} — ${student.firstName} ${student.lastName}`}
+            className="h-full w-full object-cover"
+            onError={() => setFailed(true)}
+          />
+        ) : (
+          <>
+            <UserRound className="size-12 text-primary-foreground/50" />
+            <span className="mt-2 px-2 text-center text-[10px] leading-tight text-primary-foreground/70">
+              No photo
+            </span>
+          </>
+        )}
+      </div>
+      <input
+        ref={input}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        aria-label="Student photo"
+        className="hidden"
+        onChange={(e) => void changePhoto(e.target.files?.[0])}
+      />
+      <Button
+        type="button"
+        variant="secondary"
+        size="icon"
+        disabled={busy}
+        aria-label={busy ? "Saving photo" : "Change student photo"}
+        title="Change student photo"
+        onClick={() => input.current?.click()}
+        className="absolute -right-2 -bottom-2 size-11 rounded-full border-4 border-primary bg-brand text-brand-foreground hover:bg-brand/90 print:hidden"
+      >
+        <Camera />
+      </Button>
     </div>
-    <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Student photo" className="hidden" onChange={(e) => void changePhoto(e.target.files?.[0])} />
-    <Button type="button" variant="secondary" size="icon" disabled={busy} aria-label={busy ? "Saving photo" : "Change student photo"} title="Change student photo" onClick={() => input.current?.click()} className="absolute -right-2 -bottom-2 size-11 rounded-full border-4 border-primary bg-brand text-brand-foreground hover:bg-brand/90 print:hidden"><Camera /></Button>
-  </div>;
+  );
 }

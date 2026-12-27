@@ -2,14 +2,14 @@
 
 Legend: **V** fully implemented & verified (tests or recorded click-test) · **I** implemented, not fully verified · **P** partial · **D** frontend demo only (browser storage) · **M** backend migration pending · **N** not implemented · **B** blocked by external requirement.
 
-Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass. 246 route files. DB health `ok` on VPS (from user screenshots, not re-checked here).
+Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass (25 Dec 2026: 18 files, 143 tests). 246 route files. DB health `ok` on VPS (from user screenshots, not re-checked here).
 
 | Feature | Status | Evidence / note |
 |---|---|---|
 | Login page (Student/Staff), branding, PoweredBy | V | `src/routes/index.tsx`, Playwright checks earlier |
 | Staff server login, PBKDF2, cookie session, rate limit | I | `auth.server.ts`; 2 unit tests; not exercised against live DB in this review |
-| Server session enforcement on staff pages | N | `serverMe` unused; layout trusts localStorage |
-| Server-side permissions | N | only `RequirePerm` in browser — B3 |
+| Server session enforcement on staff pages | I (partial) | Server logins are checked on opening and focus; demo logins are not |
+| Server-side permissions | I (gate only) | `requireStaff(perm)` is ready and tested, but no module data is on the server yet |
 | Demo login fallback | D | still active; demo password in `staff-data.ts` |
 | Admissions & Students (17 pages), leads, CSV import | D/M | `student-store`, `lead-store` (5 tests) |
 | Student master record page | I | `staff.student.$id.tsx` |
@@ -30,7 +30,7 @@ Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass. 246 route fil
 | Workflow engine (R1) | V / D | 14 workflow tests |
 | Canteen POS/wallet | V / D | 18 tests |
 | Thermal 58/80 mm receipt layout | N | |
-| Staff bulk CSV import | N/B | needs staff file |
+| Staff bulk CSV import | I / B | `scripts/staff-import.ts`, rules tested; not run on a real database; needs the staff file |
 | Biometric attendance → payroll | B | device export |
 | Multi-computer sync | M | all stores browser-only |
 | DB schema + migration + health | V | `schema.ts`, `0000_init.sql`, `/api/health` |
@@ -45,7 +45,7 @@ Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass. 246 route fil
 |---|---|
 | B1 schema/migrations/health | Done |
 | B2 server staff login | Code done; first DB login via CLI |
-| B3 server permissions + all staff in DB + remove demo login | Next |
+| B3 server permissions + all staff in DB + remove demo login | Gate, session check and import tool done; loading staff and removing the demo login wait for the school's list and approval |
 | B4 students & guardians on server (login + OTP) | Pending |
 | B5 fees + append-only ledger on server | Pending |
 | B6 attendance, exams/results | Pending |
@@ -53,4 +53,4 @@ Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass. 246 route fil
 | B8 restore drill + offsite encrypted backup | Pending |
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run). Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 25 Dec 2026: 143/143. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

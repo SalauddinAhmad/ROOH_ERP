@@ -9,7 +9,9 @@ import { monthLabel } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/hr/bank-salary")({
-  head: () => ({ meta: [{ title: "Bank Salary — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Bank Salary — ROOH ERP" }, { name: "robots", content: "noindex" }],
+  }),
   component: BankSalary,
 });
 
@@ -19,16 +21,62 @@ function BankSalary() {
   const [month, setMonth] = useMonth();
   const [type, setType] = useState<string>("Bank Account");
   const run = ps.runs[month];
-  const rows = emps.map((e) => ({ e, p: profileOf(e, ps), r: run?.rows.find((x) => x.empId === e.id) ?? payslipOf(e, month, ps) })).filter((x) => !type || x.p.payType === type);
+  const rows = emps
+    .map((e) => ({
+      e,
+      p: profileOf(e, ps),
+      r: run?.rows.find((x) => x.empId === e.id) ?? payslipOf(e, month, ps),
+    }))
+    .filter((x) => !type || x.p.payType === type);
   return (
-    <HRPage title="Bank Salary" subtitle={`Payment list for the bank or cash desk · ${monthLabel(month)}`} action={<PrintBtn />}>
-      <Card><div className="flex flex-wrap items-center gap-2"><MonthSelect value={month} onChange={setMonth} /><FilterSelect value={type} onChange={setType} options={PAY_TYPES} placeholder="All payable types" /><Pill tone={run?.submitted ? "success" : "danger"}>{run?.submitted ? "Salary submitted" : "Not submitted yet — amounts may change"}</Pill></div></Card>
-      <Card><DataTable rowKey={(x) => x.e.id} rows={rows} empty="No employee for this payable type" cols={[
-        { label: "SL.", cell: (x) => rows.indexOf(x) + 1 }, { label: "Employee ID", cell: (x) => <span className="font-mono">{x.e.id}</span> },
-        { label: "Employee name", cell: (x) => x.e.name, primary: true }, { label: "Designation", cell: (x) => x.e.designation }, { label: "Department", cell: (x) => x.e.department },
-        { label: "Account", cell: (x) => x.p.payType === "Cash" ? "Cash" : x.p.accountNo ? `${x.p.bankName} · ${x.p.accountNo}` : <Pill tone="danger">Missing account</Pill> },
-        { label: "Payable amount", cell: (x) => <b className="text-brand">{taka(x.r.net)}</b> },
-      ]} /><p className="mt-3 text-right text-sm font-bold text-primary">Total: {taka(rows.reduce((a, x) => a + x.r.net, 0))}</p></Card>
+    <HRPage
+      title="Bank Salary"
+      subtitle={`Payment list for the bank or cash desk · ${monthLabel(month)}`}
+      action={<PrintBtn />}
+    >
+      <Card>
+        <div className="flex flex-wrap items-center gap-2">
+          <MonthSelect value={month} onChange={setMonth} />
+          <FilterSelect
+            value={type}
+            onChange={setType}
+            options={PAY_TYPES}
+            placeholder="All payable types"
+          />
+          <Pill tone={run?.submitted ? "success" : "danger"}>
+            {run?.submitted ? "Salary submitted" : "Not submitted yet — amounts may change"}
+          </Pill>
+        </div>
+      </Card>
+      <Card>
+        <DataTable
+          rowKey={(x) => x.e.id}
+          rows={rows}
+          empty="No employee for this payable type"
+          cols={[
+            { label: "SL.", cell: (x) => rows.indexOf(x) + 1 },
+            { label: "Employee ID", cell: (x) => <span className="font-mono">{x.e.id}</span> },
+            { label: "Employee name", cell: (x) => x.e.name, primary: true },
+            { label: "Designation", cell: (x) => x.e.designation },
+            { label: "Department", cell: (x) => x.e.department },
+            {
+              label: "Account",
+              cell: (x) =>
+                x.p.payType === "Cash" ? (
+                  "Cash"
+                ) : x.p.accountNo ? (
+                  `${x.p.bankName} · ${x.p.accountNo}`
+                ) : (
+                  <Pill tone="danger">Missing account</Pill>
+                ),
+            },
+            { label: "Payable amount", cell: (x) => <b className="text-brand">{taka(x.r.net)}</b> },
+          ]}
+        />
+        <p className="mt-3 text-right text-sm font-bold text-primary">
+          Total: {taka(rows.reduce((a, x) => a + x.r.net, 0))}
+        </p>
+      </Card>
     </HRPage>
   );
 }

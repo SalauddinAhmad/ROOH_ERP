@@ -5,7 +5,11 @@ import { SEED_EMPLOYEES, type Employee, type LeaveType, type Role } from "./staf
 
 // ---------- Permissions ----------
 export const PERMISSIONS = [
-  { key: "class.manage", label: "Manage own class (attendance, homework, diary)", group: "Academic" },
+  {
+    key: "class.manage",
+    label: "Manage own class (attendance, homework, diary)",
+    group: "Academic",
+  },
   { key: "marks.enter", label: "Enter class test & term marks", group: "Academic" },
   { key: "lesson.plan", label: "Submit lesson plans", group: "Academic" },
   { key: "students.view", label: "View student information", group: "Students" },
@@ -14,8 +18,16 @@ export const PERMISSIONS = [
   { key: "leave.approve", label: "Approve or reject leave requests", group: "HR" },
   { key: "fees.collect", label: "Collect fees & issue receipts", group: "Finance" },
   { key: "finance.entry", label: "Enter income, expense & purchase bills", group: "Finance" },
-  { key: "finance.approve", label: "Approve finance entries (within approval limit)", group: "Finance" },
-  { key: "finance.close", label: "Cash book, reconciliation & month-end closing", group: "Finance" },
+  {
+    key: "finance.approve",
+    label: "Approve finance entries (within approval limit)",
+    group: "Finance",
+  },
+  {
+    key: "finance.close",
+    label: "Cash book, reconciliation & month-end closing",
+    group: "Finance",
+  },
   { key: "finance.delete", label: "Remove unposted accounts records", group: "Finance" },
   { key: "finance.reports", label: "Accounts reports & exports", group: "Finance" },
   { key: "fees.discount", label: "Recommend fee discounts", group: "Finance" },
@@ -28,7 +40,11 @@ export const PERMISSIONS = [
   { key: "module.canteen", label: "Canteen & cafeteria", group: "Sections" },
   { key: "module.front-office", label: "Front Office & events", group: "Sections" },
   { key: "module.students", label: "Admissions & student records", group: "Sections" },
-  { key: "module.academics", label: "Academics (classes, routines, Hifz, library)", group: "Sections" },
+  {
+    key: "module.academics",
+    label: "Academics (classes, routines, Hifz, library)",
+    group: "Sections",
+  },
   { key: "module.exams", label: "Exams & results", group: "Sections" },
   { key: "module.fees", label: "Fees & discounts", group: "Sections" },
   { key: "module.finance", label: "Finance & accounts", group: "Sections" },
@@ -50,9 +66,36 @@ export const ROLE_LABEL: Record<Role, string> = {
 const ALL = PERMISSIONS.map((p) => p.key) as Permission[];
 const DEFAULT_ROLE_PERMS: Record<Role, Permission[]> = {
   super_admin: ALL,
-  hr_admin: ["students.view", "staff.view", "staff.manage", "leave.approve", "module.hr", "module.front-office"],
-  teacher: ["class.manage", "marks.enter", "lesson.plan", "students.view", "module.academics", "module.exams"],
-  head_accountant: ["students.view", "fees.collect", "finance.entry", "finance.approve", "finance.close", "finance.reports", "finance.delete", "fees.discount", "module.fees", "module.finance", "module.operations", "module.hr"],
+  hr_admin: [
+    "students.view",
+    "staff.view",
+    "staff.manage",
+    "leave.approve",
+    "module.hr",
+    "module.front-office",
+  ],
+  teacher: [
+    "class.manage",
+    "marks.enter",
+    "lesson.plan",
+    "students.view",
+    "module.academics",
+    "module.exams",
+  ],
+  head_accountant: [
+    "students.view",
+    "fees.collect",
+    "finance.entry",
+    "finance.approve",
+    "finance.close",
+    "finance.reports",
+    "finance.delete",
+    "fees.discount",
+    "module.fees",
+    "module.finance",
+    "module.operations",
+    "module.hr",
+  ],
   accountant: ["students.view", "fees.collect", "finance.entry", "module.fees", "module.finance"],
   staff: [],
 };
@@ -89,8 +132,16 @@ export interface Homework {
 }
 
 // ---------- Branches & buildings (multi-branch, multi-building) ----------
-export interface Building { id: string; name: string }
-export interface Branch { id: string; name: string; address: string; buildings: Building[] }
+export interface Building {
+  id: string;
+  name: string;
+}
+export interface Branch {
+  id: string;
+  name: string;
+  address: string;
+  buildings: Building[];
+}
 
 interface State {
   branches: Branch[];
@@ -106,24 +157,80 @@ interface State {
 
 const KEY = "rooh-hr-store-v2";
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
+const daysAgo = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return iso(d);
+};
 
 const seed = (): State => ({
-  branches: [{ id: "BR-1", name: "Main Campus", address: "House 35, Road 05, Sector 13, Uttara, Dhaka", buildings: [{ id: "BL-1", name: "Main Building" }] }],
+  branches: [
+    {
+      id: "BR-1",
+      name: "Main Campus",
+      address: "House 35, Road 05, Sector 13, Uttara, Dhaka",
+      buildings: [{ id: "BL-1", name: "Main Building" }],
+    },
+  ],
   employees: SEED_EMPLOYEES,
   rolePerms: DEFAULT_ROLE_PERMS,
   financeLimit: 25000,
   leaves: [
-    { id: "L1", empId: "EMP-001", type: "Annual", from: daysAgo(40), to: daysAgo(38), days: 3, reason: "Family visit to Sylhet", contact: "+880 1711-100001", status: "Approved", appliedOn: daysAgo(45), decidedBy: "Sharmin Sultana" },
-    { id: "L2", empId: "EMP-001", type: "Short", from: daysAgo(12), to: daysAgo(12), days: 1, reason: "Doctor's appointment", contact: "+880 1711-100001", status: "Approved", appliedOn: daysAgo(13), decidedBy: "Sharmin Sultana" },
-    { id: "L3", empId: "EMP-014", type: "Special", from: daysAgo(-2), to: daysAgo(-3), days: 2, reason: "Sister's wedding", contact: "+880 1711-100014", status: "Pending", appliedOn: daysAgo(1) },
+    {
+      id: "L1",
+      empId: "EMP-001",
+      type: "Annual",
+      from: daysAgo(40),
+      to: daysAgo(38),
+      days: 3,
+      reason: "Family visit to Sylhet",
+      contact: "+880 1711-100001",
+      status: "Approved",
+      appliedOn: daysAgo(45),
+      decidedBy: "Sharmin Sultana",
+    },
+    {
+      id: "L2",
+      empId: "EMP-001",
+      type: "Short",
+      from: daysAgo(12),
+      to: daysAgo(12),
+      days: 1,
+      reason: "Doctor's appointment",
+      contact: "+880 1711-100001",
+      status: "Approved",
+      appliedOn: daysAgo(13),
+      decidedBy: "Sharmin Sultana",
+    },
+    {
+      id: "L3",
+      empId: "EMP-014",
+      type: "Special",
+      from: daysAgo(-2),
+      to: daysAgo(-3),
+      days: 2,
+      reason: "Sister's wedding",
+      contact: "+880 1711-100014",
+      status: "Pending",
+      appliedOn: daysAgo(1),
+    },
   ],
   checkins: {},
   classAttendance: {},
   homework: {
     "Grade 4-A": [
-      { id: "H1", date: daysAgo(1), subject: "English", title: "Write a paragraph: My Favourite Season" },
-      { id: "H2", date: daysAgo(2), subject: "English", title: "Learn spellings — Unit 5 word list" },
+      {
+        id: "H1",
+        date: daysAgo(1),
+        subject: "English",
+        title: "Write a paragraph: My Favourite Season",
+      },
+      {
+        id: "H2",
+        date: daysAgo(2),
+        subject: "English",
+        title: "Learn spellings — Unit 5 word list",
+      },
     ],
   },
 });
@@ -137,17 +244,35 @@ function load(): State {
   try {
     const raw = localStorage.getItem(KEY);
     state = raw ? { ...seed(), ...JSON.parse(raw) } : seed();
+    const beforeAccountantRole = !state!.rolePerms.accountant;
     // Fill permissions for roles added after the user first saved (e.g. Accountant),
-    // and move the Accounts Officer onto the new accountant role.
-    if (raw) state = {
-      ...state!,
-      rolePerms: { ...DEFAULT_ROLE_PERMS, ...state!.rolePerms, accountant: [...new Set([...(state!.rolePerms.accountant ?? DEFAULT_ROLE_PERMS.accountant), "finance.entry" as Permission])] },
-      employees: state!.employees.map((e) => (e.id === "EMP-014" && e.role === "staff" ? { ...e, role: "accountant" } : e)),
-    };
+    // and move the Accounts Officer onto the new accountant role (once; later role changes stay).
+    if (raw)
+      state = {
+        ...state!,
+        rolePerms: {
+          ...DEFAULT_ROLE_PERMS,
+          ...state!.rolePerms,
+          accountant: [
+            ...new Set([
+              ...(state!.rolePerms.accountant ?? DEFAULT_ROLE_PERMS.accountant),
+              "finance.entry" as Permission,
+            ]),
+          ],
+        },
+        employees: state!.employees.map((e) =>
+          beforeAccountantRole && e.id === "EMP-014" && e.role === "staff"
+            ? { ...e, role: "accountant" }
+            : e,
+        ),
+      };
     // Migrate the old placeholder branch address to the school's real location.
     const addr = seed().branches[0]!.address;
     if (state!.branches.some((b) => b.id === "BR-1" && b.address !== addr)) {
-      state = { ...state!, branches: state!.branches.map((b) => (b.id === "BR-1" ? { ...b, address: addr } : b)) };
+      state = {
+        ...state!,
+        branches: state!.branches.map((b) => (b.id === "BR-1" ? { ...b, address: addr } : b)),
+      };
     }
   } catch {
     state = seed();
@@ -162,9 +287,17 @@ function set(fn: (s: State) => State) {
 const SERVER_STATE = seed();
 const subscribe = (l: () => void) => {
   listeners.add(l);
-  const refresh = (event: StorageEvent) => { if (event.key === KEY) { state = null; listeners.forEach((notify) => notify()); } };
+  const refresh = (event: StorageEvent) => {
+    if (event.key === KEY) {
+      state = null;
+      listeners.forEach((notify) => notify());
+    }
+  };
   window.addEventListener?.("storage", refresh);
-  return () => { listeners.delete(l); window.removeEventListener?.("storage", refresh); };
+  return () => {
+    listeners.delete(l);
+    window.removeEventListener?.("storage", refresh);
+  };
 };
 export function useHR<T>(select: (s: State) => T): T {
   // Subscribe to the whole (immutable) state, then select — keeps snapshots stable.
@@ -176,8 +309,22 @@ export const getHR = () => load();
 // ---------- Queries ----------
 const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 async function derivePassword(password: string, salt: Uint8Array<ArrayBuffer>) {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  return hex(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 210000 }, key, 256)));
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  return hex(
+    new Uint8Array(
+      await crypto.subtle.deriveBits(
+        { name: "PBKDF2", hash: "SHA-256", salt, iterations: 210000 },
+        key,
+        256,
+      ),
+    ),
+  );
 }
 export async function hashStaffPassword(password: string) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -188,63 +335,104 @@ export async function findEmployee(id: string, password: string) {
   if (!employee || employee.loginActive === false || !password) return null;
   if (employee.passwordHash) {
     const [scheme, saltHex, expected] = employee.passwordHash.split(":");
-    if (scheme !== "pbkdf2" || !saltHex || !expected || !/^[a-f0-9]{32}$/.test(saltHex)) return null;
+    if (scheme !== "pbkdf2" || !saltHex || !expected || !/^[a-f0-9]{32}$/.test(saltHex))
+      return null;
     const salt = new Uint8Array(saltHex.match(/../g)?.map((part) => parseInt(part, 16)) ?? []);
-    if (await derivePassword(password, salt) !== expected) return null;
+    if ((await derivePassword(password, salt)) !== expected) return null;
   } else if (employee.password !== password) return null;
   // Re-check after asynchronous hashing: an account may have changed in the meantime.
   const current = getEmployee(employee.id);
-  return current && current.loginActive !== false && current.authVersion === employee.authVersion ? current : null;
+  return current && current.loginActive !== false && current.authVersion === employee.authVersion
+    ? current
+    : null;
 }
 export function getEmployee(id: string) {
   return load().employees.find((e) => e.id === id) ?? null;
 }
 export function permsOf(e: Employee, s: State = load()): Permission[] {
-  return e.role === "super_admin" ? ALL : s.rolePerms[e.role] ?? [];
+  return e.role === "super_admin" ? ALL : (s.rolePerms[e.role] ?? []);
 }
-export const can = (e: Employee, p: Permission, s?: State) => e.loginActive !== false && permsOf(e, s).includes(p);
+/** Server-side permission rule: the role from the central database with the standard role permissions.
+ *  Changes made on the Roles page live in one browser only and never widen access on the server. */
+export function serverPermsOf(role: string): Permission[] {
+  return isRole(role) ? DEFAULT_ROLE_PERMS[role] : [];
+}
+export const isRole = (role: string): role is Role => Object.hasOwn(ROLE_LABEL, role);
+export const can = (e: Employee, p: Permission, s?: State) =>
+  e.loginActive !== false && permsOf(e, s).includes(p);
 /** Finance approval rule: needs finance.approve; Super Admin has no limit, others up to the Chairman-set limit. */
 export function approvalCheck(e: Employee, amount: number, s: State = load()): string | null {
-  if (e.role === "accountant" || !can(e, "finance.approve", s)) return "You do not have approval permission";
-  if (e.role !== "super_admin" && amount > s.financeLimit) return `Above your approval limit (৳${s.financeLimit.toLocaleString("en-IN")}) — Chairman must approve`;
+  if (e.role === "accountant" || !can(e, "finance.approve", s))
+    return "You do not have approval permission";
+  if (e.role !== "super_admin" && amount > s.financeLimit)
+    return `Above your approval limit (৳${s.financeLimit.toLocaleString("en-IN")}) — Chairman must approve`;
   return null;
 }
 
 /** Demo policy only; the school's authenticated API must enforce this independently. */
 export function deletionCheck(byId: string): string | null {
   const employee = getEmployee(byId);
-  if (!employee || employee.role === "accountant" || !can(employee, "finance.delete")) return "You do not have permission to delete accounts records";
+  if (!employee || employee.role === "accountant" || !can(employee, "finance.delete"))
+    return "You do not have permission to delete accounts records";
   return null;
 }
 
 export function leaveUsed(empId: string, leaves: LeaveRequest[]) {
   const used: Record<LeaveType, number> = { Annual: 0, Special: 0, Short: 0, Early: 0 };
-  leaves.filter((l) => l.empId === empId && l.status === "Approved").forEach((l) => (used[l.type] += l.days));
+  leaves
+    .filter((l) => l.empId === empId && l.status === "Approved")
+    .forEach((l) => (used[l.type] += l.days));
   return used;
 }
 
 /** Demo attendance history (last 20 working days) + any real check-ins. */
 export function attendanceLog(e: Employee, checkins: CheckIn[] = []) {
   const [start = "08:00", end = "16:00"] = e.workingHours.split("-");
-  const rows: { date: string; inTime: string; outTime: string; late: number; status: "Present" | "Late" | "Absent" | "Leave" }[] = [];
+  const rows: {
+    date: string;
+    inTime: string;
+    outTime: string;
+    late: number;
+    status: "Present" | "Late" | "Absent" | "Leave";
+  }[] = [];
   let seedN = e.id.split("").reduce((a, c) => a + c.charCodeAt(0), 0);
-  const rnd = () => ((seedN = (seedN * 9301 + 49297) % 233280) / 233280);
-  const toMin = (t: string) => { const [h = 0, m = 0] = t.split(":").map(Number); return h * 60 + m; };
-  const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const rnd = () => (seedN = (seedN * 9301 + 49297) % 233280) / 233280;
+  const toMin = (t: string) => {
+    const [h = 0, m = 0] = t.split(":").map(Number);
+    return h * 60 + m;
+  };
+  const fmt = (m: number) =>
+    `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   for (let i = 28; i >= 1 && rows.length < 20; i--) {
-    const d = new Date(); d.setDate(d.getDate() - i);
+    const d = new Date();
+    d.setDate(d.getDate() - i);
     if (d.getDay() === 5 || d.getDay() === 6) continue; // Fri/Sat weekend
     const r = rnd();
-    if (r < 0.04) { rows.push({ date: iso(d), inTime: "—", outTime: "—", late: 0, status: "Absent" }); continue; }
+    if (r < 0.04) {
+      rows.push({ date: iso(d), inTime: "—", outTime: "—", late: 0, status: "Absent" });
+      continue;
+    }
     const inM = toMin(start) - 15 + Math.floor(rnd() * (r > 0.85 ? 45 : 18));
     const outM = toMin(end) + Math.floor(rnd() * 30) - 5;
     const late = Math.max(0, inM - toMin(start));
-    rows.push({ date: iso(d), inTime: fmt(inM), outTime: fmt(outM), late, status: late > 0 ? "Late" : "Present" });
+    rows.push({
+      date: iso(d),
+      inTime: fmt(inM),
+      outTime: fmt(outM),
+      late,
+      status: late > 0 ? "Late" : "Present",
+    });
   }
   const today = checkins.find((c) => c.date === iso(new Date()));
   if (today?.inTime) {
     const late = Math.max(0, toMin(today.inTime) - toMin(start));
-    rows.push({ date: today.date, inTime: today.inTime, outTime: today.outTime ?? "—", late, status: late > 0 ? "Late" : "Present" });
+    rows.push({
+      date: today.date,
+      inTime: today.inTime,
+      outTime: today.outTime ?? "—",
+      late,
+      status: late > 0 ? "Late" : "Present",
+    });
   }
   return rows.reverse();
 }
@@ -259,38 +447,121 @@ export const hr = {
   addBranch(name: string, address: string) {
     const n = clean(name);
     if (!n) return false;
-    set((s) => ({ ...s, branches: [...s.branches, { id: uid("BR-"), name: n, address: clean(address, 160), buildings: [] }] }));
+    set((s) => ({
+      ...s,
+      branches: [
+        ...s.branches,
+        { id: uid("BR-"), name: n, address: clean(address, 160), buildings: [] },
+      ],
+    }));
     return true;
   },
   removeBranch(id: string) {
-    set((s) => (s.branches.length <= 1 ? s : { ...s, branches: s.branches.filter((b) => b.id !== id) }));
+    set((s) =>
+      s.branches.length <= 1 ? s : { ...s, branches: s.branches.filter((b) => b.id !== id) },
+    );
   },
   addBuilding(branchId: string, name: string) {
     const n = clean(name);
     if (!n) return false;
-    set((s) => ({ ...s, branches: s.branches.map((b) => (b.id === branchId ? { ...b, buildings: [...b.buildings, { id: uid("BL-"), name: n }] } : b)) }));
+    set((s) => ({
+      ...s,
+      branches: s.branches.map((b) =>
+        b.id === branchId ? { ...b, buildings: [...b.buildings, { id: uid("BL-"), name: n }] } : b,
+      ),
+    }));
     return true;
   },
   removeBuilding(branchId: string, id: string) {
-    set((s) => ({ ...s, branches: s.branches.map((b) => (b.id === branchId ? { ...b, buildings: b.buildings.filter((x) => x.id !== id) } : b)) }));
+    set((s) => ({
+      ...s,
+      branches: s.branches.map((b) =>
+        b.id === branchId ? { ...b, buildings: b.buildings.filter((x) => x.id !== id) } : b,
+      ),
+    }));
   },
   checkIn(empId: string) {
-    set((s) => ({ ...s, checkins: { ...s.checkins, [empId]: [...(s.checkins[empId] ?? []).filter((c) => c.date !== iso(new Date())), { date: iso(new Date()), inTime: nowTime() }] } }));
+    set((s) => ({
+      ...s,
+      checkins: {
+        ...s.checkins,
+        [empId]: [
+          ...(s.checkins[empId] ?? []).filter((c) => c.date !== iso(new Date())),
+          { date: iso(new Date()), inTime: nowTime() },
+        ],
+      },
+    }));
   },
   checkOut(empId: string) {
-    set((s) => ({ ...s, checkins: { ...s.checkins, [empId]: (s.checkins[empId] ?? []).map((c) => (c.date === iso(new Date()) ? { ...c, outTime: nowTime() } : c)) } }));
+    set((s) => ({
+      ...s,
+      checkins: {
+        ...s.checkins,
+        [empId]: (s.checkins[empId] ?? []).map((c) =>
+          c.date === iso(new Date()) ? { ...c, outTime: nowTime() } : c,
+        ),
+      },
+    }));
   },
   applyLeave(r: Omit<LeaveRequest, "id" | "status" | "appliedOn">) {
-    set((s) => ({ ...s, leaves: [{ ...r, id: uid("L"), status: "Pending", appliedOn: iso(new Date()) }, ...s.leaves] }));
+    set((s) => ({
+      ...s,
+      leaves: [{ ...r, id: uid("L"), status: "Pending", appliedOn: iso(new Date()) }, ...s.leaves],
+    }));
   },
   decideLeave(id: string, status: "Approved" | "Rejected", by: string) {
-    set((s) => ({ ...s, leaves: s.leaves.map((l) => (l.id === id ? { ...l, status, decidedBy: by } : l)) }));
+    set((s) => ({
+      ...s,
+      leaves: s.leaves.map((l) => (l.id === id ? { ...l, status, decidedBy: by } : l)),
+    }));
   },
   cancelLeave(id: string) {
-    set((s) => ({ ...s, leaves: s.leaves.filter((l) => !(l.id === id && l.status === "Pending")) }));
+    set((s) => ({
+      ...s,
+      leaves: s.leaves.filter((l) => !(l.id === id && l.status === "Pending")),
+    }));
   },
   upsertEmployee(e: Employee) {
-    set((s) => ({ ...s, employees: s.employees.some((x) => x.id === e.id) ? s.employees.map((x) => (x.id === e.id ? e : x)) : [...s.employees, e] }));
+    set((s) => ({
+      ...s,
+      employees: s.employees.some((x) => x.id === e.id)
+        ? s.employees.map((x) => (x.id === e.id ? e : x))
+        : [...s.employees, e],
+    }));
+  },
+  /** After a central-server login: add a member of staff this browser does not know yet, and let the server's name and role win.
+   *  An unknown role gets the lowest access. A login turned off in this browser stays off. */
+  syncServerStaff(srv: { employeeId: string; name: string; role: string }) {
+    const role: Role = isRole(srv.role) ? srv.role : "staff";
+    // The login page does not listen for changes from other tabs, so read the newest copy before writing.
+    if (typeof window !== "undefined") state = null;
+    const known = getEmployee(srv.employeeId);
+    if (known) {
+      if (known.role !== role || known.name !== srv.name)
+        hr.upsertEmployee({ ...known, role, name: srv.name });
+      return;
+    }
+    hr.upsertEmployee({
+      id: srv.employeeId,
+      name: srv.name,
+      role,
+      designation: ROLE_LABEL[role],
+      password: "",
+      loginActive: true,
+      employeeType: role === "teacher" ? "Academic" : "Admin",
+      phone: "",
+      email: "",
+      workingHours: "08:00-16:00",
+      leaveQuota: { Annual: 14, Special: 5, Short: 6, Early: 6 },
+      department: "",
+      reportsTo: "",
+      joined: "",
+      jobSummary: "",
+      responsibilities: [],
+      checklist: [],
+      kpis: [],
+      history: [],
+    });
   },
   setFinanceLimit(n: number) {
     if (!Number.isFinite(n) || n < 0) return;
@@ -298,14 +569,31 @@ export const hr = {
   },
   setRolePerm(role: Role, p: Permission, on: boolean) {
     if (role === "super_admin") return;
-    set((s) => ({ ...s, rolePerms: { ...s.rolePerms, [role]: on ? [...new Set([...s.rolePerms[role], p])] : s.rolePerms[role].filter((x) => x !== p) } }));
+    set((s) => ({
+      ...s,
+      rolePerms: {
+        ...s.rolePerms,
+        [role]: on
+          ? [...new Set([...s.rolePerms[role], p])]
+          : s.rolePerms[role].filter((x) => x !== p),
+      },
+    }));
   },
   markClass(cls: string, date: string, studentId: string, mark: "P" | "A" | "L") {
     const k = `${cls}|${date}`;
-    set((s) => ({ ...s, classAttendance: { ...s.classAttendance, [k]: { ...s.classAttendance[k], [studentId]: mark } } }));
+    set((s) => ({
+      ...s,
+      classAttendance: {
+        ...s.classAttendance,
+        [k]: { ...s.classAttendance[k], [studentId]: mark },
+      },
+    }));
   },
   addHomework(cls: string, hw: Omit<Homework, "id">) {
-    set((s) => ({ ...s, homework: { ...s.homework, [cls]: [{ ...hw, id: uid("H") }, ...(s.homework[cls] ?? [])] } }));
+    set((s) => ({
+      ...s,
+      homework: { ...s.homework, [cls]: [{ ...hw, id: uid("H") }, ...(s.homework[cls] ?? [])] },
+    }));
   },
   nextEmployeeId() {
     const n = Math.max(...load().employees.map((e) => Number(e.id.replace(/\D/g, "")) || 0)) + 1;
@@ -315,9 +603,23 @@ export const hr = {
 
 export const CLASS_ROSTER: Record<string, { id: string; name: string; roll: number }[]> = {
   "Grade 4-A": [
-    "Ayaan Rahman", "Zara Chowdhury", "Ibrahim Khan", "Nafisa Islam", "Rayan Ahmed", "Aisha Siddiqua", "Yusuf Hasan", "Tasnim Akter", "Arham Hossain", "Mehreen Kabir", "Omar Faruk", "Labiba Noor",
+    "Ayaan Rahman",
+    "Zara Chowdhury",
+    "Ibrahim Khan",
+    "Nafisa Islam",
+    "Rayan Ahmed",
+    "Aisha Siddiqua",
+    "Yusuf Hasan",
+    "Tasnim Akter",
+    "Arham Hossain",
+    "Mehreen Kabir",
+    "Omar Faruk",
+    "Labiba Noor",
   ].map((name, i) => ({ id: `RIS-4A-${String(i + 1).padStart(2, "0")}`, name, roll: i + 1 })),
 };
 
 /** Test helper: reset browser demo records. */
-export function __resetHR() { state = null; if (typeof localStorage !== "undefined") localStorage.removeItem(KEY); }
+export function __resetHR() {
+  state = null;
+  if (typeof localStorage !== "undefined") localStorage.removeItem(KEY);
+}

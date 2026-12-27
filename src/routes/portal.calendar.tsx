@@ -8,7 +8,12 @@ import { forGuardian, iso, useCalendarItems } from "@/lib/calendar-store";
 import { usePortalStudent } from "@/components/app/context";
 
 export const Route = createFileRoute("/portal/calendar")({
-  head: () => ({ meta: [{ title: "Academic Calendar — ROOH Student Portal" }, { name: "description", content: "Holidays, exams, events and tours for the session." }] }),
+  head: () => ({
+    meta: [
+      { title: "Academic Calendar — ROOH Student Portal" },
+      { name: "description", content: "Holidays, exams, events and tours for the session." },
+    ],
+  }),
   component: Cal,
 });
 
@@ -18,19 +23,41 @@ function Cal() {
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [day, setDay] = useState(iso(now));
   const items = useCalendarItems().filter((i) => forGuardian(i, st.className));
-  const shift = (d: number) => setYm(({ y, m }) => { const n = new Date(y, m + d, 1); return { y: n.getFullYear(), m: n.getMonth() }; });
+  const shift = (d: number) =>
+    setYm(({ y, m }) => {
+      const n = new Date(y, m + d, 1);
+      return { y: n.getFullYear(), m: n.getMonth() };
+    });
   return (
     <PortalPage title="Academic Calendar" subtitle="Tap a day to see what's on">
       <Card>
         <div className="mb-3 flex items-center justify-between">
-          <button onClick={() => shift(-1)} aria-label="Previous month" className="grid size-10 place-items-center rounded-xl hover:bg-muted"><ChevronLeft className="size-5 text-primary" /></button>
-          <p className="font-bold text-primary">{MONTHS[ym.m]} {ym.y}</p>
-          <button onClick={() => shift(1)} aria-label="Next month" className="grid size-10 place-items-center rounded-xl hover:bg-muted"><ChevronRight className="size-5 text-primary" /></button>
+          <button
+            onClick={() => shift(-1)}
+            aria-label="Previous month"
+            className="grid size-10 place-items-center rounded-xl hover:bg-muted"
+          >
+            <ChevronLeft className="size-5 text-primary" />
+          </button>
+          <p className="font-bold text-primary">
+            {MONTHS[ym.m]} {ym.y}
+          </p>
+          <button
+            onClick={() => shift(1)}
+            aria-label="Next month"
+            className="grid size-10 place-items-center rounded-xl hover:bg-muted"
+          >
+            <ChevronRight className="size-5 text-primary" />
+          </button>
         </div>
         <MonthGrid year={ym.y} month={ym.m} items={items} selected={day} onSelect={setDay} />
-        <div className="mt-4 border-t pt-3"><Legend /></div>
+        <div className="mt-4 border-t pt-3">
+          <Legend />
+        </div>
       </Card>
-      <Card><DayList day={day} items={items} /></Card>
+      <Card>
+        <DayList day={day} items={items} />
+      </Card>
     </PortalPage>
   );
 }

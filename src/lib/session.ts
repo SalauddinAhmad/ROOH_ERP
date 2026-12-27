@@ -2,31 +2,81 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Student } from "./portal-data";
 import type { Employee } from "./staff-data";
-import { getEmployee, useHR } from "./hr-store";
+import { getEmployee, hr, useHR } from "./hr-store";
 import { portalFeeItems, useFees } from "./fee-store";
 import { fullName, useStudents } from "./student-store";
 import { classKey, useAcademics, type Mark } from "./academic-store";
 import { canUsePortal } from "./guardian-store";
-import { useSettings } from "./settings-store";
+import { getSettings, useSettings } from "./settings-store";
+import type { StaffIdentity } from "./auth.server";
 
 const KEY = "rooh-portal-student";
 const STAFF_KEY = "rooh-staff-employee";
 const STAFF_VERSION_KEY = "rooh-staff-session-version";
+/** Set when the central server made this login; demo logins do not have it. */
+const STAFF_SERVER_KEY = "rooh-staff-server-login";
 
+const clearStaffKeys = () => {
+  for (const k of [STAFF_KEY, STAFF_VERSION_KEY, STAFF_SERVER_KEY]) localStorage.removeItem(k);
+};
+
+/** Guardian login. One browser holds one login, so an earlier staff login ends. */
 export function saveSession(id: string) {
+  clearStaffKeys();
   localStorage.setItem(KEY, id);
 }
-export function saveStaffSession(id: string) {
+/** False when this login is turned off in this browser. */
+export function saveStaffSession(id: string): boolean {
   const employee = getEmployee(id);
-  if (!employee || employee.loginActive === false) return;
+  if (
+    !employee ||
+    employee.loginActive === false ||
+    getSettings().users.find((u) => u.empId === id)?.active === false
+  )
+    return false;
   localStorage.removeItem(KEY);
   localStorage.setItem(STAFF_KEY, id);
   localStorage.setItem(STAFF_VERSION_KEY, String(employee.authVersion ?? 0));
+  localStorage.removeItem(STAFF_SERVER_KEY);
+  return true;
+}
+/** Login made by the central server: also covers staff this browser has never seen. */
+export function saveServerStaffSession(employee: StaffIdentity): boolean {
+  hr.syncServerStaff(employee);
+  if (!saveStaffSession(employee.employeeId)) return false;
+  localStorage.setItem(STAFF_SERVER_KEY, "1");
+  return true;
+}
+export const isServerSession = () => localStorage.getItem(STAFF_SERVER_KEY) === "1";
+/** Browser storage is shared by all tabs: another tab may have signed out or signed in as someone else. */
+export const ownsStaffSession = (id: string) => localStorage.getItem(STAFF_KEY) === id;
+/** Ends this person's login only; a newer login made in another tab is left alone. */
+export function endStaffSession(id: string) {
+  if (ownsStaffSession(id)) clearStaffKeys();
+}
+export type ServerSession =
+  { status: "ok"; employee: StaffIdentity } | { status: "signed-out" | "no-db" | "error" };
+/** A server login ends when the server no longer knows it, or knows someone else. An outage does not end it. */
+export const serverSessionEnded = (me: ServerSession, employeeId: string) =>
+  me.status === "signed-out" || (me.status === "ok" && me.employee.employeeId !== employeeId);
+/** Applies the server's answer to this tab's login. Returns false when the tab must go back to the login page. */
+export function applyServerCheck(me: ServerSession, id: string): boolean {
+  if (!ownsStaffSession(id)) return false;
+  if (!isServerSession()) {
+    // Server logins made before the mark existed get it here; a demo login stays as it is.
+    if (me.status !== "ok" || me.employee.employeeId !== id) return true;
+    localStorage.setItem(STAFF_SERVER_KEY, "1");
+  }
+  if (serverSessionEnded(me, id)) {
+    endStaffSession(id);
+    return false;
+  }
+  if (me.status === "ok") hr.syncServerStaff(me.employee);
+  return true;
 }
 export function clearSession() {
   localStorage.removeItem(KEY);
-  localStorage.removeItem(STAFF_KEY);
-  localStorage.removeItem(STAFF_VERSION_KEY);
+  clearStaffKeys();
 }
 
 /**
@@ -49,7 +99,11 @@ export function useStudent(): Student | null | undefined {
     if (id === undefined) return undefined;
     const r = id ? all.find((x) => x.id === id) : undefined;
     if (!r) return null;
-    const mates = all.filter((x) => x.status === "Active" && x.className === r.className && x.section === r.section).sort((a, b) => a.id.localeCompare(b.id));
+    const mates = all
+      .filter(
+        (x) => x.status === "Active" && x.className === r.className && x.section === r.section,
+      )
+      .sort((a, b) => a.id.localeCompare(b.id));
     const prefix = `${classKey(r.className, r.section)}|`;
     const days: { date: string; mark: Mark }[] = Object.entries(attendance)
       .filter(([k, m]) => k.startsWith(prefix) && m[r.id])
@@ -58,16 +112,38 @@ export function useStudent(): Student | null | undefined {
     const teacherId = classStaff.find((c) => c.key === classKey(r.className, r.section))?.teacherId;
     const x = r.profile?.extra;
     return {
-      id: r.id, name: fullName(r), className: r.className, section: r.section,
-      roll: mates.findIndex((m) => m.id === r.id) + 1, session: r.session, campus: "", house: r.house,
-      dob: r.dob, gender: r.gender, bloodGroup: x?.bloodGroup ?? "",
-      father: r.fatherName, fatherPhone: r.fatherPhone, mother: r.motherName, motherPhone: r.motherPhone, address: r.address,
+      id: r.id,
+      name: fullName(r),
+      className: r.className,
+      section: r.section,
+      roll: mates.findIndex((m) => m.id === r.id) + 1,
+      session: r.session,
+      campus: "",
+      house: r.house,
+      dob: r.dob,
+      gender: r.gender,
+      bloodGroup: x?.bloodGroup ?? "",
+      father: r.fatherName,
+      fatherPhone: r.fatherPhone,
+      mother: r.motherName,
+      motherPhone: r.motherPhone,
+      address: r.address,
       classTeacher: employees.find((e) => e.id === teacherId)?.name ?? "",
-      attendance: { present: days.filter((d) => d.mark === "P").length, absent: days.filter((d) => d.mark === "A").length, late: days.filter((d) => d.mark === "L").length },
-      attendanceDays: days, photo: r.photo,
-      placeOfBirth: r.profile?.placeOfBirth ?? "", nationality: r.nationality, religion: r.religion,
-      guardianName: x?.guardianName ?? "", guardianPhone: x?.guardianPhone ?? "", admittedOn: r.admittedOn,
-      fees: portalFeeItems(r.id, fees), graceDays: fees.settings.graceDays,
+      attendance: {
+        present: days.filter((d) => d.mark === "P").length,
+        absent: days.filter((d) => d.mark === "A").length,
+        late: days.filter((d) => d.mark === "L").length,
+      },
+      attendanceDays: days,
+      photo: r.photo,
+      placeOfBirth: r.profile?.placeOfBirth ?? "",
+      nationality: r.nationality,
+      religion: r.religion,
+      guardianName: x?.guardianName ?? "",
+      guardianPhone: x?.guardianPhone ?? "",
+      admittedOn: r.admittedOn,
+      fees: portalFeeItems(r.id, fees),
+      graceDays: fees.settings.graceDays,
     } satisfies Student;
   }, [id, all, attendance, classStaff, employees, fees]);
 }
@@ -76,18 +152,42 @@ export function useEmployee(): Employee | null | undefined {
   const [id, setId] = useState<string | null | undefined>(undefined);
   useEffect(() => setId(localStorage.getItem(STAFF_KEY)), []);
   // Subscribe to the store so edits made by HR/Admin show up immediately.
-  const emp = useHR((s) => (id ? s.employees.find((e) => e.id === id) ?? null : null));
+  const emp = useHR((s) => (id ? (s.employees.find((e) => e.id === id) ?? null) : null));
   const account = useSettings((s) => s.users.find((u) => u.empId === id));
-  const valid = emp && account?.active !== false && emp.loginActive !== false && Number(localStorage.getItem(STAFF_VERSION_KEY) ?? 0) === (emp.authVersion ?? 0);
+  const valid =
+    emp &&
+    account?.active !== false &&
+    emp.loginActive !== false &&
+    Number(localStorage.getItem(STAFF_VERSION_KEY) ?? 0) === (emp.authVersion ?? 0);
   useEffect(() => {
-    if (id && !valid) { localStorage.removeItem(STAFF_KEY); localStorage.removeItem(STAFF_VERSION_KEY); setId(null); }
+    if (id && !valid) {
+      endStaffSession(id);
+      setId(null);
+    }
   }, [id, valid]);
+  // Signed out, or signed in as someone else, in another tab: this tab must not stay open as the old person.
+  useEffect(() => {
+    if (!id) return;
+    const leave = () => {
+      if (!ownsStaffSession(id)) setId(null);
+    };
+    window.addEventListener("storage", leave);
+    window.addEventListener("focus", leave);
+    return () => {
+      window.removeEventListener("storage", leave);
+      window.removeEventListener("focus", leave);
+    };
+  }, [id]);
   return id === undefined ? undefined : valid ? emp : null;
 }
 
 export function staffSessionValid(id: string): boolean {
   const employee = getEmployee(id);
-  return !!employee && employee.loginActive !== false && Number(localStorage.getItem(STAFF_VERSION_KEY) ?? 0) === (employee.authVersion ?? 0);
+  return (
+    !!employee &&
+    employee.loginActive !== false &&
+    Number(localStorage.getItem(STAFF_VERSION_KEY) ?? 0) === (employee.authVersion ?? 0)
+  );
 }
 
 // ---- Daily checklist submissions (demo: kept in this browser) ----

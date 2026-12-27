@@ -6,8 +6,8 @@ import { Input } from "@/components/ui/input";
 import { guardians } from "@/lib/guardian-store";
 import { findEmployee } from "@/lib/hr-store";
 import { getSettings } from "@/lib/settings-store";
-import { saveSession, saveStaffSession } from "@/lib/session";
-import { serverStaffLogin } from "@/lib/auth.functions";
+import { saveServerStaffSession, saveSession, saveStaffSession } from "@/lib/session";
+import { serverLogout, serverStaffLogin } from "@/lib/auth.functions";
 import { Brand, PoweredBy } from "@/components/app/Brand";
 import loginArt from "@/assets/login-illustration.png";
 
@@ -54,20 +54,27 @@ function LoginPage() {
       if (pending) {
         const bad = await guardians.verifyCode(pending.studentId, code);
         if (bad) return setErr(bad);
+        await serverLogout().catch(() => {});
         saveSession(pending.studentId);
         return void navigate({ to: "/portal" });
       }
       // Central server first; IDs not yet moved to the server use the demo login below.
       const srv = await serverStaffLogin({ data: { id: id.trim(), password: pw } }).catch(() => ({ status: "no-account" as const }));
       if (srv.status === "error") return setErr(srv.message);
-      if (srv.status === "ok") { saveStaffSession(srv.employee.employeeId); return void navigate({ to: "/staff" }); }
+      if (srv.status === "ok") {
+        if (saveServerStaffSession(srv.employee)) return void navigate({ to: "/staff" });
+        await serverLogout().catch(() => {});
+        return setErr("This login is turned off. Please contact HR.");
+      }
       const account = getSettings().users.find((u) => u.empId.toLowerCase() === id.trim().toLowerCase() || u.username.toLowerCase() === id.trim().toLowerCase());
       const emp = account?.active === false ? null : await findEmployee(account?.empId ?? id.trim(), pw);
-      if (emp) { saveStaffSession(emp.id); return void navigate({ to: "/staff" }); }
+      // A demo or guardian login must not keep an earlier staff member's server session in this browser.
+      if (emp) { await serverLogout().catch(() => {}); saveStaffSession(emp.id); return void navigate({ to: "/staff" }); }
       const r = await guardians.signIn(id.trim(), pw);
       if ("error" in r) return setErr(/locked|try again in/i.test(r.error) ? r.error : "ID or password is incorrect.");
       setPw("");
       if (r.needCode) { setErr(""); setPending({ studentId: r.studentId, phone: r.phone }); return; }
+      await serverLogout().catch(() => {});
       saveSession(r.studentId);
       navigate({ to: "/portal" });
     } finally { setBusy(false); }

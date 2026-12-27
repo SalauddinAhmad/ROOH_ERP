@@ -1,12 +1,12 @@
 import { UrgentNoticeAlert } from "@/components/app/workflow-ui";
-import { serverLogout } from "@/lib/auth.functions";
+import { serverLogout, serverMe } from "@/lib/auth.functions";
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { LayoutDashboard, ListChecks, Target, FolderDown, Clock, CalendarOff, School, Users, ClipboardCheck, ShieldCheck } from "lucide-react";
 import { AppShell, type NavItem } from "@/components/app/AppShell";
 import { StudentIdSearch } from "@/components/app/StudentId";
 import { EmployeeContext } from "@/components/app/context";
-import { clearSession, useEmployee } from "@/lib/session";
+import { applyServerCheck, clearSession, isServerSession, useEmployee } from "@/lib/session";
 import { ROLE_LABEL, permsOf, useHR, type Permission } from "@/lib/hr-store";
 import { SECTIONS, sectionPerm } from "@/lib/modules";
 
@@ -39,6 +39,20 @@ function StaffLayout() {
   useEffect(() => {
     if (emp === null) navigate({ to: "/", replace: true });
   }, [emp, navigate]);
+  // A login made by the central server must still be valid there: on opening, and whenever the tab is used again.
+  const empId = emp?.id;
+  useEffect(() => {
+    if (!empId) return;
+    let live = true;
+    const check = async () => {
+      const me = await serverMe().catch(() => ({ status: "error" as const }));
+      if (live && !applyServerCheck(me, empId)) navigate({ to: "/", replace: true });
+    };
+    const onFocus = () => { if (isServerSession()) void check(); };
+    void check();
+    window.addEventListener("focus", onFocus);
+    return () => { live = false; window.removeEventListener("focus", onFocus); };
+  }, [empId, navigate]);
   if (!emp) return <div className="grid min-h-screen place-items-center text-muted-foreground">Loading…</div>;
   const perms = permsOf(emp, { rolePerms } as never);
   const isOwner = emp.role === "super_admin";

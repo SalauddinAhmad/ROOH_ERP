@@ -90,7 +90,7 @@ src/
   lib/               one store per module + db/ + auth + print-pad
 docs/                requirements, old-ERP scan, design guide, backend, migration
 drizzle/             SQL migrations
-scripts/             staff-login.ts (create/reset server login)
+scripts/             staff-login.ts (create/reset server login), staff-import.ts (staff list CSV)
 deploy.sh            atomic build + health check + rollback
 ```
 
@@ -179,7 +179,7 @@ deploy.sh            atomic build + health check + rollback
 |---|---|---|
 | B1 | Schema, migrations, health | ✅ |
 | B2 | Server staff login | ✅ code; create first login with `scripts/staff-login.ts` on VPS |
-| B3 | Server-side permissions + all staff in DB, then disable demo login | ⏳ next |
+| B3 | Server-side permissions + all staff in DB, then disable demo login | ⏳ code done 25 Dec 2026; left: real staff list, then remove the demo login |
 | B4 | Students & guardians on server (login + OTP) | ⏳ |
 | B5 | Fees + append-only finance ledger on server | ⏳ |
 | B6 | Attendance, exams/results | ⏳ |
@@ -215,12 +215,12 @@ deploy.sh            atomic build + health check + rollback
 bun install
 bun run dev                 # local preview
 bunx vitest run             # all tests must pass
-bunx tsgo --noEmit          # typecheck
+bunx tsc --noEmit          # typecheck
 # DB (needs DATABASE_URL)
 bunx drizzle-kit generate   # after editing src/lib/db/schema.ts
 bunx drizzle-kit migrate
 ```
-**Next concrete task for a new contributor:** B3 — move permission checks into server functions (`requireStaff(perm)` middleware reading `auth_sessions`), load all staff into `employees`, then remove the demo login fallback.
+**Next concrete task for a new contributor:** finish B3 — the `requireStaff(perm)` middleware and `scripts/staff-import.ts` are written (25 Dec 2026). Left: load the school's real staff list into `employees` on the VPS, then remove the demo login fallback with the owner's approval. After that B4, where the first server functions use `requireStaff`.
 
 ---
 

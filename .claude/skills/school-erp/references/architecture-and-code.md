@@ -57,9 +57,9 @@ Dependencies: hr → permissions for all; student → everything by studentId; f
 6. Add a Vitest test with concrete values; add one rule line to `src/lib/AGENTS.md` for a new store.
 
 ## Auth
-Server (staff only): PBKDF2-SHA256 210k (`auth.server.ts`), cookie `rooh_sid` HttpOnly SameSite=Lax, 7 days, SHA-256 token hash in `auth_sessions`, `authVersion` invalidation, 5 fails/15 min. RPCs: `serverStaffLogin`, `serverMe`, `serverLogout`. CSRF middleware in `start.ts`. Only server route: `GET /api/health`.
-Browser: `session.ts` keys `rooh-portal-student`, `rooh-staff-employee`, `rooh-staff-session-version`.
-CLI: `bun scripts/staff-login.ts EMP-ID "Name" role`.
+Server (staff only): PBKDF2-SHA256 210k (`auth.server.ts`), cookie `rooh_sid` HttpOnly SameSite=Lax, 7 days, SHA-256 token hash in `auth_sessions`, `authVersion` invalidation, 5 fails/15 min. RPCs: `serverStaffLogin`, `serverMe`, `serverLogout`. Every new server function with school data uses `.middleware([requireStaff(perm)])` from `src/lib/require-staff.ts`. CSRF middleware in `start.ts`. Only server route: `GET /api/health`.
+Browser: `session.ts` keys `rooh-portal-student`, `rooh-staff-employee`, `rooh-staff-session-version`, `rooh-staff-server-login` (login made by the server; checked with `serverMe` on opening and focus).
+CLI: `bun scripts/staff-login.ts EMP-ID "Name" role` (ID alone = password reset); staff list: `bun scripts/staff-import.ts staff.csv [--apply]`.
 
 ## Database (`src/lib/db/schema.ts`, 13 tables)
 branches, academic_sessions, employees, students, guardian_logins, auth_sessions, login_attempts, attendance, fee_invoices, fee_payments, exam_marks, finance_ledger, audit_log.
@@ -69,4 +69,4 @@ Text IDs; money `numeric`; forward-only migrations (`bun run db:generate`); neve
 Extract pure rule functions → new migration → server functions with `requireStaff(perm)` + zod + transaction + audit row → switch hook to TanStack Query → keep browser store until verified. Money: `db.transaction`, `SELECT … FOR UPDATE` in fixed order, idempotency key, conditional `UPDATE … WHERE status='pending'`, DB CHECK collector ≠ approver, append-only triggers.
 
 ## Testing
-`bunx vitest run` (node environment, `src/**/*.test.ts`). Stores are tested with an in-memory `localStorage` stub and `__reset*()` helpers; import modules dynamically after stubbing. Typecheck `bunx tsgo --noEmit`. Build check `NITRO_PRESET=node-server bunx vite build`.
+`bunx vitest run` (node environment, `src/**/*.test.ts`). Stores are tested with an in-memory `localStorage` stub and `__reset*()` helpers; import modules dynamically after stubbing. Typecheck `bunx tsc --noEmit`. Files are LF everywhere (`.gitattributes`), also on Windows. Build check `NITRO_PRESET=node-server bunx vite build`.

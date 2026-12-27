@@ -14,14 +14,26 @@ export const Route = createFileRoute("/staff/m/$section")({
     const section = loaderData ? getSection(loaderData.id) : undefined;
     const title = `${section?.label ?? "Section unavailable"} — ROOH ERP`;
     const description = section?.summary ?? "The requested ROOH ERP section is unavailable.";
-    return { meta: [{ title }, { name: "description", content: description }, { property: "og:title", content: title }, { property: "og:description", content: description }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] };
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary" },
+        { name: "robots", content: "noindex" },
+      ],
+    };
   },
   notFoundComponent: SectionMissing,
   component: SectionPage,
 });
 
 function SectionMissing() {
-  return <p className="mt-10 text-center text-sm text-muted-foreground">This section does not exist.</p>;
+  return (
+    <p className="mt-10 text-center text-sm text-muted-foreground">This section does not exist.</p>
+  );
 }
 
 function SectionPage() {

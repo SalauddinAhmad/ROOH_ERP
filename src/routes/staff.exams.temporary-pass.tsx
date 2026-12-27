@@ -5,7 +5,17 @@ import { z } from "zod";
 import { Card, Pill } from "@/components/app/ui";
 import { ExamsPage, useTermClass } from "@/components/app/exams-ui";
 import { PickFirst, useClassStudents } from "@/components/app/academics-ui";
-import { ConfirmBox, DataTable, Field, GhostBtn, SelectField, SubmitBtn, confirmSchema, parseForm, v } from "@/components/app/forms";
+import {
+  ConfirmBox,
+  DataTable,
+  Field,
+  GhostBtn,
+  SelectField,
+  SubmitBtn,
+  confirmSchema,
+  parseForm,
+  v,
+} from "@/components/app/forms";
 import { StudentIdLink } from "@/components/app/StudentId";
 import { fullName, useStudents } from "@/lib/student-store";
 import { today, type Term } from "@/lib/academic-store";
@@ -13,11 +23,19 @@ import { exams, useExams } from "@/lib/exam-store";
 import { approvalTone } from "@/components/app/fees-ui";
 
 export const Route = createFileRoute("/staff/exams/temporary-pass")({
-  head: () => ({ meta: [{ title: "Temporary Pass — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Temporary Pass — ROOH ERP" }, { name: "robots", content: "noindex" }],
+  }),
   component: TempPass,
 });
 
-const schema = z.object({ studentId: v.req(30), exam: v.req(80), start: v.date(), end: v.date(), confirm: confirmSchema });
+const schema = z.object({
+  studentId: v.req(30),
+  exam: v.req(80),
+  start: v.date(),
+  end: v.date(),
+  confirm: confirmSchema,
+});
 
 function TempPass() {
   const f = useTermClass();
@@ -27,21 +45,40 @@ function TempPass() {
   const [key, setKey] = useState(0);
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const d = parseForm(schema, e.currentTarget); if (!d) return;
-    if (!students.some((s) => s.id === d.studentId)) return void toast.error("Pick a student of this class");
-    const err = exams.addPass({ term: f.term as Term, studentId: d.studentId, exam: d.exam, start: d.start, end: d.end });
+    const d = parseForm(schema, e.currentTarget);
+    if (!d) return;
+    if (!students.some((s) => s.id === d.studentId))
+      return void toast.error("Pick a student of this class");
+    const err = exams.addPass({
+      term: f.term as Term,
+      studentId: d.studentId,
+      exam: d.exam,
+      start: d.start,
+      end: d.end,
+    });
     if (err) return void toast.error(err);
-    toast.success("Temporary pass created — awaiting approval"); setKey((k) => k + 1);
+    toast.success("Temporary pass created — awaiting approval");
+    setKey((k) => k + 1);
   };
   const st = (id: string) => all.find((s) => s.id === id);
   return (
-    <ExamsPage title="Temporary Pass" subtitle="Let a student sit the exam for a set period (e.g. dues being settled).">
+    <ExamsPage
+      title="Temporary Pass"
+      subtitle="Let a student sit the exam for a set period (e.g. dues being settled)."
+    >
       {f.ui}
       <div className="grid gap-5 lg:grid-cols-3">
         <Card title="Create pass">
-          {!f.ready ? <PickFirst /> : (
+          {!f.ready ? (
+            <PickFirst />
+          ) : (
             <form key={key} onSubmit={save} noValidate className="space-y-4">
-              <SelectField label="Student" name="studentId" required options={students.map((s) => ({ value: s.id, label: `${fullName(s)} (${s.id})` }))} />
+              <SelectField
+                label="Student"
+                name="studentId"
+                required
+                options={students.map((s) => ({ value: s.id, label: `${fullName(s)} (${s.id})` }))}
+              />
               <Field label="Examination Name" name="exam" required defaultValue={f.term} />
               <Field label="Pass Start" name="start" type="date" required defaultValue={today()} />
               <Field label="Pass End" name="end" type="date" required defaultValue={today()} />
@@ -51,14 +88,50 @@ function TempPass() {
           )}
         </Card>
         <Card title={`Passes (${passes.length})`} className="lg:col-span-2">
-          <DataTable rowKey={(p) => p.id} rows={passes} empty="No temporary pass yet" cols={[
-            { label: "St. ID", cell: (p) => <StudentIdLink id={p.studentId} /> },
-            { label: "St. Name", cell: (p) => { const s = st(p.studentId); return s ? fullName(s) : "—"; }, primary: true },
-            { label: "Exam", cell: (p) => `${p.exam} · ${p.term}` },
-            { label: "Class", cell: (p) => { const s = st(p.studentId); return s ? `${s.className} - ${s.section} (${s.session})` : "—"; } },
-            { label: "Status", cell: (p) => <Pill tone={approvalTone(p.status)}>{p.status}</Pill> },
-            { label: "Action", cell: (p) => p.status === "Pending" ? <div className="flex gap-1"><GhostBtn tone="success" onClick={() => exams.decidePass(p.id, "Approved")}>Approve</GhostBtn><GhostBtn tone="danger" onClick={() => exams.decidePass(p.id, "Rejected")}>Reject</GhostBtn></div> : "—" },
-          ]} />
+          <DataTable
+            rowKey={(p) => p.id}
+            rows={passes}
+            empty="No temporary pass yet"
+            cols={[
+              { label: "St. ID", cell: (p) => <StudentIdLink id={p.studentId} /> },
+              {
+                label: "St. Name",
+                cell: (p) => {
+                  const s = st(p.studentId);
+                  return s ? fullName(s) : "—";
+                },
+                primary: true,
+              },
+              { label: "Exam", cell: (p) => `${p.exam} · ${p.term}` },
+              {
+                label: "Class",
+                cell: (p) => {
+                  const s = st(p.studentId);
+                  return s ? `${s.className} - ${s.section} (${s.session})` : "—";
+                },
+              },
+              {
+                label: "Status",
+                cell: (p) => <Pill tone={approvalTone(p.status)}>{p.status}</Pill>,
+              },
+              {
+                label: "Action",
+                cell: (p) =>
+                  p.status === "Pending" ? (
+                    <div className="flex gap-1">
+                      <GhostBtn tone="success" onClick={() => exams.decidePass(p.id, "Approved")}>
+                        Approve
+                      </GhostBtn>
+                      <GhostBtn tone="danger" onClick={() => exams.decidePass(p.id, "Rejected")}>
+                        Reject
+                      </GhostBtn>
+                    </div>
+                  ) : (
+                    "—"
+                  ),
+              },
+            ]}
+          />
         </Card>
       </div>
     </ExamsPage>

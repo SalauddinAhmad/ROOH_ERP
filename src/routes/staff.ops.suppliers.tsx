@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { SuppliersPage } from "@/components/app/ops-ui";
 
 export const Route = createFileRoute("/staff/ops/suppliers")({
-  head: () => ({ meta: [{ title: "Suppliers — ROOH ERP" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Suppliers — ROOH ERP" }, { name: "robots", content: "noindex" }],
+  }),
   component: () => <SuppliersPage />,
 });

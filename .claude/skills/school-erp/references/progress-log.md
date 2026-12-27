@@ -8,6 +8,26 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-25 — Mac setup guide corrected. B3 code: requireStaff(perm) middleware, server logins re-checked on open and focus, tabs follow the current login, staff list import command, safer staff-login command, no NaN for new staff.
+- Pending: B3: load the real staff list on the VPS, then remove the demo login with approval. Login and import not yet tried on a real PostgreSQL; the Mac guide not yet tried on a Mac. Merge chore/dev-setup to main (deploys) needs approval.
+- Checks: vitest 18 files / 143 tests pass; tsc clean; production build ok; browser check of guardian login, demo login, two tabs, server down.
+
+## 2026-12-25 — Setup guide corrected after a test from GitHub: clone chore/dev-setup directly, because switching from main leaves CRLF files on Windows.
+- Pending: Owner decision on merging chore/dev-setup into main (this deploys the live site); VPS access over SSH, read-only look first; B3 server login and permissions; about 6,400 Prettier formatting differences.
+- Checks: Fresh clone from GitHub on the same PC: bun install, vitest 15 files / 117 tests, tsc and the node-server build all pass, home page 200. A clean Windows PC was not tested.
+
+## 2026-12-25 — Repository made self-sufficient for a new PC or a new Claude account: docs/NEW_PC_SETUP.md, new README and docs index, CLAUDE_HANDOVER section 0, .env ignored, skill scripts write LF and name the right python command on Windows. Dev-setup work committed on chore/dev-setup.
+- Pending: Owner decision on merging chore/dev-setup into main (this deploys the live site); VPS access over SSH, read-only look first; B3 server login and permissions; about 6,400 Prettier formatting differences.
+- Checks: vitest 15 files, 117 tests pass; tsc --noEmit exit 0; docs checked by three independent agents (cold start, facts, secrets); dashboard success color checked in a browser.
+
+## 2026-12-25 — Upstream auto-sync from academy-anchor-hub disabled in GitHub Actions; ROOH_ERP is the master repository.
+- Pending: VPS access from this PC; B3 server login and permissions; about 6,400 Prettier formatting differences; dev-setup changes not committed.
+- Checks: gh workflow list shows disabled_manually; no code changed in this step.
+
+## 2026-12-25 — Dev setup on chore/dev-setup: LF line endings, Stop hook falls back to python, two dashboard colors use the success token, test baseline and typecheck command corrected. Owner chose ROOH_ERP as the repository to work in.
+- Pending: Upstream auto-sync still active; B3 server login and permissions; about 6,400 Prettier formatting differences; nothing committed.
+- Checks: vitest 15 files, 117 tests pass; tsc --noEmit exit 0; vite build node-server exit 0; eslint still exits 1 on formatting; dashboard colors not checked in a browser.
+
 ## 2026-12-05 — Teachers open their own class's student records; money tabs hidden for them; admin dashboard links fixed.
 - Pending: My Class demo roster IDs (O2); students.view for HR and accountants (O1); server-side record check (O3).
 - Checks: vitest 15 files, 117 tests pass (baseline 14/111); tsc --noEmit exit 0; vite build node-server exit 0; browser check as EMP-001 and EMP-000.
