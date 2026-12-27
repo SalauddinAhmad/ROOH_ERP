@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-27 — Fee forward duplicate rule and skipped-student list (F32), with the 346 tests
+- Pending: Next owner decision A10 (a new discount changes old paid invoices), then A11 and the other open items.
+- Checks: 346 tests in 34 files pass, tsc and eslint clean; browser check of the skipped list not done
+
 ## 2026-12-27 — Fee forward: a student billed twice for the same fee type and month is skipped whatever the description or kind (was A9, F32); the forward form lists who was skipped.
 - Pending: Next owner decision A10 (a new discount changes old paid invoices), then A11 and the other open items.
 - Checks: 346 tests in 34 files pass, tsc and eslint clean; browser check of the skipped list not done
