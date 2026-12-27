@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Card } from "@/components/app/ui";
 import { HRPage } from "@/components/app/hr-ui";
+import { useEmployeeCtx } from "@/components/app/context";
 import { ProfileTable } from "@/components/app/hr-profile";
 import { AmountInput } from "@/components/app/forms";
 import { aitOf, payroll, usePayroll } from "@/lib/payroll-store";
@@ -16,6 +17,7 @@ export const Route = createFileRoute("/staff/hr/ait")({
 });
 
 function Ait() {
+  const me = useEmployeeCtx();
   const s = usePayroll((x) => x);
   const [a, setA] = useState(s.ait),
     [ot, setOt] = useState(s.otRate),
@@ -23,8 +25,9 @@ function Ait() {
   const save = () => {
     if (a.exemptPct > 100 || a.ratePct > 50) return void toast.error("Percentages look wrong");
     if (late < 1 || late > 10) return void toast.error("Late rule must be between 1 and 10");
-    payroll.saveAit(a, ot, late);
-    toast.success("Payroll rules saved");
+    const err = payroll.saveAit(a, ot, late, me.id);
+    if (err) toast.error(err);
+    else toast.success("Payroll rules saved");
   };
   const F = ({
     label,

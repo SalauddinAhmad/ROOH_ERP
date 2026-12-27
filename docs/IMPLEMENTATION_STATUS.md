@@ -2,7 +2,7 @@
 
 Legend: **V** fully implemented & verified (tests or recorded click-test) · **I** implemented, not fully verified · **P** partial · **D** frontend demo only (browser storage) · **M** backend migration pending · **N** not implemented · **B** blocked by external requirement.
 
-Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass (27 Dec 2026: 34 files, 336 tests). 246 route files. DB health `ok` on VPS (from user screenshots, not re-checked here).
+Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass (27 Dec 2026: 34 files, 345 tests). 246 route files. DB health `ok` on VPS (from user screenshots, not re-checked here).
 
 | Feature | Status | Evidence / note |
 |---|---|---|
@@ -53,4 +53,4 @@ Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass (27 Dec 2026: 
 | B8 restore drill + offsite encrypted backup | Pending |
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 336/336. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 345/345. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

@@ -5,17 +5,20 @@ import { Banknote, Calculator, Users } from "lucide-react";
 import { Card, Pill, StatCard } from "@/components/app/ui";
 import { HRPage, MonthSelect, Payslip, useMonth, useStaffFilter } from "@/components/app/hr-ui";
 import { useEmployeeCtx } from "@/components/app/context";
-import { GhostBtn } from "@/components/app/forms";
+import { GhostBtn, inputCls } from "@/components/app/forms";
 import {
   grossOf,
+  isManagingDirector,
+  monthsWithSheet,
   payroll,
   salarySheet,
+  sheetStatus,
   usePayroll,
   withoutApprovedSalary,
   type PayRow,
 } from "@/lib/payroll-store";
 import { monthLabel } from "@/lib/fee-store";
-import { taka } from "@/lib/portal-data";
+import { fmtDate, taka } from "@/lib/portal-data";
 import { thisMonth } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/hr/salary-generate")({
@@ -82,23 +85,68 @@ const MONEY = new Set<keyof PayRow>([
   "net",
 ]);
 
+const STATUS_TONE = {
+  Draft: "neutral",
+  Returned: "danger",
+  "Waiting for approval": "brand",
+  Approved: "success",
+} as const;
+
+const OPEN_STATUSES = ["Waiting for approval", "Returned"] as const;
+
 function SalaryGenerate() {
   const me = useEmployeeCtx();
   const f = useStaffFilter();
   const [month, setMonth] = useMonth();
   const ps = usePayroll((s) => s);
   const run = ps.runs[month];
+  const status = sheetStatus(month, ps);
+  const isDraft = status === "Draft" || status === "Returned";
+  const isDirector = isManagingDirector(me.id);
+  // The page opens on this month, so other months that need work are linked.
+  const otherMonths = OPEN_STATUSES.map((status) => ({
+    status,
+    months: monthsWithSheet(status, ps).filter((m) => m !== month),
+  })).filter((group) => group.months.length > 0);
+  const lastReturn = run?.returns?.at(-1);
   const sheet = salarySheet(month, ps);
   const rows = sheet.filter((r) => f.list.some((e) => e.id === r.empId));
-  const unapproved = run?.submitted ? [] : withoutApprovedSalary(month, ps);
+  const unapproved = status === "Approved" ? [] : withoutApprovedSalary(month, ps);
   const [sure, setSure] = useState(false),
+    [reason, setReason] = useState(""),
     [view, setView] = useState<PayRow | null>(null);
+  const openMonth = (m: string) => {
+    setMonth(m);
+    setView(null);
+    setSure(false);
+    setReason("");
+  };
+  const finish = (err: string | null, done: string) => {
+    if (err) return void toast.error(err);
+    toast.success(done);
+    setView(null);
+    setSure(false);
+    setReason("");
+  };
   const submit = () => {
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    const err = payroll.submitRun(month, me.id);
-    if (err) toast.error(err);
-    else toast.success(`Salary for ${monthLabel(month)} submitted — payslips are final`);
+    finish(
+      payroll.submitRun(month, me.id),
+      `Salary for ${monthLabel(month)} sent to the Managing Director`,
+    );
   };
+  const approve = () => {
+    if (!sure) return void toast.error("Please tick “I have checked this salary sheet”");
+    finish(
+      payroll.approveRun(month, me.id),
+      `Salary for ${monthLabel(month)} approved — payslips are final`,
+    );
+  };
+  const sendBack = () =>
+    finish(
+      payroll.returnRun(month, reason, me.id),
+      `Salary for ${monthLabel(month)} returned to HR`,
+    );
   return (
     <HRPage
       title="Salary Generate"
@@ -107,17 +155,29 @@ function SalaryGenerate() {
       <Card>
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-3">
-            <MonthSelect
-              value={month}
-              onChange={(m) => {
-                setMonth(m);
-                setView(null);
-              }}
-            />
-            <Pill tone={run?.submitted ? "success" : "neutral"}>
-              {run?.submitted ? `Submitted ${run.generatedOn}` : "Draft — live calculation"}
-            </Pill>
+            <MonthSelect value={month} onChange={openMonth} />
+            <Pill tone={STATUS_TONE[status]}>{status}</Pill>
+            {run && (status === "Approved" || status === "Waiting for approval") && (
+              <span className="text-xs text-muted-foreground">
+                Sent {fmtDate(run.generatedOn)}
+                {run.submittedBy && ` by ${run.submittedBy}`}
+                {run.approvedOn && ` · Approved ${fmtDate(run.approvedOn)} by ${run.approvedBy}`}
+              </span>
+            )}
           </div>
+          {otherMonths.map(({ status, months }) => (
+            <div
+              key={status}
+              className="mt-3 flex flex-wrap items-center gap-2 text-sm print:hidden"
+            >
+              {status}:
+              {months.map((m) => (
+                <GhostBtn key={m} onClick={() => openMonth(m)}>
+                  {monthLabel(m)}
+                </GhostBtn>
+              ))}
+            </div>
+          ))}
           {f.ui}
         </div>
       </Card>
@@ -135,6 +195,12 @@ function SalaryGenerate() {
           tone="brand"
         />
       </div>
+      {status === "Returned" && lastReturn && (
+        <p className="rounded-2xl bg-muted p-4 text-sm print:hidden">
+          The Managing Director returned this sheet on {fmtDate(lastReturn.on)}:{" "}
+          <b className="break-words">{lastReturn.reason}</b>. Correct it and send it again.
+        </p>
+      )}
       {unapproved.length > 0 && (
         <p className="rounded-2xl bg-muted p-4 text-sm print:hidden">
           These gross salaries are not approved by a second person yet:{" "}
@@ -196,12 +262,63 @@ function SalaryGenerate() {
             </tbody>
           </table>
         </div>
-        {!run?.submitted && month > thisMonth() && (
+        {status === "Waiting for approval" && !isDirector && (
+          <p className="mt-4 rounded-2xl bg-muted p-4 text-sm print:hidden">
+            This sheet is waiting for the Managing Director. Nothing in this month can be changed
+            until it is approved or returned.
+          </p>
+        )}
+        {status === "Waiting for approval" && isDirector && (
+          <div className="mt-4 space-y-4 print:hidden">
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={sure}
+                  onChange={(e) => setSure(e.target.checked)}
+                  className="size-4 accent-brand"
+                />{" "}
+                I have checked this salary sheet
+              </label>
+              <button
+                type="button"
+                onClick={approve}
+                className="h-12 rounded-xl bg-brand px-6 text-sm font-semibold text-brand-foreground"
+              >
+                Approve salary
+              </button>
+            </div>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="min-w-0 flex-1 basis-60 space-y-1 text-xs text-muted-foreground">
+                If something is wrong, write what HR has to correct
+                <input
+                  value={reason}
+                  maxLength={300}
+                  onChange={(e) => setReason(e.target.value)}
+                  className={inputCls}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={sendBack}
+                className="h-11 rounded-xl border px-5 text-sm font-semibold"
+              >
+                Return to HR
+              </button>
+            </div>
+          </div>
+        )}
+        {isDraft && month > thisMonth() && (
           <p className="mt-4 rounded-2xl bg-muted p-4 text-sm print:hidden">
             {monthLabel(month)} has not started yet. This is only a preview and cannot be submitted.
           </p>
         )}
-        {!run?.submitted && month <= thisMonth() && (
+        {isDraft && month <= thisMonth() && isDirector && (
+          <p className="mt-4 rounded-2xl bg-muted p-4 text-sm print:hidden">
+            HR prepares this sheet and sends it to you for approval.
+          </p>
+        )}
+        {isDraft && month <= thisMonth() && !isDirector && (
           <div className="mt-4 flex flex-wrap items-center gap-4">
             <label className="flex items-center gap-2 text-sm">
               <input
@@ -217,10 +334,10 @@ function SalaryGenerate() {
               onClick={submit}
               className="h-12 rounded-xl bg-brand px-6 text-sm font-semibold text-brand-foreground"
             >
-              Submit salary
+              Send for approval
             </button>
             <span className="text-xs text-muted-foreground">
-              Add festival bonus in Adjustment & Overtime before submitting.
+              Add festival bonus in Adjustment & Overtime before sending.
             </span>
           </div>
         )}
@@ -230,7 +347,7 @@ function SalaryGenerate() {
           <div className="flex justify-end print:hidden">
             <GhostBtn onClick={() => setView(null)}>Close</GhostBtn>
           </div>
-          <Payslip r={view} month={month} submitted={Boolean(run?.submitted)} />
+          <Payslip r={view} month={month} status={status} />
         </div>
       )}
     </HRPage>

@@ -21,7 +21,7 @@ A full school ERP for ROOH International School replacing an old vendor ERP: adm
 
 ## 2. What is built
 - 246 routes: every one of the 189 old-ERP pages has an equivalent, plus canteen, workflow, guardian portal, purchase-bill checker.
-- Business rules in 17 module stores, 336 passing Vitest tests on the most sensitive rules (fees, finance, canteen, workflow, settings, staff login).
+- Business rules in 17 module stores, 345 passing Vitest tests on the most sensitive rules (fees, finance, canteen, workflow, settings, staff login).
 - PostgreSQL 17 on the VPS, Drizzle schema + first migration, health route, nightly backup job (set up according to the blueprint; whether it still runs is not confirmed).
 - Server-side staff login (hashed passwords, HttpOnly session, DB rate limit).
 - Safe deploy pipeline with build verification and rollback.
@@ -91,4 +91,4 @@ Deploy happens only by pushing to `main`; never run `deploy.sh` manually without
 Live VPS state (DB contents, cron run results, firewall), GitHub sync status, whether any staff DB login exists, dependency advisories, and old-ERP fields not captured by the scan.
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 336/336. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 345/345. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

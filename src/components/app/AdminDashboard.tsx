@@ -28,6 +28,7 @@ import { fmtDate } from "@/lib/portal-data";
 import { useStudents } from "@/lib/student-store";
 import { useFees, balanceOf, monthLabel } from "@/lib/fee-store";
 import { useFinance } from "@/lib/finance-store";
+import { monthsWithSheet, usePayroll } from "@/lib/payroll-store";
 import { useLeads, stats as leadStats, STAGES } from "@/lib/lead-store";
 import { useFront } from "@/lib/front-store";
 import { useCalendarItems } from "@/lib/calendar-store";
@@ -143,6 +144,7 @@ export function AdminDashboard() {
   const applicants = useStudents((s) => s.applicants);
   const feeState = useFees((s) => s);
   const finance = useFinance((s) => s);
+  const payrollState = usePayroll((s) => s);
   const leadList = useLeads((s) => s.leads);
   const front = useFront((s) => s);
 
@@ -233,6 +235,8 @@ export function AdminDashboard() {
     finance.incomes.filter((i) => i.status === "Pending").length +
     finance.expenses.filter((x) => x.status === "Pending").length;
 
+  const waitingSheets = monthsWithSheet("Waiting for approval", payrollState).length;
+
   // Collection trend: one bar per month inside the chosen range
   const months: { key: string; label: string; total: number }[] = [];
   {
@@ -287,6 +291,11 @@ export function AdminDashboard() {
       label: "Income / expense awaiting approval",
       count: pendingFinance,
       to: "/staff/finance/approve-income",
+    },
+    {
+      label: "Salary sheets awaiting your approval",
+      count: waitingSheets,
+      to: "/staff/hr/salary-generate",
     },
     { label: "Leave requests to decide", count: pendingLeave.length, to: "/staff/leave-requests" },
     { label: "Lead follow-ups due today or earlier", count: ls.due, to: "/staff/front/leads" },

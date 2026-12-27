@@ -152,13 +152,28 @@ export interface PayRow {
   /** Kept with the sheet, so a last working day approved later counts the same days again. */
   record?: DayRecord;
 }
+/** The Managing Director sent the sheet back to HR with a reason. */
+export interface SheetReturn {
+  by: string;
+  on: string;
+  reason: string;
+}
+/** A salary sheet that was sent to the Managing Director. Without one the month is a draft. */
 export interface PayRun {
   month: string;
   generatedOn: string;
+  /** Final: the salaries are paid from these rows. Since Dec 2026 only `approveRun` sets it. */
   submitted: boolean;
+  /** Sent to the Managing Director, who has not decided yet. The rows are locked. */
+  waiting?: boolean;
   submittedBy?: string;
+  approvedBy?: string;
+  approvedOn?: string;
+  /** Oldest first. */
+  returns?: SheetReturn[];
   rows: PayRow[];
 }
+export type SheetStatus = "Draft" | "Returned" | "Waiting for approval" | "Approved";
 export interface ManualAttendance {
   inTime: string;
   outTime: string;
@@ -581,11 +596,15 @@ function daysNotEmployed(e: Employee, month: string, s: State) {
 }
 
 /** The one salary rule: a day is gross ÷ 30, and `countDays` says which days are not paid. */
-export function payslipOf(e: Employee, month: string, s: State = store.get()): PayRow {
+export function payslipOf(
+  e: Employee,
+  month: string,
+  s: State = store.get(),
+  record: DayRecord = dayRecordOf(e, month, s),
+): PayRow {
   const p = profileOf(e, s);
   const gross = grossOf(e, month, s);
   const employed = employedDays(e, month, s);
-  const record = dayRecordOf(e, month, s);
   const { absent, late, halfDay, unauthorised, lateDays } = countDays(record, employed);
   const specialLeave = leaveDaysIn(approvedLeaves(e.id, "Special"), employed);
   const shortLeave =
@@ -662,13 +681,47 @@ export function payslipOf(e: Employee, month: string, s: State = store.get()): P
     record,
   };
 }
-/** The salary sheet of a month: as it was submitted, or live for everybody employed in it until then. */
+/** Where the salary sheet of a month stands. */
+export function sheetStatus(month: string, s: State = store.get()): SheetStatus {
+  const run = s.runs[month];
+  if (run?.submitted) return "Approved";
+  if (run?.waiting) return "Waiting for approval";
+  return run?.returns?.length ? "Returned" : "Draft";
+}
+/** Months whose salary sheet has this status, oldest first. Drafts that were never sent are not saved. */
+export const monthsWithSheet = (status: SheetStatus, s: State = store.get()) =>
+  Object.keys(s.runs)
+    .filter((month) => sheetStatus(month, s) === status)
+    .sort();
+/** The salary sheet of a month: as HR sent it, or live for everybody employed in it until then. */
 export function salarySheet(month: string, s: State = store.get()): PayRow[] {
   const run = s.runs[month];
-  if (run?.submitted) return run.rows;
+  if (run && (run.submitted || run.waiting)) return run.rows;
   return getHR()
     .employees.filter((e) => worksIn(e, month, s))
     .map((e) => payslipOf(e, month, s));
+}
+/**
+ * Whether a waiting sheet still says what the rules, salaries, leaves and staff list say now. Attendance
+ * dates stay as they were sent: a new day in the current month does not make its sheet wrong.
+ */
+function isUpToDate(run: PayRun, s: State) {
+  const rowsNow = getHR()
+    .employees.filter((e) => worksIn(e, run.month, s))
+    .map((e) => {
+      const sent = run.rows.find((r) => r.empId === e.id)?.record;
+      if (!sent) return payslipOf(e, run.month, s);
+      const { absent, late, halfDays } = sent;
+      const record = { ...dayRecordOf(e, run.month, s), absent, late, halfDays };
+      return payslipOf(e, run.month, s, record);
+    });
+  // The order of the staff list does not matter, only what is on it.
+  const textOf = (rows: PayRow[]) =>
+    rows
+      .map((r) => JSON.stringify(r))
+      .sort()
+      .join();
+  return textOf(rowsNow) === textOf(run.rows);
 }
 
 // ---------- Final settlement ----------
@@ -768,7 +821,7 @@ export function joiningDateProblem(empId: string, joined: string, s: State = sto
   if (joined.startsWith(lastMonth))
     return `This employee still works here in ${monthLabel(lastMonth)}. A new job can start in the month after it`;
   if (!s.runs[lastMonth]?.submitted)
-    return `Submit the salary of ${monthLabel(lastMonth)} first: it is the last one of the old job`;
+    return `The salary of ${monthLabel(lastMonth)} must be submitted and approved first: it is the last one of the old job`;
   if (!r.settlement) return "Save the final settlement of the old job first";
   // The settlement took this salary back, but the sheet still counts the month as paid.
   const paidMonth = Object.values(s.runs).find(
@@ -818,6 +871,30 @@ const mayManageSalary = (byId: string) => {
   const by = getEmployee(byId);
   return Boolean(by && can(by, "module.hr"));
 };
+/** Super Admin is the role of the Managing Director. */
+export const isManagingDirector = (byId: string) => {
+  const by = getEmployee(byId);
+  return Boolean(by && by.role === "super_admin" && by.loginActive !== false);
+};
+const NO_PAYROLL_PERMISSION = "You do not have permission to change payroll";
+const lockedProblem = (month: string) =>
+  sheetStatus(month) === "Waiting for approval"
+    ? `The salary of ${monthLabel(month)} is waiting for the Managing Director, so nothing can be changed`
+    : null;
+/** Why the amounts of a month cannot be changed by this person now, or null. */
+function monthInputProblem(month: string, byId: string) {
+  if (!mayManageSalary(byId)) return NO_PAYROLL_PERMISSION;
+  if (sheetStatus(month) === "Approved")
+    return `The salary of ${monthLabel(month)} is already approved`;
+  return lockedProblem(month);
+}
+/** Why this person cannot decide the salary sheet of a month, or null. */
+function decideRunProblem(run: PayRun | undefined, byId: string) {
+  if (!isManagingDirector(byId)) return "Only the Managing Director can decide a salary sheet";
+  if (!run?.waiting) return "This salary sheet is not waiting for approval";
+  if (run.submittedBy === byId) return "Another person must decide the salary sheet you sent";
+  return null;
+}
 /** Why a salary change is not possible, or null. Checked when it is written and again when it is approved. */
 function salaryChangeProblem(empId: string, increment: number, month: string, s: State) {
   const e = getEmployee(empId);
@@ -883,10 +960,16 @@ export const payroll = {
     });
     return null;
   },
-  saveAit(a: AitSettings, otRate: number, lateRule: number) {
+  saveAit(a: AitSettings, otRate: number, lateRule: number, byId: string): string | null {
+    if (!mayManageSalary(byId)) return NO_PAYROLL_PERMISSION;
     store.set((s) => ({ ...s, ait: a, otRate, lateRule }));
+    return null;
   },
-  setManual(empId: string, date: string, m: ManualAttendance) {
+  /** Corrects the attendance of a day. In an approved month it no longer changes the sheet. */
+  setManual(empId: string, date: string, m: ManualAttendance, byId: string): string | null {
+    if (!mayManageSalary(byId)) return NO_PAYROLL_PERMISSION;
+    const problem = lockedProblem(date.slice(0, 7));
+    if (problem) return problem;
     if (m.outTime && toMin(m.outTime) <= toMin(m.inTime)) return "Out time must be after in time";
     store.set((s) => ({
       ...s,
@@ -894,14 +977,23 @@ export const payroll = {
     }));
     return null;
   },
-  setOvertime(empId: string, month: string, hours: number) {
+  setOvertime(empId: string, month: string, hours: number, byId: string): string | null {
+    const problem = monthInputProblem(month, byId);
+    if (problem) return problem;
     store.set((s) => ({ ...s, overtime: { ...s.overtime, [pKey(empId, month)]: hours } }));
+    return null;
   },
-  setFestival(empId: string, month: string, amount: number) {
+  setFestival(empId: string, month: string, amount: number, byId: string): string | null {
+    const problem = monthInputProblem(month, byId);
+    if (problem) return problem;
     store.set((s) => ({ ...s, festival: { ...s.festival, [pKey(empId, month)]: amount } }));
+    return null;
   },
-  setAdjustment(empId: string, month: string, a: Adjustment) {
+  setAdjustment(empId: string, month: string, a: Adjustment, byId: string): string | null {
+    const problem = monthInputProblem(month, byId);
+    if (problem) return problem;
     store.set((s) => ({ ...s, adjustments: { ...s.adjustments, [pKey(empId, month)]: a } }));
+    return null;
   },
   /** Writes a first salary, a raise or a cut. Nothing changes until a second person approves it. */
   addIncrement(empId: string, increment: number, month: string, byId: string): string | null {
@@ -954,21 +1046,66 @@ export const payroll = {
     }));
     return null;
   },
-  /** Locks the month's salary sheet as final. The arrears on it count as paid from now on. */
+  /** HR sends the month's salary sheet to the Managing Director. It is locked until they decide. */
   submitRun(month: string, byId: string): string | null {
     if (!mayManageSalary(byId)) return "You do not have permission to submit salaries";
+    // Whoever approves the sheet cannot be the one who made it.
+    if (isManagingDirector(byId))
+      return "HR prepares the salary sheet. The Managing Director only approves it";
     const saved = store.get();
-    if (saved.runs[month]?.submitted) return "This month's salary is already submitted";
+    const status = sheetStatus(month, saved);
+    if (status === "Approved") return "This month's salary is already approved";
+    if (status === "Waiting for approval")
+      return "This month's salary is already sent for approval";
     if (month > thisMonth()) return `${monthLabel(month)} has not started yet`;
-    const rows = salarySheet(month, saved);
+    const run: PayRun = {
+      month,
+      generatedOn: today(),
+      submitted: false,
+      waiting: true,
+      submittedBy: byId,
+      returns: saved.runs[month]?.returns ?? [],
+      rows: salarySheet(month, saved),
+    };
+    store.set((s) => ({ ...s, runs: { ...s.runs, [month]: run } }));
+    return null;
+  },
+  /** Makes the salary sheet final. The arrears on it count as paid from now on. */
+  approveRun(month: string, byId: string): string | null {
+    const saved = store.get();
+    const run = saved.runs[month];
+    const problem = decideRunProblem(run, byId);
+    if (problem || !run) return problem;
+    // A salary, a leave, a resignation or a rule may have changed since HR sent it.
+    if (!isUpToDate(run, saved))
+      return "Something on this sheet changed after it was sent. Return it, so HR can send it again";
     const paid = new Set(
-      rows.flatMap((r) => arrearsDueIn(r.empId, month, saved)).map((change) => change.id),
+      run.rows.flatMap((r) => arrearsDueIn(r.empId, month, saved)).map((change) => change.id),
     );
-    const run: PayRun = { month, generatedOn: today(), submitted: true, submittedBy: byId, rows };
+    const approved: PayRun = {
+      ...run,
+      submitted: true,
+      waiting: false,
+      approvedBy: byId,
+      approvedOn: today(),
+    };
     store.set((s) => ({
       ...s,
-      runs: { ...s.runs, [month]: run },
+      runs: { ...s.runs, [month]: approved },
       increments: s.increments.map((i) => (paid.has(i.id) ? { ...i, arrearsPaidIn: month } : i)),
+    }));
+    return null;
+  },
+  /** Sends the sheet back to HR, who corrects the month and submits it again. */
+  returnRun(month: string, reason: string, byId: string): string | null {
+    const run = store.get().runs[month];
+    const problem = decideRunProblem(run, byId);
+    if (problem || !run) return problem;
+    if (!reason.trim()) return "Write what HR has to correct";
+    const returns = [...(run.returns ?? []), { by: byId, on: today(), reason: reason.trim() }];
+    store.set((s) => ({
+      ...s,
+      runs: { ...s.runs, [month]: { ...run, waiting: false, returns } },
     }));
     return null;
   },
@@ -1007,7 +1144,14 @@ export const payroll = {
     }));
   },
   /** Saves the final settlement. The arrears that `finalPayOf` leaves to it count as paid from now on. */
-  settle(id: string, payable: number, deduction: number, note: string) {
+  settle(
+    id: string,
+    payable: number,
+    deduction: number,
+    note: string,
+    byId: string,
+  ): string | null {
+    if (!mayManageSalary(byId)) return "You do not have permission to save a settlement";
     const saved = store.get();
     const r = saved.resigns.find((x) => x.id === id);
     if (!r || r.status !== "Approved") return "The resignation must be approved first";

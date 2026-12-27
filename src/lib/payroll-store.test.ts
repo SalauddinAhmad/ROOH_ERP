@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { freshStorage } from "./test-helpers";
 
 beforeEach(() => void freshStorage());
@@ -20,14 +20,15 @@ describe("resignation", () => {
       approverId: "EMP-000",
     });
     const { id } = getPayroll().resigns.find((r) => r.empId === "EMP-T9")!;
-    expect(payroll.settle(id, 1000, 0, "")).toMatch(/approved first/);
+    expect(payroll.settle(id, 1000, 0, "", "EMP-002")).toMatch(/approved first/);
     expect(payroll.decideResign(id, "Approved", "EMP-T9")).toMatch(/your own/);
     expect(payroll.decideResign(id, "Approved", "EMP-000")).toBeNull();
     expect(payroll.decideResign(id, "Rejected", "EMP-000")).toMatch(/Already decided/);
-    expect(payroll.settle(id, 1000, 0, "")).toMatch(/clearance/);
+    expect(payroll.settle(id, 1000, 0, "", "EMP-002")).toMatch(/clearance/);
     for (const dept of CLEARANCE_DEPTS) payroll.setClearance(id, dept, true);
-    expect(payroll.settle(id, 1000, 0, "")).toBeNull();
-    expect(payroll.settle(id, 2000, 0, "")).toMatch(/already saved/);
+    expect(payroll.settle(id, 1000, 0, "", "EMP-014")).toMatch(/permission/);
+    expect(payroll.settle(id, 1000, 0, "", "EMP-002")).toBeNull();
+    expect(payroll.settle(id, 2000, 0, "", "EMP-002")).toMatch(/already saved/);
     expect(getPayroll().resigns.find((r) => r.id === id)!.settlement?.payable).toBe(1000);
   });
 });
@@ -62,12 +63,17 @@ async function setup() {
   return {
     ...store,
     hr,
+    getHR,
     base,
     write,
     /** Writes a change as EMP-H1 and approves it as EMP-H2. */
     change: (amount: number, month: string, empId?: string) =>
       expect(payroll.decideIncrement(write(amount, month, empId), "Approved", "EMP-H2")).toBeNull(),
-    submit: (month: string) => expect(payroll.submitRun(month, "EMP-H1")).toBeNull(),
+    /** Sends the salary sheet as EMP-H1 and approves it as the Managing Director. */
+    submit: (month: string) => {
+      expect(payroll.submitRun(month, "EMP-H1")).toBeNull();
+      expect(payroll.approveRun(month, "EMP-000")).toBeNull();
+    },
     gross: (month: string) => grossOf(getEmployee("EMP-T1")!, month),
     slip: (month: string, empId = "EMP-T1") => payslipOf(getEmployee(empId)!, month),
     paidRow: (month: string, empId = "EMP-T1") =>
@@ -85,7 +91,7 @@ async function setup() {
     /** Gives every clearance and saves the settlement. */
     settle: (id: string, payable: number, deduction: number) => {
       for (const dept of store.CLEARANCE_DEPTS) payroll.setClearance(id, dept, true);
-      expect(payroll.settle(id, payable, deduction, "")).toBeNull();
+      expect(payroll.settle(id, payable, deduction, "", "EMP-H1")).toBeNull();
     },
     onSheet: (month: string) => store.salarySheet(month).some((r) => r.empId === "EMP-T1"),
   };
@@ -241,7 +247,7 @@ describe("arrears of a month that is already submitted", () => {
     const { payroll, hr, base, change, submit, newest } = await setup();
     hr.upsertEmployee({ ...base, id: "EMP-T1", role: "teacher", joined: "2024-03-16" });
     change(32000, "2024-03");
-    payroll.setManual("EMP-T1", "2024-04-02", { inTime: "", outTime: "" });
+    payroll.setManual("EMP-T1", "2024-04-02", { inTime: "", outTime: "" }, "EMP-H1");
     submit("2024-03");
     submit("2024-04");
     change(2000, "2024-03");
@@ -264,7 +270,7 @@ describe("arrears of a month that is already submitted", () => {
     submit("2024-03");
     change(5000, "2024-03");
     const { ait, otRate, lateRule } = getPayroll();
-    payroll.saveAit({ ...ait, ratePct: 10 }, otRate, lateRule);
+    payroll.saveAit({ ...ait, ratePct: 10 }, otRate, lateRule, "EMP-H1");
     change(1000, "2024-03");
     // At 10% the tax is 1,773 on 70,000 and 1,840 on 71,000.
     expect(newest().arrears).toEqual([{ month: "2024-03", pay: 1000, tax: 67 }]);
@@ -370,13 +376,158 @@ describe("salaries that nobody approved", () => {
 });
 
 describe("salary sheet", () => {
-  it("is submitted once, by someone who may manage salaries", async () => {
-    const { payroll, getPayroll, submit } = await setup();
+  it("is sent by HR and approved by the Managing Director, each once", async () => {
+    const { payroll, getPayroll, sheetStatus, monthsWithSheet } = await setup();
+    const { today } = await import("./dates");
     expect(payroll.submitRun("2024-03", "EMP-T1")).toMatch(/permission/);
-    expect(getPayroll().runs["2024-03"]).toBeUndefined();
+    expect(payroll.submitRun("2024-03", "EMP-000")).toMatch(/HR prepares/);
+    expect(payroll.approveRun("2024-03", "EMP-000")).toMatch(/not waiting/);
+    expect(sheetStatus("2024-03")).toBe("Draft");
+    expect(payroll.submitRun("2024-03", "EMP-H1")).toBeNull();
+    expect(payroll.submitRun("2024-03", "EMP-H2")).toMatch(/already sent/);
+    expect(sheetStatus("2024-03")).toBe("Waiting for approval");
+    expect(monthsWithSheet("Waiting for approval")).toEqual(["2024-03"]);
+    expect(payroll.approveRun("2024-03", "EMP-000")).toBeNull();
+    expect(sheetStatus("2024-03")).toBe("Approved");
+    expect(monthsWithSheet("Waiting for approval")).toEqual([]);
+    expect(getPayroll().runs["2024-03"]).toMatchObject({
+      submitted: true,
+      submittedBy: "EMP-H1",
+      approvedBy: "EMP-000",
+      approvedOn: today(),
+    });
+    expect(payroll.approveRun("2024-03", "EMP-000")).toMatch(/not waiting/);
+    expect(payroll.submitRun("2024-03", "EMP-H2")).toMatch(/already approved/);
+  });
+  it("is never decided by HR, an accountant or a closed login", async () => {
+    const { payroll, hr, base, sheetStatus } = await setup();
+    hr.upsertEmployee({ ...base, id: "EMP-A2", role: "head_accountant" });
+    hr.upsertEmployee({ ...base, id: "EMP-S2", role: "super_admin", loginActive: false });
+    expect(payroll.submitRun("2024-03", "EMP-H1")).toBeNull();
+    for (const id of ["EMP-H1", "EMP-H2", "EMP-A2", "EMP-S2", "EMP-T1"]) {
+      expect(payroll.approveRun("2024-03", id)).toMatch(/Only the Managing Director/);
+      expect(payroll.returnRun("2024-03", "Wrong", id)).toMatch(/Only the Managing Director/);
+    }
+    expect(sheetStatus("2024-03")).toBe("Waiting for approval");
+  });
+  it("is not decided by its sender, also when they became Managing Director later", async () => {
+    const { payroll, hr, base } = await setup();
+    expect(payroll.submitRun("2024-03", "EMP-H1")).toBeNull();
+    hr.upsertEmployee({ ...base, id: "EMP-H1", role: "super_admin" });
+    expect(payroll.approveRun("2024-03", "EMP-H1")).toMatch(/Another person/);
+  });
+  it("goes back to HR with a reason, and can be corrected and sent again", async () => {
+    const { payroll, getPayroll, change, paidRow, sheetStatus, monthsWithSheet } = await setup();
+    change(32000, "2024-01");
+    const adjust = (add: number) =>
+      payroll.setAdjustment("EMP-T1", "2024-03", { add, deduct: 0, note: "" }, "EMP-H1");
+    expect(adjust(5000)).toBeNull();
+    payroll.submitRun("2024-03", "EMP-H1");
+    expect(payroll.returnRun("2024-03", "  ", "EMP-000")).toMatch(/Write what/);
+    expect(payroll.returnRun("2024-03", "Bonus is 500", "EMP-000")).toBeNull();
+    expect(sheetStatus("2024-03")).toBe("Returned");
+    expect(monthsWithSheet("Returned")).toEqual(["2024-03"]);
+    expect(payroll.approveRun("2024-03", "EMP-000")).toMatch(/not waiting/);
+    expect(adjust(500)).toBeNull();
+    expect(payroll.submitRun("2024-03", "EMP-H1")).toBeNull();
+    expect(payroll.approveRun("2024-03", "EMP-000")).toBeNull();
+    expect(paidRow("2024-03").net).toBe(32500);
+    expect(getPayroll().runs["2024-03"]!.returns).toMatchObject([
+      { by: "EMP-000", reason: "Bonus is 500" },
+    ]);
+  });
+  it("locks the amounts of the month while it waits and after it is approved", async () => {
+    const { payroll, change, slip } = await setup();
+    change(32000, "2024-01");
+    const attempts = (month: string) => [
+      payroll.setOvertime("EMP-T1", month, 4, "EMP-H1"),
+      payroll.setFestival("EMP-T1", month, 1000, "EMP-H1"),
+      payroll.setAdjustment("EMP-T1", month, { add: 1, deduct: 0, note: "" }, "EMP-H1"),
+    ];
+    const absent = () =>
+      payroll.setManual("EMP-T1", "2024-03-05", { inTime: "", outTime: "" }, "EMP-H1");
+    payroll.submitRun("2024-03", "EMP-H1");
+    for (const answer of [...attempts("2024-03"), absent()]) expect(answer).toMatch(/is waiting/);
+    expect(slip("2024-03").net).toBe(32000);
+    payroll.approveRun("2024-03", "EMP-000");
+    for (const answer of attempts("2024-03")) expect(answer).toMatch(/already approved/);
+    // Attendance is a record of its own. The approved sheet keeps the days it was sent with.
+    expect(absent()).toBeNull();
+    expect(attempts("2024-04")).toEqual([null, null, null]);
+  });
+  it("cannot be approved when a salary, a leaver or a rule changed after it was sent", async () => {
+    const { payroll, getPayroll, change, leave, sheetStatus } = await setup();
+    change(32000, "2024-01");
+    const { ait, otRate } = getPayroll();
+    const changes = [
+      () => change(2000, "2024-03"),
+      () => payroll.saveProfile("EMP-T1", { loan: 500 }, "EMP-H1"),
+      () => payroll.saveAit({ ...ait, ratePct: 10 }, otRate, 5, "EMP-H1"),
+      () => leave("2024-03-20"),
+    ];
+    for (const changeSomething of changes) {
+      expect(payroll.submitRun("2024-03", "EMP-H1")).toBeNull();
+      changeSomething();
+      expect(payroll.approveRun("2024-03", "EMP-000")).toMatch(/changed after it was sent/);
+      expect(sheetStatus("2024-03")).toBe("Waiting for approval");
+      expect(payroll.returnRun("2024-03", "Send again", "EMP-000")).toBeNull();
+    }
+    expect(payroll.submitRun("2024-03", "EMP-H1")).toBeNull();
+    expect(payroll.approveRun("2024-03", "EMP-000")).toBeNull();
+  });
+  it("can still be approved when a new attendance day came in after it was sent", async () => {
+    vi.useFakeTimers({ now: new Date("2026-06-10T09:30:00+06:00"), toFake: ["Date"] });
+    try {
+      const { payroll, hr, getHR, change, paidRow, payslipOf } = await setup();
+      change(32000, "2024-01");
+      expect(payroll.submitRun("2026-06", "EMP-H1")).toBeNull();
+      const sent = paidRow("2026-06");
+      hr.checkIn("EMP-T1");
+      const teacher = getHR().employees.find((e) => e.id === "EMP-T1")!;
+      expect(payslipOf(teacher, "2026-06").record).not.toEqual(sent.record);
+      expect(payroll.approveRun("2026-06", "EMP-000")).toBeNull();
+      expect(paidRow("2026-06")).toEqual(sent);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("counts arrears as paid only when it is approved, and in one month only", async () => {
+    const { payroll, change, submit, newest, slip } = await setup();
+    change(32000, "2024-01");
     submit("2024-03");
-    expect(getPayroll().runs["2024-03"]).toMatchObject({ submitted: true, submittedBy: "EMP-H1" });
-    expect(payroll.submitRun("2024-03", "EMP-H2")).toMatch(/already submitted/);
+    change(2000, "2024-03");
+    payroll.submitRun("2024-04", "EMP-H1");
+    payroll.submitRun("2024-05", "EMP-H1");
+    expect(newest().arrearsPaidIn).toBeUndefined();
+    expect(payroll.approveRun("2024-04", "EMP-000")).toBeNull();
+    expect(newest().arrearsPaidIn).toBe("2024-04");
+    // The sheet of May was sent with the same 2,000 on it.
+    expect(payroll.approveRun("2024-05", "EMP-000")).toMatch(/changed after it was sent/);
+    payroll.returnRun("2024-05", "Arrears are paid in April", "EMP-000");
+    submit("2024-05");
+    expect([slip("2024-04").arrears, slip("2024-05").arrears]).toEqual([2000, 0]);
+  });
+  it("stays final when it was submitted before approvals existed", async () => {
+    savedBefore({ runs: { "2024-03": { month: "2024-03", submitted: true, rows: [] } } });
+    const { payroll, sheetStatus, salarySheet } = await setup();
+    expect(sheetStatus("2024-03")).toBe("Approved");
+    expect(salarySheet("2024-03")).toEqual([]);
+    expect(payroll.submitRun("2024-03", "EMP-H1")).toMatch(/already approved/);
+  });
+  it("needs permission for every amount and rule behind it", async () => {
+    const { payroll, getPayroll } = await setup();
+    const { ait } = getPayroll();
+    const before = JSON.stringify(getPayroll());
+    const day = { inTime: "08:00", outTime: "16:00" };
+    for (const answer of [
+      payroll.setOvertime("EMP-T1", "2024-03", 4, "EMP-T1"),
+      payroll.setFestival("EMP-T1", "2024-03", 1000, "EMP-T1"),
+      payroll.setAdjustment("EMP-T1", "2024-03", { add: 1, deduct: 0, note: "" }, "EMP-T1"),
+      payroll.setManual("EMP-T1", "2024-03-05", day, "EMP-T1"),
+      payroll.saveAit(ait, 500, 3, "EMP-T1"),
+    ])
+      expect(answer).toMatch(/permission/);
+    expect(JSON.stringify(getPayroll())).toBe(before);
   });
   it("can be submitted for this month, but not for a month that has not started", async () => {
     const { payroll, getPayroll } = await setup();
@@ -416,13 +567,18 @@ describe("payslip", () => {
       { allowance: 1500, lunch: 700, loan: 2000, otherDeduction: 100 },
       "EMP-H1",
     );
-    payroll.setOvertime("EMP-T1", month, 4);
-    payroll.setFestival("EMP-T1", month, 10000);
-    payroll.setAdjustment("EMP-T1", month, { add: 300, deduct: 50, note: "" });
-    payroll.setManual("EMP-T1", `${month}-01`, { inTime: "", outTime: "" });
-    payroll.setManual("EMP-T1", `${month}-02`, { inTime: "08:00", outTime: "10:00" });
+    payroll.setOvertime("EMP-T1", month, 4, "EMP-H1");
+    payroll.setFestival("EMP-T1", month, 10000, "EMP-H1");
+    payroll.setAdjustment("EMP-T1", month, { add: 300, deduct: 50, note: "" }, "EMP-H1");
+    payroll.setManual("EMP-T1", `${month}-01`, { inTime: "", outTime: "" }, "EMP-H1");
+    payroll.setManual("EMP-T1", `${month}-02`, { inTime: "08:00", outTime: "10:00" }, "EMP-H1");
     for (const day of ["03", "04", "07"])
-      payroll.setManual("EMP-T1", `${month}-${day}`, { inTime: "09:00", outTime: "16:00" });
+      payroll.setManual(
+        "EMP-T1",
+        `${month}-${day}`,
+        { inTime: "09:00", outTime: "16:00" },
+        "EMP-H1",
+      );
     const row = slip(month);
     const { earnings, deductions } = payslipLines(row);
     expect(earnings.map((l) => l.label)).toEqual([
@@ -502,8 +658,8 @@ describe("salary between joining and leaving", () => {
   it("counts working days and absences only while employed", async () => {
     const { payroll, change, leave, slip } = await setup();
     change(30000, "2024-01");
-    payroll.setManual("EMP-T1", "2024-03-05", { inTime: "", outTime: "" });
-    payroll.setManual("EMP-T1", "2024-03-12", { inTime: "", outTime: "" });
+    payroll.setManual("EMP-T1", "2024-03-05", { inTime: "", outTime: "" }, "EMP-H1");
+    payroll.setManual("EMP-T1", "2024-03-12", { inTime: "", outTime: "" }, "EMP-H1");
     expect(slip("2024-03")).toMatchObject({ workingDays: 21, unauthorised: 2, net: 28000 });
     leave("2024-03-10");
     expect(slip("2024-03")).toMatchObject({ workingDays: 6, unauthorised: 1, net: 9000 });
@@ -524,7 +680,7 @@ describe("salary between joining and leaving", () => {
     const { payroll, hr, base, change, slip } = await setup();
     hr.upsertEmployee({ ...base, id: "EMP-T1", role: "teacher", joined: "2024-03-16" });
     change(30000, "2024-03");
-    payroll.setManual("EMP-T1", "2024-03-05", { inTime: "", outTime: "" });
+    payroll.setManual("EMP-T1", "2024-03-05", { inTime: "", outTime: "" }, "EMP-H1");
     expect(slip("2024-03")).toMatchObject({ unauthorised: 0, preJoinDays: 15, net: 15000 });
   });
   it("ends once: a second resignation is refused", async () => {
@@ -549,7 +705,7 @@ describe("a joining date after the last working day", () => {
     change(30000, "2024-01");
     const id = leave("2024-03-10");
     const again = () => joiningDateProblem("EMP-T1", "2024-06-01");
-    expect(again()).toMatch(/Submit the salary of Mar 2024/);
+    expect(again()).toMatch(/salary of Mar 2024 must be submitted and approved/);
     submit("2024-03");
     expect(again()).toMatch(/final settlement/);
     settle(id, 0, 0);
@@ -601,7 +757,7 @@ describe("leave and absence", () => {
     });
     expect(hr.decideLeave(getHR().leaves[0]!.id, "Approved", "EMP-000")).toBeNull();
     for (const day of ["01", "02", "03", "04"])
-      payroll.setManual("EMP-T1", `2024-04-${day}`, { inTime: "", outTime: "" });
+      payroll.setManual("EMP-T1", `2024-04-${day}`, { inTime: "", outTime: "" }, "EMP-H1");
     expect(["2024-02", "2024-03", "2024-04"].map((m) => slip(m).specialLeave)).toEqual([0, 2, 2]);
     // Four absences in April, two of them on leave.
     expect(slip("2024-04")).toMatchObject({ absent: 4, unauthorised: 2, net: 28000 });
@@ -621,7 +777,7 @@ describe("leave and absence", () => {
       status: "Approved",
       appliedOn: "2024-01-01",
     });
-    payroll.setManual("EMP-T1", "2024-02-05", { inTime: "", outTime: "" });
+    payroll.setManual("EMP-T1", "2024-02-05", { inTime: "", outTime: "" }, "EMP-H1");
     expect(["2024-01", "2024-02", "2024-03"].map((m) => slip(m).specialLeave)).toEqual([2, 29, 2]);
     expect(slip("2024-02")).toMatchObject({ absent: 1, unauthorised: 0 });
   });
@@ -650,7 +806,7 @@ describe("final settlement", () => {
     const { payroll, change, leave, finalPay, submit } = await setup();
     change(30000, "2024-01");
     for (const day of ["05", "12", "13"])
-      payroll.setManual("EMP-T1", `2024-03-${day}`, { inTime: "", outTime: "" });
+      payroll.setManual("EMP-T1", `2024-03-${day}`, { inTime: "", outTime: "" }, "EMP-H1");
     submit("2024-03");
     leave("2024-03-10");
     // Paid 27,000; earned nine days, 9,000.
@@ -660,7 +816,7 @@ describe("final settlement", () => {
     const { payroll, change, leave, submit, paidRow, finalPay } = await setup();
     change(30000, "2024-01");
     for (const date of ["2024-08-31", "2024-10-30", "2024-10-31"])
-      payroll.setManual("EMP-T1", date, { inTime: "", outTime: "" });
+      payroll.setManual("EMP-T1", date, { inTime: "", outTime: "" }, "EMP-H1");
     submit("2024-08");
     submit("2024-10");
     expect(paidRow("2024-08").net).toBe(29000);
@@ -675,7 +831,7 @@ describe("final settlement", () => {
   it("pays that day at the new salary when a raise was approved before the resignation", async () => {
     const { payroll, change, leave, submit, finalPay } = await setup();
     change(30000, "2024-01");
-    payroll.setManual("EMP-T1", "2024-10-31", { inTime: "", outTime: "" });
+    payroll.setManual("EMP-T1", "2024-10-31", { inTime: "", outTime: "" }, "EMP-H1");
     submit("2024-10");
     change(3000, "2024-10");
     leave("2024-10-30");
@@ -796,14 +952,19 @@ describe("final settlement", () => {
     const { payroll, getPayroll, change, leave, submit, finalPay, paidRow } = await setup();
     change(30000, "2024-01");
     for (const day of ["03", "04", "05"])
-      payroll.setManual("EMP-T1", `2024-03-${day}`, { inTime: "09:00", outTime: "16:00" });
+      payroll.setManual(
+        "EMP-T1",
+        `2024-03-${day}`,
+        { inTime: "09:00", outTime: "16:00" },
+        "EMP-H1",
+      );
     submit("2024-03");
     expect(paidRow("2024-03").net).toBe(29000);
     leave("2024-03-20");
     // Earned 20 days less one for the lates: 19,000.
     expect(finalPay().overpaid).toBe(10000);
-    payroll.saveAit(getPayroll().ait, 150, 0);
-    payroll.setManual("EMP-T1", "2024-03-06", { inTime: "", outTime: "" });
+    payroll.saveAit(getPayroll().ait, 150, 0, "EMP-H1");
+    payroll.setManual("EMP-T1", "2024-03-06", { inTime: "", outTime: "" }, "EMP-H1");
     expect(finalPay().overpaid).toBe(10000);
   });
   it("settles only the arrears of the person who leaves", async () => {

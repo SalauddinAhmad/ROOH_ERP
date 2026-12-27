@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Card } from "@/components/app/ui";
 import { HRPage, MonthSelect, useMonth } from "@/components/app/hr-ui";
 import { DataTable, PrintBtn } from "@/components/app/forms";
-import { salarySheet, usePayroll } from "@/lib/payroll-store";
+import { monthsWithSheet, salarySheet, sheetStatus, usePayroll } from "@/lib/payroll-store";
 import { monthLabel } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
 
@@ -28,11 +28,11 @@ function SalaryReport() {
       net: rs.reduce((a, r) => a + r.net, 0),
     };
   });
-  const prev = Object.keys(ps.runs).sort().reverse();
+  const prev = monthsWithSheet("Approved", ps).reverse();
   return (
     <HRPage
       title="Salary Report by HR"
-      subtitle={`Department-wise salary summary · ${monthLabel(month)}${ps.runs[month]?.submitted ? " (submitted)" : " (draft)"}`}
+      subtitle={`Department-wise salary summary · ${monthLabel(month)}${` (${sheetStatus(month, ps).toLowerCase()})`}`}
       action={<PrintBtn />}
     >
       <Card>
@@ -40,7 +40,7 @@ function SalaryReport() {
           <MonthSelect value={month} onChange={setMonth} />
           {prev.length > 0 && (
             <span className="text-xs text-muted-foreground">
-              Previous submitted: {prev.map(monthLabel).join(", ")}
+              Approved months: {prev.map(monthLabel).join(", ")}
             </span>
           )}
         </div>

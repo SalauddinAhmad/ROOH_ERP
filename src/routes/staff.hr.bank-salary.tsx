@@ -4,7 +4,7 @@ import { Card, Pill } from "@/components/app/ui";
 import { HRPage, MonthSelect, useMonth } from "@/components/app/hr-ui";
 import { DataTable, FilterSelect, PrintBtn } from "@/components/app/forms";
 import { useHR } from "@/lib/hr-store";
-import { PAY_TYPES, profileOf, salarySheet, usePayroll } from "@/lib/payroll-store";
+import { PAY_TYPES, profileOf, salarySheet, sheetStatus, usePayroll } from "@/lib/payroll-store";
 import { monthLabel } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
 
@@ -20,7 +20,7 @@ function BankSalary() {
   const ps = usePayroll((s) => s);
   const [month, setMonth] = useMonth();
   const [type, setType] = useState<string>("Bank Account");
-  const run = ps.runs[month];
+  const approved = sheetStatus(month, ps) === "Approved";
   const sheet = salarySheet(month, ps);
   const rows = emps
     .flatMap((e) => {
@@ -43,8 +43,10 @@ function BankSalary() {
             options={PAY_TYPES}
             placeholder="All payable types"
           />
-          <Pill tone={run?.submitted ? "success" : "danger"}>
-            {run?.submitted ? "Salary submitted" : "Not submitted yet — amounts may change"}
+          <Pill tone={approved ? "success" : "danger"}>
+            {approved
+              ? "Approved for payment"
+              : "Not approved by the Managing Director — do not pay yet"}
           </Pill>
         </div>
       </Card>

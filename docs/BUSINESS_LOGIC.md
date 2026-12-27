@@ -48,6 +48,7 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 - Roles: super_admin (MD, multiple), head_accountant, accountant, HR/admin, teacher, staff. `permsOf()` drives access.
 - Employee ID auto-generated (next EMP-nnn), editable only on create, unique.
 - `payslipOf()` = pay profile + allowances − deductions, half-day/pay proration, overtime; `aitOf()` tax.
+- Salary sheet: HR or the Senior Head Accountant prepares and sends it (`submitRun`); only the Managing Director (role `super_admin`) approves it (`approveRun`) or returns it with a written reason (`returnRun`), never the person who sent it. While it waits, no amount of that month can change. Only an approved sheet is final and may be paid; "submitted" in the rules below means sent and approved.
 - Salary run → salary sheet, payslip, bank list, settlement. Resignation flow, letters, increments.
 - Salary change (first salary, raise or cut): another person with HR access must decide it, never the maker or the employee (`decideIncrement`). It counts from its start month (`grossOf`), not before the joining month.
 - Arrears: when that month is already submitted, the difference is paid once with the next submitted salary, with its income tax and without unpaid days (`arrearsOf`). Deductions that a month's pay was too small for are taken from it. A cut can only start after the last submitted month; paid salary is never taken back.
@@ -85,4 +86,4 @@ Rules as implemented in the browser stores (verified by reading code and the 111
 - Append-only audit (in browser storage — tamperable).
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 336/336. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 345/345. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

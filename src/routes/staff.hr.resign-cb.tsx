@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
+import { useEmployeeCtx } from "@/components/app/context";
 import { EmpCell, HRPage } from "@/components/app/hr-ui";
 import { DataTable, GhostBtn, inputCls } from "@/components/app/forms";
 import { amountOf, cleanAmount } from "@/lib/amount";
@@ -72,6 +73,7 @@ function ResignCB() {
 }
 
 function Settle({ r, onClose }: { r: Resign; onClose: () => void }) {
+  const me = useEmployeeCtx();
   const e = useHR((s) => s.employees.find((x) => x.id === r.empId));
   const ps = usePayroll((s) => s);
   const final = finalPayOf(r, ps);
@@ -81,7 +83,7 @@ function Settle({ r, onClose }: { r: Resign; onClose: () => void }) {
   const save = () => {
     const p = amountOf(payable),
       d = amountOf(deduction);
-    const err = payroll.settle(r.id, p, d, note.slice(0, 300));
+    const err = payroll.settle(r.id, p, d, note.slice(0, 300), me.id);
     if (err) return void toast.error(err);
     toast.success("Final settlement saved");
     onClose();

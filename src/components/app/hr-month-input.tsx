@@ -3,10 +3,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Card } from "./ui";
 import { EmpCell, HRPage, MonthSelect, useMonth, useStaffFilter } from "./hr-ui";
+import { useEmployeeCtx } from "./context";
 import { inputCls } from "./forms";
 import type { Employee } from "@/lib/staff-data";
 import { amountOf, cleanAmount } from "@/lib/amount";
-import { pKey, payroll, salarySheet, usePayroll } from "@/lib/payroll-store";
+import { pKey, payroll, salarySheet, sheetStatus, usePayroll } from "@/lib/payroll-store";
 import { taka } from "@/lib/portal-data";
 
 export function MonthInputTable({
@@ -22,7 +23,8 @@ export function MonthInputTable({
   const f = useStaffFilter();
   const [month, setMonth] = useMonth();
   const ps = usePayroll((s) => s);
-  const locked = Boolean(ps.runs[month]?.submitted);
+  const status = sheetStatus(month, ps);
+  const locked = status === "Approved" || status === "Waiting for approval";
   const onSheet = new Set(salarySheet(month, ps).map((r) => r.empId));
   const staff = f.list.filter((e) => onSheet.has(e.id));
   return (
@@ -35,7 +37,9 @@ export function MonthInputTable({
       </Card>
       {locked && (
         <p className="rounded-2xl bg-muted p-4 text-sm">
-          Salary for this month is already submitted, so changes are locked.
+          {status === "Approved"
+            ? "The salary of this month is already approved, so changes are locked."
+            : "The salary of this month is waiting for the Managing Director, so changes are locked."}
         </p>
       )}
       <Card>
@@ -63,12 +67,14 @@ const btn =
 
 function OtRow({ e, month, locked }: { e: Employee; month: string; locked: boolean }) {
   const s = usePayroll((x) => x);
+  const me = useEmployeeCtx();
   const [h, setH] = useState(String(s.overtime[pKey(e.id, month)] ?? 0));
   const save = () => {
     const n = amountOf(h);
     if (n > 120) return void toast.error("Overtime cannot be more than 120 hours a month");
-    payroll.setOvertime(e.id, month, n);
-    toast.success(`${e.name}: ${n} h saved`);
+    const err = payroll.setOvertime(e.id, month, n, me.id);
+    if (err) toast.error(err);
+    else toast.success(`${e.name}: ${n} h saved`);
   };
   return (
     <div className="grid items-end gap-2 rounded-2xl border p-3 sm:grid-cols-[1fr_8rem_8rem_auto]">
@@ -95,19 +101,19 @@ function OtRow({ e, month, locked }: { e: Employee; month: string; locked: boole
 
 function AdjRow({ e, month, locked }: { e: Employee; month: string; locked: boolean }) {
   const s = usePayroll((x) => x);
+  const me = useEmployeeCtx();
   const a = s.adjustments[pKey(e.id, month)];
   const [add, setAdd] = useState(String(a?.add ?? 0)),
     [ded, setDed] = useState(String(a?.deduct ?? 0)),
     [note, setNote] = useState(a?.note ?? ""),
     [fest, setFest] = useState(String(s.festival[pKey(e.id, month)] ?? 0));
   const save = () => {
-    payroll.setAdjustment(e.id, month, {
-      add: amountOf(add),
-      deduct: amountOf(ded),
-      note: note.slice(0, 120),
-    });
-    payroll.setFestival(e.id, month, amountOf(fest));
-    toast.success(`${e.name} saved`);
+    const adjustment = { add: amountOf(add), deduct: amountOf(ded), note: note.slice(0, 120) };
+    const err =
+      payroll.setAdjustment(e.id, month, adjustment, me.id) ??
+      payroll.setFestival(e.id, month, amountOf(fest), me.id);
+    if (err) toast.error(err);
+    else toast.success(`${e.name} saved`);
   };
   return (
     <div className="grid items-end gap-2 rounded-2xl border p-3 lg:grid-cols-[14rem_1fr_auto]">

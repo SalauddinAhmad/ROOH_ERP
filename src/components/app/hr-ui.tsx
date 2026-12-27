@@ -10,7 +10,14 @@ import { useHR } from "@/lib/hr-store";
 import type { Employee } from "@/lib/staff-data";
 import { monthLabel } from "@/lib/fee-store";
 import { fmtDate, taka } from "@/lib/portal-data";
-import { EMP_TYPES, payroll, payslipLines, usePayroll, type PayRow } from "@/lib/payroll-store";
+import {
+  EMP_TYPES,
+  payroll,
+  payslipLines,
+  usePayroll,
+  type PayRow,
+  type SheetStatus,
+} from "@/lib/payroll-store";
 import { addMonths, thisMonth } from "@/lib/dates";
 
 export function HRPage(props: {
@@ -163,15 +170,7 @@ export function ListEditor({ kind, label }: { kind: "titles" | "designations"; l
 }
 
 /** Printable payslip for one employee and month. */
-export function Payslip({
-  r,
-  month,
-  submitted,
-}: {
-  r: PayRow;
-  month: string;
-  submitted?: boolean;
-}) {
+export function Payslip({ r, month, status }: { r: PayRow; month: string; status: SheetStatus }) {
   const { earnings, deductions } = payslipLines(r);
   return (
     <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border bg-card shadow-soft break-inside-avoid print:shadow-none print:break-after-page">
@@ -235,8 +234,8 @@ export function Payslip({
           <span className="text-2xl font-bold text-brand">{taka(r.net)}</span>
         </div>
         <div className="flex items-end justify-between pt-6 text-xs">
-          <Pill tone={submitted ? "success" : "neutral"}>
-            {submitted ? "Salary submitted" : "Draft"}
+          <Pill tone={status === "Approved" ? "success" : "neutral"}>
+            {status === "Approved" ? "Salary approved" : status}
           </Pill>
           <span className="border-t px-6 pt-1 text-muted-foreground">HR & Accounts</span>
         </div>

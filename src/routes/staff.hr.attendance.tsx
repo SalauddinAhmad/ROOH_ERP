@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
 import { HRPage, empOptions } from "@/components/app/hr-ui";
+import { useEmployeeCtx } from "@/components/app/context";
 import { DateField } from "@/components/app/DateField";
 import { DataTable, inputCls } from "@/components/app/forms";
 import { useHR } from "@/lib/hr-store";
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/staff/hr/attendance")({
 });
 
 function Attendance() {
+  const me = useEmployeeCtx();
   const emps = useHR((s) => s.employees);
   const ps = usePayroll((s) => s);
   const [emp, setEmp] = useState(""),
@@ -33,7 +35,7 @@ function Attendance() {
   const add = () => {
     if (!e) return void toast.error("Select an employee");
     if (date > today()) return void toast.error("Attendance cannot be added for a future date");
-    const err = payroll.setManual(e.id, date, { inTime: inT, outTime: outT });
+    const err = payroll.setManual(e.id, date, { inTime: inT, outTime: outT }, me.id);
     if (err) toast.error(err);
     else toast.success("Attendance saved");
   };

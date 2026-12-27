@@ -64,6 +64,7 @@ Severity: **C** critical before real data · **H** high · **M** medium · **L**
 | F28 | Salary increment (was A6): the start month was ignored, and the gross salary could be typed in without any approval | Decided by the owner on 27 Dec 2026. A change counts from its start month (`grossOf`). For months already submitted the difference is paid once, as arrears with the next salary (`arrearsOf`), with its income tax. The gross can only change in Salary Management, and a second person approves it, also for the first salary and for a cut |
 | F29 | The settlement page suggested a newly calculated salary for a month that was already submitted, and the bank list of a submitted month followed today's payment type | Both read the submitted sheet |
 | F30 | Salary period (was A7 and A23): full salary for months before joining and after leaving, leave over two months counted wholly in one of them, and a month that has not started could be submitted | Decided by the owner on 27 Dec 2026. Nobody is on the salary sheet before the joining month or after the last working day of an approved resignation (`salarySheet`), and the last month is paid up to that day (`exitDeduction`): last day 10 March, ৳30,000 a month → ৳10,000. Attendance and leave count only the employed days of that month. `submitRun` refuses a month that has not started. The last salary is paid by the salary sheet only; the settlement suggests what the sheets leave over: arrears no sheet will pay, and money already paid for days after leaving (`finalPayOf`). The sheet keeps the attendance, leave and late rule it was made with (`record`), so a last day approved later counts the same days. A new joining date after the last working day is refused until the last month is submitted and the settlement is saved (`joiningDateProblem`) |
+| F31 | One person alone could enter and submit the month's salary (was A22), and the payroll writes did not check permission in the store | Decided by the owner on 27 Dec 2026: HR prepares, only the Managing Director approves. `submitRun` sends the sheet, `approveRun` makes it final, `returnRun` sends it back with a written reason so HR can correct it and send it again. Nobody decides a sheet they sent. The amounts are frozen while the sheet waits, and a sheet that no longer matches the rules, salaries, leaves or staff list must be returned. `saveAit`, `setManual`, `setOvertime`, `setFestival`, `setAdjustment` and `settle` check permission. Months submitted before this rule stay final. This is still a browser check: the server must repeat it (B4–B8) |
 
 ## Waiting for the owner's decision (found 25 Dec 2026)
 The code was left as it is, because `CLAUDE.md` asks for approval for these rules and files.
@@ -80,7 +81,6 @@ The code was left as it is, because `CLAUDE.md` asks for approval for these rule
 **Money**
 | # | Sev | Issue |
 |---|---|---|
-| A22 | H | One person alone can enter allowance, overtime, bonus, adjustments and the payroll rules, and submit the month's salary. `saveAit`, `setManual`, `setOvertime`, `setFestival`, `setAdjustment` and `settle` do not check permission in the store |
 | A24 | M | Gross salaries typed in before F28 were never approved. They still count. Salary Generate lists these people, and an amount of 0 in Salary Management sends such a salary for approval as it is. To be cleared before real salaries are paid |
 | A25 | L | Salary, small open points after F30: approved leave days are set against absences by their number, not by date. Someone who joins on day 31 gets ৳0 for that month, because a month's salary is for 30 days. Allowance, lunch, loan and tax are not reduced in a partial month. A settlement saved before F30 may already contain the last salary, so compare it with the salary sheet. Joining dates moved after a last working day before this check existed must also be looked at by hand: Resign C&B then suggests nothing and says so |
 | A9 | H | The duplicate check for fees includes the description, so the same fee with another description is billed twice |
@@ -128,9 +128,9 @@ Thermal receipt layout; staff CSV import page (the command `scripts/staff-import
 - DB container is mapped to a random host port; `.env` must match it after container recreation.
 
 ## Doc vs code contradictions
-- Blueprint says "~110 tests" → actual 336 in 34 files (27 Dec 2026).
+- Blueprint says "~110 tests" → actual 345 in 34 files (27 Dec 2026).
 - Blueprint/roadmap mark sections "done" — true for UI and browser logic, **not** for server persistence.
 - Schema comment on `fee_payments` claims a DB check that does not exist (D1).
 
 
-> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 336/336. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
+> Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 345/345. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.

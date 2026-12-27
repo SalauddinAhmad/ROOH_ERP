@@ -8,9 +8,11 @@ import { useHR } from "@/lib/hr-store";
 import {
   payslipLines,
   salarySheet,
+  sheetStatus,
   usePayroll,
   type PayLine,
   type PayRow,
+  type SheetStatus,
 } from "@/lib/payroll-store";
 import { monthLabel } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
@@ -30,11 +32,12 @@ function payTable(r: PayRow) {
     ["Total earning", taka(r.totalEarning), "Total deduction", taka(r.totalDeduction)],
   ];
 }
-function padPayslips(rows: PayRow[], month: string) {
+function padPayslips(rows: PayRow[], month: string, status: SheetStatus) {
+  const who =
+    rows.length === 1 ? `${rows[0]!.name} (${rows[0]!.empId})` : `${rows.length} employees`;
   printPad({
     title: `Payslip — ${month}`,
-    subtitle:
-      rows.length === 1 ? `${rows[0]!.name} (${rows[0]!.empId})` : `${rows.length} employees`,
+    subtitle: status === "Approved" ? who : `${who} · Not approved yet`,
     tables: rows.flatMap((r) => [
       [
         ["Employee", `${r.name} · ${r.empId}`],
@@ -66,7 +69,7 @@ function PayslipPage() {
   const ps = usePayroll((s) => s);
   const [month, setMonth] = useMonth();
   const [empId, setEmp] = useState("");
-  const submitted = Boolean(ps.runs[month]?.submitted);
+  const status = sheetStatus(month, ps);
   const rows = salarySheet(month, ps).filter((r) => empId === "*" || r.empId === empId);
   return (
     <HRPage
@@ -77,7 +80,7 @@ function PayslipPage() {
           <button
             type="button"
             disabled={!rows.length}
-            onClick={() => padPayslips(rows, month)}
+            onClick={() => padPayslips(rows, month, status)}
             className="rounded-full border px-4 py-2 text-sm font-semibold disabled:opacity-50"
           >
             Print on school pad
@@ -111,14 +114,14 @@ function PayslipPage() {
         <PickFirst what="an employee" />
       ) : !rows.length ? (
         <p className="rounded-2xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
-          {submitted
+          {status === "Approved" || status === "Waiting for approval"
             ? `The salary of ${monthLabel(month)} was submitted without this employee, so there is no payslip.`
             : `This employee does not work here in ${monthLabel(month)}, so there is no payslip.`}
         </p>
       ) : (
         <div className="space-y-6">
           {rows.map((r) => (
-            <Payslip key={r.empId} r={r} month={month} submitted={submitted} />
+            <Payslip key={r.empId} r={r} month={month} status={status} />
           ))}
         </div>
       )}

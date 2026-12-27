@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-27 — Salary sheet approval (F31, was A22): HR prepares and sends the month's salary, only the Managing Director approves it or returns it with a reason; amounts are frozen while it waits; every payroll write checks permission in the store.
+- Pending: Next owner decision A9 (same fee billed twice), then A10 and the other open items.
+- Checks: 345 tests in 34 files pass, tsc and eslint clean, node-server build ok; send, return, resend and approve checked in the browser at 390px
+
 ## 2026-12-27 — Finished the review of F30 (salary between joining and leaving) and fixed its four findings: an absence after the last working day in a 31-day month is paid back in the settlement; a new joining date cannot be in a month submitted with the old job on the sheet; Resign C&B says when the last month was submitted without the person; Late Warning uses the late rule of the submitted sheet.
 - Pending: A22 is next: a second person for the salary sheet (owner decides). Then A9, A10 and the other open items.
 - Checks: 336 tests in 34 files pass, tsc and eslint clean, node-server build ok, settlement and late warning checked in the browser at 390px
