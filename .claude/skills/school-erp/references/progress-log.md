@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Phase 1a: finance approval limit moved to the server (finance_settings table, migration 0001, pure approval rules, Super Admin-only setter with audit row). Browser UI not switched yet.
+- Pending: Phase 1a: closed periods on server (needs ledger on server first, browser close checks reconciliations); UI switch; DB test of setApprovalLimit against a real database; Phase 1b invoices.
+- Checks: tsc exit 0; eslint exit 0 on changed files; vitest 38 files, 393 tests pass
+
 ## 2026-12-28 — Team page sync now also takes loginActive from the server when a person has a login; without a login the browser value stays. Password is still never taken from the server.
 - Pending: Browser-to-server migration (section 4, owner decisions); remove dead findEmployee plaintext compare and tests (approval); live Team page and Staff logins check with owner login.
 - Checks: bunx tsc --noEmit exit 0; eslint on changed files exit 0; bunx vitest run full suite pass (see result).

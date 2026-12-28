@@ -1,0 +1,79 @@
+// Server-only: the school's finance approval limit in the central database. Callers must already be
+// signed in with the permission checked (see finance-controls.functions.ts). Every change adds one
+// audit row with the old and new value, so the history can be read years later.
+import { eq, sql } from "drizzle-orm";
+import { getDb } from "./db/client.server";
+import { auditLog, financeSettings } from "./db/schema";
+import type { StaffIdentity } from "./auth.server";
+import { serverPermsOf } from "./hr-store";
+import {
+  approvalLimitProblem,
+  approvalProblem,
+  DEFAULT_APPROVAL_LIMIT,
+} from "./finance-controls-rules";
+
+export type FinanceResult = { ok: true } | { ok: false; message: string };
+
+/** The current approval limit. Falls back to the default until the school sets one. */
+export async function getApprovalLimit(): Promise<number> {
+  const { db } = getDb();
+  const [row] = await db
+    .select({ approvalLimit: financeSettings.approvalLimit })
+    .from(financeSettings)
+    .where(eq(financeSettings.id, 1))
+    .limit(1);
+  return row ? Number(row.approvalLimit) : DEFAULT_APPROVAL_LIMIT;
+}
+
+/**
+ * Whether `actor` may approve `amount` under the server's limit. Used by every approval that moves
+ * to the server; it never trusts the browser's copy of the limit.
+ */
+export async function checkApproval(actor: StaffIdentity, amount: number): Promise<string | null> {
+  const limit = await getApprovalLimit();
+  return approvalProblem({ role: actor.role, perms: serverPermsOf(actor.role) }, amount, limit);
+}
+
+/** Only Super Admin sets the limit (the Chairman's role). Writes the new value and one audit row. */
+export async function setApprovalLimit(
+  input: unknown,
+  actor: StaffIdentity,
+): Promise<FinanceResult> {
+  if (actor.role !== "super_admin")
+    return { ok: false, message: "Only the Chairman can change the approval limit" };
+  const problem = approvalLimitProblem(input);
+  if (problem) return { ok: false, message: problem };
+  const next = input as number;
+
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({ approvalLimit: financeSettings.approvalLimit })
+      .from(financeSettings)
+      .where(eq(financeSettings.id, 1))
+      .for("update")
+      .limit(1);
+    const previous = current ? Number(current.approvalLimit) : DEFAULT_APPROVAL_LIMIT;
+    if (previous === next) return { ok: true as const };
+
+    await tx
+      .insert(financeSettings)
+      .values({ id: 1, approvalLimit: String(next), updatedBy: actor.employeeId })
+      .onConflictDoUpdate({
+        target: financeSettings.id,
+        set: {
+          approvalLimit: String(next),
+          updatedBy: actor.employeeId,
+          updatedAt: sql`now()`,
+        },
+      });
+    await tx.insert(auditLog).values({
+      actorId: actor.employeeId,
+      action: "finance.approval_limit_set",
+      entity: "finance_settings",
+      entityId: "1",
+      details: { from: previous, to: next },
+    });
+    return { ok: true as const };
+  });
+}

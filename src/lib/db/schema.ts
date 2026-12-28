@@ -12,7 +12,9 @@ import {
   bigserial,
   index,
   uniqueIndex,
+  check,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 const stamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -210,6 +212,21 @@ export const financeLedger = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("finance_ledger_day_idx").on(t.day)],
+);
+
+/**
+ * School-wide finance controls. One row only (id = 1). Money above `approvalLimit` needs the
+ * Chairman's approval (super_admin), so the limit lives on the server, not in the browser.
+ */
+export const financeSettings = pgTable(
+  "finance_settings",
+  {
+    id: integer("id").primaryKey(),
+    approvalLimit: numeric("approval_limit", { precision: 14, scale: 2 }).notNull(),
+    updatedBy: text("updated_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [check("finance_settings_singleton_ck", sql`${t.id} = 1`)],
 );
 
 /** Append-only audit trail for every sensitive action. */
