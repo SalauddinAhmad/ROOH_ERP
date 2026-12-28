@@ -3,6 +3,12 @@
 // the employees columns and are changed only by the login functions).
 import type { Employee, LeaveType, Role } from "./staff-data";
 import { isRole } from "./hr-store";
+import { EMPLOYEE_ID_PATTERN } from "./staff-account-rules";
+
+/** A new person's ID must follow the same rule as a login's ID (3–20 letters, digits or dashes). */
+export function directoryIdProblem(id: string): string | null {
+  return EMPLOYEE_ID_PATTERN.test(id) ? null : "Employee ID must be 3–20 letters, digits or dashes";
+}
 
 /** Everything a manager edits about a person. Login fields are not part of it. */
 export type StaffRecord = Omit<

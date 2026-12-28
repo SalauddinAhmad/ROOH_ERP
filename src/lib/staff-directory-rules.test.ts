@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   defaultStaffRecord,
+  directoryIdProblem,
   loginToggleProblem,
   RECORD_MAX_CHARS,
   roleChangeProblem,
@@ -110,6 +111,22 @@ describe("staffRecordProblem (full profile)", () => {
     expect(
       staffRecordProblem({ ...base(), leaveQuota: { Annual: 14, Special: 5, Short: 6 } }),
     ).toBe("Leave quota is not valid");
+  });
+});
+
+describe("directoryIdProblem", () => {
+  it("accepts ROOH-0042 and rejects a space or a 21-character ID", () => {
+    expect(directoryIdProblem("ROOH-0042")).toBeNull();
+    expect(directoryIdProblem("ROOH 42")).toBe(
+      "Employee ID must be 3–20 letters, digits or dashes",
+    );
+    expect(directoryIdProblem("A".repeat(21))).toBe(
+      "Employee ID must be 3–20 letters, digits or dashes",
+    );
+  });
+
+  it("rejects an ID shorter than 3 characters", () => {
+    expect(directoryIdProblem("AB")).toBe("Employee ID must be 3–20 letters, digits or dashes");
   });
 });
 

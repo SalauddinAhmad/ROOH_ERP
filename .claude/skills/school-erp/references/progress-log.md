@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — New staff are created on the server (createStaffDirectory, staff.manage, duplicate ID refused, audit employee.directory_create). Team page sends new and existing staff to the server before updating the browser cache.
+- Pending: Team page directory cache sync (presence-aware merge); remove legacy plaintext password writes; browser-to-server migration (section 4 of STAFF_SOURCE_OF_TRUTH); live check of Staff logins panel.
+- Checks: bunx tsc --noEmit exit 0; eslint on changed files 0 errors; bunx vitest run 37 files / 380 tests pass.
+
 ## 2026-12-28 — Step 2b: staff directory stores the full HR record on the server (photo, checklist, KPI, history); Team page saves existing staff through updateStaffProfileFn before the browser cache; role and login controls in the Staff logins panel use server functions.
 - Pending: New-staff server create; Team page directory cache sync (presence-aware merge); remove legacy plaintext password writes; browser-to-server migration (section 4 of STAFF_SOURCE_OF_TRUTH).
 - Checks: bunx tsc --noEmit exit 0; eslint on changed files 0 errors; bunx vitest run 37 files / 378 tests pass.

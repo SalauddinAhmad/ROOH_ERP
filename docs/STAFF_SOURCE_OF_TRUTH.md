@@ -42,11 +42,11 @@ Each write writes one `audit_log` row (`employee.profile_update`, `employee.role
 ### Implemented in step 2b (28 Dec 2026, not yet committed)
 
 - Rules: `src/lib/staff-directory-rules.ts`, 18 tests in `staff-directory-rules.test.ts` (concrete values).
-- Server: `src/lib/staff-directory.server.ts`. Functions: `listStaffDirectory`, `updateStaffProfile`, `changeStaffRole`, `setStaffLoginActive`. Each write adds one `audit_log` row. Role or login changes bump `authVersion`.
+- Server: `src/lib/staff-directory.server.ts`. Functions: `listStaffDirectory`, `createStaffDirectory`, `updateStaffProfile`, `changeStaffRole`, `setStaffLoginActive`. Each write adds one `audit_log` row. Role or login changes bump `authVersion`.
 - Server functions: `src/lib/staff-directory.functions.ts`. `listStaffDirectoryFn` needs `staff.view`; the other three need `staff.manage`.
 - **Full profile (decided by the owner, 28 Dec 2026):** the server stores the whole HR record (`StaffRecord`: identity, HR fields, checklist, KPIs, history, and the full `profile` including the photo). Login fields (`password`, `passwordHash`, `loginActive`, `authVersion`) never go into the record; `toStaffRecord()` strips them before sending. `staffRecordProblem()` checks shape and a size cap of 262144 characters, which fits a 240 px JPEG photo as base64.
 - UI: `EmployeeDialog` in `staff.team.tsx` saves existing staff through `updateStaffProfileFn` first. The browser cache is updated only after the server accepts the record. "Staff logins" panel: role select and login on/off through the server functions.
-- Not yet done: (a) new staff are still browser-only until a server create function exists; (b) the Team page does not yet sync the server directory into the browser cache (the defaults in `listStaffDirectory` would overwrite browser-only data, so the merge needs presence-aware data first); (c) migration of old browser records (section 4).
+- Not yet done: (a) new staff are created on the server by `createStaffDirectory` (ID must be new and follow the login ID rule; no login is created); (b) the Team page does not yet sync the server directory into the browser cache (the defaults in `listStaffDirectory` would overwrite browser-only data, so the merge needs presence-aware data first); (c) migration of old browser records (section 4).
 
 ## 3. Directory-only staff
 

@@ -9,6 +9,7 @@ import {
 import {
   changeStaffRoleFn,
   setStaffLoginActiveFn,
+  createStaffDirectoryFn,
   updateStaffProfileFn,
 } from "@/lib/staff-directory.functions";
 import { toStaffRecord } from "@/lib/staff-directory-rules";
@@ -243,26 +244,23 @@ function EmployeeDialog({
       .filter(Boolean);
     const cached: Employee = { ...e, id, responsibilities };
 
-    // New staff are still browser-only until the server create function is added.
-    if (isNew) {
-      hr.upsertEmployee(cached);
-      toast.success(`${e.name} added (${id}). Create their login above so they can sign in.`);
-      onClose();
-      return;
-    }
-
-    // Existing staff: the server saves the full record first; the browser cache follows only on success.
+    // The server saves first (new person: insert; existing: update). The browser cache follows only on success.
     setSaving(true);
     try {
-      const r = await updateStaffProfileFn({
-        data: { employeeId: id, record: toStaffRecord(cached) },
-      });
+      const record = toStaffRecord(cached);
+      const r = isNew
+        ? await createStaffDirectoryFn({ data: { record } })
+        : await updateStaffProfileFn({ data: { employeeId: id, record } });
       if (!r.ok) {
         toast.error(r.message);
         return;
       }
       hr.upsertEmployee(cached);
-      toast.success("Staff record saved on the server");
+      toast.success(
+        isNew
+          ? `${e.name} added (${id}). Create their login above so they can sign in.`
+          : "Staff record saved on the server",
+      );
       onClose();
     } catch (err) {
       toast.error(errorText(err));

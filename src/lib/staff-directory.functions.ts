@@ -11,6 +11,14 @@ export const listStaffDirectoryFn = createServerFn({ method: "GET" })
     return listStaffDirectory();
   });
 
+export const createStaffDirectoryFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("staff.manage")])
+  .inputValidator((d: unknown) => z.object({ record: z.unknown() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { createStaffDirectory } = await import("./staff-directory.server");
+    return createStaffDirectory(data.record, context.staff);
+  });
+
 export const updateStaffProfileFn = createServerFn({ method: "POST" })
   .middleware([requireStaff("staff.manage")])
   .inputValidator((d: unknown) =>

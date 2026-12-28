@@ -8,6 +8,7 @@ import { auditLog, employees } from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
 import {
   defaultStaffRecord,
+  directoryIdProblem,
   loginToggleProblem,
   roleChangeProblem,
   staffRecordProblem,
@@ -69,6 +70,48 @@ async function findTarget(employeeId: string) {
     .where(eq(employees.employeeId, employeeId))
     .limit(1);
   return row ?? null;
+}
+
+/**
+ * Adds a new person to the directory with no login. A login is created separately (staff-accounts).
+ * The ID must be new: a duplicate is refused, never overwritten.
+ */
+export async function createStaffDirectory(
+  input: unknown,
+  actor: StaffIdentity,
+): Promise<DirectoryResult> {
+  const problem = staffRecordProblem(input);
+  if (problem) return { ok: false, message: problem };
+  const record = input as StaffRecord;
+  const idProblem = directoryIdProblem(record.id);
+  if (idProblem) return { ok: false, message: idProblem };
+
+  const { id: _id, role, ...profile } = record;
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const inserted = await tx
+      .insert(employees)
+      .values({
+        employeeId: record.id,
+        name: record.name.trim(),
+        role,
+        phone: record.phone.trim(),
+        email: record.email.trim(),
+        profile,
+      })
+      .onConflictDoNothing({ target: employees.employeeId })
+      .returning({ employeeId: employees.employeeId });
+    if (inserted.length === 0)
+      return { ok: false as const, message: "This Employee ID is already in the directory" };
+    await tx.insert(auditLog).values({
+      actorId: actor.employeeId,
+      action: "employee.directory_create",
+      entity: "employee",
+      entityId: record.id,
+      details: { role },
+    });
+    return { ok: true as const };
+  });
 }
 
 /**
