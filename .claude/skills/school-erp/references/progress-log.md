@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Removed the browser-only staff login fallback from src/routes/index.tsx (commit 76f2731 on fix/remove-browser-staff-login). Staff now sign in only through the server; the demo password had still worked on live after PR #4.
+- Pending: Push the fix branch and merge it to deploy; add the real admin EMP000 on the VPS; remove browser demo data in the store files; no password reset path yet.
+- Checks: bunx tsc --noEmit passed; bunx vitest run 35 files / 351 tests passed (before the sync)
+
 ## 2026-12-28 — Added a staff CSV import: parser with checks (src/lib/employee-csv.ts), a DB write that never overwrites an existing Employee ID and writes an audit line (src/lib/employee-import.server.ts), a run script (scripts/import-employees.ts, --check dry run), and a header-only template
 - Pending: Run the import on the VPS with the real staff CSV (not yet run against a database); remove browser demo data; decide the admin login for the first person
 - Checks: bunx tsc --noEmit clean; bunx vitest run 35 files / 351 tests pass (4 new CSV tests). Import script not run against a database.
