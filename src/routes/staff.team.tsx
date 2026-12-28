@@ -6,6 +6,12 @@ import {
   listStaffAccountsFn,
   resetStaffAccountPasswordFn,
 } from "@/lib/staff-accounts.functions";
+import {
+  changeStaffRoleFn,
+  setStaffLoginActiveFn,
+  updateStaffProfileFn,
+} from "@/lib/staff-directory.functions";
+import { toStaffRecord } from "@/lib/staff-directory-rules";
 import { toast } from "sonner";
 import { Card, PageHeader, Pill } from "@/components/app/ui";
 import { RequirePerm } from "@/components/app/RequirePerm";
@@ -72,7 +78,7 @@ function Team() {
           )
         }
       />
-      {canManage && <ServerLogins isSuper={me.role === "super_admin"} />}
+      {canManage && <ServerLogins isSuper={me.role === "super_admin"} meId={me.id} />}
       <div className="relative">
         <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -158,7 +164,7 @@ function Team() {
 function blank(id: string): Employee {
   return {
     id,
-    password: "123456",
+    password: "",
     role: "teacher",
     employeeType: "Academic",
     name: "",
@@ -180,6 +186,11 @@ function blank(id: string): Employee {
   };
 }
 
+const errorText = (e: unknown) =>
+  e instanceof Error && !e.message.startsWith("[")
+    ? e.message
+    : "Could not save. Check the fields.";
+
 function EmployeeDialog({
   emp,
   isNew,
@@ -200,7 +211,9 @@ function EmployeeDialog({
     : ["hr_admin", "teacher", "head_accountant", "accountant", "staff"];
   const [start = "08:00", end = "16:00"] = e.workingHours.split("-");
 
-  const save = () => {
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
     const id = isNew ? e.id.trim().toUpperCase() || hr.nextEmployeeId() : e.id;
     const pr = e.profile;
     if (
@@ -224,20 +237,38 @@ function EmployeeDialog({
       toast.error(problem);
       return;
     }
-    hr.upsertEmployee({
-      ...e,
-      id,
-      responsibilities: resp
-        .split("\n")
-        .map((s) => s.trim())
-        .filter(Boolean),
-    });
-    toast.success(
-      isNew
-        ? `${e.name} added (${id}). Create their login above so they can sign in.`
-        : "Staff record updated",
-    );
-    onClose();
+    const responsibilities = resp
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const cached: Employee = { ...e, id, responsibilities };
+
+    // New staff are still browser-only until the server create function is added.
+    if (isNew) {
+      hr.upsertEmployee(cached);
+      toast.success(`${e.name} added (${id}). Create their login above so they can sign in.`);
+      onClose();
+      return;
+    }
+
+    // Existing staff: the server saves the full record first; the browser cache follows only on success.
+    setSaving(true);
+    try {
+      const r = await updateStaffProfileFn({
+        data: { employeeId: id, record: toStaffRecord(cached) },
+      });
+      if (!r.ok) {
+        toast.error(r.message);
+        return;
+      }
+      hr.upsertEmployee(cached);
+      toast.success("Staff record saved on the server");
+      onClose();
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      setSaving(false);
+    }
   };
   const updDuty = (i: number, p: Partial<ChecklistItem>) =>
     set(
@@ -439,7 +470,7 @@ function EmployeeDialog({
           </div>
 
           <Button
-            disabled={!e.name.trim() || !e.designation.trim()}
+            disabled={!e.name.trim() || !e.designation.trim() || saving}
             onClick={save}
             className="h-11 w-full rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"
           >
@@ -696,7 +727,7 @@ type ServerAccount = Awaited<ReturnType<typeof listStaffAccountsFn>>[number];
 type ShownPassword = { name: string; employeeId: string; password: string };
 
 /** Server logins (the database): create a login and reset a password. The password is shown once. */
-function ServerLogins({ isSuper }: { isSuper: boolean }) {
+function ServerLogins({ isSuper, meId }: { isSuper: boolean; meId: string }) {
   const [rows, setRows] = useState<ServerAccount[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -715,11 +746,6 @@ function ServerLogins({ isSuper }: { isSuper: boolean }) {
     listStaffAccountsFn()
       .then(setRows)
       .catch(() => toast.error("Could not load server logins"));
-
-  const errorText = (e: unknown) =>
-    e instanceof Error && !e.message.startsWith("[")
-      ? e.message
-      : "Could not save. Check the fields.";
 
   const create = async () => {
     setBusy(true);
@@ -753,6 +779,44 @@ function ServerLogins({ isSuper }: { isSuper: boolean }) {
         return;
       }
       setShown({ name: a.name, employeeId: r.employeeId, password: r.password });
+      await reload();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const changeRole = async (a: ServerAccount, role: string) => {
+    setBusy(true);
+    try {
+      const r = await changeStaffRoleFn({ data: { employeeId: a.employeeId, role } });
+      if (!r.ok) {
+        toast.error(r.message);
+        return;
+      }
+      hr.syncServerStaff({ employeeId: a.employeeId, name: a.name, role });
+      toast.success(`${a.name} is now ${ROLE_LABEL[role as Role] ?? role}`);
+      await reload();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleLogin = async (a: ServerAccount) => {
+    const active = !a.loginActive;
+    const verb = active ? "turn on" : "turn off";
+    if (!window.confirm(`Do you want to ${verb} the login of ${a.name}?`)) return;
+    setBusy(true);
+    try {
+      const r = await setStaffLoginActiveFn({ data: { employeeId: a.employeeId, active } });
+      if (!r.ok) {
+        toast.error(r.message);
+        return;
+      }
+      toast.success(`${a.name}'s login is ${active ? "on" : "off"}`);
       await reload();
     } catch (e) {
       toast.error(errorText(e));
@@ -858,6 +922,22 @@ function ServerLogins({ isSuper }: { isSuper: boolean }) {
                   {!a.loginActive || a.status !== "active" ? " · turned off" : ""}
                 </p>
               </div>
+              <Sel
+                value={a.role}
+                options={roles}
+                labels={ROLE_LABEL}
+                disabled={busy || a.employeeId === meId || (a.role === "super_admin" && !isSuper)}
+                onChange={(v) => changeRole(a, v)}
+                className="w-44"
+              />
+              <Button
+                variant="outline"
+                disabled={busy || a.employeeId === meId || (a.role === "super_admin" && !isSuper)}
+                onClick={() => toggleLogin(a)}
+                className="h-9 rounded-xl"
+              >
+                {a.loginActive ? "Turn off" : "Turn on"}
+              </Button>
               <Button
                 variant="outline"
                 disabled={busy || (a.role === "super_admin" && !isSuper)}
@@ -888,16 +968,19 @@ function Sel({
   labels,
   onChange,
   className = "",
+  disabled = false,
 }: {
   value: string;
   options: readonly string[];
   labels?: Record<string, string>;
   onChange: (v: string) => void;
   className?: string;
+  disabled?: boolean;
 }) {
   return (
     <select
       value={value}
+      disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
       className={`h-11 w-full rounded-xl border bg-background px-3 text-sm ${className}`}
     >

@@ -8,6 +8,18 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Step 2b: staff directory stores the full HR record on the server (photo, checklist, KPI, history); Team page saves existing staff through updateStaffProfileFn before the browser cache; role and login controls in the Staff logins panel use server functions.
+- Pending: New-staff server create; Team page directory cache sync (presence-aware merge); remove legacy plaintext password writes; browser-to-server migration (section 4 of STAFF_SOURCE_OF_TRUTH).
+- Checks: bunx tsc --noEmit exit 0; eslint on changed files 0 errors; bunx vitest run 37 files / 378 tests pass.
+
+## 2026-12-28 — Staff logins panel: change role and turn login on/off through the server functions; plaintext 123456 default removed from new staff form
+- Pending: Profile save and directory cache sync from server (needs decision on profile shape and size limit: checklist objects, KPI, photo base64 vs 20000-char cap)
+- Checks: bunx vitest run 37 files 373 pass; bunx tsc --noEmit exit 0; eslint clean on staff.team.tsx
+
+## 2026-12-28 — Step 2b: server staff directory (list, profile, role change, login on/off) with rules and 13 tests; directory-only staff allowed
+- Pending: Browser cache and UI wiring to the new server functions; migration of old browser staff records (export, import, reconcile)
+- Checks: bunx vitest run 37 files 373 pass; bunx tsc --noEmit exit 0; eslint on changed files clean
+
 ## 2026-12-28 — Staff logins on the server: server functions list, create and reset staff logins (requireStaff staff.manage, Super Admin only for Super Admin logins, audit lines employee.account_create / employee.password_reset). Staff page panel 'Staff logins' creates a login and shows the password once. Browser Add staff no longer says default password 123456.
 - Pending: Module data is still browser-only (18 stores); plan for moving it to the database is not built. Forgot password still only says contact office. Not committed or pushed.
 - Checks: bunx tsc --noEmit: exit 0. bunx eslint .: 0 errors on changed files. bunx vitest run: 36 files, 360 tests passed. Not run against the live database.

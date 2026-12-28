@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import {
+  defaultStaffRecord,
+  loginToggleProblem,
+  RECORD_MAX_CHARS,
+  roleChangeProblem,
+  staffRecordProblem,
+  toStaffRecord,
+} from "./staff-directory-rules";
+import type { Employee } from "./staff-data";
+
+const hr = { employeeId: "EMP-010", role: "hr_admin" };
+const superAdmin = { employeeId: "EMP-001", role: "super_admin" };
+const teacher = { employeeId: "EMP-100", role: "teacher" };
+
+describe("roleChangeProblem", () => {
+  it("lets HR Admin move a teacher to accountant", () => {
+    expect(roleChangeProblem(hr, teacher, "accountant")).toBeNull();
+  });
+
+  it("stops HR Admin from granting Super Admin", () => {
+    expect(roleChangeProblem(hr, teacher, "super_admin")).toBe(
+      "Only a Super Admin can change a Super Admin role",
+    );
+  });
+
+  it("stops HR Admin from changing a Super Admin's role", () => {
+    expect(roleChangeProblem(hr, superAdmin, "staff")).toBe(
+      "Only a Super Admin can change a Super Admin role",
+    );
+  });
+
+  it("lets Super Admin change a Super Admin role", () => {
+    expect(
+      roleChangeProblem(superAdmin, { employeeId: "EMP-002", role: "super_admin" }, "staff"),
+    ).toBeNull();
+  });
+
+  it("stops anyone from changing their own role", () => {
+    expect(roleChangeProblem(hr, { employeeId: "EMP-010", role: "hr_admin" }, "teacher")).toBe(
+      "You cannot change your own role",
+    );
+  });
+
+  it("rejects a role that does not exist", () => {
+    expect(roleChangeProblem(superAdmin, teacher, "principal")).toBe("Unknown role");
+  });
+});
+
+describe("loginToggleProblem", () => {
+  it("lets HR Admin switch off a teacher's login", () => {
+    expect(loginToggleProblem(hr, teacher)).toBeNull();
+  });
+
+  it("stops a person from switching off their own login", () => {
+    expect(loginToggleProblem(hr, hr)).toBe("You cannot switch off your own login");
+  });
+
+  it("stops HR Admin from switching off a Super Admin login", () => {
+    expect(loginToggleProblem(hr, superAdmin)).toBe(
+      "Only a Super Admin can change a Super Admin login",
+    );
+  });
+});
+
+describe("staffRecordProblem (full profile)", () => {
+  const base = () => defaultStaffRecord("EMP-100", "teacher");
+
+  it("accepts a default record", () => {
+    expect(staffRecordProblem(base())).toBeNull();
+  });
+
+  it("accepts a record with a 60,000-character photo and HR file fields", () => {
+    const r = {
+      ...base(),
+      name: "Rahim Uddin",
+      profile: { photo: "data:image/jpeg;base64," + "A".repeat(60000), campus: "Campus-1" },
+      checklist: [{ id: "c1", title: "Attendance register", proof: "check" }],
+      kpis: [{ id: "k1", name: "Results", target: "90%", weight: 40, score: 85 }],
+      history: [80, 90, 100],
+    };
+    expect(staffRecordProblem(r)).toBeNull();
+  });
+
+  it("rejects a record over 262144 characters", () => {
+    const r = { ...base(), jobSummary: "x".repeat(RECORD_MAX_CHARS) };
+    expect(staffRecordProblem(r)).toBe("Staff record is too large");
+  });
+
+  it("rejects a checklist item with an unknown proof type", () => {
+    const r = { ...base(), checklist: [{ id: "c1", title: "Sign", proof: "video" }] };
+    expect(staffRecordProblem(r)).toBe("Checklist items are not valid");
+  });
+
+  it("rejects history that is not numbers", () => {
+    expect(staffRecordProblem({ ...base(), history: ["80"] })).toBe(
+      "History must be a list of numbers",
+    );
+  });
+
+  it("rejects an unknown role", () => {
+    expect(staffRecordProblem({ ...base(), role: "principal" })).toBe("Unknown role");
+  });
+
+  it("rejects a record with no employee ID", () => {
+    expect(staffRecordProblem({ ...base(), id: "" })).toBe("Employee ID is required");
+  });
+
+  it("rejects a leave quota missing a type", () => {
+    expect(
+      staffRecordProblem({ ...base(), leaveQuota: { Annual: 14, Special: 5, Short: 6 } }),
+    ).toBe("Leave quota is not valid");
+  });
+});
+
+describe("toStaffRecord", () => {
+  it("removes password, passwordHash, loginActive and authVersion before sending", () => {
+    const e: Employee = {
+      ...defaultStaffRecord("EMP-100", "teacher"),
+      password: "",
+      passwordHash: "pbkdf2$...",
+      loginActive: true,
+      authVersion: 3,
+    };
+    const r = toStaffRecord(e) as Partial<
+      Record<"id" | "password" | "passwordHash" | "loginActive" | "authVersion", unknown>
+    >;
+    expect(r.password).toBeUndefined();
+    expect(r.passwordHash).toBeUndefined();
+    expect(r.loginActive).toBeUndefined();
+    expect(r.authVersion).toBeUndefined();
+    expect(r.id).toBe("EMP-100");
+  });
+});
