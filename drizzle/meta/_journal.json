@@ -43,6 +43,13 @@
       "when": 1798467155852,
       "tag": "0005_fresh_maelstrom",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798467421525,
+      "tag": "0006_fantastic_human_fly",
+      "breakpoints": true
     }
   ]
 }

@@ -173,3 +173,62 @@ export function billPayProblem(
   if (bill.byId === actorId) return "You entered this bill — another person must pay it";
   return outflowProblem(account, "out", bill.amount, balance);
 }
+
+export const KARZ_STEP_LIST = ["HR", "Manager", "Super Admin"] as const;
+export type KarzStepName = (typeof KARZ_STEP_LIST)[number];
+
+/** Why a Karz request cannot be recorded (null when it can). */
+export function karzRequestProblem(
+  input: { amount: number; months: number },
+  hasOpenLoan: boolean,
+): string | null {
+  if (!Number.isFinite(input.amount) || input.amount < 1 || input.amount > 500000)
+    return "Amount must be between ৳1 and ৳5,00,000";
+  if (!Number.isInteger(input.months) || input.months < 1 || input.months > 36)
+    return "Return period must be 1–36 months";
+  if (hasOpenLoan) return "You already have an open Karz request or loan";
+  return null;
+}
+
+/** Only HR signs the HR step; the Chairman (super_admin) signs the Manager and Super Admin steps. */
+export function karzSignerProblem(input: {
+  step: KarzStepName;
+  role: string;
+  requesterId: string;
+  actorId: string;
+  alreadyDecided: boolean;
+  earlierStepsApproved: boolean;
+}): string | null {
+  if (input.requesterId === input.actorId) return "You cannot approve your own request";
+  const allowed = input.step === "HR" ? input.role === "hr_admin" : input.role === "super_admin";
+  if (!allowed) return `You cannot sign the ${input.step} step`;
+  if (input.alreadyDecided) return "Already decided";
+  if (!input.earlierStepsApproved) return "Earlier approvals are still pending";
+  return null;
+}
+
+/** Why a loan cannot be paid out now (null when it can). Only the Chairman pays out, so no maker check here. */
+export function karzDisburseProblem(
+  input: { allApproved: boolean; alreadyPaid: boolean; amount: number; account: string },
+  balance: number,
+  today: string,
+  latestClosedMonth: string | null,
+): string | null {
+  if (!input.allApproved) return "All three approvals are needed first";
+  if (input.alreadyPaid) return "Already paid out";
+  if (isDateLocked(today, latestClosedMonth)) return "This accounting period is closed";
+  return outflowProblem(input.account, "out", input.amount, balance);
+}
+
+/** Why a repayment cannot be recorded now (null when it can). */
+export function karzRepayProblem(
+  input: { amount: number; paidOut: boolean; remaining: number },
+  today: string,
+  latestClosedMonth: string | null,
+): string | null {
+  if (!input.paidOut) return "Loan not paid out yet";
+  if (isDateLocked(today, latestClosedMonth)) return "This accounting period is closed";
+  if (!(input.amount > 0) || !Number.isFinite(input.amount)) return "Amount must be more than 0";
+  if (round2(input.amount) > round2(input.remaining)) return "Amount is more than what remains";
+  return null;
+}

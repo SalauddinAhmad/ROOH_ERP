@@ -403,6 +403,76 @@ export const bills = pgTable(
   ],
 );
 
+/**
+ * Karz-e-Hassana interest-free staff loan. The row is created once; approvals, the payout and each
+ * repayment are separate append-only rows, so nothing already decided is ever edited.
+ */
+export const karzLoans = pgTable(
+  "karz_loans",
+  {
+    id: text("id").primaryKey(),
+    empId: text("emp_id").notNull(),
+    designation: text("designation").notNull().default(""),
+    day: date("day").notNull(),
+    reason: text("reason").notNull().default(""),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    months: integer("months").notNull(),
+    monthly: numeric("monthly", { precision: 14, scale: 2 }).notNull(),
+    session: text("session").notNull().default(""),
+    requestedBy: text("requested_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    disbursedOn: date("disbursed_on"),
+    disbursedFrom: text("disbursed_from"),
+    disbursedBy: text("disbursed_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("karz_loans_amount_ck", sql`${t.amount} > 0 and ${t.amount} <= 500000`),
+    check("karz_loans_months_ck", sql`${t.months} between 1 and 36`),
+  ],
+);
+
+/** One decision per loan per step (HR, Manager, Super Admin). Insert-only, unique per step. */
+export const karzApprovals = pgTable(
+  "karz_approvals",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    loanId: text("loan_id")
+      .notNull()
+      .references(() => karzLoans.id),
+    step: text("step").notNull(),
+    decision: text("decision").notNull(),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    decidedAt: timestamp("decided_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("karz_approvals_loan_step_uq").on(t.loanId, t.step),
+    check("karz_approvals_step_ck", sql`${t.step} in ('HR','Manager','Super Admin')`),
+    check("karz_approvals_decision_ck", sql`${t.decision} in ('Approved','Rejected')`),
+  ],
+);
+
+/** A repayment received from a staff member against a loan. Append-only. */
+export const karzRepayments = pgTable(
+  "karz_repayments",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    loanId: text("loan_id")
+      .notNull()
+      .references(() => karzLoans.id),
+    day: date("day").notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("karz_repayments_amount_ck", sql`${t.amount} > 0`)],
+);
+
 /** Append-only audit trail for every sensitive action. */
 export const auditLog = pgTable(
   "audit_log",

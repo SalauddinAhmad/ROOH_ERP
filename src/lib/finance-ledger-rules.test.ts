@@ -6,6 +6,10 @@ import {
   type LedgerRow,
   MAX_ENTRY_AMOUNT,
   billPayProblem,
+  karzDisburseProblem,
+  karzRepayProblem,
+  karzRequestProblem,
+  karzSignerProblem,
   outflowProblem,
   pettyAssignProblem,
   pettySettleProblem,
@@ -223,5 +227,95 @@ describe("billPayProblem", () => {
     );
     expect(billPayProblem({ ...bill, status: "Paid" }, "EMP-7", "Bank", 9999)).toBe("Already paid");
     expect(billPayProblem(bill, "EMP-7", "Bank", 4999)).toBe("Only ৳4,999 is in Bank");
+  });
+});
+
+describe("karzRequestProblem", () => {
+  it("accepts 50,000 over 12 months and refuses a second open loan", () => {
+    expect(karzRequestProblem({ amount: 50000, months: 12 }, false)).toBeNull();
+    expect(karzRequestProblem({ amount: 50000, months: 12 }, true)).toBe(
+      "You already have an open Karz request or loan",
+    );
+  });
+
+  it("refuses amounts over ৳5,00,000 and months outside 1–36", () => {
+    expect(karzRequestProblem({ amount: 500001, months: 12 }, false)).toBe(
+      "Amount must be between ৳1 and ৳5,00,000",
+    );
+    expect(karzRequestProblem({ amount: 1000, months: 37 }, false)).toBe(
+      "Return period must be 1–36 months",
+    );
+  });
+});
+
+describe("karzSignerProblem", () => {
+  const base = {
+    step: "HR" as const,
+    role: "hr_admin",
+    requesterId: "EMP-2",
+    actorId: "EMP-9",
+    alreadyDecided: false,
+    earlierStepsApproved: true,
+  };
+
+  it("lets HR sign the HR step, and the Chairman sign the Manager step after it", () => {
+    expect(karzSignerProblem(base)).toBeNull();
+    expect(
+      karzSignerProblem({
+        ...base,
+        step: "Manager",
+        role: "super_admin",
+        earlierStepsApproved: true,
+      }),
+    ).toBeNull();
+  });
+
+  it("refuses self-approval, the wrong role, a repeat decision and skipped steps", () => {
+    expect(karzSignerProblem({ ...base, actorId: "EMP-2" })).toBe(
+      "You cannot approve your own request",
+    );
+    expect(karzSignerProblem({ ...base, role: "accountant" })).toBe("You cannot sign the HR step");
+    expect(karzSignerProblem({ ...base, alreadyDecided: true })).toBe("Already decided");
+    expect(karzSignerProblem({ ...base, earlierStepsApproved: false })).toBe(
+      "Earlier approvals are still pending",
+    );
+  });
+});
+
+describe("karzDisburseProblem", () => {
+  const payout = { allApproved: true, alreadyPaid: false, amount: 50000, account: "Cash" };
+
+  it("pays out an approved loan that Cash covers", () => {
+    expect(karzDisburseProblem(payout, 50000, "2026-12-28", null)).toBeNull();
+  });
+
+  it("refuses an unapproved loan, a second payout and an overdraw", () => {
+    expect(karzDisburseProblem({ ...payout, allApproved: false }, 99999, "2026-12-28", null)).toBe(
+      "All three approvals are needed first",
+    );
+    expect(karzDisburseProblem({ ...payout, alreadyPaid: true }, 99999, "2026-12-28", null)).toBe(
+      "Already paid out",
+    );
+    expect(karzDisburseProblem(payout, 49999, "2026-12-28", null)).toBe("Only ৳49,999 is in Cash");
+  });
+});
+
+describe("karzRepayProblem", () => {
+  it("accepts a repayment up to what remains", () => {
+    expect(
+      karzRepayProblem({ amount: 4000, paidOut: true, remaining: 4000 }, "2026-12-28", null),
+    ).toBeNull();
+  });
+
+  it("refuses repayments before payout, over what remains, and in a closed period", () => {
+    expect(
+      karzRepayProblem({ amount: 100, paidOut: false, remaining: 4000 }, "2026-12-28", null),
+    ).toBe("Loan not paid out yet");
+    expect(
+      karzRepayProblem({ amount: 4001, paidOut: true, remaining: 4000 }, "2026-12-28", null),
+    ).toBe("Amount is more than what remains");
+    expect(
+      karzRepayProblem({ amount: 100, paidOut: true, remaining: 4000 }, "2026-12-28", "2026-12"),
+    ).toBe("This accounting period is closed");
   });
 });

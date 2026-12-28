@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Karz-e-Hassana loans moved to the server: karz_loans, karz_approvals, karz_repayments (migration 0006); three-step approval, Chairman payout, repayments capped at the remaining balance; server functions in finance-karz.functions.ts
+- Pending: Fee payments and opening balances still browser-only; month close endpoint not started
+- Checks: tsc --noEmit pass; eslint pass; vitest 39 files / 428 tests pass (karz rules: 8 new)
+
 ## 2026-12-28 — Petty cash advances, spending lines and purchase bills on server (migration 0005). Advances post cash out once and settle once; settling returns leftover cash or reimburses overspend from Cash; bills post one ledger row on payment. Maker is not checker for settling and paying; approval limit applies to bill payment.
 - Pending: Step 2 remaining: karz, fee payments, opening balances. Step 3 month close endpoint after those.
 - Checks: tsc exit 0; eslint exit 0; vitest 39 files 420 tests pass
