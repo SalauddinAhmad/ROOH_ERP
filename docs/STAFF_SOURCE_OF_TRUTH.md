@@ -61,7 +61,8 @@ Use the export tool from step 5 of `DB_MIGRATION_INVENTORY.md`.
 2. Drop these fields during import: `password`, `passwordHash`, `authVersion`, `loginActive`. The server owns them.
 3. For an ID that exists on the server, the server wins for name and role. Browser profile fields fill empty server `profile` fields only. Any other difference goes into a conflict report.
 4. For an ID that exists only in the browser, create a directory-only row (`passwordHash` null). Never create a login from browser data.
-5. Reconcile: the count of employees and the count of profile fields filled, browser against server, must match. Owner signs off.
+5. Reconcile: the count of employees and the count of profile fields filled, browser against server, must match. Sign-off is by the HR / Admin head, who does not enter the data they check. See `DATA_MIGRATION_DECISIONS.md`.
+6. Keep every record with its original ID and origin (device, export file, import time). Nothing is merged away. Export files are archived with checksums.
 
 ## 5. Decisions needed from you
 
