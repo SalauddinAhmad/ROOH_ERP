@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Income, expense and transfer entries on server: money_entries and transfer_entries tables (migration 0004); pending entries post to finance_ledger only on approval, with maker not checker, approval limit and overdraw check inside a locked transaction; transfers post both legs at once; audit row per action.
+- Pending: Step 2: petty cash, bills, karz, fee payments and opening balances still browser-only. Step 3 month close endpoint blocked until they are on server.
+- Checks: tsc exit 0; eslint exit 0; vitest run; new rule tests for entry, decision and transfer
+
 ## 2026-12-28 — Ledger and reconciliation foundation on server: reconciliations table (migration 0003), pure ledger balance and reconciliation rules, server accountBalance and saveReconciliation with finance.close check, closed-period refusal, one-per-day unique index, audit row. Not yet on server: income, expense, transfer, petty cash, bills, karz, fee payments, opening balances, so month close endpoint is still not added.
 - Pending: Move remaining ledger sources to server (incomes, expenses, transfers, petty, bills, karz, fee payments, opening balances); then month close endpoint; then browser switch.
 - Checks: tsc exit 0; eslint exit 0; vitest 39 files, 406 tests pass

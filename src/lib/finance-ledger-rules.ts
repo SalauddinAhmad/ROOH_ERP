@@ -72,3 +72,60 @@ export function outflowProblem(
     return `Only ৳${balance.toLocaleString("en-IN")} is in ${account}`;
   return null;
 }
+
+/** Largest single income or expense entry (৳), as the browser store has always allowed. */
+export const MAX_ENTRY_AMOUNT = 100_000_000;
+
+/** Why a new income, expense or transfer amount/date cannot be recorded (null when it can). */
+export function entryProblem(
+  input: { day: string; amount: number },
+  today: string,
+  latestClosedMonth: string | null,
+): string | null {
+  if (!DAY_RE.test(input.day) || input.day > today) return "Choose a valid date, not in the future";
+  if (isDateLocked(input.day, latestClosedMonth)) return "This accounting period is closed";
+  if (!Number.isFinite(input.amount) || !(input.amount > 0)) return "Amount must be more than 0";
+  if (input.amount > MAX_ENTRY_AMOUNT) return "Amount is too large";
+  return null;
+}
+
+/**
+ * Why a Pending income or expense cannot be approved now (null when it can). `limitProblem` is the
+ * approval-limit verdict for the approver. `balance` is the source account balance; it is checked
+ * only for expenses, because only money going out can overdraw an account.
+ */
+export function decideEntryProblem(
+  entry: {
+    kind: "income" | "expense";
+    status: string;
+    byId: string;
+    account: string;
+    amount: number;
+    day: string;
+  },
+  actorId: string,
+  limitProblem: string | null,
+  balance: number | null,
+  latestClosedMonth: string | null,
+): string | null {
+  if (entry.status !== "Pending") return "Already decided";
+  if (isDateLocked(entry.day, latestClosedMonth)) return "This accounting period is closed";
+  if (entry.byId === actorId) return "You entered this — another person must approve it";
+  if (limitProblem) return limitProblem;
+  if (entry.kind === "expense" && balance !== null)
+    return outflowProblem(entry.account, "out", entry.amount, balance);
+  return null;
+}
+
+/** Why a transfer cannot be recorded now (null when it can). */
+export function transferProblem(
+  input: { from: string; to: string; day: string; amount: number },
+  balanceFrom: number,
+  today: string,
+  latestClosedMonth: string | null,
+): string | null {
+  if (input.from === input.to) return "Choose two different accounts";
+  const entry = entryProblem(input, today, latestClosedMonth);
+  if (entry) return entry;
+  return outflowProblem(input.from, "out", input.amount, balanceFrom);
+}

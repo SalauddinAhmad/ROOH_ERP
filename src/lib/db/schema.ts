@@ -271,6 +271,58 @@ export const reconciliations = pgTable(
   ],
 );
 
+/**
+ * Money received or spent outside fees. Maker ≠ checker: the person who enters it cannot approve it.
+ * Only an Approved row posts to finance_ledger. Rows are never deleted; they get a status.
+ */
+export const moneyEntries = pgTable(
+  "money_entries",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(), // income | expense
+    day: date("day").notNull(),
+    account: text("account").notNull(),
+    head: text("head").notNull(),
+    studentId: text("student_id"),
+    description: text("description").notNull().default(""),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    status: text("status").notNull().default("Pending"), // Pending | Approved | Rejected
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    checkedBy: text("checked_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("money_entries_kind_ck", sql`${t.kind} in ('income','expense')`),
+    check("money_entries_status_ck", sql`${t.status} in ('Pending','Approved','Rejected')`),
+    check("money_entries_account_ck", sql`${t.account} in ('Cash','Bank','Other')`),
+    check("money_entries_amount_ck", sql`${t.amount} > 0`),
+    index("money_entries_day_idx").on(t.day),
+  ],
+);
+
+/** Internal movement between two accounts. Posts out of one account and into another at once. */
+export const transferEntries = pgTable(
+  "transfer_entries",
+  {
+    id: text("id").primaryKey(),
+    day: date("day").notNull(),
+    fromAccount: text("from_account").notNull(),
+    toAccount: text("to_account").notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    note: text("note").notNull().default(""),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("transfer_entries_distinct_ck", sql`${t.fromAccount} <> ${t.toAccount}`),
+    check("transfer_entries_amount_ck", sql`${t.amount} > 0`),
+  ],
+);
+
 /** Append-only audit trail for every sensitive action. */
 export const auditLog = pgTable(
   "audit_log",

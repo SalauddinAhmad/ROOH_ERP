@@ -1,0 +1,229 @@
+// Server-only: income, expense and transfer entries. An entry is Pending when entered and posts to
+// finance_ledger only when another person approves it. Maker ≠ checker, the approval limit and the
+// overdraw check are all enforced here, inside one transaction with the row locked, so a double
+// click cannot approve the same entry twice. Callers must already be signed in with the permission
+// checked (see finance-entries.functions.ts).
+import { eq, sql } from "drizzle-orm";
+import { getDb } from "./db/client.server";
+import { auditLog, financeLedger, moneyEntries, transferEntries } from "./db/schema";
+import type { StaffIdentity } from "./auth.server";
+import { serverPermsOf } from "./hr-store";
+import { checkApproval, getLatestClosedMonth } from "./finance-controls.server";
+import {
+  decideEntryProblem,
+  entryProblem,
+  type LedgerAccount,
+  ledgerBalance,
+  type LedgerRow,
+  round2,
+  transferProblem,
+} from "./finance-ledger-rules";
+import { today } from "./dates";
+
+export type EntryResult = { ok: true } | { ok: false; message: string };
+
+type Conn = ReturnType<typeof getDb>["db"];
+
+/** Balance of one account as of today, read from the ledger on the given connection or transaction. */
+async function balanceOn(conn: Conn, account: LedgerAccount): Promise<number> {
+  const day = today();
+  const rows: LedgerRow[] = await conn
+    .select({
+      account: financeLedger.account,
+      day: sql<string>`${financeLedger.day}::text`,
+      direction: financeLedger.direction,
+      amount: sql<number>`${financeLedger.amount}::float8`,
+    })
+    .from(financeLedger)
+    .where(eq(financeLedger.account, account))
+    .then((r) => r.map((x) => ({ ...x, direction: x.direction === "in" ? "in" : "out" })));
+  return ledgerBalance(rows, account, day);
+}
+
+export interface NewEntryInput {
+  kind: "income" | "expense";
+  day: string;
+  account: LedgerAccount;
+  head: string;
+  studentId: string;
+  description: string;
+  amount: number;
+}
+
+/** Record a new income or expense as Pending. It does not touch the ledger until approved. */
+export async function createMoneyEntry(
+  input: NewEntryInput,
+  actor: StaffIdentity,
+  id: string,
+): Promise<EntryResult> {
+  if (!serverPermsOf(actor.role).includes("finance.entry"))
+    return { ok: false, message: "You do not have permission to enter money" };
+  const problem = entryProblem(input, today(), await getLatestClosedMonth());
+  if (problem) return { ok: false, message: problem };
+  if (!input.head.trim()) return { ok: false, message: "Choose a head" };
+  const { db } = getDb();
+  await db.transaction(async (tx) => {
+    await tx.insert(moneyEntries).values({
+      id,
+      kind: input.kind,
+      day: input.day,
+      account: input.account,
+      head: input.head.trim(),
+      studentId: input.studentId.trim() || null,
+      description: input.description.trim(),
+      amount: String(round2(input.amount)),
+      status: "Pending",
+      byId: actor.employeeId,
+    });
+    await tx.insert(auditLog).values({
+      actorId: actor.employeeId,
+      action: "finance.entry_created",
+      entity: "money_entries",
+      entityId: id,
+      details: { kind: input.kind, account: input.account, amount: round2(input.amount) },
+    });
+  });
+  return { ok: true };
+}
+
+/**
+ * Approve or reject a Pending entry. An approval posts exactly one ledger row (in for income, out for
+ * expense). The row is locked for the whole decision, so it can be decided only once.
+ */
+export async function decideMoneyEntry(
+  id: string,
+  decision: "Approved" | "Rejected",
+  actor: StaffIdentity,
+): Promise<EntryResult> {
+  if (!serverPermsOf(actor.role).includes("finance.approve"))
+    return { ok: false, message: "You do not have permission to approve" };
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const [entry] = await tx
+      .select()
+      .from(moneyEntries)
+      .where(eq(moneyEntries.id, id))
+      .for("update");
+    if (!entry) return { ok: false as const, message: "Entry not found" };
+    const kind = entry.kind === "expense" ? "expense" : "income";
+    const amount = Number(entry.amount);
+    const account = entry.account as LedgerAccount;
+    const day = entry.day;
+
+    if (decision === "Rejected") {
+      if (entry.status !== "Pending") return { ok: false as const, message: "Already decided" };
+      if (entry.byId === actor.employeeId)
+        return { ok: false as const, message: "You entered this — another person must approve it" };
+      await tx
+        .update(moneyEntries)
+        .set({ status: "Rejected", checkedBy: actor.employeeId, updatedAt: new Date() })
+        .where(eq(moneyEntries.id, id));
+      await tx.insert(auditLog).values({
+        actorId: actor.employeeId,
+        action: "finance.entry_rejected",
+        entity: "money_entries",
+        entityId: id,
+        details: { amount },
+      });
+      return { ok: true as const };
+    }
+
+    const limitProblem = await checkApproval(actor, amount);
+    const balance = kind === "expense" ? await balanceOn(tx, account) : null;
+    const problem = decideEntryProblem(
+      { kind, status: entry.status, byId: entry.byId, account, amount, day: String(day) },
+      actor.employeeId,
+      limitProblem,
+      balance,
+      await getLatestClosedMonth(),
+    );
+    if (problem) return { ok: false as const, message: problem };
+
+    await tx
+      .update(moneyEntries)
+      .set({ status: "Approved", checkedBy: actor.employeeId, updatedAt: new Date() })
+      .where(eq(moneyEntries.id, id));
+    await tx.insert(financeLedger).values({
+      day: String(day),
+      account,
+      head: entry.head,
+      direction: kind === "income" ? "in" : "out",
+      amount: String(round2(amount)),
+      sourceType: "entry",
+      sourceId: id,
+      postedBy: entry.byId,
+      approvedBy: actor.employeeId,
+    });
+    await tx.insert(auditLog).values({
+      actorId: actor.employeeId,
+      action: "finance.entry_approved",
+      entity: "money_entries",
+      entityId: id,
+      details: { kind, account, amount: round2(amount) },
+    });
+    return { ok: true as const };
+  });
+}
+
+/** Record a transfer between two accounts. It posts out of one and into the other in one transaction. */
+export async function createTransfer(
+  input: { day: string; from: LedgerAccount; to: LedgerAccount; amount: number; note: string },
+  actor: StaffIdentity,
+  id: string,
+): Promise<EntryResult> {
+  if (!serverPermsOf(actor.role).includes("finance.entry"))
+    return { ok: false, message: "You do not have permission to enter money" };
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const balanceFrom = await balanceOn(tx, input.from);
+    const problem = transferProblem(
+      { from: input.from, to: input.to, day: input.day, amount: input.amount },
+      balanceFrom,
+      today(),
+      await getLatestClosedMonth(),
+    );
+    if (problem) return { ok: false as const, message: problem };
+    const amount = String(round2(input.amount));
+    await tx.insert(transferEntries).values({
+      id,
+      day: input.day,
+      fromAccount: input.from,
+      toAccount: input.to,
+      amount,
+      note: input.note.trim(),
+      byId: actor.employeeId,
+    });
+    await tx.insert(financeLedger).values([
+      {
+        day: input.day,
+        account: input.from,
+        head: "Transfer",
+        direction: "out",
+        amount,
+        sourceType: "transfer",
+        sourceId: id,
+        postedBy: actor.employeeId,
+        approvedBy: actor.employeeId,
+      },
+      {
+        day: input.day,
+        account: input.to,
+        head: "Transfer",
+        direction: "in",
+        amount,
+        sourceType: "transfer",
+        sourceId: id,
+        postedBy: actor.employeeId,
+        approvedBy: actor.employeeId,
+      },
+    ]);
+    await tx.insert(auditLog).values({
+      actorId: actor.employeeId,
+      action: "finance.transfer_created",
+      entity: "transfer_entries",
+      entityId: id,
+      details: { from: input.from, to: input.to, amount },
+    });
+    return { ok: true as const };
+  });
+}
