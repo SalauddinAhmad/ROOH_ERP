@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Added resetEmployeePassword() to src/lib/employee-import.server.ts and scripts/reset-employee-password.ts (PR #6, branch feat/reset-employee-password). Gives one existing employee a new random password, bumps auth_version and writes an audit row; the password is printed once.
+- Pending: Merge PR #6; then on the VPS run the reset script for EMP000 and test login on the live site.
+- Checks: bunx tsc --noEmit passed; bunx vitest run 35 files / 351 tests passed (before the sync)
+
 ## 2026-12-28 — Removed the browser-only staff login fallback from src/routes/index.tsx (commit 76f2731 on fix/remove-browser-staff-login). Staff now sign in only through the server; the demo password had still worked on live after PR #4.
 - Pending: Push the fix branch and merge it to deploy; add the real admin EMP000 on the VPS; remove browser demo data in the store files; no password reset path yet.
 - Checks: bunx tsc --noEmit passed; bunx vitest run 35 files / 351 tests passed (before the sync)

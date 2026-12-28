@@ -1,5 +1,6 @@
 // Server-only: writes checked staff rows into the employees table, one audit line per new person.
 // Used by scripts/import-employees.ts. Existing Employee IDs are never overwritten.
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import { auditLog, employees } from "./db/schema";
 import { hashPassword } from "./auth.server";
@@ -53,4 +54,33 @@ export async function importEmployees(rows: EmployeeRow[], actorId: string): Pro
     });
   }
   return result;
+}
+
+/**
+ * Gives an existing employee a new random password and signs out their sessions
+ * (auth_version bump). Returns the new password once; only its hash is stored.
+ */
+export async function resetEmployeePassword(
+  employeeId: string,
+  actorId: string,
+): Promise<{ employeeId: string; password: string } | null> {
+  const { db } = getDb();
+  const password = randomPassword();
+  const passwordHash = await hashPassword(password);
+  return db.transaction(async (tx) => {
+    const updated = await tx
+      .update(employees)
+      .set({ passwordHash, authVersion: sql`${employees.authVersion} + 1` })
+      .where(eq(employees.employeeId, employeeId))
+      .returning({ id: employees.employeeId });
+    if (updated.length === 0) return null;
+    await tx.insert(auditLog).values({
+      actorId,
+      action: "employee.password_reset",
+      entity: "employee",
+      entityId: employeeId,
+      details: {},
+    });
+    return { employeeId, password };
+  });
 }
