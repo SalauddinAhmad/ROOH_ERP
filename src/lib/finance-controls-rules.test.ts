@@ -3,7 +3,10 @@ import {
   APPROVAL_LIMIT_MAX,
   approvalLimitProblem,
   approvalProblem,
+  closeMonthProblem,
   DEFAULT_APPROVAL_LIMIT,
+  isDateLocked,
+  monthEnd,
 } from "./finance-controls-rules";
 import type { Permission } from "./hr-store";
 
@@ -58,5 +61,38 @@ describe("approvalProblem", () => {
   it("gives Super Admin no limit", () => {
     const actor = { role: "super_admin", perms: APPROVE };
     expect(approvalProblem(actor, 5_000_000, 25000)).toBeNull();
+  });
+});
+
+describe("closed periods", () => {
+  it("gives the last day of a month, including leap February", () => {
+    expect(monthEnd("2026-02")).toBe("2026-02-28");
+    expect(monthEnd("2028-02")).toBe("2028-02-29");
+    expect(monthEnd("2026-12")).toBe("2026-12-31");
+    expect(monthEnd("2026-13")).toBeNull();
+    expect(monthEnd("26-01")).toBeNull();
+  });
+
+  it("locks every date on or before the latest closed month", () => {
+    expect(isDateLocked("2026-03-31", "2026-03")).toBe(true);
+    expect(isDateLocked("2026-02-14", "2026-03")).toBe(true);
+    expect(isDateLocked("2026-04-01", "2026-03")).toBe(false);
+    expect(isDateLocked("2026-01-05", null)).toBe(false);
+  });
+
+  it("allows closing only a fully ended month, in order", () => {
+    // Today is 28 Dec 2026, so November is complete and December is not.
+    expect(closeMonthProblem("2026-11", "2026-12-28", null)).toBeNull();
+    expect(closeMonthProblem("2026-12", "2026-12-28", null)).toBe(
+      "Only a completed month can be closed",
+    );
+    expect(closeMonthProblem("2026-10", "2026-12-28", "2026-10")).toBe(
+      "This period is already closed",
+    );
+    expect(closeMonthProblem("2026-09", "2026-12-28", "2026-10")).toBe(
+      "This period is already closed",
+    );
+    expect(closeMonthProblem("2026-11", "2026-12-28", "2026-10")).toBeNull();
+    expect(closeMonthProblem("2026-7", "2026-12-28", null)).toBe("Enter a valid month (YYYY-MM)");
   });
 });

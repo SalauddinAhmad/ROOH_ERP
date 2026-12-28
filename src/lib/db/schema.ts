@@ -229,6 +229,22 @@ export const financeSettings = pgTable(
   (t) => [check("finance_settings_singleton_ck", sql`${t.id} = 1`)],
 );
 
+/**
+ * Months that are closed for posting (YYYY-MM). Insert-only: a closed month is never reopened or
+ * deleted. A later correction is a reversal entry in an open month.
+ */
+export const closedPeriods = pgTable(
+  "closed_periods",
+  {
+    month: text("month").primaryKey(),
+    closedBy: text("closed_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("closed_periods_month_ck", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`)],
+);
+
 /** Append-only audit trail for every sensitive action. */
 export const auditLog = pgTable(
   "audit_log",

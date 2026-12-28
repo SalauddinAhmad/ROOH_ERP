@@ -1,18 +1,39 @@
 // Server-only: the school's finance approval limit in the central database. Callers must already be
 // signed in with the permission checked (see finance-controls.functions.ts). Every change adds one
 // audit row with the old and new value, so the history can be read years later.
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
-import { auditLog, financeSettings } from "./db/schema";
+import { auditLog, closedPeriods, financeSettings } from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
 import { serverPermsOf } from "./hr-store";
 import {
   approvalLimitProblem,
   approvalProblem,
   DEFAULT_APPROVAL_LIMIT,
+  isDateLocked,
 } from "./finance-controls-rules";
 
 export type FinanceResult = { ok: true } | { ok: false; message: string };
+
+/** The latest closed month (YYYY-MM), or null when no month is closed yet. */
+export async function getLatestClosedMonth(): Promise<string | null> {
+  const { db } = getDb();
+  const [row] = await db
+    .select({ month: closedPeriods.month })
+    .from(closedPeriods)
+    .orderBy(desc(closedPeriods.month))
+    .limit(1);
+  return row ? row.month : null;
+}
+
+/**
+ * Refuses a posting dated inside a closed month. Every money write that moves to the server must
+ * call this first, so a closed period cannot change from the browser or a direct request.
+ */
+export async function postingDateProblem(date: string): Promise<string | null> {
+  const latest = await getLatestClosedMonth();
+  return isDateLocked(date, latest) ? "This period is already closed" : null;
+}
 
 /** The current approval limit. Falls back to the default until the school sets one. */
 export async function getApprovalLimit(): Promise<number> {

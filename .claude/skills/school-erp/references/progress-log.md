@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Phase 1a part 2: closed_periods table (migration 0002), pure month-close and locked-date rules, server posting-date check. No close write endpoint yet: closing needs the ledger and reconciliation checks on the server first.
+- Pending: Phase 1a: server ledger + reconciliation check before close endpoint; browser switch to server limit and locks; live DB test after deploy.
+- Checks: tsc exit 0; eslint exit 0; vitest 38 files, 396 tests pass
+
 ## 2026-12-28 — Phase 1a: finance approval limit moved to the server (finance_settings table, migration 0001, pure approval rules, Super Admin-only setter with audit row). Browser UI not switched yet.
 - Pending: Phase 1a: closed periods on server (needs ledger on server first, browser close checks reconciliations); UI switch; DB test of setApprovalLimit against a real database; Phase 1b invoices.
 - Checks: tsc exit 0; eslint exit 0 on changed files; vitest 38 files, 393 tests pass
