@@ -14,7 +14,7 @@ Verified against the code on 28 Dec 2026 (`main` at `734a32e`). This is a design
 Facts that matter:
 
 - The login page calls `serverStaffLogin` and does not fall back to the browser. So a browser `password` cannot sign anyone in.
-- `staff.team.tsx` `blank()` still writes `password: "123456"` into the browser record. This value is never used for login now. It is a leftover that should be removed.
+- `staff.team.tsx` `blank()` now writes `password: ""`. The old `"123456"` leftover is gone. Server logins never read a browser password.
 - `syncServerStaff()` copies the server's name and role into the browser after each login. So the server is already the authority for name and role, but only after someone logs in.
 - A staff member added in the directory has no login. A login created on the server has no directory entry until that person signs in once.
 - `employees.profile` (jsonb, default `{}`) already exists in the schema. The profile fields can move there with no new migration.

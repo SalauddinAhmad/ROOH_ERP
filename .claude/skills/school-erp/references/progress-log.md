@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Checked the leftover legacy password writes: blank() already writes an empty password, server paths never store one. Updated the design doc to match. Live health ok after the cache-sync deploy.
+- Pending: Browser-to-server migration (section 4, needs owner decisions); remove dead findEmployee plaintext compare and its tests (needs approval); browser loginActive sync; live Team page check with the owner's login.
+- Checks: No code changed in this step; last full run bunx vitest run 37 files / 383 tests pass.
+
 ## 2026-12-28 — Team page merges the server staff directory into the browser cache on open. The server list returns only held values (no defaults); mergeServerStaff applies held fields and keeps browser values for missing fields; login fields are never taken from the server. Batch write via hr.upsertEmployees.
 - Pending: Migration of old browser records (section 4); browser loginActive not synced from server; remove legacy plaintext password writes (blank() password 123456, hr-store syncServerStaff); live check of the Team page sync.
 - Checks: bunx tsc --noEmit exit 0; eslint on changed files exit 0; bunx vitest run 37 files / 383 tests pass.
