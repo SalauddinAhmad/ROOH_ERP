@@ -7,11 +7,11 @@ import { getDb } from "./db/client.server";
 import { auditLog, employees } from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
 import {
-  defaultStaffRecord,
   directoryIdProblem,
   loginToggleProblem,
   roleChangeProblem,
   staffRecordProblem,
+  type ServerStaffRecord,
   type StaffRecord,
 } from "./staff-directory-rules";
 import { isRole } from "./hr-store";
@@ -22,10 +22,16 @@ export type DirectoryEntry = {
   hasLogin: boolean;
   loginActive: boolean;
   status: string;
-  record: StaffRecord;
+  record: ServerStaffRecord;
 };
 
-/** Everyone in the directory, with or without a login. The password hash never leaves the server. */
+const LOGIN_KEYS = ["password", "passwordHash", "loginActive", "authVersion"];
+
+/**
+ * Everyone in the directory, with or without a login. The password hash never leaves the server.
+ * Only values the server actually holds are returned (no defaults), so the browser can tell
+ * "not saved yet" from "saved as empty". A null phone or email column means never set.
+ */
 export async function listStaffDirectory(): Promise<DirectoryEntry[]> {
   const { db } = getDb();
   const rows = await db
@@ -44,19 +50,19 @@ export async function listStaffDirectory(): Promise<DirectoryEntry[]> {
     .orderBy(employees.employeeId);
   return rows.map((row) => {
     const role = isRole(row.role) ? row.role : "staff";
-    const stored = (row.profile ?? {}) as Partial<StaffRecord>;
+    const stored: Record<string, unknown> = { ...(row.profile ?? {}) };
+    for (const key of LOGIN_KEYS) delete stored[key];
     return {
       hasLogin: row.passwordHash !== null,
       loginActive: row.loginActive,
       status: row.status,
       record: {
-        ...defaultStaffRecord(row.employeeId, role),
-        ...stored,
+        ...(stored as Partial<StaffRecord>),
         id: row.employeeId,
         role,
         name: row.name,
-        phone: row.phone ?? "",
-        email: row.email ?? "",
+        ...(row.phone !== null ? { phone: row.phone } : {}),
+        ...(row.email !== null ? { email: row.email } : {}),
       },
     };
   });

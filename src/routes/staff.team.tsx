@@ -10,9 +10,10 @@ import {
   changeStaffRoleFn,
   setStaffLoginActiveFn,
   createStaffDirectoryFn,
+  listStaffDirectoryFn,
   updateStaffProfileFn,
 } from "@/lib/staff-directory.functions";
-import { toStaffRecord } from "@/lib/staff-directory-rules";
+import { mergeServerStaff, toStaffRecord } from "@/lib/staff-directory-rules";
 import { toast } from "sonner";
 import { Card, PageHeader, Pill } from "@/components/app/ui";
 import { RequirePerm } from "@/components/app/RequirePerm";
@@ -23,7 +24,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ROLE_LABEL, attendanceLog, can, hr, useHR } from "@/lib/hr-store";
+import { ROLE_LABEL, attendanceLog, can, getEmployee, hr, useHR } from "@/lib/hr-store";
 import {
   blankProfile,
   type ChecklistItem,
@@ -58,6 +59,18 @@ function Team() {
   const canManage = can(me, "staff.manage", state);
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Employee | null>(null);
+
+  // The server directory is the source of truth: merge it into this browser's cache on open.
+  // If the server cannot be reached, the browser keeps what it has and says so.
+  useEffect(() => {
+    listStaffDirectoryFn()
+      .then((entries) =>
+        hr.upsertEmployees(
+          entries.map((e) => mergeServerStaff(getEmployee(e.record.id) ?? undefined, e.record)),
+        ),
+      )
+      .catch((err: unknown) => toast.error(errorText(err)));
+  }, []);
   const list = state.employees.filter((e) =>
     `${e.name} ${e.id} ${e.designation} ${e.department}`.toLowerCase().includes(q.toLowerCase()),
   );

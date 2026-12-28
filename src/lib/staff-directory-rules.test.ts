@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   defaultStaffRecord,
   directoryIdProblem,
+  mergeServerStaff,
   loginToggleProblem,
   RECORD_MAX_CHARS,
   roleChangeProblem,
@@ -127,6 +128,60 @@ describe("directoryIdProblem", () => {
 
   it("rejects an ID shorter than 3 characters", () => {
     expect(directoryIdProblem("AB")).toBe("Employee ID must be 3–20 letters, digits or dashes");
+  });
+});
+
+describe("mergeServerStaff", () => {
+  it("a person unknown to this browser gets the server's values and the browser defaults", () => {
+    const e = mergeServerStaff(undefined, {
+      id: "ROOH-0042",
+      role: "teacher",
+      name: "Rahim Uddin",
+    });
+    expect(e.id).toBe("ROOH-0042");
+    expect(e.name).toBe("Rahim Uddin");
+    expect(e.role).toBe("teacher");
+    expect(e.designation).toBe("Teacher");
+    expect(e.password).toBe("");
+    expect(e.loginActive).toBe(true);
+    expect(e.leaveQuota.Annual).toBe(14);
+    expect(e.employeeType).toBe("Academic");
+  });
+
+  it("a field the server does not hold keeps the browser value", () => {
+    const known = {
+      ...defaultStaffRecord("ROOH-0042", "teacher"),
+      name: "Old name",
+      jobSummary: "Browser summary",
+      department: "Academic Department",
+      password: "browser-only",
+      loginActive: false,
+    };
+    const e = mergeServerStaff(known, { id: "ROOH-0042", role: "hr_admin", name: "Rahim Uddin" });
+    expect(e.name).toBe("Rahim Uddin");
+    expect(e.role).toBe("hr_admin");
+    expect(e.jobSummary).toBe("Browser summary");
+    expect(e.department).toBe("Academic Department");
+    expect(e.password).toBe("browser-only");
+    expect(e.loginActive).toBe(false);
+  });
+
+  it("a field the server holds replaces the browser value, even when empty", () => {
+    const known = {
+      ...defaultStaffRecord("ROOH-0042", "teacher"),
+      phone: "01700000000",
+      password: "",
+      loginActive: true,
+    };
+    const e = mergeServerStaff(known, {
+      id: "ROOH-0042",
+      role: "teacher",
+      name: "Rahim",
+      phone: "",
+      jobSummary: "Server summary",
+    });
+    expect(e.phone).toBe("");
+    expect(e.jobSummary).toBe("Server summary");
   });
 });
 

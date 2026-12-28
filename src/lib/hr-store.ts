@@ -441,6 +441,14 @@ export const hr = {
         : [...s.employees, e],
     }));
   },
+  /** Adds or replaces several people at once; existing people keep their place in the list. */
+  upsertEmployees(list: Employee[]) {
+    store.set((s) => {
+      const byId = new Map(s.employees.map((e) => [e.id, e] as const));
+      for (const e of list) byId.set(e.id, e);
+      return { ...s, employees: [...byId.values()] };
+    });
+  },
   /** After a central-server login: add a member of staff this browser does not know yet, and let the server's name and role win.
    *  An unknown role gets the lowest access. A login turned off in this browser stays off. */
   syncServerStaff(srv: { employeeId: string; name: string; role: string }) {

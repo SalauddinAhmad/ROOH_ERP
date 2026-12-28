@@ -2,8 +2,26 @@
 // The directory record is the full HR file of one person, without the login fields (those live in
 // the employees columns and are changed only by the login functions).
 import type { Employee, LeaveType, Role } from "./staff-data";
-import { isRole } from "./hr-store";
+import { isRole, ROLE_LABEL } from "./hr-store";
 import { EMPLOYEE_ID_PATTERN } from "./staff-account-rules";
+
+/** What the server holds about one person: only the fields actually saved, never defaults. */
+export type ServerStaffRecord = Partial<StaffRecord> & Pick<StaffRecord, "id" | "role" | "name">;
+
+/**
+ * The browser copy of one person after the server's values are applied. A field the server holds
+ * replaces the browser value; a field it does not hold keeps the browser value. Login fields
+ * (password, loginActive) are never taken from the server.
+ */
+export function mergeServerStaff(known: Employee | undefined, server: ServerStaffRecord): Employee {
+  const base: Employee = known ?? {
+    ...defaultStaffRecord(server.id, server.role),
+    designation: ROLE_LABEL[server.role],
+    password: "",
+    loginActive: true,
+  };
+  return { ...base, ...server };
+}
 
 /** A new person's ID must follow the same rule as a login's ID (3–20 letters, digits or dashes). */
 export function directoryIdProblem(id: string): string | null {
