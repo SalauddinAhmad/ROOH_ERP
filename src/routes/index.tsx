@@ -31,13 +31,6 @@ export const Route = createFileRoute("/")({
   component: LoginPage,
 });
 
-const DEMO = [
-  { id: "RIS-2026-001", role: "Student" },
-  { id: "RIS-2026-002", role: "Student" },
-  { id: "EMP-000", role: "MD" },
-  { id: "EMP-001", role: "Teacher" },
-];
-
 function LoginPage() {
   const navigate = useNavigate();
   const [id, setId] = useState("");
@@ -266,32 +259,6 @@ function LoginPage() {
                   </Button>
                 </form>
 
-                <div className="mt-7 rounded-2xl border border-primary/12 bg-primary/[0.04] p-3.5">
-                  <p className="mb-2.5 text-[0.62rem] font-bold uppercase tracking-[0.16em] text-primary/60">
-                    Demo accounts · password 123456
-                  </p>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {DEMO.map((d) => (
-                      <button
-                        key={d.id}
-                        type="button"
-                        onClick={() => {
-                          setId(d.id);
-                          setPw("123456");
-                          setErr("");
-                          setPending(null);
-                          setForgot(false);
-                        }}
-                        className="rounded-lg border border-primary/12 bg-card px-2.5 py-1.5 text-left transition-colors hover:border-brand/60 hover:bg-brand/[0.07]"
-                      >
-                        <span className="block truncate text-[0.7rem] font-semibold text-primary/90">
-                          {d.id}
-                        </span>
-                        <span className="block text-[0.62rem] text-primary/60">{d.role}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </div>
             </div>
           </div>
