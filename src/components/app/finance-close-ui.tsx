@@ -16,6 +16,7 @@ import {
   useFinance,
   type Account,
 } from "@/lib/finance-store";
+import { closeMonthFn } from "@/lib/finance-month-close.functions";
 import { useFees } from "@/lib/fee-store";
 import { useEmployeeName } from "@/lib/hr-store";
 import { useEmployee } from "@/lib/session";
@@ -174,9 +175,22 @@ export function MonthEndPage({ report = false }: { report?: boolean }) {
       const rec = state.reconciliations.find((r) => r.account === account && r.date === bounds.to);
       return rec?.difference === 0 && rec.book === balanceOfAccount(account, bounds.to, state);
     });
-  const close = () => {
+  // The server decides: date rule, pending items, month-end reconciliation and finance.close.
+  const close = async () => {
     if (!me || !confirmed) return;
-    if (ok(finance.closeMonth(month, me.id), "Accounting month closed")) setConfirmed(false);
+    try {
+      const r = await closeMonthFn({ data: { month } });
+      if (!r.ok) {
+        toast.error(r.message);
+        return;
+      }
+      toast.success("Accounting month closed");
+      setConfirmed(false);
+    } catch (e) {
+      toast.error(
+        e instanceof Error && !e.message.startsWith("[") ? e.message : "Could not close the month",
+      );
+    }
   };
   return (
     <ModulePage

@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Month-end close button now calls closeMonthFn (server) instead of browser closeMonth; browser store is not updated after a server close, so the page shows the month as ready until reload.
+- Pending: Browser closeMonth still exists in finance-store; race between posting and close not locked; no live DB test; browser store and server closed_periods can disagree until the store is switched
+- Checks: tsc clean; eslint clean; vitest 42 files / 458 tests pass; no live DB run
+
 ## 2026-12-28 — Month close moved to server: finance-month-close-rules.ts (6 tests), finance-month-close.server.ts (advisory lock, date rule, pending money entries and fee receipts, month-end reconciliation per account, closed_periods row, audit finance.month_closed), finance-month-close.functions.ts wrapper.
 - Pending: Race between a posting and month close not yet locked; no live DB test; browser closeMonth still in use until UI switch; push not done
 - Checks: tsc clean; eslint clean; vitest 42 files / 458 tests pass; month-close rule 6 pass; no live DB run
