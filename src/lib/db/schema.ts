@@ -245,6 +245,32 @@ export const closedPeriods = pgTable(
   (t) => [check("closed_periods_month_ck", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`)],
 );
 
+/**
+ * Cash-count or bank reconciliation per account per day. One row per account and day; a saved
+ * reconciliation is never edited or deleted. `book` is the ledger balance at save time.
+ */
+export const reconciliations = pgTable(
+  "reconciliations",
+  {
+    id: text("id").primaryKey(),
+    account: text("account").notNull(),
+    day: date("day").notNull(),
+    statement: numeric("statement", { precision: 14, scale: 2 }).notNull(),
+    adjustment: numeric("adjustment", { precision: 14, scale: 2 }).notNull(),
+    book: numeric("book", { precision: 14, scale: 2 }).notNull(),
+    difference: numeric("difference", { precision: 14, scale: 2 }).notNull(),
+    note: text("note").notNull(),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("reconciliations_account_day_uq").on(t.account, t.day),
+    check("reconciliations_account_ck", sql`${t.account} in ('Cash','Bank','Other')`),
+  ],
+);
+
 /** Append-only audit trail for every sensitive action. */
 export const auditLog = pgTable(
   "audit_log",

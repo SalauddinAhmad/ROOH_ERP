@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Ledger and reconciliation foundation on server: reconciliations table (migration 0003), pure ledger balance and reconciliation rules, server accountBalance and saveReconciliation with finance.close check, closed-period refusal, one-per-day unique index, audit row. Not yet on server: income, expense, transfer, petty cash, bills, karz, fee payments, opening balances, so month close endpoint is still not added.
+- Pending: Move remaining ledger sources to server (incomes, expenses, transfers, petty, bills, karz, fee payments, opening balances); then month close endpoint; then browser switch.
+- Checks: tsc exit 0; eslint exit 0; vitest 39 files, 406 tests pass
+
 ## 2026-12-28 — Phase 1a part 2: closed_periods table (migration 0002), pure month-close and locked-date rules, server posting-date check. No close write endpoint yet: closing needs the ledger and reconciliation checks on the server first.
 - Pending: Phase 1a: server ledger + reconciliation check before close endpoint; browser switch to server limit and locks; live DB test after deploy.
 - Checks: tsc exit 0; eslint exit 0; vitest 38 files, 396 tests pass
