@@ -473,6 +473,112 @@ export const karzRepayments = pgTable(
   (t) => [check("karz_repayments_amount_ck", sql`${t.amount} > 0`)],
 );
 
+/**
+ * A fee charged to one student for one month. Created once; voiding sets status Removed (never
+ * deleted), and the partial unique index allows a voided fee to be charged again.
+ */
+export const feeCharges = pgTable(
+  "fee_charges",
+  {
+    id: text("id").primaryKey(),
+    studentId: text("student_id").notNull(),
+    month: text("month").notNull(),
+    typeName: text("type_name").notNull(),
+    description: text("description").notNull().default(""),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    dueDate: date("due_date").notNull(),
+    kind: text("kind").notNull(),
+    createdOn: date("created_on").notNull(),
+    status: text("status").notNull().default("Active"),
+    createdBy: text("created_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("fee_charges_active_uq")
+      .on(t.studentId, t.month, t.typeName)
+      .where(sql`${t.status} = 'Active'`),
+    index("fee_charges_student_idx").on(t.studentId),
+    check("fee_charges_amount_ck", sql`${t.amount} > 0`),
+    check("fee_charges_kind_ck", sql`${t.kind} in ('Regular','Dues','Extra')`),
+    check("fee_charges_status_ck", sql`${t.status} in ('Active','Removed')`),
+  ],
+);
+
+/** Financial aid for one student on one fee type. Approved by the Chairman only, never edited. */
+export const feeConcessions = pgTable(
+  "fee_concessions",
+  {
+    id: text("id").primaryKey(),
+    studentId: text("student_id").notNull(),
+    discountType: text("discount_type").notNull(),
+    applicableFor: text("applicable_for").notNull(),
+    mode: text("mode").notNull(),
+    value: numeric("value", { precision: 12, scale: 2 }).notNull(),
+    reason: text("reason").notNull().default(""),
+    status: text("status").notNull().default("Pending"),
+    createdOn: date("created_on").notNull(),
+    decidedOn: date("decided_on"),
+    recommendedBy: text("recommended_by").references(() => employees.employeeId),
+    decidedBy: text("decided_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    index("fee_concessions_student_idx").on(t.studentId),
+    check("fee_concessions_mode_ck", sql`${t.mode} in ('%','Fixed')`),
+    check("fee_concessions_value_ck", sql`${t.value} > 0`),
+    check("fee_concessions_status_ck", sql`${t.status} in ('Pending','Approved','Rejected')`),
+  ],
+);
+
+/** One fee receipt. Money posts to finance_ledger only when another person approves it. */
+export const feeReceipts = pgTable(
+  "fee_receipts",
+  {
+    id: text("id").primaryKey(),
+    receiptNo: text("receipt_no").notNull().unique(),
+    studentId: text("student_id").notNull(),
+    day: date("day").notNull(),
+    mode: text("mode").notNull(),
+    reference: text("reference").notNull().default(""),
+    total: numeric("total", { precision: 12, scale: 2 }).notNull(),
+    collectedBy: text("collected_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    collectedByName: text("collected_by_name").notNull(),
+    status: text("status").notNull().default("Pending"),
+    decidedBy: text("decided_by").references(() => employees.employeeId),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    note: text("note").notNull().default(""),
+    ...stamps,
+  },
+  (t) => [
+    index("fee_receipts_student_idx").on(t.studentId),
+    check("fee_receipts_total_ck", sql`${t.total} > 0`),
+    check("fee_receipts_mode_ck", sql`${t.mode} in ('Cash','Bank','bKash','Nagad','Other')`),
+    check("fee_receipts_status_ck", sql`${t.status} in ('Pending','Approved','Rejected')`),
+  ],
+);
+
+/** The invoices one receipt pays, with the amount. Insert-only. */
+export const feeReceiptLines = pgTable(
+  "fee_receipt_lines",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    paymentId: text("payment_id")
+      .notNull()
+      .references(() => feeReceipts.id),
+    invoiceId: text("invoice_id")
+      .notNull()
+      .references(() => feeCharges.id),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("fee_receipt_lines_uq").on(t.paymentId, t.invoiceId),
+    index("fee_receipt_lines_invoice_idx").on(t.invoiceId),
+    check("fee_receipt_lines_amount_ck", sql`${t.amount} > 0`),
+  ],
+);
+
 /** Append-only audit trail for every sensitive action. */
 export const auditLog = pgTable(
   "audit_log",

@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Fee charges, concessions and receipts moved to the server (migration 0007, finance-fees.server.ts, maker-checker approval, ledger posting)
+- Pending: Browser fee UI still uses fee-store; opening balances and month-close endpoint not yet on server; legacy fee_invoices/fee_payments tables from 0000 left unused
+- Checks: tsc clean; eslint clean; vitest 40 files / 446 tests pass; no live DB run
+
 ## 2026-12-28 — Karz-e-Hassana loans moved to the server: karz_loans, karz_approvals, karz_repayments (migration 0006); three-step approval, Chairman payout, repayments capped at the remaining balance; server functions in finance-karz.functions.ts
 - Pending: Fee payments and opening balances still browser-only; month close endpoint not started
 - Checks: tsc --noEmit pass; eslint pass; vitest 39 files / 428 tests pass (karz rules: 8 new)
