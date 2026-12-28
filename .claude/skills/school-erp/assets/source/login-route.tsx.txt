@@ -4,9 +4,7 @@ import { Check, Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { guardians } from "@/lib/guardian-store";
-import { findEmployee } from "@/lib/hr-store";
-import { getSettings } from "@/lib/settings-store";
-import { saveServerStaffSession, saveSession, saveStaffSession } from "@/lib/session";
+import { saveServerStaffSession, saveSession } from "@/lib/session";
 import { serverLogout, serverStaffLogin } from "@/lib/auth.functions";
 import { Brand, PoweredBy } from "@/components/app/Brand";
 import loginArt from "@/assets/login-illustration.png";
@@ -73,19 +71,7 @@ function LoginPage() {
         await serverLogout().catch(() => {});
         return setErr("This login is turned off. Please contact HR.");
       }
-      const account = getSettings().users.find(
-        (u) =>
-          u.empId.toLowerCase() === id.trim().toLowerCase() ||
-          u.username.toLowerCase() === id.trim().toLowerCase(),
-      );
-      const emp =
-        account?.active === false ? null : await findEmployee(account?.empId ?? id.trim(), pw);
-      // A demo or guardian login must not keep an earlier staff member's server session in this browser.
-      if (emp) {
-        await serverLogout().catch(() => {});
-        saveStaffSession(emp.id);
-        return void navigate({ to: "/staff" });
-      }
+      // Staff sign in only through the server. Anything else is a guardian (student) login.
       const r = await guardians.signIn(id.trim(), pw);
       if ("error" in r)
         return setErr(
