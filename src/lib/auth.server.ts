@@ -98,8 +98,8 @@ export async function staffLogin(
       sql`lower(${employees.employeeId}) = ${ident} or lower(${employees.username}) = ${ident}`,
     )
     .limit(1);
-  // "no-account" sends the caller to the demo login; it goes away together with that login.
-  // It is not counted, or a person who used the demo login could not use a new password at once.
+  // "no-account" tells the caller that no server account exists for this ID.
+  // It is not counted, so a failed lookup does not lock anyone out.
   if (!emp?.passwordHash) return { status: "no-account" };
   // Counted per person: the Employee ID and the username share one set of tries.
   const attempt = await reserveAttempt(emp.employeeId.toLowerCase(), ip);

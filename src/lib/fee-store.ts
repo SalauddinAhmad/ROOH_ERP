@@ -5,7 +5,7 @@ import { archiveRow, type WithArchive } from "./archive";
 import { getStudents } from "./student-store";
 import { approvalCheck, deletionCheck, can, getEmployee } from "./hr-store";
 import { closedDate, entryDateError } from "./finance-store";
-import { addMonths, isoDate, thisMonth, today } from "./dates";
+import { isoDate, thisMonth, today } from "./dates";
 
 export const PAY_MODES = ["Cash", "Bank", "bKash", "Nagad", "Other"] as const;
 export type Approval = "Pending" | "Approved" | "Rejected";
@@ -215,48 +215,13 @@ const seed = (): State => {
       approved: false,
     },
   ];
-  // Forward last month's and this month's tuition for the demo students; last month is paid.
-  const studs = getStudents().students.filter((s) => s.status === "Active");
   const invoices: Invoice[] = [];
   const payments: Payment[] = [];
-  const m0 = addMonths(thisMonth(), -1),
-    m1 = thisMonth();
-  let seq = 0;
-  studs.forEach((s) => {
-    const amt = tuition[s.className] ?? 5000;
-    [m0, m1].forEach((m) =>
-      invoices.push({
-        id: `IN-${s.id}-${m}`,
-        studentId: s.id,
-        month: m,
-        typeName: "Tuition Fee",
-        description: `Monthly tuition — ${s.className}`,
-        amount: amt,
-        dueDate: `${m}-10`,
-        kind: "Regular",
-        createdOn: `${m}-01`,
-      }),
-    );
-    seq++;
-    payments.push({
-      id: `PY-${seq}`,
-      receiptNo: `RCT-${today().slice(0, 4)}-${String(seq).padStart(4, "0")}`,
-      studentId: s.id,
-      date: `${m0}-08`,
-      mode: "Cash",
-      reference: "",
-      lines: [{ invoiceId: `IN-${s.id}-${m0}`, amount: amt }],
-      total: amt,
-      collectedBy: "Accounts Office",
-      status: "Approved",
-      note: "",
-    });
-  });
   return {
     feeTypes: types.map((n, i) => ({ id: `FT-${i + 1}`, name: n, approved: true })),
     feeInfos: infos,
     facilities,
-    members: studs[0] ? [{ studentId: studs[0].id, facilityId: "FC-1", since: m0 }] : [],
+    members: [],
     invoices,
     payments,
     discountTypes: [
@@ -266,22 +231,8 @@ const seed = (): State => {
       "Tuition Fee Waiver",
       "School Supplies",
     ].map((n, i) => ({ id: `DT-${i + 1}`, name: n })),
-    discounts: studs[1]
-      ? [
-          {
-            id: "DS-1",
-            studentId: studs[1].id,
-            typeName: "Siblings Discount",
-            applicableFor: "Tuition Fee",
-            mode: "%",
-            value: 10,
-            status: "Approved",
-            createdOn: today(),
-            decidedOn: "2000-01-01",
-          },
-        ]
-      : [],
-    receiptSeq: seq,
+    discounts: [],
+    receiptSeq: 0,
     settings: DEFAULT_FEE_SETTINGS,
   };
 };

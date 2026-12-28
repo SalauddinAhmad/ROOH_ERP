@@ -107,30 +107,10 @@ const seed = (): State => ({
   members: [],
   sales: [],
   issues: [],
-  seq: 3,
-  clubs: [
-    "After School Quran Program",
-    "Dua & Hadith Competition",
-    "STEM Club",
-    "Art & Craft Club",
-  ].map((name, i) => ({ id: `CL-${i + 1}`, name })),
-  items: [
-    { id: "LI-1", title: "Bangla Notebook - Big", category: "Stationery", qty: 120, price: 60 },
-    { id: "LI-2", title: "English Reader Grade 4", category: "Book", qty: 25, price: 350 },
-    { id: "LI-3", title: "Qaida (Noorani)", category: "Book", qty: 40, price: 120 },
-  ],
-  receipts: [
-    {
-      id: "SR-1",
-      itemName: "Islamic Stories for Kids",
-      category: "Book",
-      campus: "Campus-1",
-      qty: 15,
-      price: 250,
-      status: "Pending",
-      date: today(),
-    },
-  ],
+  seq: 0,
+  clubs: [],
+  items: [],
+  receipts: [],
 });
 
 const store = createBrowserStore<State>({ key: "rooh-spr-store-v1", seed });

@@ -13,6 +13,7 @@ Object.assign(globalThis, {
 const { settings, getSettings, __resetSettings } = await import("./settings-store");
 const { findEmployee, getEmployee, __resetHR } = await import("./hr-store");
 const { saveStaffSession, staffSessionValid } = await import("./session");
+const { seedStaff, staffFixture } = await import("./test-fixtures");
 
 beforeEach(() => {
   mem.clear();
@@ -59,6 +60,28 @@ describe("Session", () => {
 });
 
 describe("User logins", () => {
+  // The app ships with no staff or logins: the Managing Director and one teacher are created here.
+  beforeEach(async () => {
+    await seedStaff([
+      staffFixture("EMP-000", "super_admin", { name: "Managing Director" }),
+      staffFixture("EMP-001", "teacher", { name: "Test Teacher" }),
+      staffFixture("EMP-002", "staff", { name: "Test Staff" }),
+    ]);
+    ok(
+      await settings.saveUser(
+        { empId: "EMP-000", username: "md.rooh", role: "Super Admin", active: true },
+        "MdPass1234",
+        true,
+      ),
+    );
+    ok(
+      await settings.saveUser(
+        { empId: "EMP-001", username: "teacher.rooh", role: "Teacher", active: true },
+        "TeachPass1234",
+        true,
+      ),
+    );
+  });
   it("creates, edits, toggles, removes", async () => {
     ok(
       await settings.saveUser(

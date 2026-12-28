@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { closeJanuary2020 } from "./test-helpers";
+import { seedStaff, staffFixture } from "./test-fixtures";
 
 const mem = new Map<string, string>();
 Object.assign(globalThis, {
@@ -11,6 +12,8 @@ Object.assign(globalThis, {
   },
 });
 const { ops, getOps } = await import("./ops-store");
+// The super admin posts and deletes records in these tests; the app ships with no staff.
+await seedStaff([staffFixture("EMP-000", "super_admin")]);
 
 const v = {
   name: "Shop A",
@@ -37,6 +40,17 @@ describe("Vendors & suppliers edit/delete", () => {
     expect(getOps().vendors.some((x) => x.id === id)).toBe(false);
   });
   it("edits a supplier, blocks name clash", () => {
+    const supplier = {
+      category: "Stationery",
+      name: "Pen House",
+      phone: "01812345678",
+      email: "pen@house.test",
+      location: "Dhaka",
+      poc: "",
+      pocPhone: "",
+    };
+    expect(ops.addSupplier(supplier).ok).toBe(true);
+    expect(ops.addSupplier({ ...supplier, name: "Paper Mart", phone: "01812345679" }).ok).toBe(true);
     const s = getOps().suppliers[0]!;
     const { id, ...rest } = s;
     expect(ops.addSupplier({ ...rest, location: "Banani" }, id).ok).toBe(true);
@@ -48,7 +62,40 @@ describe("Vendors & suppliers edit/delete", () => {
 
 describe("Products & routes edit/delete", () => {
   it("edits a product, blocks duplicate name, deletes only unused empty products", () => {
+    expect(
+      ops.addProduct({ name: "Copier Paper A4", description: "70gsm", buy: 0, sell: 450, reorder: 5 })
+        .ok,
+    ).toBe(true);
+    expect(
+      ops.addProduct({ name: "Ball Pen", description: "Blue", buy: 0, sell: 10, reorder: 20 }).ok,
+    ).toBe(true);
     const [a, b] = getOps().products;
+    // Stock comes in through a purchase: 5 reams from a vendor, nothing paid yet.
+    const vendor = ops.addParty("vendors", {
+      name: "Paper Vendor",
+      address: "Dhaka",
+      deliveryAddress: "",
+      mobile: "01812345680",
+      whatsapp: "",
+      district: "",
+      email: "paper@vendor.test",
+      policeStation: "",
+      notes: "",
+    });
+    expect(vendor.ok).toBe(true);
+    expect(
+      ops.saveDeal({
+        kind: "Purchase",
+        partyId: (vendor as { id: string }).id,
+        lines: [{ productId: a!.id, description: "", qty: 5, price: 400, discount: 0 }],
+        extraDiscount: 0,
+        discType: "%",
+        paid: 0,
+        account: "Cash",
+        byId: "EMP-000",
+        date: "2026-12-01",
+      }).ok,
+    ).toBe(true);
     expect(
       ops.editProduct(a!.id, { name: "A4 Paper", description: "80gsm", sell: 500, reorder: 5 }).ok,
     ).toBe(true);
@@ -64,6 +111,22 @@ describe("Products & routes edit/delete", () => {
     expect(ops.removeProduct(g.id, "EMP-000").ok).toBe(true);
   });
   it("blocks deleting a route with riders", () => {
+    expect(
+      ops.saveRoute(
+        {
+          name: "Route 1 Uttara",
+          description: "Morning run",
+          start: "Uttara Sector 7",
+          end: "School Campus",
+          pickup: "07:00",
+          drop: "14:30",
+          supervisorId: "EMP-000",
+          checkpoints: ["Azampur"],
+          capacity: 30,
+        },
+        "EMP-000",
+      ).ok,
+    ).toBe(true);
     const r = getOps().routes[0]!;
     getOps().members.push({
       routeId: r.id,

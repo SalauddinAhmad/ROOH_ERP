@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { approvalCheck } from "./hr-store";
-import { SEED_EMPLOYEES, type Employee } from "./staff-data";
+import type { Employee } from "./staff-data";
 
-const base = SEED_EMPLOYEES[0]!;
+// Test-only staff member: the approval rule reads just the id and role.
+const base = { id: "EMP-T1", name: "Test Staff", role: "staff" } as Employee;
 const as = (role: Employee["role"]): Employee => ({ ...base, role });
 
 describe("finance approval", () => {

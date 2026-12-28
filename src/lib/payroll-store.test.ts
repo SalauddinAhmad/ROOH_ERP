@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { freshStorage } from "./test-helpers";
+import { seedStaff, staffFixture } from "./test-fixtures";
 
 beforeEach(() => void freshStorage());
 
@@ -12,6 +13,12 @@ describe("income tax", () => {
 
 describe("resignation", () => {
   it("is decided once by another person, then cleared, then settled once", async () => {
+    await seedStaff([
+      staffFixture("EMP-000", "super_admin"),
+      staffFixture("EMP-002", "hr_admin"),
+      staffFixture("EMP-014", "teacher"),
+      staffFixture("EMP-T9", "teacher"),
+    ]);
     const { payroll, getPayroll, CLEARANCE_DEPTS } = await import("./payroll-store");
     payroll.requestResign({
       empId: "EMP-T9",
@@ -47,11 +54,16 @@ async function setup() {
   const { hr, getHR, getEmployee } = await import("./hr-store");
   const store = await import("./payroll-store");
   const { payroll, getPayroll, grossOf, payslipOf } = store;
-  const base = {
-    ...getHR().employees[0]!,
+  const base = staffFixture("EMP-T1", "teacher", {
     joined: "2020-01-01",
     workingHours: "08:00-16:00",
-  };
+  });
+  // EMP-000 is the Managing Director (Super Admin); EMP-002 has HR payroll access; EMP-014 has none.
+  await seedStaff([
+    staffFixture("EMP-000", "super_admin"),
+    staffFixture("EMP-002", "hr_admin"),
+    staffFixture("EMP-014", "teacher"),
+  ]);
   hr.upsertEmployee({ ...base, id: "EMP-T1", role: "teacher" });
   hr.upsertEmployee({ ...base, id: "EMP-H1", role: "hr_admin" });
   hr.upsertEmployee({ ...base, id: "EMP-H2", role: "hr_admin" });
@@ -356,7 +368,7 @@ describe("salaries that nobody approved", () => {
     const listed = (month: string) =>
       withoutApprovedSalary(month)
         .map((e) => e.id)
-        .filter((id) => !id.startsWith("EMP-H"))
+        .filter((id) => id.startsWith("EMP-T")) // only the teachers this test creates; EMP-H and the seeded managers are not listed
         .sort();
     // EMP-T1's salary was typed in, EMP-T2's was approved by the old rule, EMP-T3 has none.
     expect(listed("2024-03")).toEqual(["EMP-T1", "EMP-T3"]);

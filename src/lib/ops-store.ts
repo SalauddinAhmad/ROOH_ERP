@@ -8,7 +8,7 @@ import { archiveRow, type WithArchive } from "./archive";
 import { createIdMaker, repairIds } from "./record-ids";
 import { entryDateError, finance, postingError, type Account } from "./finance-store";
 import { deletionCheck } from "./hr-store";
-import { daysAgo, today } from "./dates";
+import { today } from "./dates";
 
 export type Approval = "Pending" | "Approved" | "Rejected";
 export interface Party {
@@ -202,108 +202,20 @@ interface State extends WithArchive {
   seq: number;
 }
 
-const party = (id: string, name: string, mobile: string, address = "Dhaka"): Party => ({
-  id,
-  name,
-  address,
-  deliveryAddress: "",
-  mobile,
-  whatsapp: "",
-  district: "Dhaka",
-  email: "",
-  policeStation: "",
-  notes: "",
-});
-
 function seed(): State {
-  const p = (
-    id: string,
-    name: string,
-    qty: number,
-    buy: number,
-    sell: number,
-    reorder = 10,
-  ): Product => ({ id, name, description: "", qty, buy, sell, reorder });
   return {
     seq: 100,
-    customers: [party("CU-0001", "Walk-in customer", "01700000001")],
-    vendors: [party("VN-0001", "Dhaka Stationers", "01700000010")],
-    products: [
-      p("PR-0001", "A4 Paper (Ream)", 40, 420, 480),
-      p("PR-0002", "Pencil 2B", 300, 8, 12, 50),
-      p("PR-0003", "Eraser", 8, 5, 10, 30),
-      p("PR-0004", "School Diary", 120, 90, 150),
-    ],
+    customers: [],
+    vendors: [],
+    products: [],
     deals: [],
-    requisitions: [
-      {
-        id: "MR-0001",
-        type: "Academic",
-        requester: "Farzana Akter",
-        designation: "Lead Teacher",
-        campus: "Main Campus",
-        location: "Grade 1 classroom",
-        priority: "Regular",
-        expected: daysAgo(-10),
-        lines: [
-          { item: "Whiteboard marker", description: "Black, refillable", qty: 24, unit: "Piece" },
-        ],
-        status: "Pending",
-        createdOn: daysAgo(1),
-        byId: "EMP-001",
-        checkedBy: "",
-      },
-    ],
-    suppliers: [
-      {
-        id: "SU-0001",
-        category: "Stationery",
-        name: "Green Printers",
-        phone: "01711111111",
-        email: "",
-        location: "Nilkhet",
-        poc: "Rahim",
-        pocPhone: "01711111112",
-      },
-      {
-        id: "SU-0002",
-        category: "Stationery",
-        name: "ABC Tech",
-        phone: "01722222222",
-        email: "",
-        location: "Elephant Road",
-        poc: "Karim",
-        pocPhone: "01722222223",
-      },
-      {
-        id: "SU-0003",
-        category: "Decoration",
-        name: "Nila Decorator",
-        phone: "01733333333",
-        email: "",
-        location: "Mirpur",
-        poc: "Nila",
-        pocPhone: "01733333334",
-      },
-    ],
+    requisitions: [],
+    suppliers: [],
     cs: [],
     pos: [],
     frs: [],
     audit: [],
-    routes: [
-      {
-        id: "RT-0001",
-        name: "Mirpur – School",
-        description: "Morning pick-up and afternoon drop",
-        start: "Mirpur 10",
-        end: "School gate",
-        pickup: "07:10",
-        drop: "14:30",
-        supervisorId: "EMP-002",
-        checkpoints: ["Mirpur 10", "Kazipara", "Agargaon"],
-        capacity: 30,
-      },
-    ],
+    routes: [],
     members: [],
   };
 }

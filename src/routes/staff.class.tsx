@@ -7,9 +7,10 @@ import { useEmployeeCtx } from "@/components/app/context";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CLASS_ROSTER, hr, useHR } from "@/lib/hr-store";
+import { hr, useHR } from "@/lib/hr-store";
 import { fmtDate } from "@/lib/portal-data";
 import { today } from "@/lib/dates";
+import { fullName, useStudents } from "@/lib/student-store";
 
 export const Route = createFileRoute("/staff/class")({
   head: () => ({ meta: [{ title: "My Class — ROOH Staff Workspace" }] }),
@@ -29,7 +30,11 @@ const MARKS = [
 function MyClass() {
   const e = useEmployeeCtx();
   const cls = e.assignedClass ?? "Grade 4-A";
-  const roster = CLASS_ROSTER[cls] ?? [];
+  // The class list comes from the student records of this class (Active students, in roll order).
+  const students = useStudents((st) => st.students);
+  const roster = students
+    .filter((st) => st.className === cls && st.status === "Active")
+    .map((st, i) => ({ id: st.id, name: fullName(st), roll: i + 1 }));
   const date = today();
   const marks = useHR((s) => s.classAttendance[`${cls}|${date}`] ?? {});
   const homework = useHR((s) => s.homework[cls] ?? []);

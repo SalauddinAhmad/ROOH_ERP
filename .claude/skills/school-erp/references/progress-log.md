@@ -8,6 +8,22 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Browser demo data removed from every store seed (config kept, records cleared). All 15 test files that depended on demo data were rewritten with concrete fixtures (src/lib/test-fixtures.ts, staffFixture/seedStaff, store APIs). Full suite green.
+- Pending: Store gaps found by tests: spr-store has no add-library-item API; finance-store has no opening-balance setter (tests write storage). Browsers with saved localStorage keep old data (needs clear/version step, undecided). Staff list empty in browser until server sync. Real staff CSV import at the end after --check and owner approval. Commit and PR not yet made.
+- Checks: bunx vitest run: 35 files, 351 tests passed. bunx tsc --noEmit: exit 0.
+
+## 2026-12-28 — Test fixes: payroll-store.test.ts 80/80 and fee-store, lead-store, guardian-store, talent-store tests 28/28 now pass (test files only, using src/lib/test-fixtures.ts). Canteen, finance-closing, ops, spr, workflow, student-decisions, settings and session test fixes still in progress.
+- Pending: Finish the remaining failing test files (canteen, finance-closing, ops, spr, workflow, student-decisions, settings, session); fix the TS6198 unused destructuring in settings-store.test.ts; then full vitest run and tsc, skill log, commit, push, PR; browser localStorage clear/version step not decided; real staff CSV import at the end.
+- Checks: bunx vitest run on payroll (80/80) and fee/lead/guardian/talent (28/28): passing per agent reports. Full suite not run yet. bunx tsc --noEmit: one error reported in settings-store.test.ts (TS6198), not yet fixed.
+
+## 2026-12-28 — Test fixes in progress: payroll-store.test.ts now passes 80/80 using src/lib/test-fixtures.ts (test file only). Other failing test files still being fixed by agents.
+- Pending: Finish fixing the remaining failing test files (canteen, finance-closing, ops, spr, fee, lead, guardian, talent, workflow, student-decisions, settings, session); then full vitest run, skill log, commit, push, PR; browser localStorage clear/version step not decided; real staff CSV import at the end.
+- Checks: bunx tsc --noEmit: passed at last check. bunx vitest run/payroll-store.test.ts: 80/80 passing (agent report). Full suite NOT green yet; remaining files still in progress.
+
+## 2026-12-28 — Removed browser demo data from module stores (students, applicants, invoices/payments, payroll salaries, staff seed, demo browser logins, leads, complaints, requests, canteen stock); kept school config; roster in staff.class built from students; attendanceLog returns real check-ins only; added test-only src/lib/test-fixtures.ts; stale demo-login comments updated.
+- Pending: Fix 15 test files that still assume demo data (126 tests failing at last run; four fix agents in progress); then commit, push, open PR; browser localStorage clear/version step not decided; real staff CSV import at the end.
+- Checks: bunx tsc --noEmit: passes. bunx vitest run: NOT green yet, 35 files, 126 tests failing in 15 files (last run before test fixes).
+
 ## 2026-12-28 — Added resetEmployeePassword() to src/lib/employee-import.server.ts and scripts/reset-employee-password.ts (PR #6, branch feat/reset-employee-password). Gives one existing employee a new random password, bumps auth_version and writes an audit row; the password is printed once.
 - Pending: Merge PR #6; then on the VPS run the reset script for EMP000 and test login on the live site.
 - Checks: bunx tsc --noEmit passed; bunx vitest run 35 files / 351 tests passed (before the sync)

@@ -3,8 +3,36 @@ import { freshStorage } from "./test-helpers";
 
 beforeEach(() => void freshStorage());
 
+// The app ships with no students, so each test admits this one child first.
+const testStudent = {
+  id: "RIS-2026-001",
+  firstName: "Test",
+  lastName: "Student",
+  branchId: "BR-1",
+  buildingId: "BL-1",
+  session: "2026-2027",
+  className: "Class 4",
+  section: "A",
+  house: "Al-Fajr",
+  hand: "Right Hand" as const,
+  dob: "2016-01-01",
+  gender: "Female",
+  nationality: "Bangladeshi",
+  religion: "Islam",
+  birthCert: "",
+  fatherName: "Test Father",
+  fatherPhone: "01711111111",
+  motherName: "Test Mother",
+  motherPhone: "01722222222",
+  address: "Uttara, Dhaka",
+  status: "Active" as const,
+  admittedOn: "2026-01-05",
+};
+
 async function setup() {
   const store = await import("./student-store");
+  const error = store.students.admit(testStudent);
+  if (error) throw new Error(error);
   const student = store.getStudents().students.find((s) => s.status === "Active")!;
   return { ...store, student };
 }

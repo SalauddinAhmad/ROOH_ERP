@@ -76,22 +76,7 @@ const seed = (): State => {
     ],
     sessions,
     activeSession: "S-2026",
-    users: [
-      {
-        empId: "EMP-000",
-        username: "md.rooh",
-        role: "Super Admin",
-        active: true,
-        createdOn: "2026-01-01",
-      },
-      {
-        empId: "EMP-001",
-        username: "teacher.rooh",
-        role: "Teacher",
-        active: true,
-        createdOn: "2026-01-01",
-      },
-    ],
+    users: [],
     prefixes: [
       { id: "P1", type: "Student", prefix: "RIS-2026-", session: "2026-2027" },
       { id: "P2", type: "Employee", prefix: "EMP-", session: "2026-2027" },
@@ -278,5 +263,5 @@ export const settings = {
   },
 };
 
-/** Test helper: reset to demo data. */
+/** Test helper: reset to the empty seed. */
 export const __resetSettings = store.reset;

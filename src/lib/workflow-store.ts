@@ -160,27 +160,7 @@ interface State {
 const nowIso = () => new Date().toISOString();
 
 const seed = (): State => ({
-  assignments: [
-    { id: "RA-1", empId: "EMP-000", role: "CHAIRMAN", scope: "SCHOOL", start: "2026-01-01" },
-    {
-      id: "RA-2",
-      empId: "EMP-002",
-      role: "PRINCIPAL",
-      scope: "SCHOOL",
-      start: "2026-01-01",
-      acting: true,
-      dsl: true,
-    },
-    { id: "RA-3", empId: "EMP-002", role: "ADMIN_OFFICER", scope: "SCHOOL", start: "2026-01-01" },
-    { id: "RA-4", empId: "EMP-001", role: "CLASS_TEACHER", scope: "Grade 4", start: "2026-01-01" },
-    {
-      id: "RA-5",
-      empId: "EMP-014",
-      role: "ACCOUNTS_OFFICER",
-      scope: "SCHOOL",
-      start: "2026-01-01",
-    },
-  ],
+  assignments: [],
   templates: [
     {
       id: "TT-1",
@@ -234,19 +214,7 @@ const seed = (): State => ({
     },
   ],
   tasks: [],
-  requests: [
-    {
-      id: "RQ-1",
-      type: "purchase",
-      title: "Purchase: whiteboard markers (200 pcs)",
-      payload: { item: "Whiteboard markers", qty: "200", amount: "6000", reason: "Term 2 stock" },
-      requester: "EMP-002",
-      createdAt: "2026-10-10T09:00:00.000Z",
-      priority: "routine",
-      confidentiality: "normal",
-      approval: { status: "pending", approverRole: "CHAIRMAN" },
-    },
-  ],
+  requests: [],
   audit: [],
   notices: [],
 });

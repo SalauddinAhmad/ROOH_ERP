@@ -5,7 +5,7 @@ import { createBrowserStore } from "./browser-store";
 import { createIdMaker, repairIds } from "./record-ids";
 import { getFees, type Payment } from "./fee-store";
 import { can, getEmployee, approvalCheck } from "./hr-store";
-import { daysAgo, today } from "./dates";
+import { today } from "./dates";
 
 export const ACCOUNTS = ["Cash", "Bank", "Other"] as const;
 export type Account = (typeof ACCOUNTS)[number];
@@ -194,7 +194,7 @@ function seed(): State {
     seq: 100,
     reconciliations: [],
     closes: [],
-    opening: { Cash: 50000, Bank: 250000, Other: 0 },
+    opening: { Cash: 0, Bank: 0, Other: 0 },
     incomeHeads: [
       ih("Diary", "Student", 150),
       ih("Copies", "Student", 40),
@@ -215,87 +215,11 @@ function seed(): State {
       eh("Electricity", "OPEX", "Utility Bills"),
       eh("Internet", "OPEX", "Utility Bills"),
     ],
-    incomes: [
-      {
-        id: "IN-0001",
-        kind: "Student",
-        date: daysAgo(2),
-        head: "Diary",
-        studentId: "RIS-2026-001",
-        qty: 1,
-        amount: 150,
-        account: "Cash",
-        campus: "Main Campus",
-        note: "",
-        receivedBy: "Front desk",
-        byId: "EMP-002",
-        status: "Approved",
-        checkedBy: "EMP-000",
-      },
-      {
-        id: "IN-0002",
-        kind: "General",
-        date: daysAgo(1),
-        head: "Donation",
-        studentId: "",
-        qty: 1,
-        amount: 10000,
-        account: "Bank",
-        campus: "Main Campus",
-        note: "Annual event support",
-        receivedBy: "Accounts",
-        byId: "EMP-002",
-        status: "Pending",
-        checkedBy: "",
-      },
-    ],
-    expenses: [
-      {
-        id: "EX-0001",
-        date: daysAgo(3),
-        head: "Utility Bills",
-        subHead: "Electricity",
-        type: "Monthly bill",
-        to: "DESCO",
-        campus: "Main Campus",
-        account: "Bank",
-        description: "Electricity bill",
-        amount: 18500,
-        byId: "EMP-002",
-        status: "Approved",
-        checkedBy: "EMP-000",
-      },
-      {
-        id: "EX-0002",
-        date: daysAgo(1),
-        head: "Cleaning & Hygiene",
-        subHead: "",
-        type: "Supplies",
-        to: "Local shop",
-        campus: "Main Campus",
-        account: "Cash",
-        description: "Cleaning materials",
-        amount: 2400,
-        byId: "EMP-002",
-        status: "Pending",
-        checkedBy: "",
-      },
-    ],
+    incomes: [],
+    expenses: [],
     transfers: [],
     petty: [],
-    bills: [
-      {
-        id: "BL-0001",
-        poNo: "PO-1001",
-        supplier: "Dhaka Stationers",
-        contact: "01700000000",
-        billNo: "DS-552",
-        date: daysAgo(4),
-        amount: 12500,
-        status: "Unpaid",
-        byId: "EMP-002",
-      },
-    ],
+    bills: [],
     budgets: [],
     karz: [],
   };

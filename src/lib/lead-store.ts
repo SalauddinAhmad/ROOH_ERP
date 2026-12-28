@@ -74,72 +74,7 @@ interface State extends WithArchive {
 
 const iso = () => new Date().toISOString();
 const seed = (): State => ({
-  leads: [
-    {
-      id: "LD-1001",
-      createdAt: "2026-10-01T09:12:00.000Z",
-      source: "Facebook Ads",
-      campaign: "Admission 2027 – Uttara",
-      guardian: "Nusrat Jahan",
-      phone: "01711223344",
-      email: "",
-      child: "Ayaan",
-      classWanted: "KG",
-      area: "Uttara Sector 11",
-      stage: "Contacted",
-      assignedTo: "EMP-001",
-      nextFollowUp: "2026-10-08",
-      lostReason: "",
-      applicantId: "",
-      studentId: "",
-      activities: [
-        {
-          id: "A1",
-          at: "2026-10-01T09:12:00.000Z",
-          kind: "Import",
-          outcome: "",
-          note: "Imported from Facebook lead form",
-          by: "EMP-001",
-        },
-        {
-          id: "A2",
-          at: "2026-10-02T05:30:00.000Z",
-          kind: "Call",
-          outcome: "Call back later",
-          note: "Asked to call after 5 PM",
-          by: "EMP-001",
-        },
-      ],
-    },
-    {
-      id: "LD-1002",
-      createdAt: "2026-10-03T11:00:00.000Z",
-      source: "Walk-in",
-      campaign: "",
-      guardian: "Kamal Hossain",
-      phone: "01819998877",
-      email: "kamal@example.com",
-      child: "Raiyan",
-      classWanted: "Grade 2",
-      area: "Uttara Sector 7",
-      stage: "Visit scheduled",
-      assignedTo: "EMP-001",
-      nextFollowUp: "2026-10-09",
-      lostReason: "",
-      applicantId: "",
-      studentId: "",
-      activities: [
-        {
-          id: "A3",
-          at: "2026-10-03T11:00:00.000Z",
-          kind: "Created",
-          outcome: "",
-          note: "Visited front desk",
-          by: "EMP-000",
-        },
-      ],
-    },
-  ],
+  leads: [],
 });
 
 const store = createBrowserStore<State>({ key: "rooh-lead-store-v1", seed });

@@ -2,21 +2,54 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   __resetWorkflow,
   acknowledge,
+  assignRole,
   blockTask,
   canSee,
   createRequest,
   decide,
   editRequest,
   autoComplete,
+  endAssignment,
   generateTasks,
   getWorkflow,
+  holderOf,
   reviewTask,
   submitTask,
   updateSafetyCase,
+  type RoleCode,
 } from "./workflow-store";
+import { freshStorage } from "./test-helpers";
 
-beforeEach(() => __resetWorkflow());
 const D = "2026-10-14";
+const START = "2026-01-01";
+const KEY = "rooh-workflow-v1";
+
+let memory: Map<string, string>;
+
+beforeEach(() => {
+  memory = freshStorage();
+  __resetWorkflow();
+  // assignRole needs a Chairman or Principal to already exist, so the Chairman is written in once here.
+  // Every other post is then given through assignRole itself.
+  memory.set(
+    KEY,
+    JSON.stringify({
+      assignments: [{ id: "RA-1", empId: "EMP-000", role: "CHAIRMAN", scope: "SCHOOL", start: START }],
+    }),
+  );
+  seatStaff();
+});
+
+function post(empId: string, role: RoleCode, extra: { dsl?: boolean } = {}) {
+  return assignRole("EMP-000", { empId, role, scope: "SCHOOL", start: START, ...extra });
+}
+
+/** Class teacher EMP-001; admin officer EMP-002 (also the DSL); Principal EMP-004 (also the DSL). */
+function seatStaff() {
+  expect(post("EMP-001", "CLASS_TEACHER")).toBeNull();
+  expect(post("EMP-002", "ADMIN_OFFICER", { dsl: true })).toBeNull();
+  expect(post("EMP-004", "PRINCIPAL", { dsl: true })).toBeNull();
+}
 
 describe("workflow rules", () => {
   it("required evidence blocks submit", () => {
@@ -52,19 +85,24 @@ describe("workflow rules", () => {
     generateTasks(D);
     const t = getWorkflow().tasks.find((x) => x.templateId === "TT-3")!;
     submitTask(t.id, "EMP-002", { value: "3" });
-    expect(reviewTask(t.id, "EMP-002", "returned", "")).not.toBeNull();
+    expect(reviewTask(t.id, "EMP-004", "returned", "")).toMatch(/comment/);
   });
   it("acknowledge keeps approval pending; reject needs reason", () => {
-    expect(decide("RQ-1", "EMP-000", "rejected", "")).not.toBeNull();
+    createRequest("purchase", "EMP-001", { item: "Whiteboard", amount: "1200" });
+    const rq = getWorkflow().requests.find((r) => r.type === "purchase")!;
+    expect(decide(rq.id, "EMP-000", "rejected", "")).not.toBeNull();
     createRequest("incident", "EMP-001", { details: "x" });
-    const inc = getWorkflow().requests[0]!;
-    acknowledge(inc.id, "EMP-000");
-    expect(getWorkflow().requests.find((r) => r.id === "RQ-1")!.approval!.status).toBe("pending");
+    const inc = getWorkflow().requests.find((r) => r.type === "incident")!;
+    expect(acknowledge(inc.id, "EMP-000")).toBeNull();
+    expect(getWorkflow().requests.find((r) => r.id === rq.id)!.approval!.status).toBe("pending");
+    expect(getWorkflow().requests.find((r) => r.id === inc.id)!.ack!.status).toBe("acknowledged");
   });
   it("changing an approved amount puts approval back to pending", () => {
-    expect(decide("RQ-1", "EMP-000", "approved")).toBeNull();
-    editRequest("RQ-1", "EMP-002", { amount: "9000" });
-    expect(getWorkflow().requests.find((r) => r.id === "RQ-1")!.approval!.status).toBe("pending");
+    createRequest("purchase", "EMP-002", { item: "Projector", amount: "8000" });
+    const rq = getWorkflow().requests.find((r) => r.type === "purchase")!;
+    expect(decide(rq.id, "EMP-000", "approved")).toBeNull();
+    editRequest(rq.id, "EMP-002", { amount: "9000" });
+    expect(getWorkflow().requests.find((r) => r.id === rq.id)!.approval!.status).toBe("pending");
   });
   it("accused staff cannot see the incident", () => {
     createRequest("incident", "EMP-014", { details: "x", accusedId: "EMP-001" });
@@ -98,7 +136,6 @@ describe("workflow rules", () => {
   });
 });
 
-import { assignRole, endAssignment, holderOf } from "./workflow-store";
 describe("R1.1 rules", () => {
   it("discount over policy goes to Chairman, within to Principal", () => {
     createRequest("discount", "EMP-014", { studentId: "RIS-2026-001", percent: "10" });
@@ -132,10 +169,15 @@ describe("R1.1 rules", () => {
       assignRole("EMP-001", { empId: "EMP-014", role: "PRINCIPAL", scope: "", start: D }),
     ).not.toBeNull();
     generateTasks(D);
-    endAssignment("RA-4", "EMP-000", D);
+    const seat = getWorkflow().assignments.find(
+      (a) => a.role === "CLASS_TEACHER" && a.empId === "EMP-001",
+    )!;
+    const task = getWorkflow().tasks.find((t) => t.templateId === "TT-2")!;
+    endAssignment(seat.id, "EMP-000", D);
     const s = getWorkflow();
-    expect(s.assignments.find((a) => a.id === "RA-4")!.end).toBe(D);
+    expect(s.assignments.find((a) => a.id === seat.id)!.end).toBe(D);
     expect(holderOf(s, "CLASS_TEACHER", "2099-01-01")).toBeUndefined();
+    expect(s.tasks.find((t) => t.id === task.id)!.assignee).toBe("EMP-004");
   });
 });
 

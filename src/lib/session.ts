@@ -1,6 +1,6 @@
 // Who is signed in in this browser. Two kinds of staff login share these keys:
 // - server login: made and re-checked by the central database (auth.functions.ts), marked with STAFF_SERVER_KEY;
-// - demo login: browser only, stays until every staff member has a server account.
+// - browser login: kept only until every staff member has a server account.
 // The guardian/student portal login is still browser only.
 import { useEffect, useMemo, useState } from "react";
 import type { Student } from "./portal-data";
@@ -16,7 +16,7 @@ import type { StaffIdentity } from "./auth.server";
 const KEY = "rooh-portal-student";
 const STAFF_KEY = "rooh-staff-employee";
 const STAFF_VERSION_KEY = "rooh-staff-session-version";
-/** Set when the central server made this login; demo logins do not have it. */
+/** Set when the central server made this login; browser-only logins do not have it. */
 const STAFF_SERVER_KEY = "rooh-staff-server-login";
 
 const clearStaffKeys = () => {
@@ -66,7 +66,7 @@ export const serverSessionEnded = (me: ServerSession, employeeId: string) =>
 export function applyServerCheck(me: ServerSession, id: string): boolean {
   if (!ownsStaffSession(id)) return false;
   if (!isServerSession()) {
-    // Server logins made before the mark existed get it here; a demo login stays as it is.
+    // Server logins made before the mark existed get it here; a browser-only login stays as it is.
     if (me.status !== "ok" || me.employee.employeeId !== id) return true;
     localStorage.setItem(STAFF_SERVER_KEY, "1");
   }

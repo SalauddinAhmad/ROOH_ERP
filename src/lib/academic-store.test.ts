@@ -21,10 +21,34 @@ describe("classes and subjects", () => {
   });
   it("a section with enrolled students cannot be deleted", async () => {
     const { academics, getAcademics } = await import("./academic-store");
-    const { getStudents } = await import("./student-store");
-    const { students } = getStudents();
-    const used = getAcademics().sections.find((c) =>
-      students.some((s) => s.className === c.className && s.section === c.section),
+    const first = getAcademics().sections[0]!;
+    const error = (await import("./student-store")).students.admit({
+      id: "RIS-2026-010",
+      firstName: "Test",
+      lastName: "Enrolled",
+      branchId: "BR-1",
+      buildingId: "BL-1",
+      session: first.session,
+      className: first.className,
+      section: first.section,
+      house: "Al-Fajr",
+      hand: "Right Hand",
+      dob: "2016-01-01",
+      gender: "Female",
+      nationality: "Bangladeshi",
+      religion: "Islam",
+      birthCert: "",
+      fatherName: "Test Father",
+      fatherPhone: "01711111111",
+      motherName: "Test Mother",
+      motherPhone: "01722222222",
+      address: "Uttara, Dhaka",
+      status: "Active",
+      admittedOn: "2026-01-05",
+    });
+    if (error) throw new Error(error);
+    const used = getAcademics().sections.find(
+      (c) => c.className === first.className && c.section === first.section && c.session === first.session,
     )!;
     expect(academics.removeSection(used.id)).not.toBeNull();
     expect(getAcademics().sections).toContainEqual(used);

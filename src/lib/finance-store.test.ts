@@ -1,13 +1,18 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { freshStorage } from "./test-helpers";
 
-beforeEach(() => void freshStorage());
+let memory: Map<string, string>;
+beforeEach(() => {
+  memory = freshStorage();
+});
 
 async function setup() {
-  const { hr, getHR } = await import("./hr-store");
-  const base = getHR().employees[0]!;
-  for (const role of ["teacher", "hr_admin", "head_accountant", "super_admin"] as const)
-    hr.upsertEmployee({ ...base, id: role, role });
+  const { seedStaff, staffFixture } = await import("./test-fixtures");
+  await seedStaff(
+    (["teacher", "hr_admin", "head_accountant", "super_admin"] as const).map((role) =>
+      staffFixture(role, role),
+    ),
+  );
   const { today } = await import("./dates");
   return { ...(await import("./finance-store")), today };
 }
@@ -79,6 +84,8 @@ describe("karz (staff loan)", () => {
 
 describe("petty cash", () => {
   it("is settled once and takes no spending afterwards", async () => {
+    // Cash in hand must cover the 500 petty cash: the store has no opening-balance setter, so write one.
+    memory.set("rooh-finance-store-v1", JSON.stringify({ opening: { Cash: 1000, Bank: 0, Other: 0 } }));
     const { finance, getFinance, today } = await setup();
     const given = finance.assignPetty({
       empId: "teacher",

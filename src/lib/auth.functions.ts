@@ -1,5 +1,5 @@
 // Server login RPCs. When the central database has no account for this ID,
-// the caller falls back to the browser demo login (until staff are migrated).
+// the caller falls back to the browser staff login (until staff are migrated).
 import { createServerFn } from "@tanstack/react-start";
 import {
   getCookie,

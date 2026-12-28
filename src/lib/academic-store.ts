@@ -3,7 +3,6 @@
 import { createBrowserStore } from "./browser-store";
 import { archiveRow, type WithArchive } from "./archive";
 import { CLASSES, CURRENT_SESSION, getStudents } from "./student-store";
-import { today } from "./dates";
 
 export const TERMS = ["Mid Term", "Final Term"] as const;
 export const SCHOOL_TYPES = ["Early Years", "Primary School"] as const;
@@ -262,21 +261,7 @@ const seed = (): State => {
     weekly: [],
     substitutes: [],
     lessons: [],
-    meetings: [
-      {
-        id: "MT-1",
-        department: "Academic Department",
-        title: "Mid Term preparation",
-        date: today(),
-        items: [
-          {
-            agenda: "Finalise question papers",
-            outcome: "Draft by Thursday",
-            assignee: "Class Teachers",
-          },
-        ],
-      },
-    ],
+    meetings: [],
     tasks: [],
   };
 };

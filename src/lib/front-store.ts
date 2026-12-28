@@ -98,73 +98,11 @@ interface State extends WithArchive {
   events: SchoolEvent[];
 }
 const seed = (): State => ({
-  complaints: [
-    {
-      id: "CP-1",
-      date: "2026-10-01",
-      type: "Infrastructure Issues",
-      by: "Guardian of RIS-2026-001",
-      mobile: "01711000001",
-      details: "Classroom fan in Grade 4-A is not working.",
-      status: "Open",
-      resolution: "",
-      createdBy: "EMP-000",
-    },
-  ],
-  posts: [
-    {
-      id: "PS-1",
-      kind: "receive",
-      date: "2026-10-02",
-      from: "Board of Education",
-      to: "Principal",
-      ref: "BOE/2026/118",
-      address: "Dhaka",
-      note: "Circular on annual exams",
-      createdBy: "EMP-000",
-    },
-  ],
-  visitors: [
-    {
-      id: "VS-1",
-      date: "2026-10-05",
-      name: "Rahim Uddin",
-      purpose: "Admission enquiry",
-      mobile: "01811000002",
-      meet: "Admission office",
-      inTime: "10:00",
-      outTime: "10:40",
-      createdBy: "EMP-000",
-    },
-  ],
-  notices: [
-    {
-      id: "NT-1",
-      for: "Student",
-      name: "Annual Sports Day",
-      description: "All students assemble at 8 AM.",
-      from: "2026-11-10",
-      to: "2026-11-10",
-      sms: false,
-      smsStatus: "Not requested",
-      createdBy: "EMP-000",
-    },
-  ],
-  events: [
-    {
-      id: "EV-1",
-      name: "Parent–Teacher Meeting",
-      type: "Meeting",
-      date: "2026-10-20",
-      start: "09:00",
-      end: "12:00",
-      venue: "Main Hall",
-      organizer: "Academic office",
-      audience: "Guardians",
-      description: "Term 1 progress discussion.",
-      createdBy: "EMP-000",
-    },
-  ],
+  complaints: [],
+  posts: [],
+  visitors: [],
+  notices: [],
+  events: [],
 });
 
 const store = createBrowserStore<State>({ key: "rooh-front-store-v1", seed });

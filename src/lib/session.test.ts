@@ -23,6 +23,7 @@ const {
   serverSessionEnded,
   staffSessionValid,
 } = await import("./session");
+const { seedStaff, staffFixture } = await import("./test-fixtures");
 beforeEach(() => {
   mem.clear();
   __resetSettings();
@@ -30,6 +31,20 @@ beforeEach(() => {
 });
 
 describe("staff login made by the central server", () => {
+  // The app ships with no staff or logins: the Managing Director and one teacher are created here.
+  beforeEach(async () => {
+    await seedStaff([
+      staffFixture("EMP-000", "super_admin", { name: "Managing Director" }),
+      staffFixture("EMP-001", "teacher", { name: "Test Teacher" }),
+    ]);
+    const error = await settings.saveUser(
+      { empId: "EMP-001", username: "teacher.rooh", role: "Teacher", active: true },
+      "TeachPass1234",
+      true,
+    );
+    expect(error).toBeNull();
+  });
+
   it("lets in staff this browser has never seen, without a demo password", async () => {
     expect(
       saveServerStaffSession({ employeeId: "EMP-900", name: "New Teacher", role: "teacher" }),

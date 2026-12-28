@@ -2,8 +2,8 @@
 // Holds staff records, role permissions, leave requests, check-ins and teacher class data.
 import { createBrowserStore } from "./browser-store";
 import { archiveRow, type WithArchive } from "./archive";
-import { SEED_EMPLOYEES, type Employee, type LeaveType, type Role } from "./staff-data";
-import { daysAgo, today } from "./dates";
+import type { Employee, LeaveType, Role } from "./staff-data";
+import { today } from "./dates";
 
 // ---------- Permissions ----------
 export const PERMISSIONS = [
@@ -166,67 +166,13 @@ const seed = (): State => ({
       buildings: [{ id: "BL-1", name: "Main Building" }],
     },
   ],
-  employees: SEED_EMPLOYEES,
+  employees: [],
   rolePerms: DEFAULT_ROLE_PERMS,
   financeLimit: 25000,
-  leaves: [
-    {
-      id: "L1",
-      empId: "EMP-001",
-      type: "Annual",
-      from: daysAgo(40),
-      to: daysAgo(38),
-      days: 3,
-      reason: "Family visit to Sylhet",
-      contact: "+880 1711-100001",
-      status: "Approved",
-      appliedOn: daysAgo(45),
-      decidedBy: "Sharmin Sultana",
-    },
-    {
-      id: "L2",
-      empId: "EMP-001",
-      type: "Short",
-      from: daysAgo(12),
-      to: daysAgo(12),
-      days: 1,
-      reason: "Doctor's appointment",
-      contact: "+880 1711-100001",
-      status: "Approved",
-      appliedOn: daysAgo(13),
-      decidedBy: "Sharmin Sultana",
-    },
-    {
-      id: "L3",
-      empId: "EMP-014",
-      type: "Special",
-      from: daysAgo(-2),
-      to: daysAgo(-3),
-      days: 2,
-      reason: "Sister's wedding",
-      contact: "+880 1711-100014",
-      status: "Pending",
-      appliedOn: daysAgo(1),
-    },
-  ],
+  leaves: [],
   checkins: {},
   classAttendance: {},
-  homework: {
-    "Grade 4-A": [
-      {
-        id: "H1",
-        date: daysAgo(1),
-        subject: "English",
-        title: "Write a paragraph: My Favourite Season",
-      },
-      {
-        id: "H2",
-        date: daysAgo(2),
-        subject: "English",
-        title: "Learn spellings — Unit 5 word list",
-      },
-    ],
-  },
+  homework: {},
 });
 
 function migrate(saved: State): State {
@@ -355,9 +301,13 @@ export const leaveLeft = (e: Employee, type: LeaveType, leaves: LeaveRequest[], 
 export const leaveTone = (s: LeaveStatus) =>
   s === "Approved" ? "success" : s === "Rejected" ? "danger" : "brand";
 
-/** Demo attendance history (last 20 working days) + any real check-ins. */
+/** Attendance history: only real check-ins from this browser. Nothing is made up. */
 export function attendanceLog(e: Employee, checkins: CheckIn[] = []) {
-  const [start = "08:00", end = "16:00"] = e.workingHours.split("-");
+  const [start = "08:00"] = e.workingHours.split("-");
+  const toMin = (t: string) => {
+    const [h = 0, m = 0] = t.split(":").map(Number);
+    return h * 60 + m;
+  };
   const rows: {
     date: string;
     inTime: string;
@@ -365,46 +315,18 @@ export function attendanceLog(e: Employee, checkins: CheckIn[] = []) {
     late: number;
     status: "Present" | "Late" | "Absent" | "Leave";
   }[] = [];
-  let seedN = e.id.split("").reduce((a, c) => a + c.charCodeAt(0), 0);
-  const rnd = () => (seedN = (seedN * 9301 + 49297) % 233280) / 233280;
-  const toMin = (t: string) => {
-    const [h = 0, m = 0] = t.split(":").map(Number);
-    return h * 60 + m;
-  };
-  const fmt = (m: number) =>
-    `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-  for (let i = 28; i >= 1 && rows.length < 20; i--) {
-    const date = daysAgo(i);
-    const weekday = new Date(date).getUTCDay();
-    if (weekday === 5 || weekday === 6) continue; // Fri/Sat weekend
-    const r = rnd();
-    if (r < 0.04) {
-      rows.push({ date, inTime: "—", outTime: "—", late: 0, status: "Absent" });
-      continue;
-    }
-    const inM = toMin(start) - 15 + Math.floor(rnd() * (r > 0.85 ? 45 : 18));
-    const outM = toMin(end) + Math.floor(rnd() * 30) - 5;
-    const late = Math.max(0, inM - toMin(start));
+  for (const c of checkins) {
+    if (!c.inTime) continue;
+    const late = Math.max(0, toMin(c.inTime) - toMin(start));
     rows.push({
-      date,
-      inTime: fmt(inM),
-      outTime: fmt(outM),
+      date: c.date,
+      inTime: c.inTime,
+      outTime: c.outTime ?? "—",
       late,
       status: late > 0 ? "Late" : "Present",
     });
   }
-  const checkIn = checkins.find((c) => c.date === today());
-  if (checkIn?.inTime) {
-    const late = Math.max(0, toMin(checkIn.inTime) - toMin(start));
-    rows.push({
-      date: checkIn.date,
-      inTime: checkIn.inTime,
-      outTime: checkIn.outTime ?? "—",
-      late,
-      status: late > 0 ? "Late" : "Present",
-    });
-  }
-  return rows.reverse();
+  return rows.sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
 // ---------- Mutations ----------
@@ -591,22 +513,5 @@ export const hr = {
   },
 };
 
-export const CLASS_ROSTER: Record<string, { id: string; name: string; roll: number }[]> = {
-  "Grade 4-A": [
-    "Ayaan Rahman",
-    "Zara Chowdhury",
-    "Ibrahim Khan",
-    "Nafisa Islam",
-    "Rayan Ahmed",
-    "Aisha Siddiqua",
-    "Yusuf Hasan",
-    "Tasnim Akter",
-    "Arham Hossain",
-    "Mehreen Kabir",
-    "Omar Faruk",
-    "Labiba Noor",
-  ].map((name, i) => ({ id: `RIS-4A-${String(i + 1).padStart(2, "0")}`, name, roll: i + 1 })),
-};
-
-/** Test helper: reset browser demo records. */
+/** Test helper: reset browser records. */
 export const __resetHR = store.reset;

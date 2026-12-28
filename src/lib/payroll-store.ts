@@ -231,15 +231,8 @@ interface State extends WithArchive {
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
 export const pKey = (empId: string, month: string) => `${empId}|${month}`;
 
-/** Salaries of the four demo people. Everybody else has none (0) until a first salary is approved. */
-const DEMO_GROSS: Record<string, number> = {
-  "EMP-000": 120000,
-  "EMP-001": 32000,
-  "EMP-002": 65000,
-  "EMP-014": 38000,
-};
 export const defaultProfile = (e: Employee): PayProfile => ({
-  gross: DEMO_GROSS[e.id] ?? 0,
+  gross: 0,
   basicPct: 60,
   allowance: 0,
   lunch: 0,
@@ -306,7 +299,6 @@ export const grossOf = (e: Employee, month: string, s: State = store.get()) =>
 export function hasApprovedSalary(e: Employee, s: State = store.get()) {
   const saved = profileOf(e, s).gross;
   return (
-    saved === DEMO_GROSS[e.id] ||
     s.increments.some(
       (i) =>
         i.empId === e.id && i.status === "Approved" && (Boolean(i.decidedOn) || i.next === saved),

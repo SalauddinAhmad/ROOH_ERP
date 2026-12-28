@@ -1,5 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { getSpr, outOnLoan, spr } from "./spr-store";
+
+const memory = new Map<string, string>();
+Object.assign(globalThis, {
+  window: globalThis,
+  localStorage: {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => void memory.set(key, value),
+    removeItem: (key: string) => void memory.delete(key),
+  },
+});
+// The library has no add-item API yet (items come from approved receipts only), so the test
+// writes its two library items into the store's saved copy before the store is first read.
+memory.set(
+  "rooh-spr-store-v1",
+  JSON.stringify({
+    items: [
+      { id: "LI-001", title: "Qaida Book", category: "Books", qty: 5, price: 120 },
+      { id: "LI-002", title: "Tajweed Chart", category: "Charts", qty: 4, price: 60 },
+    ],
+  }),
+);
+const { getSpr, outOnLoan, spr } = await import("./spr-store");
 
 describe("library item edit/delete", () => {
   it("rejects bad edits and saves good ones", () => {
@@ -52,6 +73,7 @@ describe("library item edit/delete", () => {
 
 describe("clubs", () => {
   it("membership belongs to one session", () => {
+    expect(spr.addClub("Quran Club")).toBeNull();
     const clubId = getSpr().clubs[0]!.id;
     const active = (session: string) =>
       getSpr().members.find(

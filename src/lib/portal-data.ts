@@ -1,7 +1,7 @@
-// Demo students with their fee lines, plus the fee summary and money/date formats of the guardian portal.
+// Portal student type, the fee summary and money/date formats of the guardian portal.
 // All other school data lives in the module stores (`*-store.ts`).
 
-import { addDays, today } from "./dates";
+import { today } from "./dates";
 export type FeeStatus = "paid" | "due" | "upcoming";
 export interface FeeItem {
   id: string;
@@ -65,135 +65,6 @@ export const SCHOOL_SETTINGS = {
   officeHours: "Sun–Thu, 8:00 AM – 2:30 PM",
   accountsPhone: "+880 1XXX-XXXXXX",
 };
-
-const daysFromNow = (n: number) => addDays(today(), n);
-
-export const STUDENTS: Student[] = [
-  {
-    id: "RIS-2026-001",
-    name: "Ayaan Rahman",
-    className: "Grade 4",
-    section: "A",
-    roll: 7,
-    session: "2026-2027",
-    campus: "Campus-1",
-    house: "Al-Fajr",
-    dob: "2016-03-14",
-    gender: "Male",
-    bloodGroup: "B+",
-    father: "Mahmudur Rahman",
-    fatherPhone: "+880 1711-000001",
-    mother: "Nusrat Jahan",
-    motherPhone: "+880 1811-000002",
-    address: "House 12, Road 5, Dhanmondi, Dhaka",
-    classTeacher: "Ms. Farzana Akter",
-    attendance: { present: 98, absent: 4, late: 3 },
-    fees: [
-      {
-        id: "f1",
-        month: "July 2026",
-        type: "Tuition Fee",
-        amount: 6500,
-        dueDate: "2026-07-10",
-        status: "paid",
-        paidOn: "2026-07-05",
-        receiptNo: "RC-24011",
-      },
-      {
-        id: "f2",
-        month: "August 2026",
-        type: "Tuition Fee",
-        amount: 6500,
-        dueDate: "2026-08-10",
-        status: "paid",
-        paidOn: "2026-08-08",
-        receiptNo: "RC-24388",
-      },
-      {
-        id: "f3",
-        month: "September 2026",
-        type: "Tuition Fee",
-        amount: 6500,
-        dueDate: "2026-09-10",
-        status: "paid",
-        paidOn: "2026-09-09",
-        receiptNo: "RC-24702",
-      },
-      {
-        id: "f4",
-        month: "October 2026",
-        type: "Tuition Fee",
-        amount: 6500,
-        dueDate: daysFromNow(5),
-        status: "due",
-      },
-      {
-        id: "f5",
-        month: "October 2026",
-        type: "Transport Fee",
-        amount: 1500,
-        dueDate: daysFromNow(5),
-        status: "due",
-      },
-      {
-        id: "f6",
-        month: "November 2026",
-        type: "Tuition Fee",
-        amount: 6500,
-        dueDate: "2026-11-10",
-        status: "upcoming",
-      },
-    ],
-  },
-  {
-    id: "RIS-2026-002",
-    name: "Maryam Hossain",
-    className: "Grade 2",
-    section: "B",
-    roll: 3,
-    session: "2026-2027",
-    campus: "Campus-1",
-    house: "An-Nur",
-    dob: "2018-09-02",
-    gender: "Female",
-    bloodGroup: "O+",
-    father: "Tanvir Hossain",
-    fatherPhone: "+880 1711-000003",
-    mother: "Sabina Yasmin",
-    motherPhone: "+880 1811-000004",
-    address: "Flat 4B, Road 11, Banani, Dhaka",
-    classTeacher: "Mr. Abdullah Al Bahar",
-    attendance: { present: 91, absent: 9, late: 6 },
-    fees: [
-      {
-        id: "g1",
-        month: "August 2026",
-        type: "Tuition Fee",
-        amount: 5800,
-        dueDate: "2026-08-10",
-        status: "paid",
-        paidOn: "2026-08-10",
-        receiptNo: "RC-24390",
-      },
-      {
-        id: "g2",
-        month: "September 2026",
-        type: "Tuition Fee",
-        amount: 5800,
-        dueDate: daysFromNow(-20),
-        status: "due",
-      },
-      {
-        id: "g3",
-        month: "October 2026",
-        type: "Tuition Fee",
-        amount: 5800,
-        dueDate: daysFromNow(5),
-        status: "due",
-      },
-    ],
-  },
-];
 
 export function feeSummary(s: Student) {
   const now = new Date(today());

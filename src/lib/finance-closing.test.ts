@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { seedStaff, staffFixture } from "./test-fixtures";
 const memory = new Map<string, string>();
 Object.assign(globalThis, {
   window: globalThis,
@@ -14,16 +15,51 @@ Object.assign(globalThis, {
 });
 beforeEach(() => {
   memory.clear();
+  // Opening balances are demo-free now, so this test writes its own: Cash 50,000 and Bank 250,000.
+  memory.set(
+    "rooh-finance-store-v1",
+    JSON.stringify({ opening: { Cash: 50000, Bank: 250000, Other: 0 } }),
+  );
   vi.resetModules();
 });
 
 async function setup() {
   const hr = await import("./hr-store");
-  const base = hr.getHR().employees[0];
-  if (!base) throw new Error("Missing fixture");
-  hr.hr.upsertEmployee({ ...base, id: "EMP-HEAD", role: "head_accountant" });
+  await seedStaff([
+    staffFixture("EMP-HEAD", "head_accountant"),
+    staffFixture("EMP-014", "accountant"),
+  ]);
   const store = await import("./finance-store");
   return { ...store, ...hr };
+}
+
+async function admitStudent(id: string) {
+  const { students } = await import("./student-store");
+  const error = students.admit({
+    id,
+    firstName: "Test",
+    lastName: "Student",
+    branchId: "BR-1",
+    buildingId: "BL-1",
+    session: "2026-2027",
+    className: "Class 4",
+    section: "A",
+    house: "Al-Fajr",
+    hand: "Right Hand",
+    dob: "2016-01-01",
+    gender: "Female",
+    nationality: "Bangladeshi",
+    religion: "Islam",
+    birthCert: "",
+    fatherName: "Test Father",
+    fatherPhone: "01711111111",
+    motherName: "Test Mother",
+    motherPhone: "01722222222",
+    address: "Uttara, Dhaka",
+    status: "Active",
+    admittedOn: "2026-01-05",
+  });
+  if (error) throw new Error(error);
 }
 describe("accounting controls", () => {
   test("Accountant cannot approve even if approval permission is enabled", async () => {
@@ -41,6 +77,17 @@ describe("accounting controls", () => {
   test("Accountant cannot delete a forwarded fee", async () => {
     await setup();
     const { fees, getFees } = await import("./fee-store");
+    fees.forward([
+      {
+        studentId: "RIS-2026-001",
+        month: "2026-01",
+        typeName: "Tuition Fee",
+        description: "Tuition Fee January 2026",
+        amount: 1500,
+        dueDate: "2026-01-10",
+        kind: "Regular",
+      },
+    ]);
     const invoice = getFees().invoices[0];
     if (!invoice) throw new Error("Missing invoice");
     expect(fees.removeInvoice(invoice.id, "EMP-014")).toContain("permission");
@@ -49,8 +96,20 @@ describe("accounting controls", () => {
   test("Accountant cannot delete suppliers", async () => {
     await setup();
     const { ops, getOps } = await import("./ops-store");
-    expect(ops.removeSupplier("SU-0001", "EMP-014").ok).toBe(false);
-    expect(getOps().suppliers.some((s) => s.id === "SU-0001")).toBe(true);
+    expect(
+      ops.addSupplier({
+        category: "Stationery",
+        name: "Pen House",
+        phone: "01812345678",
+        email: "pen@house.test",
+        location: "Dhaka",
+        poc: "",
+        pocPhone: "",
+      }).ok,
+    ).toBe(true);
+    const supplierId = getOps().suppliers[0]?.id ?? "";
+    expect(ops.removeSupplier(supplierId, "EMP-014").ok).toBe(false);
+    expect(getOps().suppliers.some((s) => s.id === supplierId)).toBe(true);
   });
   test("Accountant cannot close the month", async () => {
     const { finance } = await setup();
@@ -109,6 +168,7 @@ describe("accounting controls", () => {
   });
   test("Senior Head Accountant can recommend but does not auto-approve a discount", async () => {
     await setup();
+    await admitStudent("RIS-2026-001");
     const { fees, getFees } = await import("./fee-store");
     const result = fees.recommendDiscount(
       ["RIS-2026-001"],

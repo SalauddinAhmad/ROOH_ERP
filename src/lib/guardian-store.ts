@@ -51,21 +51,8 @@ const MAX_FAILS = 5,
   LOCK_MS = 5 * 60_000,
   OTP_MS = 10 * 60_000;
 
-// Sample students start with password 123456 (stored only as a hash).
-const seedLogin = (studentId: string, hash: string): GuardianLogin => ({
-  studentId,
-  hash,
-  active: true,
-  setOn: "2026-07-01",
-  setBy: "EMP-000",
-  phoneVerified: false,
-});
 const seed = (): State => ({
-  logins: [
-    seedLogin("RIS-2026-001", "fb5af0a03aae7cf5f33bb63c5c4944c612bfb1ba2681f18444c9c119c1f04fc3"),
-    seedLogin("RIS-2026-002", "417edb4fe4a23cd2bab61fd490a864497c09623c8d5b6da7e1ac9e33cca8372f"),
-    seedLogin("RIS-2026-003", "6065809a23ec9dd5bda3c3cfe69f76c13f28947d794776dd7f3feb5ae0b5551c"),
-  ],
+  logins: [],
   deleteRequests: [],
   outbox: [],
   otps: [],

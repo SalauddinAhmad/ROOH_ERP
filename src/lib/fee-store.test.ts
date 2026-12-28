@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { closeJanuary2020 } from "./test-helpers";
+import { seedStaff, staffFixture } from "./test-fixtures";
 
 const memory = new Map<string, string>();
 Object.assign(globalThis, {
@@ -13,12 +14,42 @@ Object.assign(globalThis, {
 const { fees, getFees, balanceOf, discountOn, portalFeeItems, __resetFees } =
   await import("./fee-store");
 const { __resetHR, getEmployee, hr } = await import("./hr-store");
-const { feeSummary, STUDENTS } = await import("./portal-data");
+const { feeSummary } = await import("./portal-data");
+type PortalStudent = Parameters<typeof feeSummary>[0];
 
-beforeEach(() => {
+// Test-only portal student: fee lock rules read the id, fees and grace days.
+const STUDENT: PortalStudent = {
+  id: "RIS-2026-001",
+  name: "Test Student",
+  className: "Class 4",
+  section: "A",
+  roll: 1,
+  session: "S-2026",
+  campus: "BR-1",
+  house: "Al-Fajr",
+  dob: "2016-01-01",
+  gender: "Female",
+  bloodGroup: "",
+  father: "",
+  fatherPhone: "",
+  mother: "",
+  motherPhone: "",
+  address: "",
+  classTeacher: "",
+  attendance: { present: 0, absent: 0, late: 0 },
+  fees: [],
+};
+
+beforeEach(async () => {
   memory.clear();
   __resetHR();
   __resetFees();
+  // Chairman (approves everything), and two accountants: one collects, one has no approval rights.
+  await seedStaff([
+    staffFixture("EMP-000", "super_admin", { name: "Test Chairman" }),
+    staffFixture("EMP-002", "accountant", { name: "Test Accountant Two" }),
+    staffFixture("EMP-014", "accountant", { name: "Test Accountant" }),
+  ]);
 });
 function invoice() {
   fees.forward([
@@ -60,9 +91,8 @@ describe("approved fee balances and independent approval", () => {
     const item = portalFeeItems(inv.studentId).find((f) => f.id === inv.id);
     expect(item).toMatchObject({ status: "due", amount: 1000, pendingAmount: 1000 });
     expect(item?.receiptNo).toBeUndefined();
-    const student = STUDENTS[0];
-    if (!student || !item) throw new Error("Portal fixture missing");
-    expect(feeSummary({ ...student, fees: [item], graceDays: 5 }).locked).toBe(true);
+    if (!item) throw new Error("Portal fixture missing");
+    expect(feeSummary({ ...STUDENT, fees: [item], graceDays: 5 }).locked).toBe(true);
   });
   it("approved 1,000 reduces due to zero and records the independent approver", () => {
     const inv = invoice(),
@@ -76,10 +106,9 @@ describe("approved fee balances and independent approval", () => {
     const inv = invoice(),
       id = paymentId(collect(inv.id, 400));
     fees.decidePayment(id, "Approved", "EMP-000");
-    const item = portalFeeItems(inv.studentId).find((f) => f.id === inv.id),
-      student = STUDENTS[0];
-    if (!item || !student) throw new Error("Portal fixture missing");
-    expect(feeSummary({ ...student, fees: [item] })).toMatchObject({ total: 600, paidTotal: 400 });
+    const item = portalFeeItems(inv.studentId).find((f) => f.id === inv.id);
+    if (!item) throw new Error("Portal fixture missing");
+    expect(feeSummary({ ...STUDENT, fees: [item] })).toMatchObject({ total: 600, paidTotal: 400 });
   });
   it("pending reservations prevent a second collection exceeding remaining 600", () => {
     const inv = invoice();

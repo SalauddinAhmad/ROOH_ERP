@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { seedStaff, staffFixture } from "./test-fixtures";
 const memory = new Map<string, string>();
 Object.assign(globalThis, {
   window: globalThis,
@@ -14,10 +15,44 @@ const { hr, __resetHR, getEmployee } = await import("./hr-store");
 const cashier = "EMP-014",
   boss = "EMP-000",
   student = "RIS-2026-001";
-beforeEach(() => {
+beforeAll(async () => {
+  // Student records are not reset between tests, so the one student is admitted once.
+  const { students } = await import("./student-store");
+  const error = students.admit({
+    id: student,
+    firstName: "Test",
+    lastName: "Student",
+    branchId: "BR-1",
+    buildingId: "BL-1",
+    session: "2026-2027",
+    className: "Class 4",
+    section: "A",
+    house: "Al-Fajr",
+    hand: "Right Hand",
+    dob: "2016-01-01",
+    gender: "Female",
+    nationality: "Bangladeshi",
+    religion: "Islam",
+    birthCert: "",
+    fatherName: "Test Father",
+    fatherPhone: "01711111111",
+    motherName: "Test Mother",
+    motherPhone: "01722222222",
+    address: "Uttara, Dhaka",
+    status: "Active",
+    admittedOn: "2026-01-05",
+  });
+  if (error) throw new Error(error);
+});
+beforeEach(async () => {
   memory.clear();
   __resetHR();
   __resetCanteen();
+  await seedStaff([
+    staffFixture(boss, "super_admin"),
+    staffFixture("EMP-001", "teacher"),
+    staffFixture(cashier, "accountant"),
+  ]);
   for (const p of [
     "module.canteen",
     "canteen.sell",
@@ -26,6 +61,9 @@ beforeEach(() => {
     "canteen.reports",
   ] as const)
     hr.setRolePerm("accountant", p, true);
+  // Stock starts at zero, so each menu item gets 30 units through the store's own receipt move.
+  for (const item of getCanteen().items)
+    expect(canteen.move(item.id, "Receive", 30, "STORE-OPENING", boss).ok).toBe(true);
 });
 afterEach(() => vi.useRealTimers());
 function setup() {
