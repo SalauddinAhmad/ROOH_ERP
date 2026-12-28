@@ -8,6 +8,14 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Added a staff CSV import: parser with checks (src/lib/employee-csv.ts), a DB write that never overwrites an existing Employee ID and writes an audit line (src/lib/employee-import.server.ts), a run script (scripts/import-employees.ts, --check dry run), and a header-only template
+- Pending: Run the import on the VPS with the real staff CSV (not yet run against a database); remove browser demo data; decide the admin login for the first person
+- Checks: bunx tsc --noEmit clean; bunx vitest run 35 files / 351 tests pass (4 new CSV tests). Import script not run against a database.
+
+## 2026-12-28 — Removed the demo staff login buttons and demo account list from the login page (src/routes/index.tsx)
+- Pending: Server admin path to create the first employee; remove browser demo data; real staff import from CSV; demo login code in session/auth comments still to clean
+- Checks: bunx tsc --noEmit clean; bunx vitest run 34 files / 347 tests pass
+
 ## 2026-12-27 — Discounts apply only to bills made on or after the day the Chairman approved them; older bills keep their amount (was A10, F33).
 - Pending: Next owner decision A11 (bills, transfers, petty cash and karz need no second person).
 - Checks: 347 tests in 34 files pass, tsc, eslint and prettier clean
