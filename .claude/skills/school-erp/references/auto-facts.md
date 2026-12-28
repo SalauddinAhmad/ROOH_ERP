@@ -4,7 +4,7 @@ Written by `scripts/sync.py` on 2026-12-28. Do not edit by hand.
 
 - Route files: 246
 - Stores (18): academic-store, browser-store, calendar-store, canteen-store, exam-store, fee-store, finance-store, front-store, guardian-store, hr-store, lead-store, ops-store, payroll-store, settings-store, spr-store, student-store, talent-store, workflow-store
-- Test files: 35
+- Test files: 36
 - Database tables: 13
 - Migrations: 0000_init.sql
-- Fingerprint: `706194fdc171d0d1`
+- Fingerprint: `5aafd44d2a354ddd`

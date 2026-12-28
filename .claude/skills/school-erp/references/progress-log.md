@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Staff logins on the server: server functions list, create and reset staff logins (requireStaff staff.manage, Super Admin only for Super Admin logins, audit lines employee.account_create / employee.password_reset). Staff page panel 'Staff logins' creates a login and shows the password once. Browser Add staff no longer says default password 123456.
+- Pending: Module data is still browser-only (18 stores); plan for moving it to the database is not built. Forgot password still only says contact office. Not committed or pushed.
+- Checks: bunx tsc --noEmit: exit 0. bunx eslint .: 0 errors on changed files. bunx vitest run: 36 files, 360 tests passed. Not run against the live database.
+
 ## 2026-12-28 — Lint fix: ran eslint --fix; 12 prettier formatting errors across 8 files (scripts/import-employees.ts, src/lib/employee-csv.ts, payroll-store.ts, academic/finance/ops/workflow test files, src/routes/index.tsx). No logic changed. Audit of KNOWN_ISSUES: S2 and A21 already fixed in code (demo login removed; unknown ID and wrong password give the same message).
 - Pending: Not committed. Open owner decisions: A1-A3 deploy.sh and CI; A15 exam marks session key; A17 HR role escalation; D1/D2 DB constraints; D7 restore test; permission and server persistence (S1, S4, B4-B8); fee and payroll rules awaiting approval.
 - Checks: bunx tsc --noEmit: exit 0. bunx eslint .: 0 errors (was 12). bunx vitest run: 35 files, 351 tests passed. vite build: success.

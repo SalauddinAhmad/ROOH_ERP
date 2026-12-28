@@ -1,6 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Search, Pencil, Trash2 } from "lucide-react";
+import {
+  createStaffAccountFn,
+  listStaffAccountsFn,
+  resetStaffAccountPasswordFn,
+} from "@/lib/staff-accounts.functions";
 import { toast } from "sonner";
 import { Card, PageHeader, Pill } from "@/components/app/ui";
 import { RequirePerm } from "@/components/app/RequirePerm";
@@ -67,6 +72,7 @@ function Team() {
           )
         }
       />
+      {canManage && <ServerLogins isSuper={me.role === "super_admin"} />}
       <div className="relative">
         <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -227,7 +233,9 @@ function EmployeeDialog({
         .filter(Boolean),
     });
     toast.success(
-      isNew ? `${e.name} added (${id}) · default password 123456` : "Staff record updated",
+      isNew
+        ? `${e.name} added (${id}). Create their login above so they can sign in.`
+        : "Staff record updated",
     );
     onClose();
   };
@@ -684,6 +692,188 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     </div>
   );
 }
+type ServerAccount = Awaited<ReturnType<typeof listStaffAccountsFn>>[number];
+type ShownPassword = { name: string; employeeId: string; password: string };
+
+/** Server logins (the database): create a login and reset a password. The password is shown once. */
+function ServerLogins({ isSuper }: { isSuper: boolean }) {
+  const [rows, setRows] = useState<ServerAccount[] | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState<ShownPassword | null>(null);
+  const blankForm = { employeeId: "", name: "", role: "teacher", username: "" };
+  const [form, setForm] = useState(blankForm);
+  const roles = (Object.keys(ROLE_LABEL) as Role[]).filter((r) => isSuper || r !== "super_admin");
+
+  useEffect(() => {
+    listStaffAccountsFn()
+      .then(setRows)
+      .catch(() => toast.error("Could not load server logins"));
+  }, []);
+
+  const reload = () =>
+    listStaffAccountsFn()
+      .then(setRows)
+      .catch(() => toast.error("Could not load server logins"));
+
+  const errorText = (e: unknown) =>
+    e instanceof Error && !e.message.startsWith("[")
+      ? e.message
+      : "Could not save. Check the fields.";
+
+  const create = async () => {
+    setBusy(true);
+    try {
+      const r = await createStaffAccountFn({
+        data: { ...form, username: form.username.trim() || null },
+      });
+      if (!r.ok) {
+        toast.error(r.message);
+        return;
+      }
+      setShown({ name: form.name.trim(), employeeId: r.employeeId, password: r.password });
+      setForm(blankForm);
+      setAdding(false);
+      await reload();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reset = async (a: ServerAccount) => {
+    if (!window.confirm(`Reset the password of ${a.name}? The old password stops working at once.`))
+      return;
+    setBusy(true);
+    try {
+      const r = await resetStaffAccountPasswordFn({ data: { employeeId: a.employeeId } });
+      if (!r.ok) {
+        toast.error(r.message);
+        return;
+      }
+      setShown({ name: a.name, employeeId: r.employeeId, password: r.password });
+      await reload();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="space-y-4 p-5">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="font-semibold text-primary">Staff logins</h2>
+          <p className="text-sm text-muted-foreground">
+            Who can sign in to the staff panel. Stored on the school server.
+          </p>
+        </div>
+        {!adding && (
+          <Button
+            onClick={() => setAdding(true)}
+            disabled={busy}
+            className="h-11 rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"
+          >
+            <Plus className="size-4" /> Create login
+          </Button>
+        )}
+      </div>
+
+      {shown && (
+        <div className="space-y-2 rounded-xl bg-cream/70 p-4 text-sm">
+          <p>
+            New password for <strong>{shown.name}</strong> ({shown.employeeId}):{" "}
+            <code className="font-mono font-semibold select-all">{shown.password}</code>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Shown only once. Give it to them in person. Write it down now; it cannot be shown again.
+          </p>
+          <Button variant="outline" className="h-9 rounded-xl" onClick={() => setShown(null)}>
+            Done
+          </Button>
+        </div>
+      )}
+
+      {adding && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <F label="Employee ID">
+            <Input
+              value={form.employeeId}
+              onChange={(e) => setForm({ ...form, employeeId: e.target.value })}
+              className="h-11 rounded-xl"
+            />
+          </F>
+          <F label="Full name">
+            <Input
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              className="h-11 rounded-xl"
+            />
+          </F>
+          <F label="Role">
+            <Sel
+              value={form.role}
+              options={roles}
+              labels={ROLE_LABEL}
+              onChange={(v) => setForm({ ...form, role: v })}
+            />
+          </F>
+          <F label="Username (optional)">
+            <Input
+              value={form.username}
+              onChange={(e) => setForm({ ...form, username: e.target.value })}
+              className="h-11 rounded-xl"
+            />
+          </F>
+          <div className="flex gap-2 sm:col-span-2">
+            <Button
+              onClick={create}
+              disabled={busy}
+              className="h-11 rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"
+            >
+              Create login
+            </Button>
+            <Button variant="outline" className="h-11 rounded-xl" onClick={() => setAdding(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {rows === null ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No server logins yet.</p>
+      ) : (
+        <div className="divide-y">
+          {rows.map((a) => (
+            <div key={a.employeeId} className="flex items-center gap-3 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{a.name}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {a.employeeId} · {ROLE_LABEL[a.role as Role] ?? a.role}
+                  {a.username ? ` · ${a.username}` : ""}
+                  {!a.loginActive || a.status !== "active" ? " · turned off" : ""}
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                disabled={busy || (a.role === "super_admin" && !isSuper)}
+                onClick={() => reset(a)}
+                className="h-9 rounded-xl"
+              >
+                Reset password
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function F({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <Label className="block space-y-1.5 font-normal">
