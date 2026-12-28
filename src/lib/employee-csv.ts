@@ -86,7 +86,8 @@ export function parseEmployeeCsv(text: string): CsvParse {
     if (!employeeId) errors.push(`Line ${line}: employee_id is required.`);
     else if (seenIds.has(employeeId)) errors.push(`Line ${line}: ${employeeId} is listed twice.`);
     if (!name) errors.push(`Line ${line}: name is required.`);
-    if (!role || !isRole(role)) errors.push(`Line ${line}: role "${role ?? ""}" is not a known role.`);
+    if (!role || !isRole(role))
+      errors.push(`Line ${line}: role "${role ?? ""}" is not a known role.`);
     if (username) {
       const key = username.toLowerCase();
       if (seenUsers.has(key)) errors.push(`Line ${line}: username ${username} is listed twice.`);

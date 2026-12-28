@@ -48,7 +48,10 @@ describe("classes and subjects", () => {
     });
     if (error) throw new Error(error);
     const used = getAcademics().sections.find(
-      (c) => c.className === first.className && c.section === first.section && c.session === first.session,
+      (c) =>
+        c.className === first.className &&
+        c.section === first.section &&
+        c.session === first.session,
     )!;
     expect(academics.removeSection(used.id)).not.toBeNull();
     expect(getAcademics().sections).toContainEqual(used);

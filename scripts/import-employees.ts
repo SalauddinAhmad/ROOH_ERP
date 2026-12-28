@@ -33,5 +33,7 @@ for (const a of result.added) {
   if (a.password) console.log(`  ${a.employeeId} generated password: ${a.password}`);
 }
 if (result.added.some((a) => a.password)) {
-  console.log("Generated passwords are shown only now. Give each person theirs and keep this output private.");
+  console.log(
+    "Generated passwords are shown only now. Give each person theirs and keep this output private.",
+  );
 }

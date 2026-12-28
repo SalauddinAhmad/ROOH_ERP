@@ -244,7 +244,6 @@ function LoginPage() {
                     {pending ? "Verify & Log in" : "Log in"}
                   </Button>
                 </form>
-
               </div>
             </div>
           </div>

@@ -85,7 +85,10 @@ describe("karz (staff loan)", () => {
 describe("petty cash", () => {
   it("is settled once and takes no spending afterwards", async () => {
     // Cash in hand must cover the 500 petty cash: the store has no opening-balance setter, so write one.
-    memory.set("rooh-finance-store-v1", JSON.stringify({ opening: { Cash: 1000, Bank: 0, Other: 0 } }));
+    memory.set(
+      "rooh-finance-store-v1",
+      JSON.stringify({ opening: { Cash: 1000, Bank: 0, Other: 0 } }),
+    );
     const { finance, getFinance, today } = await setup();
     const given = finance.assignPetty({
       empId: "teacher",

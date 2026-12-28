@@ -34,7 +34,9 @@ beforeEach(() => {
   memory.set(
     KEY,
     JSON.stringify({
-      assignments: [{ id: "RA-1", empId: "EMP-000", role: "CHAIRMAN", scope: "SCHOOL", start: START }],
+      assignments: [
+        { id: "RA-1", empId: "EMP-000", role: "CHAIRMAN", scope: "SCHOOL", start: START },
+      ],
     }),
   );
   seatStaff();

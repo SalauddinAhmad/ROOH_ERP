@@ -298,11 +298,9 @@ export const grossOf = (e: Employee, month: string, s: State = store.get()) =>
 /** False for people without a salary, and for one typed in directly, as was possible before Dec 2026. */
 export function hasApprovedSalary(e: Employee, s: State = store.get()) {
   const saved = profileOf(e, s).gross;
-  return (
-    s.increments.some(
-      (i) =>
-        i.empId === e.id && i.status === "Approved" && (Boolean(i.decidedOn) || i.next === saved),
-    )
+  return s.increments.some(
+    (i) =>
+      i.empId === e.id && i.status === "Approved" && (Boolean(i.decidedOn) || i.next === saved),
   );
 }
 

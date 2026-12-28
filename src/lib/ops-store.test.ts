@@ -50,7 +50,9 @@ describe("Vendors & suppliers edit/delete", () => {
       pocPhone: "",
     };
     expect(ops.addSupplier(supplier).ok).toBe(true);
-    expect(ops.addSupplier({ ...supplier, name: "Paper Mart", phone: "01812345679" }).ok).toBe(true);
+    expect(ops.addSupplier({ ...supplier, name: "Paper Mart", phone: "01812345679" }).ok).toBe(
+      true,
+    );
     const s = getOps().suppliers[0]!;
     const { id, ...rest } = s;
     expect(ops.addSupplier({ ...rest, location: "Banani" }, id).ok).toBe(true);
@@ -63,8 +65,13 @@ describe("Vendors & suppliers edit/delete", () => {
 describe("Products & routes edit/delete", () => {
   it("edits a product, blocks duplicate name, deletes only unused empty products", () => {
     expect(
-      ops.addProduct({ name: "Copier Paper A4", description: "70gsm", buy: 0, sell: 450, reorder: 5 })
-        .ok,
+      ops.addProduct({
+        name: "Copier Paper A4",
+        description: "70gsm",
+        buy: 0,
+        sell: 450,
+        reorder: 5,
+      }).ok,
     ).toBe(true);
     expect(
       ops.addProduct({ name: "Ball Pen", description: "Blue", buy: 0, sell: 10, reorder: 20 }).ok,

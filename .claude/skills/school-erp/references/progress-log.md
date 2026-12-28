@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Lint fix: ran eslint --fix; 12 prettier formatting errors across 8 files (scripts/import-employees.ts, src/lib/employee-csv.ts, payroll-store.ts, academic/finance/ops/workflow test files, src/routes/index.tsx). No logic changed. Audit of KNOWN_ISSUES: S2 and A21 already fixed in code (demo login removed; unknown ID and wrong password give the same message).
+- Pending: Not committed. Open owner decisions: A1-A3 deploy.sh and CI; A15 exam marks session key; A17 HR role escalation; D1/D2 DB constraints; D7 restore test; permission and server persistence (S1, S4, B4-B8); fee and payroll rules awaiting approval.
+- Checks: bunx tsc --noEmit: exit 0. bunx eslint .: 0 errors (was 12). bunx vitest run: 35 files, 351 tests passed. vite build: success.
+
 ## 2026-12-28 — Browser demo data removed from every store seed (config kept, records cleared). All 15 test files that depended on demo data were rewritten with concrete fixtures (src/lib/test-fixtures.ts, staffFixture/seedStaff, store APIs). Full suite green.
 - Pending: Store gaps found by tests: spr-store has no add-library-item API; finance-store has no opening-balance setter (tests write storage). Browsers with saved localStorage keep old data (needs clear/version step, undecided). Staff list empty in browser until server sync. Real staff CSV import at the end after --check and owner approval. Commit and PR not yet made.
 - Checks: bunx vitest run: 35 files, 351 tests passed. bunx tsc --noEmit: exit 0.
