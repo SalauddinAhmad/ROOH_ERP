@@ -10,17 +10,26 @@ export type ServerStaffRecord = Partial<StaffRecord> & Pick<StaffRecord, "id" | 
 
 /**
  * The browser copy of one person after the server's values are applied. A field the server holds
- * replaces the browser value; a field it does not hold keeps the browser value. Login fields
- * (password, loginActive) are never taken from the server.
+ * replaces the browser value; a field it does not hold keeps the browser value. `loginActive` comes
+ * from the server only when the person has a login (`serverLoginActive` given). The password is
+ * never taken from the server.
  */
-export function mergeServerStaff(known: Employee | undefined, server: ServerStaffRecord): Employee {
+export function mergeServerStaff(
+  known: Employee | undefined,
+  server: ServerStaffRecord,
+  serverLoginActive?: boolean,
+): Employee {
   const base: Employee = known ?? {
     ...defaultStaffRecord(server.id, server.role),
     designation: ROLE_LABEL[server.role],
     password: "",
     loginActive: true,
   };
-  return { ...base, ...server };
+  return {
+    ...base,
+    ...server,
+    ...(serverLoginActive === undefined ? {} : { loginActive: serverLoginActive }),
+  };
 }
 
 /** A new person's ID must follow the same rule as a login's ID (3–20 letters, digits or dashes). */

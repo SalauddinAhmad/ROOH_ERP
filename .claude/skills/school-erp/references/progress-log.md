@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Team page sync now also takes loginActive from the server when a person has a login; without a login the browser value stays. Password is still never taken from the server.
+- Pending: Browser-to-server migration (section 4, owner decisions); remove dead findEmployee plaintext compare and tests (approval); live Team page and Staff logins check with owner login.
+- Checks: bunx tsc --noEmit exit 0; eslint on changed files exit 0; bunx vitest run full suite pass (see result).
+
 ## 2026-12-28 — Checked the leftover legacy password writes: blank() already writes an empty password, server paths never store one. Updated the design doc to match. Live health ok after the cache-sync deploy.
 - Pending: Browser-to-server migration (section 4, needs owner decisions); remove dead findEmployee plaintext compare and its tests (needs approval); browser loginActive sync; live Team page check with the owner's login.
 - Checks: No code changed in this step; last full run bunx vitest run 37 files / 383 tests pass.

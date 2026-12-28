@@ -66,7 +66,13 @@ function Team() {
     listStaffDirectoryFn()
       .then((entries) =>
         hr.upsertEmployees(
-          entries.map((e) => mergeServerStaff(getEmployee(e.record.id) ?? undefined, e.record)),
+          entries.map((e) =>
+            mergeServerStaff(
+              getEmployee(e.record.id) ?? undefined,
+              e.record,
+              e.hasLogin ? e.loginActive : undefined,
+            ),
+          ),
         ),
       )
       .catch((err: unknown) => toast.error(errorText(err)));

@@ -183,6 +183,32 @@ describe("mergeServerStaff", () => {
     expect(e.phone).toBe("");
     expect(e.jobSummary).toBe("Server summary");
   });
+
+  it("takes the login state from the server when the person has a login", () => {
+    const known = {
+      ...defaultStaffRecord("ROOH-0042", "teacher"),
+      password: "",
+      loginActive: true,
+    };
+    const off = mergeServerStaff(known, { id: "ROOH-0042", role: "teacher", name: "Rahim" }, false);
+    expect(off.loginActive).toBe(false);
+    const on = mergeServerStaff(
+      { ...known, loginActive: false },
+      { id: "ROOH-0042", role: "teacher", name: "Rahim" },
+      true,
+    );
+    expect(on.loginActive).toBe(true);
+  });
+
+  it("keeps the browser login state when the person has no login on the server", () => {
+    const known = {
+      ...defaultStaffRecord("ROOH-0042", "teacher"),
+      password: "",
+      loginActive: false,
+    };
+    const e = mergeServerStaff(known, { id: "ROOH-0042", role: "teacher", name: "Rahim" });
+    expect(e.loginActive).toBe(false);
+  });
 });
 
 describe("toStaffRecord", () => {
