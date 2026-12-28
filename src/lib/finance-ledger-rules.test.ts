@@ -5,7 +5,10 @@ import {
   ledgerBalance,
   type LedgerRow,
   MAX_ENTRY_AMOUNT,
+  billPayProblem,
   outflowProblem,
+  pettyAssignProblem,
+  pettySettleProblem,
   reconciliationDifference,
   reconciliationProblem,
   transferProblem,
@@ -168,5 +171,57 @@ describe("transferProblem", () => {
     expect(transferProblem({ ...move, day: "2026-10-05" }, 5000, "2026-12-28", "2026-10")).toBe(
       "This accounting period is closed",
     );
+  });
+});
+
+describe("pettyAssignProblem", () => {
+  const input = { day: "2026-12-20", assigned: 2000 };
+
+  it("gives cash when the person has no open advance and Cash covers it", () => {
+    expect(pettyAssignProblem(input, false, 2000, "2026-12-28", null)).toBeNull();
+  });
+
+  it("refuses a second open advance, and an advance Cash cannot cover", () => {
+    expect(pettyAssignProblem(input, true, 9999, "2026-12-28", null)).toBe(
+      "This person must settle the previous petty cash first",
+    );
+    expect(pettyAssignProblem(input, false, 1999, "2026-12-28", null)).toBe(
+      "Only ৳1,999 is in Cash",
+    );
+  });
+});
+
+describe("pettySettleProblem", () => {
+  it("returns cash without any balance check", () => {
+    expect(pettySettleProblem(1500, 2000, 0, null, "2026-12-28")).toBeNull();
+  });
+
+  it("reimburses the extra spending only when Cash covers it", () => {
+    expect(pettySettleProblem(2300, 2000, 300, null, "2026-12-28")).toBeNull();
+    expect(pettySettleProblem(2300, 2000, 299, null, "2026-12-28")).toBe(
+      "Not enough cash in hand to reimburse the extra spending",
+    );
+  });
+
+  it("refuses settling inside a closed period", () => {
+    expect(pettySettleProblem(1500, 2000, 0, "2026-12", "2026-12-28")).toBe(
+      "This accounting period is closed",
+    );
+  });
+});
+
+describe("billPayProblem", () => {
+  const bill = { status: "Unpaid", byId: "EMP-2", amount: 5000 };
+
+  it("lets another person pay an unpaid bill the account covers", () => {
+    expect(billPayProblem(bill, "EMP-7", "Bank", 5000)).toBeNull();
+  });
+
+  it("refuses self-payment, a paid bill and an overdraw", () => {
+    expect(billPayProblem(bill, "EMP-2", "Bank", 9999)).toBe(
+      "You entered this bill — another person must pay it",
+    );
+    expect(billPayProblem({ ...bill, status: "Paid" }, "EMP-7", "Bank", 9999)).toBe("Already paid");
+    expect(billPayProblem(bill, "EMP-7", "Bank", 4999)).toBe("Only ৳4,999 is in Bank");
   });
 });

@@ -129,3 +129,47 @@ export function transferProblem(
   if (entry) return entry;
   return outflowProblem(input.from, "out", input.amount, balanceFrom);
 }
+
+/** Why a petty cash advance cannot be given now (null when it can). */
+export function pettyAssignProblem(
+  input: { day: string; assigned: number },
+  hasOpenAdvance: boolean,
+  cashBalance: number,
+  today: string,
+  latestClosedMonth: string | null,
+): string | null {
+  const entry = entryProblem({ day: input.day, amount: input.assigned }, today, latestClosedMonth);
+  if (entry) return entry;
+  if (hasOpenAdvance) return "This person must settle the previous petty cash first";
+  return outflowProblem("Cash", "out", input.assigned, cashBalance);
+}
+
+/**
+ * Why a petty cash advance cannot be settled now (null when it can). Spending above the advance is
+ * reimbursed from Cash, so it must be covered. Spending below it returns cash, which is always allowed.
+ */
+export function pettySettleProblem(
+  spent: number,
+  assigned: number,
+  cashBalance: number,
+  latestClosedMonth: string | null,
+  today: string,
+): string | null {
+  if (isDateLocked(today, latestClosedMonth)) return "This accounting period is closed";
+  const extra = round2(spent - assigned);
+  if (extra > 0 && extra > cashBalance)
+    return "Not enough cash in hand to reimburse the extra spending";
+  return null;
+}
+
+/** Why a bill cannot be paid now (null when it can). Maker ≠ checker applies to paying a bill too. */
+export function billPayProblem(
+  bill: { status: string; byId: string; amount: number },
+  actorId: string,
+  account: string,
+  balance: number,
+): string | null {
+  if (bill.status !== "Unpaid") return "Already paid";
+  if (bill.byId === actorId) return "You entered this bill — another person must pay it";
+  return outflowProblem(account, "out", bill.amount, balance);
+}

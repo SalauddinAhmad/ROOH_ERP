@@ -25,7 +25,7 @@ export type EntryResult = { ok: true } | { ok: false; message: string };
 type Conn = ReturnType<typeof getDb>["db"];
 
 /** Balance of one account as of today, read from the ledger on the given connection or transaction. */
-async function balanceOn(conn: Conn, account: LedgerAccount): Promise<number> {
+export async function balanceOn(conn: Conn, account: LedgerAccount): Promise<number> {
   const day = today();
   const rows: LedgerRow[] = await conn
     .select({

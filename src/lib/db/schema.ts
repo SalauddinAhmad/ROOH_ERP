@@ -323,6 +323,86 @@ export const transferEntries = pgTable(
   ],
 );
 
+/**
+ * Petty cash handed to one person. Open until settled. Settling never edits the advance: it sets
+ * status and settledOn once, and the cash difference posts to the ledger.
+ */
+export const pettyAdvances = pgTable(
+  "petty_advances",
+  {
+    id: text("id").primaryKey(),
+    empId: text("emp_id").notNull(),
+    day: date("day").notNull(),
+    assigned: numeric("assigned", { precision: 14, scale: 2 }).notNull(),
+    status: text("status").notNull().default("Open"), // Open | Settled
+    settledOn: date("settled_on"),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    settledBy: text("settled_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("petty_advances_status_ck", sql`${t.status} in ('Open','Settled')`),
+    check("petty_advances_assigned_ck", sql`${t.assigned} > 0`),
+  ],
+);
+
+/** One spending line against a petty advance. Lines are never edited or deleted. */
+export const pettyLines = pgTable(
+  "petty_lines",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    advanceId: text("advance_id")
+      .notNull()
+      .references(() => pettyAdvances.id),
+    day: date("day").notNull(),
+    description: text("description").notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("petty_lines_amount_ck", sql`${t.amount} > 0`)],
+);
+
+/**
+ * A purchase bill owed to a supplier. Unpaid until paid once; the payment posts one ledger row.
+ * The attached file is kept as metadata only, as in the browser store.
+ */
+export const bills = pgTable(
+  "bills",
+  {
+    id: text("id").primaryKey(),
+    poNo: text("po_no").notNull().default(""),
+    supplier: text("supplier").notNull(),
+    contact: text("contact").notNull().default(""),
+    billNo: text("bill_no").notNull(),
+    day: date("day").notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    notes: text("notes").notNull().default(""),
+    head: text("head").notNull().default(""),
+    summary: text("summary").notNull().default(""),
+    fileName: text("file_name"),
+    fileSize: integer("file_size"),
+    fileType: text("file_type"),
+    status: text("status").notNull().default("Unpaid"), // Unpaid | Paid
+    paidFrom: text("paid_from"),
+    paidOn: date("paid_on"),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    paidBy: text("paid_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("bills_status_ck", sql`${t.status} in ('Unpaid','Paid')`),
+    check("bills_amount_ck", sql`${t.amount} > 0`),
+    uniqueIndex("bills_supplier_bill_uq").on(sql`lower(${t.supplier})`, sql`lower(${t.billNo})`),
+  ],
+);
+
 /** Append-only audit trail for every sensitive action. */
 export const auditLog = pgTable(
   "audit_log",
