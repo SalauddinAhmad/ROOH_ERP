@@ -8,6 +8,14 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-28 — Month close moved to server: finance-month-close-rules.ts (6 tests), finance-month-close.server.ts (advisory lock, date rule, pending money entries and fee receipts, month-end reconciliation per account, closed_periods row, audit finance.month_closed), finance-month-close.functions.ts wrapper.
+- Pending: Race between a posting and month close not yet locked; no live DB test; browser closeMonth still in use until UI switch; push not done
+- Checks: tsc clean; eslint clean; vitest 42 files / 458 tests pass; month-close rule 6 pass; no live DB run
+
+## 2026-12-28 — Month close moved to server: pure rule finance-month-close-rules.ts (6 tests pass), finance-month-close.server.ts (advisory lock, date rule, pending Money entries and Fee receipts, month-end reconciliation per account, closed_periods row, audit finance.month_closed), finance-month-close.functions.ts wrapper. Opening balance server committed 59c7a2d.
+- Pending: Full tsc, eslint and vitest run for month close not yet read (background run b5axkw0bk); commit not yet made; no live DB test; race between a posting and month close not yet locked
+- Checks: month-close rule vitest: 6 pass. Full tsc/eslint/vitest: started in background, result not yet read
+
 ## 2026-12-28 — Opening balance per account moved to server as one ledger row (sourceType opening), Chairman only, once per account, before first activity
 - Pending: Month close endpoint (step 3); browser opening UI and existing browser opening values still to move; opening is set by one person (open decision)
 - Checks: tsc clean; eslint clean; vitest 41 files / 452 tests pass; no live DB run
