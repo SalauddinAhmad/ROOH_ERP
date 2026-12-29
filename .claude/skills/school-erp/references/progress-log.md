@@ -8,6 +8,26 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-29 — Review fixes: replay refuses reused key with different details or another user; opening balance needs confirm; store drops key after any server answer
+- Pending: Fee/income/expense idempotency not added; migration 0008-0012 live check; VALIDATE CONSTRAINT 0008
+- Checks: tsc clean; eslint clean; vitest 53 files 504 tests pass incl. replay mismatch and opening tests
+
+## 2026-12-29 — Chairman-only opening balance card on Transaction Accounts; store wrapper setOpeningBalance calls server fn
+- Pending: Opening UI not browser-tested (needs DB); migration 0008-0012 live check; VALIDATE CONSTRAINT 0008
+- Checks: tsc clean; eslint clean; vitest 53 files 502 tests pass
+
+## 2026-12-29 — Store sends idempotency keys for petty assign, petty line and karz repay; key kept on failure, freed on success, fingerprint-bound
+- Pending: Keys reset on page reload (in-memory); migration 0008-0012 live apply not verified; VALIDATE CONSTRAINT 0008; opening balance UI
+- Checks: tsc clean; eslint clean; vitest 53 files 502 tests pass incl. finance-keys.test.ts
+
+## 2026-12-29 — Idempotency keys added for petty advance, petty line and karz repayment (migration 0012, optional key on server functions, replay returns first result)
+- Pending: UI does not send idempotency keys yet; migration 0008-0012 live apply not verified; VALIDATE CONSTRAINT 0008; opening balance UI
+- Checks: tsc clean; vitest 52 files 499 tests pass incl. finance-replay.server.test.ts
+
+## 2026-12-29 — Petty cash, karz and finance state server tests added (PGlite, real migrations and server writes); committed to feat/finance-server-tests as 0e88fd8, not pushed
+- Pending: Migration 0008-0011 live apply not verified; idempotency keys for petty assign, petty line, karz repay; VALIDATE CONSTRAINT for 0008; opening balance UI
+- Checks: bunx tsc --noEmit clean; eslint on new test files clean; bunx vitest run 51 files, 498 tests pass
+
 ## 2026-12-29 — Step 7: petty cash, bills, budgets, karz and opening balances moved to the server (migration 0011 budgets table; server budget module, state read model, server functions; store actions are server-first and reload state; UI awaits them)
 - Pending: Not applied to live DB: migrations 0008-0011. Idempotency keys missing for petty assign/line and karz repay. Opening balance has no UI setter. No PGlite test yet for loadFinanceState or petty/karz server rules. Nothing committed or pushed.
 - Checks: tsc clean; eslint clean on changed files; vitest 49 files / 494 tests pass

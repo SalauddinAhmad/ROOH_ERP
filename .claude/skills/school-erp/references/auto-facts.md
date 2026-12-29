@@ -4,7 +4,7 @@ Written by `scripts/sync.py` on 2026-12-29. Do not edit by hand.
 
 - Route files: 246
 - Stores (18): academic-store, browser-store, calendar-store, canteen-store, exam-store, fee-store, finance-store, front-store, guardian-store, hr-store, lead-store, ops-store, payroll-store, settings-store, spr-store, student-store, talent-store, workflow-store
-- Test files: 49
+- Test files: 53
 - Database tables: 29
-- Migrations: 0000_init.sql, 0001_hesitant_nocturne.sql, 0002_sudden_excalibur.sql, 0003_bent_mikhail_rasputin.sql, 0004_modern_machine_man.sql, 0005_fresh_maelstrom.sql, 0006_fantastic_human_fly.sql, 0007_abnormal_wolfsbane.sql, 0008_append_only_guards.sql, 0009_idempotency_keys.sql, 0010_money_entry_details.sql, 0011_budgets.sql
-- Fingerprint: `1f4338cfb775b6be`
+- Migrations: 0000_init.sql, 0001_hesitant_nocturne.sql, 0002_sudden_excalibur.sql, 0003_bent_mikhail_rasputin.sql, 0004_modern_machine_man.sql, 0005_fresh_maelstrom.sql, 0006_fantastic_human_fly.sql, 0007_abnormal_wolfsbane.sql, 0008_append_only_guards.sql, 0009_idempotency_keys.sql, 0010_money_entry_details.sql, 0011_budgets.sql, 0012_petty_karz_idempotency.sql
+- Fingerprint: `c175dbdc8dbffd6c`

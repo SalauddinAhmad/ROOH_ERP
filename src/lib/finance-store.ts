@@ -28,6 +28,7 @@ import {
   settlePettyFn,
 } from "./finance-petty-bills.functions";
 import { requestKarzFn, signKarzFn, disburseKarzFn, repayKarzFn } from "./finance-karz.functions";
+import { setOpeningBalanceFn } from "./finance-opening.functions";
 import { budgetLinesProblem } from "./finance-budget-rules";
 
 export const ACCOUNTS = ["Cash", "Bank", "Other"] as const;
@@ -642,6 +643,20 @@ async function writeThenReload(write: () => Promise<WriteResult>): Promise<R> {
   return { ok: true };
 }
 
+// Idempotency keys: one key per identical pending request. A retry of the same request after a dropped
+// connection sends the same key, so the server writes it once. The key is dropped once the server has
+// answered (ok or refused): a refused request wrote nothing, so the next attempt may use a fresh key.
+const pendingKeys = new Map<string, string>();
+function keyFor(fingerprint: string): string {
+  const known = pendingKeys.get(fingerprint);
+  if (known) return known;
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const key = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  pendingKeys.set(fingerprint, key);
+  return key;
+}
+
 export async function assignPetty(p: {
   empId: string;
   date: string;
@@ -649,19 +664,25 @@ export async function assignPetty(p: {
 }): Promise<R> {
   const refused = postingError(p.date, p.assigned);
   if (refused) return fail(refused);
-  return writeThenReload(() =>
-    assignPettyFn({ data: { empId: p.empId, day: p.date, assigned: p.assigned } }),
-  );
+  const data = { empId: p.empId, day: p.date, assigned: p.assigned };
+  const fingerprint = "petty-assign|" + JSON.stringify(data);
+  return writeThenReload(async () => {
+    const r = await assignPettyFn({ data: { ...data, idempotencyKey: keyFor(fingerprint) } });
+    pendingKeys.delete(fingerprint);
+    return r;
+  });
 }
 
 export async function addPettyLine(advanceId: string, l: PettyLine): Promise<R> {
   const refused = postingError(l.date, l.amount);
   if (refused) return fail(refused);
-  return writeThenReload(() =>
-    addPettyLineFn({
-      data: { advanceId, day: l.date, description: l.description, amount: l.amount },
-    }),
-  );
+  const data = { advanceId, day: l.date, description: l.description, amount: l.amount };
+  const fingerprint = "petty-line|" + JSON.stringify(data);
+  return writeThenReload(async () => {
+    const r = await addPettyLineFn({ data: { ...data, idempotencyKey: keyFor(fingerprint) } });
+    pendingKeys.delete(fingerprint);
+    return r;
+  });
 }
 
 export async function settlePetty(advanceId: string): Promise<R> {
@@ -781,8 +802,24 @@ export async function disburseKarz(loanId: string, account: Account): Promise<R>
   return writeThenReload(() => disburseKarzFn({ data: { loanId, account } }));
 }
 
+/** Chairman sets an account's one-time opening balance. The server enforces the rule and the role. */
+export async function setOpeningBalance(p: {
+  account: Account;
+  amount: number;
+  asOf: string;
+}): Promise<R> {
+  return writeThenReload(() => setOpeningBalanceFn({ data: p }));
+}
+
 export async function repayKarz(loanId: string, amount: number): Promise<R> {
-  return writeThenReload(() => repayKarzFn({ data: { loanId, amount } }));
+  const fingerprint = "karz-repay|" + JSON.stringify({ loanId, amount });
+  return writeThenReload(async () => {
+    const r = await repayKarzFn({
+      data: { loanId, amount, idempotencyKey: keyFor(fingerprint) },
+    });
+    pendingKeys.delete(fingerprint);
+    return r;
+  });
 }
 
 // ---------- Server-backed income, expense and transfer entries ----------

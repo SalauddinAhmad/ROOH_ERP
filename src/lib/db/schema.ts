@@ -354,6 +354,7 @@ export const pettyAdvances = pgTable(
       .notNull()
       .references(() => employees.employeeId),
     settledBy: text("settled_by").references(() => employees.employeeId),
+    idempotencyKey: text("idempotency_key").unique(),
     ...stamps,
   },
   (t) => [
@@ -373,6 +374,7 @@ export const pettyLines = pgTable(
     day: date("day").notNull(),
     description: text("description").notNull(),
     amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    idempotencyKey: text("idempotency_key").unique(),
     byId: text("by_id")
       .notNull()
       .references(() => employees.employeeId),
@@ -479,6 +481,7 @@ export const karzRepayments = pgTable(
       .references(() => karzLoans.id),
     day: date("day").notNull(),
     amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    idempotencyKey: text("idempotency_key").unique(),
     byId: text("by_id")
       .notNull()
       .references(() => employees.employeeId),
