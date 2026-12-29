@@ -1,10 +1,18 @@
-// Guardian login codes (SMS) and the SMS gateway settings. Server only.
+// Guardian login codes (SMS), SMS gateways and their settings. Server only.
 // A code is sent only after the guardian's password has been checked (guardianSignInFn calls startGuardianOtp).
-// The API key is read from the server environment (SMS_API_KEY) and is never stored, returned or logged.
-import { randomInt } from "node:crypto";
+// Gateways are added from the dashboard (name, sender ID, https API URL). The API key is read from the
+// server environment (SMS_API_KEY) and is never stored, returned or logged.
+import { randomInt, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb } from "./db/client.server";
-import { auditLog, guardianLogins, guardianOtps, smsSettings, students } from "./db/schema";
+import {
+  auditLog,
+  guardianLogins,
+  guardianOtps,
+  smsGateways,
+  smsSettings,
+  students,
+} from "./db/schema";
 import { sha256, type StaffIdentity } from "./auth.server";
 import { serverPermsOf } from "./hr-store";
 
@@ -16,8 +24,6 @@ const HTTPS = /^https:\/\/\S+$/;
 export const SMS_DEFAULTS = {
   enabled: false,
   provider: SMS_OFF,
-  senderId: "ROOH",
-  apiUrl: "",
   otpMinutes: 10,
   maxTries: 5,
   resendSeconds: 60,
@@ -26,9 +32,8 @@ export const SMS_DEFAULTS = {
 
 export interface SmsSettingsInput {
   enabled: boolean;
+  /** "Not connected" or the name of a gateway in the list. */
   provider: string;
-  senderId: string;
-  apiUrl: string;
   otpMinutes: number;
   maxTries: number;
   resendSeconds: number;
@@ -41,20 +46,39 @@ export interface SmsSettingsView extends SmsSettingsInput {
   updatedAt: string | null;
 }
 
+export interface SmsGatewayInput {
+  name: string;
+  senderId: string;
+  apiUrl: string;
+}
+
+export interface SmsGatewayView extends SmsGatewayInput {
+  id: string;
+}
+
+type Result = { ok: true } | { ok: false; message: string };
 const deny = (message: string) => ({ ok: false as const, message });
 const norm = (id: string) => id.trim().toUpperCase();
 const maskPhone = (p: string) =>
   p.length > 4 ? `${"•".repeat(Math.max(0, p.length - 4))}${p.slice(-4)}` : p;
 
-/** Returns a reason the settings cannot be saved, or null when they are fine. */
+/** Returns a reason the settings cannot be saved, or null when they are fine. Gateway existence is checked in the DB. */
 export function checkSmsSettings(i: SmsSettingsInput): string | null {
-  if (i.apiUrl && !HTTPS.test(i.apiUrl)) return "The API URL must start with https://";
-  if (i.enabled) {
-    if (i.provider === SMS_OFF) return "Choose an SMS provider before turning login codes on";
-    if (!HTTPS.test(i.apiUrl))
-      return "Enter the provider's https:// API URL before turning login codes on";
-  }
+  if (i.enabled && i.provider === SMS_OFF)
+    return "Choose an SMS gateway before turning login codes on";
   if (!i.template.includes("{code}")) return "The message must contain {code}";
+  return null;
+}
+
+/** Returns a reason the gateway cannot be added, or null when it is fine. */
+export function checkSmsGateway(g: SmsGatewayInput): string | null {
+  if (g.name.trim().length < 2 || g.name.trim().length > 40)
+    return "The gateway name must be 2 to 40 characters";
+  if (g.name.trim() === SMS_OFF) return "That name is reserved";
+  if (g.senderId.trim().length < 1 || g.senderId.trim().length > 20)
+    return "The sender ID must be 1 to 20 characters";
+  if (!HTTPS.test(g.apiUrl.trim()) || g.apiUrl.trim().length > 200)
+    return "The API URL must start with https:// (from the provider)";
   return null;
 }
 
@@ -65,8 +89,6 @@ async function readSettings(): Promise<SmsSettingsInput & { updatedAt: string | 
   return {
     enabled: row.enabled,
     provider: row.provider,
-    senderId: row.senderId,
-    apiUrl: row.apiUrl,
     otpMinutes: row.otpMinutes,
     maxTries: row.maxTries,
     resendSeconds: row.resendSeconds,
@@ -88,18 +110,70 @@ export async function getSmsSettings(actor: StaffIdentity): Promise<SmsSettingsV
   return { ...s, apiKeySet: Boolean(process.env["SMS_API_KEY"]) };
 }
 
-/** Saves the SMS settings. Needs module.settings. Audited; the key is not part of it. */
+/** The gateways the office added. Needs module.settings. */
+export async function listSmsGateways(actor: StaffIdentity): Promise<SmsGatewayView[] | null> {
+  if (!serverPermsOf(actor.role).includes("module.settings")) return null;
+  const { db } = getDb();
+  const rows = await db.select().from(smsGateways);
+  return rows
+    .map((r) => ({ id: r.id, name: r.name, senderId: r.senderId, apiUrl: r.apiUrl }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Adds a gateway from the dashboard. Needs module.settings. Audited. Its key is set on the server as SMS_API_KEY. */
+export async function addSmsGateway(actor: StaffIdentity, input: SmsGatewayInput): Promise<Result> {
+  if (!serverPermsOf(actor.role).includes("module.settings"))
+    return deny("You do not have permission to add an SMS gateway");
+  const problem = checkSmsGateway(input);
+  if (problem) return deny(problem);
+  const name = input.name.trim();
+  const { db } = getDb();
+  const [taken] = await db
+    .select({ id: smsGateways.id })
+    .from(smsGateways)
+    .where(eq(smsGateways.name, name));
+  if (taken) return deny("A gateway with this name already exists");
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    await tx.insert(smsGateways).values({
+      id: randomUUID(),
+      name,
+      senderId: input.senderId.trim(),
+      apiUrl: input.apiUrl.trim(),
+      createdBy: actor.employeeId,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await tx.insert(auditLog).values({
+      actorId: actor.employeeId,
+      action: "sms.gateway_added",
+      entity: "sms_gateways",
+      entityId: name,
+      details: { senderId: input.senderId.trim() },
+    });
+  });
+  return { ok: true as const };
+}
+
+/** Saves the login-code settings. Needs module.settings. Audited; the key is not part of it. */
 export async function saveSmsSettings(
   actor: StaffIdentity,
   input: SmsSettingsInput,
-): Promise<{ ok: true } | { ok: false; message: string }> {
+): Promise<Result> {
   if (!serverPermsOf(actor.role).includes("module.settings"))
     return deny("You do not have permission to change SMS settings");
   const problem = checkSmsSettings(input);
   if (problem) return deny(problem);
   const { db } = getDb();
+  if (input.provider !== SMS_OFF) {
+    const [gw] = await db
+      .select({ id: smsGateways.id })
+      .from(smsGateways)
+      .where(eq(smsGateways.name, input.provider));
+    if (!gw) return deny("Choose a gateway from the list, or add it first");
+  }
   const now = new Date();
-  const values = { ...input, senderId: input.senderId.trim(), template: input.template.trim() };
+  const values = { ...input, template: input.template.trim() };
   await db.transaction(async (tx) => {
     await tx
       .insert(smsSettings)
@@ -116,7 +190,6 @@ export async function saveSmsSettings(
       details: {
         enabled: input.enabled,
         provider: input.provider,
-        senderId: values.senderId,
         otpMinutes: input.otpMinutes,
         maxTries: input.maxTries,
         resendSeconds: input.resendSeconds,
@@ -126,18 +199,18 @@ export async function saveSmsSettings(
   return { ok: true as const };
 }
 
-/** Sends one SMS through the school's gateway. The URL must be https and redirects are refused, so the key stays put. */
+/** Sends one SMS through the chosen gateway. The URL must be https and redirects are refused, so the key stays put. */
 async function sendSms(
-  cfg: { apiUrl: string; senderId: string },
+  gw: { apiUrl: string; senderId: string },
   to: string,
   text: string,
 ): Promise<void> {
   const key = process.env["SMS_API_KEY"];
   if (!key) throw new Error("SMS_API_KEY is not set on the server");
-  const res = await fetch(cfg.apiUrl, {
+  const res = await fetch(gw.apiUrl, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-    body: JSON.stringify({ to, from: cfg.senderId, message: text }),
+    body: JSON.stringify({ to, from: gw.senderId, message: text }),
     redirect: "error",
     signal: AbortSignal.timeout(10_000),
   });
@@ -156,6 +229,15 @@ export async function startGuardianOtp(studentId: string): Promise<OtpStart> {
   const cfg = await readSettings();
   if (!cfg.enabled) return { kind: "skip" };
   const { db } = getDb();
+  const [gw] = await db
+    .select({ senderId: smsGateways.senderId, apiUrl: smsGateways.apiUrl })
+    .from(smsGateways)
+    .where(eq(smsGateways.name, cfg.provider));
+  if (!gw)
+    return {
+      kind: "failed",
+      message: "Login codes are on but no SMS gateway is chosen. Please contact the school office.",
+    };
   const [student] = await db
     .select({ phone: students.guardianPhone })
     .from(students)
@@ -190,7 +272,7 @@ export async function startGuardianOtp(studentId: string): Promise<OtpStart> {
     .replaceAll("{code}", code)
     .replaceAll("{minutes}", String(cfg.otpMinutes));
   try {
-    await sendSms(cfg, phone, text);
+    await sendSms(gw, phone, text);
   } catch (e) {
     // Never keep a code the guardian did not receive.
     console.error("[sms] login code not sent:", e instanceof Error ? e.message : "unknown error");
@@ -207,10 +289,7 @@ export async function startGuardianOtp(studentId: string): Promise<OtpStart> {
  * Checks the code the guardian typed. A right code clears the pending row and marks the phone verified.
  * Wrong codes count; at the limit the code is dead and a new sign-in is needed.
  */
-export async function verifyGuardianOtp(
-  studentId: string,
-  code: string,
-): Promise<{ ok: true } | { ok: false; message: string }> {
+export async function verifyGuardianOtp(studentId: string, code: string): Promise<Result> {
   const id = norm(studentId);
   const cfg = await readSettings();
   const { db } = getDb();

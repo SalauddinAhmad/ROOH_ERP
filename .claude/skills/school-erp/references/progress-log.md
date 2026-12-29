@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-29 — Dashboard: SMS gateways can be added from Fees > Guardian login code (SMS) (name, sender ID, https API URL); gateway chosen from the list; table sms_gateways (migration 0015); API key still only SMS_API_KEY on server.
+- Pending: Real provider API format; SMS_API_KEY on VPS; migration 0014 and 0015 + deploy need approval; legacy portal logins sign in again once; earlier overwritten draft files unrecoverable.
+- Checks: vitest 59 files / 548 tests pass; tsc clean; eslint clean on changed files
+
 ## 2026-12-29 — Per-IP limit (60 per 10 min) on guardian sign-in and code check; SMS status shown from server; browser SMS provider fields replaced by pointer to server card; due report reads server provider.
 - Pending: Real SMS provider API format; SMS_API_KEY on VPS; migration 0014 + deploy; legacy portal logins sign in again once; draft files overwritten earlier are unrecoverable.
 - Checks: vitest full suite; tsc clean; eslint clean on changed files

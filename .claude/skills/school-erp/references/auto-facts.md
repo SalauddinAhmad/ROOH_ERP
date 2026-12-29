@@ -5,6 +5,6 @@ Written by `scripts/sync.py` on 2026-12-29. Do not edit by hand.
 - Route files: 246
 - Stores (18): academic-store, browser-store, calendar-store, canteen-store, exam-store, fee-store, finance-store, front-store, guardian-store, hr-store, lead-store, ops-store, payroll-store, settings-store, spr-store, student-store, talent-store, workflow-store
 - Test files: 59
-- Database tables: 32
-- Migrations: 0000_init.sql, 0001_hesitant_nocturne.sql, 0002_sudden_excalibur.sql, 0003_bent_mikhail_rasputin.sql, 0004_modern_machine_man.sql, 0005_fresh_maelstrom.sql, 0006_fantastic_human_fly.sql, 0007_abnormal_wolfsbane.sql, 0008_append_only_guards.sql, 0009_idempotency_keys.sql, 0010_money_entry_details.sql, 0011_budgets.sql, 0012_petty_karz_idempotency.sql, 0013_guardian_applicants.sql, 0014_sms_otp.sql
-- Fingerprint: `bc5ebd3f570b0c94`
+- Database tables: 33
+- Migrations: 0000_init.sql, 0001_hesitant_nocturne.sql, 0002_sudden_excalibur.sql, 0003_bent_mikhail_rasputin.sql, 0004_modern_machine_man.sql, 0005_fresh_maelstrom.sql, 0006_fantastic_human_fly.sql, 0007_abnormal_wolfsbane.sql, 0008_append_only_guards.sql, 0009_idempotency_keys.sql, 0010_money_entry_details.sql, 0011_budgets.sql, 0012_petty_karz_idempotency.sql, 0013_guardian_applicants.sql, 0014_sms_otp.sql, 0015_sms_gateways.sql
+- Fingerprint: `6e73a7446e266a8f`

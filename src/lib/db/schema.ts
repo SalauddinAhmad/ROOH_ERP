@@ -115,6 +115,20 @@ export const smsSettings = pgTable(
   ],
 );
 
+/** SMS gateways the office has added from the dashboard. The API key is never here: it stays in SMS_API_KEY. */
+export const smsGateways = pgTable(
+  "sms_gateways",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull().unique(),
+    senderId: text("sender_id").notNull(),
+    apiUrl: text("api_url").notNull(),
+    createdBy: text("created_by"),
+    ...stamps,
+  },
+  (t) => [check("sms_gateway_https_ck", sql`${t.apiUrl} like 'https://%'`)],
+);
+
 /** The one pending login code per guardian. Only its SHA-256 hash is kept; the code exists only in the SMS. */
 export const guardianOtps = pgTable("guardian_otps", {
   studentId: text("student_id")

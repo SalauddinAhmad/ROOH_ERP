@@ -106,6 +106,13 @@
       "when": 1798553421270,
       "tag": "0014_sms_otp",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798558363775,
+      "tag": "0015_sms_gateways",
+      "breakpoints": true
     }
   ]
 }

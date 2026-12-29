@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { eq } from "drizzle-orm";
 import * as schema from "./db/schema";
-import { guardianLogins, guardianOtps, smsSettings, students } from "./db/schema";
+import { guardianLogins, guardianOtps, smsGateways, smsSettings, students } from "./db/schema";
 import { sha256, type StaffIdentity } from "./auth.server";
 
 // Real SQL on an in-memory PostgreSQL with every committed migration applied.
@@ -22,14 +22,25 @@ const accountant: StaffIdentity = { employeeId: "EMP-001", name: "Acc", role: "a
 const PHONE = "+8801712000001";
 
 const { setGuardianPassword, guardianSignIn } = await import("./guardian-login.server");
-const { getSmsSettings, getSmsStatus, saveSmsSettings, startGuardianOtp, verifyGuardianOtp } =
-  await import("./sms-otp.server");
+const {
+  addSmsGateway,
+  getSmsSettings,
+  getSmsStatus,
+  listSmsGateways,
+  saveSmsSettings,
+  startGuardianOtp,
+  verifyGuardianOtp,
+} = await import("./sms-otp.server");
+
+const GATEWAY = {
+  name: "Gateway X",
+  senderId: "ROOH",
+  apiUrl: "https://sms.example.test/send",
+};
 
 const ON = {
   enabled: true,
   provider: "Gateway X",
-  senderId: "ROOH",
-  apiUrl: "https://sms.example.test/send",
   otpMinutes: 10,
   maxTries: 3,
   resendSeconds: 60,
@@ -65,6 +76,7 @@ describe("guardian login codes (SMS)", () => {
     ]);
     expect((await setGuardianPassword("S-1", "123456", admin)).ok).toBe(true);
     expect((await setGuardianPassword("S-2", "123456", admin)).ok).toBe(true);
+    expect((await addSmsGateway(admin, GATEWAY)).ok).toBe(true);
   });
   afterAll(async () => {
     await pg.close();
@@ -85,6 +97,27 @@ describe("guardian login codes (SMS)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("gateways: only office settings holders can add or list them; a name is used once; https only", async () => {
+    expect(await listSmsGateways(accountant)).toBeNull();
+    expect(await addSmsGateway(accountant, { ...GATEWAY, name: "Other" })).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("permission"),
+    });
+    expect(await addSmsGateway(admin, GATEWAY)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("already exists"),
+    });
+    expect(
+      await addSmsGateway(admin, { ...GATEWAY, name: "Plain", apiUrl: "http://sms.example.test" }),
+    ).toMatchObject({ ok: false, message: expect.stringContaining("https") });
+    expect((await addSmsGateway(admin, { ...GATEWAY, name: "Second" })).ok).toBe(true);
+    const list = await listSmsGateways(admin);
+    expect(list?.map((g) => g.name)).toEqual(["Gateway X", "Second"]);
+    expect(JSON.stringify(list)).not.toContain("test-key");
+    const [saved] = await testDb.select().from(smsGateways).where(eq(smsGateways.name, "Second"));
+    expect(saved?.apiUrl).toBe(GATEWAY.apiUrl);
+  });
+
   it("the status for other screens shows provider and on/off, never the key or URL", async () => {
     expect(await getSmsStatus()).toEqual({ enabled: false, provider: "Not connected" });
     await saveSmsSettings(admin, ON);
@@ -100,13 +133,14 @@ describe("guardian login codes (SMS)", () => {
     expect((await saveSmsSettings(admin, ON)).ok).toBe(true);
   });
 
-  it("refuses to turn codes on without a provider or an https URL, or a template with no code", async () => {
+  it("refuses to turn codes on without a gateway, or to pick one that is not in the list, or a template with no code", async () => {
     expect(await saveSmsSettings(admin, { ...ON, provider: "Not connected" })).toMatchObject({
       ok: false,
     });
-    expect(
-      await saveSmsSettings(admin, { ...ON, apiUrl: "http://sms.example.test" }),
-    ).toMatchObject({ ok: false });
+    expect(await saveSmsSettings(admin, { ...ON, provider: "Unknown GW" })).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("from the list"),
+    });
     expect(await saveSmsSettings(admin, { ...ON, template: "No code in this text" })).toMatchObject(
       { ok: false, message: expect.stringContaining("{code}") },
     );
@@ -116,11 +150,11 @@ describe("guardian login codes (SMS)", () => {
     expect((await saveSmsSettings(admin, ON)).ok).toBe(true);
     expect(await startGuardianOtp("S-1")).toEqual({ kind: "sent", maskedPhone: "••••••••••0001" });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe(ON.apiUrl);
+    expect(url).toBe(GATEWAY.apiUrl);
     expect((init.headers as Record<string, string>)["authorization"]).toBe("Bearer test-key-123");
     const body = JSON.parse(String(init.body)) as { to: string; from: string; message: string };
     expect(body.to).toBe(PHONE);
-    expect(body.from).toBe("ROOH");
+    expect(body.from).toBe(GATEWAY.senderId);
     expect(body.message).toMatch(/Code \d{6} is valid for 10 minutes\./);
     const [row] = await testDb.select().from(guardianOtps);
     expect(row?.codeHash).toBe(await sha256(`otp:S-1:${sentCode(fetchMock)}`));

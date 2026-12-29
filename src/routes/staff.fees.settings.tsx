@@ -13,9 +13,14 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import { SMS_PROVIDERS, fees, smsText, useFees } from "@/lib/fee-store";
-import { getSmsSettingsFn, saveSmsSettingsFn } from "@/lib/sms-otp.functions";
-import type { SmsSettingsView } from "@/lib/sms-otp.server";
+import { fees, smsText, useFees } from "@/lib/fee-store";
+import {
+  addSmsGatewayFn,
+  getSmsSettingsFn,
+  listSmsGatewaysFn,
+  saveSmsSettingsFn,
+} from "@/lib/sms-otp.functions";
+import type { SmsGatewayView, SmsSettingsView } from "@/lib/sms-otp.server";
 
 export const Route = createFileRoute("/staff/fees/settings")({
   head: () => ({
@@ -73,9 +78,9 @@ function FeeSettingsPage() {
         </Card>
         <Card title="SMS service">
           <p className="text-sm text-muted-foreground">
-            The SMS provider, sender ID and API URL are set once, in{" "}
-            <b>Guardian login code (SMS)</b> below. Due reminders use the same provider. The API key
-            is kept on the school server as <b>SMS_API_KEY</b> and is never shown here.
+            SMS gateways are added and chosen in <b>Guardian login code (SMS)</b> below. Due
+            reminders use the chosen gateway. The API key is kept on the school server as{" "}
+            <b>SMS_API_KEY</b> and is never shown here.
           </p>
         </Card>
         <Card title="Due reminder message" className="lg:col-span-2">
@@ -106,11 +111,19 @@ function FeeSettingsPage() {
   );
 }
 
+const gatewaySchema = z.object({
+  name: v.req(40),
+  senderId: v.req(20),
+  apiUrl: z
+    .string()
+    .trim()
+    .max(200, "must be 200 characters or less")
+    .refine((u) => /^https:\/\/\S+$/.test(u), "must start with https:// (from the provider)"),
+});
+
 const loginCodeSchema = z.object({
   codeState: z.enum(["on", "off"]),
-  provider: v.oneOf(SMS_PROVIDERS),
-  senderId: v.req(20),
-  apiUrl: z.string().trim().max(200).default(""),
+  provider: v.req(40),
   otpMinutes: z.coerce.number().int().min(1, "must be 1 to 30").max(30, "must be 1 to 30"),
   maxTries: z.coerce.number().int().min(1, "must be 1 to 10").max(10, "must be 1 to 10"),
   resendSeconds: z.coerce.number().int().min(0, "must be 0 to 600").max(600, "must be 0 to 600"),
@@ -122,22 +135,50 @@ const loginCodeSchema = z.object({
     .refine((t) => t.includes("{code}"), "must contain {code}"),
 });
 
-/** Guardian login codes. Saved on the server; the API key stays in the server's SMS_API_KEY and is never shown. */
+/** Guardian login codes and the SMS gateways. Saved on the server; the API key stays in SMS_API_KEY and is never shown. */
 function LoginCodeCard() {
   const [cfg, setCfg] = useState<SmsSettingsView | null>(null);
+  const [gateways, setGateways] = useState<SmsGatewayView[]>([]);
   const [loadErr, setLoadErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+
+  const reload = async () => {
+    const [s, g] = await Promise.all([getSmsSettingsFn(), listSmsGatewaysFn()]);
+    if (!s.settings || !g.gateways) {
+      setLoadErr("You do not have permission to change SMS settings.");
+      return;
+    }
+    setCfg(s.settings);
+    setGateways(g.gateways);
+  };
 
   useEffect(() => {
-    getSmsSettingsFn()
-      .then((r) => {
-        if (r.settings) setCfg(r.settings);
-        else setLoadErr("You do not have permission to change SMS settings.");
-      })
-      .catch((e: unknown) =>
-        setLoadErr(e instanceof Error ? e.message : "The school server could not be reached."),
-      );
+    reload().catch((e: unknown) =>
+      setLoadErr(e instanceof Error ? e.message : "The school server could not be reached."),
+    );
   }, []);
+
+  const addGateway = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (busy) return;
+    const d = parseForm(gatewaySchema, e.currentTarget);
+    if (!d) return;
+    setBusy(true);
+    try {
+      const r = await addSmsGatewayFn({ data: d });
+      if (!r.ok) return void toast.error(r.message);
+      await reload();
+      setAdding(false);
+      toast.success("SMS gateway added");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Could not add the gateway. Nothing was changed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -150,8 +191,6 @@ function LoginCodeCard() {
         data: {
           enabled: d.codeState === "on",
           provider: d.provider,
-          senderId: d.senderId,
-          apiUrl: d.apiUrl,
           otpMinutes: d.otpMinutes,
           maxTries: d.maxTries,
           resendSeconds: d.resendSeconds,
@@ -159,8 +198,7 @@ function LoginCodeCard() {
         },
       });
       if (!r.ok) return void toast.error(r.message);
-      const fresh = await getSmsSettingsFn();
-      if (fresh.settings) setCfg(fresh.settings);
+      await reload();
       toast.success("Login code settings saved");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save. Nothing was changed.");
@@ -181,8 +219,66 @@ function LoginCodeCard() {
         <p className="text-sm text-muted-foreground">Loading…</p>
       </Card>
     );
+  const providerOptions = [
+    { value: "Not connected", label: "Not connected" },
+    ...gateways.map((g) => ({ value: g.name, label: g.name })),
+  ];
   return (
     <Card title="Guardian login code (SMS)" className="mt-5">
+      <div className="mb-5 space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-semibold">SMS gateways</p>
+          {!adding && (
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="h-10 rounded-xl border px-4 text-sm font-medium"
+            >
+              Add gateway
+            </button>
+          )}
+        </div>
+        {gateways.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No gateway added yet. Add your SMS provider here; login codes stay off until one is
+            chosen.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {gateways.map((g) => (
+              <li key={g.id} className="rounded-xl bg-muted p-3 text-sm">
+                <b>{g.name}</b> · sender {g.senderId} · {new URL(g.apiUrl).host}
+              </li>
+            ))}
+          </ul>
+        )}
+        {adding && (
+          <form onSubmit={addGateway} className="space-y-3 rounded-2xl border p-4">
+            <Field label="Gateway name" name="name" required placeholder="e.g. Provider name" />
+            <Field label="Sender ID" name="senderId" required placeholder="ROOH" />
+            <Field
+              label="API URL (https, from provider)"
+              name="apiUrl"
+              required
+              placeholder="https://..."
+            />
+            <p className="text-xs text-muted-foreground">
+              The API key is not typed here. The school's IT person sets it on the server as
+              SMS_API_KEY.
+            </p>
+            <div className="flex gap-3">
+              <SubmitBtn>{busy ? "Adding…" : "Add gateway"}</SubmitBtn>
+              <button
+                type="button"
+                onClick={() => setAdding(false)}
+                className="h-11 rounded-xl border px-4 text-sm"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
       <form onSubmit={save} className="space-y-4">
         <SelectField
           label="Login code"
@@ -195,18 +291,11 @@ function LoginCodeCard() {
           ]}
         />
         <SelectField
-          label="SMS provider"
+          label="SMS gateway"
           name="provider"
           required
           defaultValue={cfg.provider}
-          options={SMS_PROVIDERS}
-        />
-        <Field label="Sender ID" name="senderId" required defaultValue={cfg.senderId} />
-        <Field
-          label="API URL (https, from provider)"
-          name="apiUrl"
-          placeholder="https://..."
-          defaultValue={cfg.apiUrl}
+          options={providerOptions}
         />
         <Field
           label="Code valid (minutes)"

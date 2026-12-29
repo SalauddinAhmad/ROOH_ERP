@@ -1,13 +1,17 @@
-// The office's SMS and login-code settings. Both functions need module.settings (checked by requireStaff).
+// The office's SMS gateways and login-code settings. All functions need module.settings (checked by requireStaff).
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireStaff } from "./require-staff";
 
+const gatewayInput = z.object({
+  name: z.string().trim().min(2).max(40),
+  senderId: z.string().trim().min(1).max(20),
+  apiUrl: z.string().trim().max(200),
+});
+
 const smsInput = z.object({
   enabled: z.boolean(),
   provider: z.string().trim().min(1).max(40),
-  senderId: z.string().trim().min(1).max(20),
-  apiUrl: z.string().trim().max(200),
   otpMinutes: z.number().int().min(1).max(30),
   maxTries: z.number().int().min(1).max(10),
   resendSeconds: z.number().int().min(0).max(600),
@@ -19,6 +23,21 @@ export const getSmsSettingsFn = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { getSmsSettings } = await import("./sms-otp.server");
     return { settings: await getSmsSettings(context.staff) };
+  });
+
+export const listSmsGatewaysFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff("module.settings")])
+  .handler(async ({ context }) => {
+    const { listSmsGateways } = await import("./sms-otp.server");
+    return { gateways: await listSmsGateways(context.staff) };
+  });
+
+export const addSmsGatewayFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("module.settings")])
+  .inputValidator((d: unknown) => gatewayInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { addSmsGateway } = await import("./sms-otp.server");
+    return addSmsGateway(context.staff, data);
   });
 
 /** Provider status for the fees screens (due report). Needs module.fees; carries no key and no URL. */
