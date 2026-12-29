@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { clearSession, useStudent } from "@/lib/session";
+import { guardianMeFn, guardianSignOutFn } from "@/lib/guardian-login.functions";
 import { feeSummary, fmtDate, taka } from "@/lib/portal-data";
 import { AppShell, type NavItem } from "@/components/app/AppShell";
 import { PortalStudentContext as Ctx } from "@/components/app/context";
@@ -63,6 +64,27 @@ function PortalLayout() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [popup, setPopup] = useState(false);
   const [ribbon, setRibbon] = useState(false);
+  // The server's answer on this portal session. Only "signed-out" ends the browser login;
+  // a database outage leaves the guardian signed in, the same as for staff.
+  const [serverChecked, setServerChecked] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    guardianMeFn()
+      .catch(() => ({ status: "error" as const }))
+      .then((r) => {
+        if (!live) return;
+        if (r.status === "signed-out") {
+          clearSession();
+          navigate({ to: "/", replace: true });
+          return;
+        }
+        setServerChecked(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [navigate]);
 
   useEffect(() => {
     if (student === null) navigate({ to: "/", replace: true });
@@ -70,13 +92,14 @@ function PortalLayout() {
       setRibbon(!sessionStorage.getItem("fee-ribbon-" + student.id));
   }, [student, navigate]);
 
-  if (!student)
+  if (!student || !serverChecked)
     return (
       <div className="grid min-h-screen place-items-center text-muted-foreground">Loading…</div>
     );
   const fs = feeSummary(student);
   const onFees = path.startsWith("/portal/fees");
   const logout = () => {
+    void guardianSignOutFn().catch(() => undefined);
     clearSession();
     navigate({ to: "/", replace: true });
   };

@@ -1,9 +1,9 @@
 // Guardian (parent) app logins, server side. Passwords are PBKDF2-hashed here and never leave the server.
 // Lockout counts live in guardian_logins, so it holds across browsers and restarts.
 // Every call that changes a login is audited. Nothing here logs a password.
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "./db/client.server";
-import { auditLog, guardianLogins, students } from "./db/schema";
+import { auditLog, authSessions, guardianLogins, students } from "./db/schema";
 import { hashPassword, verifyPassword, type StaffIdentity } from "./auth.server";
 import { serverPermsOf } from "./hr-store";
 
@@ -50,6 +50,10 @@ export async function setGuardianPassword(
           updatedAt: new Date(),
         },
       });
+    // The old password's sessions end with it: the guardian signs in again with the new one.
+    await tx
+      .delete(authSessions)
+      .where(and(eq(authSessions.kind, "guardian"), eq(authSessions.subjectId, id)));
     await tx.insert(auditLog).values({
       actorId: actor.employeeId,
       action: "guardian.password_set",
@@ -82,6 +86,12 @@ export async function setGuardianActive(
       .update(guardianLogins)
       .set({ active, updatedAt: new Date() })
       .where(eq(guardianLogins.studentId, id));
+    if (!active) {
+      // A closed login ends its portal sessions, so they cannot return when the login is reopened.
+      await tx
+        .delete(authSessions)
+        .where(and(eq(authSessions.kind, "guardian"), eq(authSessions.subjectId, id)));
+    }
     await tx.insert(auditLog).values({
       actorId: actor.employeeId,
       action: active ? "guardian.opened" : "guardian.closed",
@@ -121,14 +131,16 @@ export async function listGuardianLogins(actor: StaffIdentity): Promise<Guardian
 }
 
 export type GuardianSignInResult =
-  | { ok: true; studentId: string; phoneVerified: boolean }
-  | { ok: false; message: string };
+  { ok: true; studentId: string; phoneVerified: boolean } | { ok: false; message: string };
 
 /**
  * Guardian sign-in. Public by design (it is the authentication), so it returns only a yes or a generic no.
  * Five wrong tries lock the login for five minutes; a correct password clears the count.
  */
-export async function guardianSignIn(rawId: string, password: string): Promise<GuardianSignInResult> {
+export async function guardianSignIn(
+  rawId: string,
+  password: string,
+): Promise<GuardianSignInResult> {
   const id = norm(rawId);
   const { db } = getDb();
   return db.transaction(async (tx) => {
@@ -144,8 +156,7 @@ export async function guardianSignIn(rawId: string, password: string): Promise<G
       .select({ status: students.status })
       .from(students)
       .where(eq(students.studentId, id));
-    const matches =
-      !!login && !!student && (await verifyPassword(password, login.passwordHash));
+    const matches = !!login && !!student && (await verifyPassword(password, login.passwordHash));
     if (!login || !student || !matches) {
       if (login) {
         const fails = login.failedAttempts + 1;
@@ -161,8 +172,7 @@ export async function guardianSignIn(rawId: string, password: string): Promise<G
       }
       return deny("Student ID or password is incorrect.");
     }
-    if (!login.active)
-      return deny("This app account is closed. Please contact the school office.");
+    if (!login.active) return deny("This app account is closed. Please contact the school office.");
     if (student.status !== "Active")
       return deny("This student is no longer active. Please contact the school office.");
     if (login.failedAttempts !== 0 || login.lockedUntil) {

@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-29 — Guardian portal sessions: server cookie rooh_gid, checked on every portal load; ended by sign-out, password reset, login closed, student not Active or expiry
+- Pending: Guardian OTP still browser-only; the cookie is issued at password success before the SMS step; legacy browser-only portal logins must sign in again
+- Checks: tsc clean; eslint clean; vitest 57 files / 533 tests pass
+
 ## 2026-12-29 — Students, admissions, applicants and guardian logins now save through server functions (step 1 and step 2 of the server move)
 - Pending: Migrate legacy local student and applicant records to the server; guardian portal session cookie; SMS OTP service; promotion in exam-store still local
 - Checks: bunx tsc --noEmit clean; eslint clean; bunx vitest run 56 files / 525 tests pass

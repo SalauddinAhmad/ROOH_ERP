@@ -50,7 +50,7 @@ export async function verifyPassword(password: string, stored: string | null) {
   for (let i = 0; i < got.length; i++) diff |= got.charCodeAt(i) ^ (expected.charCodeAt(i) || 0);
   return diff === 0;
 }
-async function sha256(s: string) {
+export async function sha256(s: string) {
   return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))));
 }
 
