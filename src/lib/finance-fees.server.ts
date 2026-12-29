@@ -137,13 +137,36 @@ export interface ChargeInput {
   kind: "Regular" | "Dues" | "Extra";
 }
 
-export async function addCharges(items: ChargeInput[], actor: StaffIdentity): Promise<FeeResult> {
+/** One forwarded fee as the server holds it. `inserted` is false when the row already existed. */
+export interface ForwardedCharge {
+  id: string;
+  studentId: string;
+  month: string;
+  typeName: string;
+  description: string;
+  amount: number;
+  dueDate: string;
+  kind: "Regular" | "Dues" | "Extra";
+  createdOn: string;
+  inserted: boolean;
+}
+export type ChargesResult = { ok: true; rows: ForwardedCharge[] } | { ok: false; message: string };
+
+/**
+ * Forward fees. One fee type per student per month is billed once: a repeat (or a row that already
+ * exists) is returned with inserted false, so the browser can show who was skipped and keep its copy
+ * in step. Closed months and zero amounts are dropped before anything is written.
+ */
+export async function addCharges(
+  items: ChargeInput[],
+  actor: StaffIdentity,
+): Promise<ChargesResult> {
   if (!serverPermsOf(actor.role).includes("fees.collect"))
     return deny("You do not have permission to forward fees");
   const latest = await getLatestClosedMonth();
   const { db } = getDb();
   return db.transaction(async (tx) => {
-    let added = 0;
+    const rows: ForwardedCharge[] = [];
     for (const item of items) {
       if (invoiceSkipped(item.amount, item.month, latest)) continue;
       const inserted = await tx
@@ -162,8 +185,33 @@ export async function addCharges(items: ChargeInput[], actor: StaffIdentity): Pr
         })
         .onConflictDoNothing()
         .returning({ id: feeCharges.id });
-      added += inserted.length;
+      const [row] = await tx
+        .select()
+        .from(feeCharges)
+        .where(
+          and(
+            eq(feeCharges.studentId, item.studentId),
+            eq(feeCharges.month, item.month),
+            eq(feeCharges.typeName, item.typeName),
+            eq(feeCharges.status, "Active"),
+          ),
+        )
+        .limit(1);
+      if (!row) continue;
+      rows.push({
+        id: row.id,
+        studentId: row.studentId,
+        month: row.month,
+        typeName: row.typeName,
+        description: row.description,
+        amount: num(row.amount),
+        dueDate: String(row.dueDate),
+        kind: row.kind as ForwardedCharge["kind"],
+        createdOn: String(row.createdOn),
+        inserted: inserted.length > 0,
+      });
     }
+    const added = rows.filter((r) => r.inserted).length;
     await tx.insert(auditLog).values({
       actorId: actor.employeeId,
       action: "fees.charges_forwarded",
@@ -171,7 +219,7 @@ export async function addCharges(items: ChargeInput[], actor: StaffIdentity): Pr
       entityId: "batch",
       details: { requested: items.length, added },
     });
-    return { ok: true as const, id: String(added) };
+    return { ok: true as const, rows };
   });
 }
 

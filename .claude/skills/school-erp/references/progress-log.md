@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-29 — Fee charges: addCharges returns the server rows (id, inserted flag) so the browser can key its invoices to server ids
+- Pending: Browser fees.forward to call addChargesFn; collect and approve via server; load fee lists from server
+- Checks: vitest 53 files / 506 tests pass; tsc clean; eslint clean
+
 ## 2026-12-29 — Income and expense submits reuse one key per identical pending request (was a new random key per call, so a retry wrote a duplicate row); tests for retry and for freeing the key
 - Pending: Fee collection still browser-only (no UI caller of collectFee); fee/income/expense keys reset on reload; migration 0008-0012 live check; VALIDATE CONSTRAINT 0008; canteen and guardian OTP need owner decisions
 - Checks: vitest 53 files 506 pass; tsc clean; eslint clean on changed files
