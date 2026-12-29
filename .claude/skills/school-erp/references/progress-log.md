@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-29 — Students on the server: student master record save/list with students.manage / students.view checks, audit rows, profile hidden from non-managers
+- Pending: Guardian and applicant data, attendance, exams, HR, canteen still browser-only
+- Checks: vitest 54 files / 511 tests pass; tsc clean
+
 ## 2026-12-29 — Fee forward, collect and approval now go through the server (addChargesFn, collectFeeFn, decideFeeReceiptFn); fee list hydrates from loadFeeStateFn on staff sign-in
 - Pending: Browser-tested fee screens against live DB; PGlite test for loadFeeState; migrations 0008-0012 live check
 - Checks: bunx vitest run: 53 files, 506 tests pass; bunx tsc --noEmit clean; eslint clean on changed files

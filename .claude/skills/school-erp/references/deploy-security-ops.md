@@ -35,3 +35,11 @@ School supplies exports; keep original IDs and receipt numbers; staging trial im
 
 ## Cutover checklist
 All modules on PostgreSQL through server functions → server-enforced auth, permissions, approvals, period locks → import and reconciliation → successful restore drill → two-week parallel trial → written sign-off.
+
+
+## Git workflow agreed with the owner (standing rule)
+
+- All daily work goes on one working branch (or one long-lived `dev` branch). Commit there without asking.
+- Do not ask "branch korbo ki?" or "PR korbo ki?" during ongoing work.
+- At the end of a day, when the owner says "আজকের মতো এখানেই শেষ", offer the git step once (PR, new branch, or nothing).
+- Never push to `main` without explicit approval: a push to `main` deploys the live site.
