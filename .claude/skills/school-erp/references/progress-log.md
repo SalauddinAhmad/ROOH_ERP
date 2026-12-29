@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-29 — Per-IP limit (60 per 10 min) on guardian sign-in and code check; SMS status shown from server; browser SMS provider fields replaced by pointer to server card; due report reads server provider.
+- Pending: Real SMS provider API format; SMS_API_KEY on VPS; migration 0014 + deploy; legacy portal logins sign in again once; draft files overwritten earlier are unrecoverable.
+- Checks: vitest full suite; tsc clean; eslint clean on changed files
+
 ## 2026-12-29 — Guardian login codes (SMS) moved to the server; dashboard card in Fees & SMS Settings saves code on/off, provider, sender, API URL, validity, tries, resend wait and message. API key stays in SMS_API_KEY.
 - Pending: Real SMS provider request format not verified; set SMS_API_KEY on VPS; deploy and apply migration 0014; consolidate browser due-reminder SMS card with server card; IP rate limit on guardian sign-in and OTP sends.
 - Checks: vitest 58 files / 544 tests pass; tsc clean; eslint clean on changed files

@@ -52,6 +52,12 @@ export const guardianSignInFn = createServerFn({ method: "POST" })
     z.object({ studentId: sid, password: z.string().min(1).max(200) }).parse(d),
   )
   .handler(async ({ data }) => {
+    const { allowAttempt } = await import("./ip-limit.server");
+    if (!allowAttempt(getRequestIP({ xForwardedFor: true }) ?? null))
+      return {
+        ok: false as const,
+        message: "Too many attempts from this network. Please wait a few minutes.",
+      };
     const { guardianSignIn } = await import("./guardian-login.server");
     const r = await guardianSignIn(data.studentId, data.password);
     if (!r.ok) return r;
@@ -83,6 +89,12 @@ export const guardianSignInFn = createServerFn({ method: "POST" })
 export const guardianVerifyCodeFn = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ studentId: sid, code: z.string().max(12) }).parse(d))
   .handler(async ({ data }) => {
+    const { allowAttempt } = await import("./ip-limit.server");
+    if (!allowAttempt(getRequestIP({ xForwardedFor: true }) ?? null))
+      return {
+        ok: false as const,
+        message: "Too many attempts from this network. Please wait a few minutes.",
+      };
     const { verifyGuardianOtp } = await import("./sms-otp.server");
     const r = await verifyGuardianOtp(data.studentId, data.code);
     if (!r.ok) return r;

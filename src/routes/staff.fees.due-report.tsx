@@ -8,6 +8,7 @@ import { FeesPage } from "@/components/app/fees-ui";
 import { DataTable, FilterSelect, PrintBtn, inputCls } from "@/components/app/forms";
 import { CLASSES, SECTIONS_LIST, fullName, useStudents } from "@/lib/student-store";
 import { balanceOf, monthLabel, smsText, useFees } from "@/lib/fee-store";
+import { getSmsStatusFn } from "@/lib/sms-otp.functions";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { today } from "@/lib/dates";
 
@@ -46,7 +47,7 @@ function DueReportPage() {
     .filter((r) => r.due > 0)
     .sort((a, b) => b.due - a.due);
   const total = rows.reduce((a, r) => a + r.due, 0);
-  const sms = () => {
+  const notify = async () => {
     const cfg = st.settings;
     const sample = rows[0]
       ? smsText(cfg.dueTemplate, {
@@ -56,7 +57,8 @@ function DueReportPage() {
           months: rows[0].months.map(monthLabel).join(", "),
         })
       : "";
-    if (cfg.smsProvider === "Not connected")
+    const status = await getSmsStatusFn().catch(() => null);
+    if (!status || status.provider === "Not connected")
       return void toast.warning("SMS service not connected yet. Set it up in Fees → SMS Settings.");
     toast.warning(
       `${rows.length} reminders are ready but not sent. Sending starts when the school server is connected.`,
@@ -70,7 +72,7 @@ function DueReportPage() {
       action={
         <div className="flex gap-2">
           <button
-            onClick={sms}
+            onClick={notify}
             disabled={!rows.length}
             className="flex h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold text-primary disabled:opacity-50 print:hidden"
           >

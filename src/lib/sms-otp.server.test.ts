@@ -22,7 +22,7 @@ const accountant: StaffIdentity = { employeeId: "EMP-001", name: "Acc", role: "a
 const PHONE = "+8801712000001";
 
 const { setGuardianPassword, guardianSignIn } = await import("./guardian-login.server");
-const { getSmsSettings, saveSmsSettings, startGuardianOtp, verifyGuardianOtp } =
+const { getSmsSettings, getSmsStatus, saveSmsSettings, startGuardianOtp, verifyGuardianOtp } =
   await import("./sms-otp.server");
 
 const ON = {
@@ -83,6 +83,12 @@ describe("guardian login codes (SMS)", () => {
     expect(view?.apiKeySet).toBe(true);
     expect(await startGuardianOtp("S-1")).toEqual({ kind: "skip" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("the status for other screens shows provider and on/off, never the key or URL", async () => {
+    expect(await getSmsStatus()).toEqual({ enabled: false, provider: "Not connected" });
+    await saveSmsSettings(admin, ON);
+    expect(await getSmsStatus()).toEqual({ enabled: true, provider: "Gateway X" });
   });
 
   it("only office settings holders can read or save the settings", async () => {

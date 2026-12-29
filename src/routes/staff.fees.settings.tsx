@@ -13,15 +13,7 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import {
-  SMS_PROVIDERS,
-  activeSmsProfile,
-  emptySmsProfile,
-  fees,
-  smsText,
-  useFees,
-  type SmsProfile,
-} from "@/lib/fee-store";
+import { SMS_PROVIDERS, fees, smsText, useFees } from "@/lib/fee-store";
 import { getSmsSettingsFn, saveSmsSettingsFn } from "@/lib/sms-otp.functions";
 import type { SmsSettingsView } from "@/lib/sms-otp.server";
 
@@ -34,44 +26,19 @@ export const Route = createFileRoute("/staff/fees/settings")({
 
 const schema = z.object({
   graceDays: z.coerce.number().int().min(0, "must be 0 or more").max(60, "must be 60 or less"),
-  smsProvider: v.oneOf(SMS_PROVIDERS),
-  smsSenderId: v.req(20),
-  smsApiUrl: z
-    .string()
-    .trim()
-    .max(200)
-    .refine((u) => !u || /^https:\/\//.test(u), "must start with https://")
-    .default(""),
-  smsUsername: z.string().trim().max(60).default(""),
   dueTemplate: z.string().trim().min(10, "is too short").max(320, "must be 320 characters or less"),
 });
 
 function FeeSettingsPage() {
   const cfg = useFees((s) => s.settings);
   const [tpl, setTpl] = useState(cfg.dueTemplate);
-  const [provider, setProvider] = useState(cfg.smsProvider);
-  const profile: SmsProfile =
-    cfg.smsProfiles[provider] ??
-    (provider === cfg.smsProvider ? activeSmsProfile(cfg) : emptySmsProfile());
-
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
-    const profiles = { ...cfg.smsProfiles };
-    if (d.smsProvider !== "Not connected")
-      profiles[d.smsProvider] = {
-        senderId: d.smsSenderId,
-        apiUrl: d.smsApiUrl,
-        username: d.smsUsername,
-      };
     fees.saveSettings({
       graceDays: d.graceDays,
-      smsProvider: d.smsProvider,
-      smsSenderId: d.smsSenderId,
-      smsApiUrl: d.smsApiUrl,
       dueTemplate: d.dueTemplate,
-      smsProfiles: profiles,
     });
     toast.success("Settings saved");
   };
@@ -81,10 +48,6 @@ function FeeSettingsPage() {
     due: "8,000",
     months: "Oct 2026",
   });
-  const configured = SMS_PROVIDERS.filter(
-    (p) => p !== "Not connected" && cfg.smsProfiles[p]?.apiUrl,
-  );
-
   return (
     <FeesPage
       title="Fees & SMS Settings"
@@ -109,59 +72,11 @@ function FeeSettingsPage() {
           </div>
         </Card>
         <Card title="SMS service">
-          <div className="space-y-4">
-            <label className="block text-sm font-medium">
-              Active SMS provider
-              <select
-                name="smsProvider"
-                required
-                value={provider}
-                onChange={(e) => setProvider(e.target.value)}
-                className={inputCls + " mt-1.5"}
-              >
-                {SMS_PROVIDERS.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                    {cfg.smsProfiles[p]?.apiUrl ? " — saved" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {provider !== "Not connected" && (
-              <>
-                <Field
-                  key={`s-${provider}`}
-                  label="Sender ID / Masking"
-                  name="smsSenderId"
-                  required
-                  defaultValue={profile.senderId}
-                />
-                <Field
-                  key={`u-${provider}`}
-                  label="API URL (from provider)"
-                  name="smsApiUrl"
-                  placeholder="https://..."
-                  defaultValue={profile.apiUrl}
-                />
-                <Field
-                  key={`n-${provider}`}
-                  label="Username / Account (if any)"
-                  name="smsUsername"
-                  defaultValue={profile.username}
-                />
-              </>
-            )}
-            <p className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">
-              Each provider's details are saved separately, so you can switch companies any time
-              without re-typing. For safety the API key is not saved here — the school's IT person
-              puts it on the school server as <b>SMS_API_KEY</b>.
-            </p>
-            {configured.length > 0 && (
-              <p className="text-xs text-muted-foreground">
-                Saved providers: {configured.join(", ")}
-              </p>
-            )}
-          </div>
+          <p className="text-sm text-muted-foreground">
+            The SMS provider, sender ID and API URL are set once, in{" "}
+            <b>Guardian login code (SMS)</b> below. Due reminders use the same provider. The API key
+            is kept on the school server as <b>SMS_API_KEY</b> and is never shown here.
+          </p>
         </Card>
         <Card title="Due reminder message" className="lg:col-span-2">
           <div className="space-y-3">

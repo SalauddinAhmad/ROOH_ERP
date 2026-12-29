@@ -21,6 +21,14 @@ export const getSmsSettingsFn = createServerFn({ method: "GET" })
     return { settings: await getSmsSettings(context.staff) };
   });
 
+/** Provider status for the fees screens (due report). Needs module.fees; carries no key and no URL. */
+export const getSmsStatusFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff("module.fees")])
+  .handler(async () => {
+    const { getSmsStatus } = await import("./sms-otp.server");
+    return getSmsStatus();
+  });
+
 export const saveSmsSettingsFn = createServerFn({ method: "POST" })
   .middleware([requireStaff("module.settings")])
   .inputValidator((d: unknown) => smsInput.parse(d))

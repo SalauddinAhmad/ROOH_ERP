@@ -75,6 +75,12 @@ async function readSettings(): Promise<SmsSettingsInput & { updatedAt: string | 
   };
 }
 
+/** Only the provider name and on/off, for screens that just need to know if an SMS service is chosen. No secrets. */
+export async function getSmsStatus(): Promise<{ enabled: boolean; provider: string }> {
+  const s = await readSettings();
+  return { enabled: s.enabled, provider: s.provider };
+}
+
 /** The office's view of the SMS settings. Needs module.settings. */
 export async function getSmsSettings(actor: StaffIdentity): Promise<SmsSettingsView | null> {
   if (!serverPermsOf(actor.role).includes("module.settings")) return null;
