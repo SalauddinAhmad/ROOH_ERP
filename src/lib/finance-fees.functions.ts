@@ -61,6 +61,7 @@ export const collectFeeFn = createServerFn({ method: "POST" })
           .array(z.object({ chargeId: ID, amount: z.number() }))
           .min(1)
           .max(100),
+        idempotencyKey: z.string().min(8).max(80).optional(),
       })
       .parse(d),
   )

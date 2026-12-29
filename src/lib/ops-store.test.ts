@@ -63,7 +63,7 @@ describe("Vendors & suppliers edit/delete", () => {
 });
 
 describe("Products & routes edit/delete", () => {
-  it("edits a product, blocks duplicate name, deletes only unused empty products", () => {
+  it("edits a product, blocks duplicate name, deletes only unused empty products", async () => {
     expect(
       ops.addProduct({
         name: "Copier Paper A4",
@@ -91,17 +91,19 @@ describe("Products & routes edit/delete", () => {
     });
     expect(vendor.ok).toBe(true);
     expect(
-      ops.saveDeal({
-        kind: "Purchase",
-        partyId: (vendor as { id: string }).id,
-        lines: [{ productId: a!.id, description: "", qty: 5, price: 400, discount: 0 }],
-        extraDiscount: 0,
-        discType: "%",
-        paid: 0,
-        account: "Cash",
-        byId: "EMP-000",
-        date: "2026-12-01",
-      }).ok,
+      (
+        await ops.saveDeal({
+          kind: "Purchase",
+          partyId: (vendor as { id: string }).id,
+          lines: [{ productId: a!.id, description: "", qty: 5, price: 400, discount: 0 }],
+          extraDiscount: 0,
+          discType: "%",
+          paid: 0,
+          account: "Cash",
+          byId: "EMP-000",
+          date: "2026-12-01",
+        })
+      ).ok,
     ).toBe(true);
     expect(
       ops.editProduct(a!.id, { name: "A4 Paper", description: "80gsm", sell: 500, reorder: 5 }).ok,
@@ -170,7 +172,7 @@ describe("totals and closed months", () => {
       byId: "EMP-000",
     };
     const before = getOps().deals.length;
-    expect(ops.saveDeal({ ...deal, date: "2020-01-15" }).ok).toBe(false);
+    expect((await ops.saveDeal({ ...deal, date: "2020-01-15" })).ok).toBe(false);
     expect(getOps().deals).toHaveLength(before);
   });
 });

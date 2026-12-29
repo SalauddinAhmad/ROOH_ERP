@@ -6,6 +6,29 @@ import { createIdMaker, repairIds } from "./record-ids";
 import { getFees, type Payment } from "./fee-store";
 import { can, getEmployee, approvalCheck } from "./hr-store";
 import { today } from "./dates";
+import {
+  createMoneyEntryFn,
+  createTransferFn,
+  decideMoneyEntryFn,
+  listMoneyEntriesFn,
+  listTransfersFn,
+} from "./finance-entries.functions";
+import { expenseFromRow, incomeFromRow, transferFromRow } from "./finance-entry-sync";
+import {
+  loadFinanceStateFn,
+  saveBudgetFn,
+  submitBudgetFn,
+  decideBudgetFn,
+} from "./finance-state.functions";
+import {
+  addBillFn,
+  addPettyLineFn,
+  assignPettyFn,
+  payBillFn,
+  settlePettyFn,
+} from "./finance-petty-bills.functions";
+import { requestKarzFn, signKarzFn, disburseKarzFn, repayKarzFn } from "./finance-karz.functions";
+import { budgetLinesProblem } from "./finance-budget-rules";
 
 export const ACCOUNTS = ["Cash", "Bank", "Other"] as const;
 export type Account = (typeof ACCOUNTS)[number];
@@ -579,191 +602,304 @@ export const finance = {
     store.set((s) => ({ ...s, transfers: [{ ...t, id }, ...s.transfers] }));
     return { ok: true };
   },
-  assignPetty(p: Omit<Petty, "id" | "lines" | "settled">): R {
-    const refused = postingError(p.date, p.assigned);
-    if (refused) return fail(refused);
-    if (store.get().petty.some((x) => x.empId === p.empId && !x.settled))
-      return fail("This person must settle the previous petty cash first");
-    if (balanceOfAccount("Cash") < p.assigned) return fail("Not enough cash in hand");
-    const id = nextId("PC");
-    store.set((s) => ({
-      ...s,
-      petty: [{ ...p, id, lines: [], settled: false }, ...s.petty],
-    }));
-    return { ok: true };
-  },
-  addPettyLine(id: string, l: PettyLine): R {
-    const refused = postingError(l.date, l.amount);
-    if (refused) return fail(refused);
-    const petty = store.get().petty.find((p) => p.id === id);
-    if (!petty || petty.settled) return fail("This petty cash is already settled or missing");
-    store.set((s) => ({
-      ...s,
-      petty: s.petty.map((p) => (p.id === id ? { ...p, lines: [...p.lines, l] } : p)),
-    }));
-    return { ok: true };
-  },
-  /** Returns what is left to Cash, or pays back what the employee spent above the amount given. */
-  settlePetty(id: string): R {
-    const lock = locked(today());
-    if (lock) return lock;
-    const petty = store.get().petty.find((p) => p.id === id);
-    if (!petty || petty.settled) return fail("This petty cash is already settled or missing");
-    if (pettySpent(petty) - petty.assigned > balanceOfAccount("Cash"))
-      return fail("Not enough cash in hand to reimburse the extra spending");
-    store.set((s) => ({
-      ...s,
-      petty: s.petty.map((p) => (p.id === id ? { ...p, settled: true, settledOn: today() } : p)),
-    }));
-    return { ok: true };
-  },
-  addBill(b: Omit<Bill, "id" | "status">): R {
-    const refused = postingError(b.date, b.amount);
-    if (refused) return fail(refused);
-    if (
-      store
-        .get()
-        .bills.some(
-          (x) =>
-            x.billNo.toLowerCase() === b.billNo.toLowerCase() &&
-            x.supplier.toLowerCase() === b.supplier.toLowerCase(),
-        )
-    )
-      return fail("This bill number is already entered for the supplier");
-    const id = nextId("BL");
-    store.set((s) => ({ ...s, bills: [{ ...b, id, status: "Unpaid" }, ...s.bills] }));
-    return { ok: true };
-  },
-  payBill(id: string, from: Account): R {
-    const lock = locked(today());
-    if (lock) return lock;
-    const b = store.get().bills.find((x) => x.id === id);
-    if (!b || b.status === "Paid") return fail("Already paid");
-    if (balanceOfAccount(from) < b.amount) return fail(`Not enough money in ${from}`);
-    store.set((s) => ({
-      ...s,
-      bills: s.bills.map((x) =>
-        x.id === id ? { ...x, status: "Paid", paidFrom: from, paidOn: today() } : x,
-      ),
-    }));
-    return { ok: true };
-  },
-  saveBudget(b: Omit<Budget, "id"> & { id?: string }): R {
-    const lock = locked(b.date);
-    if (lock) return lock;
-    if (!b.lines.length || b.lines.some((l) => !l.purpose.trim() || !(l.unit > 0) || !(l.qty > 0)))
-      return fail("Each line needs a purpose, unit cost and quantity");
-    const saved = store.get().budgets.find((x) => x.id === b.id);
-    if (saved && saved.status !== "Draft") return fail("Only a draft budget can be changed");
-    const id = b.id ?? nextId("BG");
-    store.set((s) => ({
-      ...s,
-      budgets: s.budgets.some((x) => x.id === id)
-        ? s.budgets.map((x) => (x.id === id ? { ...b, id } : x))
-        : [{ ...b, id }, ...s.budgets],
-    }));
-    return { ok: true };
-  },
-  submitBudget(id: string, byId: string): R {
-    const budget = store.get().budgets.find((b) => b.id === id);
-    if (!budget || budget.status !== "Draft") return fail("Only a draft budget can be submitted");
-    if (budget.byId !== byId) return fail("Only the person who made this budget can submit it");
-    store.set((s) => ({
-      ...s,
-      budgets: s.budgets.map((b) => (b.id === id ? { ...b, status: "Submitted" } : b)),
-    }));
-    return { ok: true };
-  },
-  /** Maker-checker: the Chairman decides, and never on a budget of their own. */
-  decideBudget(id: string, status: "Approved" | "Rejected", byId: string): R {
-    const budget = store.get().budgets.find((b) => b.id === id);
-    if (!budget || budget.status !== "Submitted") return fail("Already decided");
-    if (budget.byId === byId) return fail("You made this budget — another person must approve it");
-    if (!isFinalApprover(getEmployee(byId)?.role)) return fail("You cannot approve budgets");
-    store.set((s) => ({
-      ...s,
-      budgets: s.budgets.map((b) => (b.id === id ? { ...b, status, decidedBy: byId } : b)),
-    }));
-    return { ok: true };
-  },
-  requestKarz(k: Omit<Karz, "id" | "approvals" | "repayments" | "monthly">): R {
-    if (!money(k.amount) || k.amount > 500000)
-      return fail("Amount must be between ৳1 and ৳5,00,000");
-    if (!Number.isInteger(k.months) || k.months < 1 || k.months > 36)
-      return fail("Return period must be 1–36 months");
-    if (
-      store
-        .get()
-        .karz.some(
-          (x) => x.empId === k.empId && ["Pending", "Approved", "Running"].includes(karzStatus(x)),
-        )
-    )
-      return fail("You already have an open Karz request or loan");
-    const id = nextId("KZ");
-    store.set((s) => ({
-      ...s,
-      karz: [
-        {
-          ...k,
-          id,
-          monthly: Math.ceil(k.amount / k.months),
-          approvals: { HR: "Pending", Manager: "Pending", "Super Admin": "Pending" },
-          repayments: [],
-        },
-        ...s.karz,
-      ],
-    }));
-    return { ok: true };
-  },
-  signKarz(id: string, step: KarzStep, a: "Approved" | "Rejected", byId: string): R {
-    const k = store.get().karz.find((x) => x.id === id);
-    if (!k) return fail("Not found");
-    if (k.empId === byId) return fail("You cannot approve your own request");
-    if (!canSignKarz(getEmployee(byId)?.role, step))
-      return fail(`You cannot sign the ${step} step`);
-    if (k.approvals[step] !== "Pending") return fail("Already decided");
-    const i = KARZ_STEPS.indexOf(step);
-    if (KARZ_STEPS.slice(0, i).some((p) => k.approvals[p] !== "Approved"))
-      return fail("Earlier approvals are still pending");
-    store.set((s) => ({
-      ...s,
-      karz: s.karz.map((x) =>
-        x.id === id
-          ? {
-              ...x,
-              approvals: { ...x.approvals, [step]: a },
-              signedBy: { ...x.signedBy, [step]: byId },
-            }
-          : x,
-      ),
-    }));
-    return { ok: true };
-  },
-  disburseKarz(id: string, account: Account): R {
-    const lock = locked(today());
-    if (lock) return lock;
-    const k = store.get().karz.find((x) => x.id === id);
-    if (!k || karzStatus(k) !== "Approved") return fail("All three approvals are needed first");
-    if (balanceOfAccount(account) < k.amount) return fail(`Not enough money in ${account}`);
-    store.set((s) => ({
-      ...s,
-      karz: s.karz.map((x) => (x.id === id ? { ...x, disbursed: { date: today(), account } } : x)),
-    }));
-    return { ok: true };
-  },
-  repayKarz(id: string, amount: number): R {
-    const lock = locked(today());
-    if (lock) return lock;
-    const k = store.get().karz.find((x) => x.id === id);
-    if (!k || !k.disbursed) return fail("Loan not paid out yet");
-    if (!money(amount) || amount > k.amount - karzPaid(k))
-      return fail("Amount is more than what remains");
-    store.set((s) => ({
-      ...s,
-      karz: s.karz.map((x) =>
-        x.id === id ? { ...x, repayments: [...x.repayments, { date: today(), amount }] } : x,
-      ),
-    }));
-    return { ok: true };
-  },
 };
+
+// ---------- Server-backed petty cash, bills, budgets, karz and opening balances ----------
+// The server owns these rules and their locks. The browser sends the request, and after the server
+// accepts it reloads the whole finance state from the server, so no row appears that the server did not
+// save. The checks below only give the user the message early; the server decides.
+
+/** Reload petty cash, bills, budgets, karz and opening balances from the server. */
+export async function loadServerFinance(): Promise<R> {
+  try {
+    const s = await loadFinanceStateFn();
+    store.set((cur) => ({
+      ...cur,
+      opening: s.opening,
+      petty: s.petty,
+      bills: s.bills,
+      budgets: s.budgets,
+      karz: s.karz,
+    }));
+    return { ok: true };
+  } catch (e) {
+    return fail(messageOf(e));
+  }
+}
+
+type WriteResult = { ok: true } | { ok: false; message: string };
+
+/** Run one server write; on success reload the state. A failed reload is shown on the next load. */
+async function writeThenReload(write: () => Promise<WriteResult>): Promise<R> {
+  let result: WriteResult;
+  try {
+    result = await write();
+  } catch (e) {
+    return fail(messageOf(e));
+  }
+  if (!result.ok) return fail(result.message);
+  await loadServerFinance();
+  return { ok: true };
+}
+
+export async function assignPetty(p: {
+  empId: string;
+  date: string;
+  assigned: number;
+}): Promise<R> {
+  const refused = postingError(p.date, p.assigned);
+  if (refused) return fail(refused);
+  return writeThenReload(() =>
+    assignPettyFn({ data: { empId: p.empId, day: p.date, assigned: p.assigned } }),
+  );
+}
+
+export async function addPettyLine(advanceId: string, l: PettyLine): Promise<R> {
+  const refused = postingError(l.date, l.amount);
+  if (refused) return fail(refused);
+  return writeThenReload(() =>
+    addPettyLineFn({
+      data: { advanceId, day: l.date, description: l.description, amount: l.amount },
+    }),
+  );
+}
+
+export async function settlePetty(advanceId: string): Promise<R> {
+  return writeThenReload(() => settlePettyFn({ data: { advanceId } }));
+}
+
+export async function addBill(b: {
+  poNo: string;
+  supplier: string;
+  contact: string;
+  billNo: string;
+  date: string;
+  amount: number;
+  notes?: string | undefined;
+  head?: string | undefined;
+  summary?: string | undefined;
+  file?: { name: string; size: number; type: string } | undefined;
+}): Promise<R> {
+  const refused = postingError(b.date, b.amount);
+  if (refused) return fail(refused);
+  return writeThenReload(() =>
+    addBillFn({
+      data: {
+        poNo: b.poNo,
+        supplier: b.supplier,
+        contact: b.contact,
+        billNo: b.billNo,
+        day: b.date,
+        amount: b.amount,
+        notes: b.notes ?? "",
+        head: b.head ?? "",
+        summary: b.summary ?? "",
+        file: b.file ?? null,
+      },
+    }),
+  );
+}
+
+export async function payBill(id: string, from: Account): Promise<R> {
+  return writeThenReload(() => payBillFn({ data: { id, from } }));
+}
+
+export async function saveBudget(b: {
+  id?: string | undefined;
+  program: string;
+  guests: number;
+  campus: string;
+  date: string;
+  lines: BudgetLine[];
+  /** true = save and send for approval in one step; false = keep as Draft. */
+  submit: boolean;
+}): Promise<R> {
+  const refused = budgetLinesProblem(b.lines);
+  if (refused) return fail(refused);
+  return writeThenReload(async () => {
+    const saved = await saveBudgetFn({
+      data: {
+        id: b.id,
+        program: b.program,
+        guests: b.guests,
+        campus: b.campus,
+        day: b.date,
+        lines: b.lines,
+      },
+    });
+    if (!saved.ok || !b.submit) return saved;
+    if (!saved.id) return { ok: false, message: "Budget saved but could not be submitted" };
+    return submitBudgetFn({ data: { id: saved.id } });
+  });
+}
+
+export async function submitBudget(id: string): Promise<R> {
+  return writeThenReload(() => submitBudgetFn({ data: { id } }));
+}
+
+/** Maker-checker is enforced on the server; this is the Chairman's approve or reject. */
+export async function decideBudget(id: string, decision: "Approved" | "Rejected"): Promise<R> {
+  return writeThenReload(() => decideBudgetFn({ data: { id, decision } }));
+}
+
+export async function requestKarz(k: {
+  empId: string;
+  designation: string;
+  date: string;
+  reason: string;
+  amount: number;
+  months: number;
+  session: string;
+}): Promise<R> {
+  if (!money(k.amount) || k.amount > 500000) return fail("Amount must be between ৳1 and ৳5,00,000");
+  if (!Number.isInteger(k.months) || k.months < 1 || k.months > 36)
+    return fail("Return period must be 1–36 months");
+  return writeThenReload(() =>
+    requestKarzFn({
+      data: {
+        empId: k.empId,
+        designation: k.designation,
+        day: k.date,
+        reason: k.reason,
+        amount: k.amount,
+        months: k.months,
+        session: k.session,
+      },
+    }),
+  );
+}
+
+export async function signKarz(
+  loanId: string,
+  step: KarzStep,
+  decision: "Approved" | "Rejected",
+): Promise<R> {
+  return writeThenReload(() => signKarzFn({ data: { loanId, step, decision } }));
+}
+
+export async function disburseKarz(loanId: string, account: Account): Promise<R> {
+  return writeThenReload(() => disburseKarzFn({ data: { loanId, account } }));
+}
+
+export async function repayKarz(loanId: string, amount: number): Promise<R> {
+  return writeThenReload(() => repayKarzFn({ data: { loanId, amount } }));
+}
+
+// ---------- Server-backed income, expense and transfer entries ----------
+// These replace the browser-only add/decide calls for the three lists above. The server checks the
+// permission, the maker ≠ checker rule, the approval limit and the closed-month rule; the browser
+// checks the same date and amount rules first so the user gets the message without a round trip.
+// The browser copy is refreshed from the server after every change.
+
+const messageOf = (e: unknown): string =>
+  e instanceof Error ? e.message : "The school server could not be reached. Please try again.";
+
+/** Reload incomes, expenses and transfers from the server, replacing the browser copy. */
+export async function loadServerEntries(): Promise<R> {
+  try {
+    const [income, expense, transfers] = await Promise.all([
+      listMoneyEntriesFn({ data: { kind: "income" } }),
+      listMoneyEntriesFn({ data: { kind: "expense" } }),
+      listTransfersFn(),
+    ]);
+    store.set((s) => ({
+      ...s,
+      incomes: income.map(incomeFromRow),
+      expenses: expense.map(expenseFromRow),
+      transfers: transfers.map(transferFromRow),
+    }));
+    return { ok: true };
+  } catch (e) {
+    return fail(messageOf(e));
+  }
+}
+
+/** One key per submit, so a double click or a retry after a dropped connection writes one row. */
+const newKey = (): string => crypto.randomUUID();
+
+/** Pass a stable key when a retry must write the same row once (e.g. a posting made by another module). */
+export async function submitServerIncome(
+  i: Omit<Income, "id" | "status" | "checkedBy" | "byId">,
+  idempotencyKey?: string,
+): Promise<R> {
+  const refused = postingError(i.date, i.amount);
+  if (refused) return fail(refused);
+  try {
+    const r = await createMoneyEntryFn({
+      data: {
+        kind: "income",
+        day: i.date,
+        account: i.account,
+        head: i.head,
+        studentId: i.studentId,
+        description: i.note,
+        amount: i.amount,
+        qty: i.qty,
+        campus: i.campus,
+        note: i.note,
+        receivedBy: i.receivedBy,
+        idempotencyKey: idempotencyKey ?? newKey(),
+      },
+    });
+    if (!r.ok) return fail(r.message);
+    return loadServerEntries();
+  } catch (e) {
+    return fail(messageOf(e));
+  }
+}
+
+export async function submitServerExpense(
+  e: Omit<Expense, "id" | "status" | "checkedBy" | "byId">,
+  idempotencyKey?: string,
+): Promise<R> {
+  const refused = postingError(e.date, e.amount);
+  if (refused) return fail(refused);
+  try {
+    const r = await createMoneyEntryFn({
+      data: {
+        kind: "expense",
+        day: e.date,
+        account: e.account,
+        head: e.head,
+        studentId: "",
+        description: e.description,
+        amount: e.amount,
+        campus: e.campus,
+        subHead: e.subHead,
+        expenseType: e.type,
+        payee: e.to,
+        idempotencyKey: idempotencyKey ?? newKey(),
+      },
+    });
+    if (!r.ok) return fail(r.message);
+    return loadServerEntries();
+  } catch (err) {
+    return fail(messageOf(err));
+  }
+}
+
+/** Approve or reject a Pending income or expense. The server decides the maker ≠ checker rule. */
+export async function decideServerEntry(id: string, status: "Approved" | "Rejected"): Promise<R> {
+  try {
+    const r = await decideMoneyEntryFn({ data: { id, decision: status } });
+    if (!r.ok) return fail(r.message);
+    return loadServerEntries();
+  } catch (e) {
+    return fail(messageOf(e));
+  }
+}
+
+export async function submitServerTransfer(t: Omit<Transfer, "id" | "byId">): Promise<R> {
+  const refused = postingError(t.date, t.amount);
+  if (refused) return fail(refused);
+  if (t.from === t.to) return fail("Choose two different accounts");
+  try {
+    const r = await createTransferFn({
+      data: { day: t.date, from: t.from, to: t.to, amount: t.amount, note: t.note },
+    });
+    if (!r.ok) return fail(r.message);
+    return loadServerEntries();
+  } catch (e) {
+    return fail(messageOf(e));
+  }
+}

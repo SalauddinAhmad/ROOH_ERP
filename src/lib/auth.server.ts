@@ -1,7 +1,7 @@
 // Server-only staff authentication against the central PostgreSQL database.
 // Passwords: salted PBKDF2-SHA256 (210k). Sessions: random token in an HttpOnly
 // cookie; only its SHA-256 hash is stored in auth_sessions.
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import { authSessions, employees, loginAttempts } from "./db/schema";
 import { serverPermsOf, type Permission } from "./hr-store";
@@ -10,6 +10,11 @@ export const SESSION_COOKIE = "rooh_sid";
 export const SESSION_DAYS = 7;
 const MAX_FAILS = 5;
 const WINDOW_MIN = 15;
+/** Failed attempts from one network address in the window, across every account. A school's
+ * shared internet address can hold many staff, so this is high; the owner can lower it. */
+export const MAX_IP_FAILS = 50;
+const SESSION_KEEP_DAYS_AFTER_EXPIRY = 7;
+const ATTEMPT_KEEP_DAYS = 30;
 
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 const unhex = (s: string): Uint8Array<ArrayBuffer> =>
@@ -73,6 +78,17 @@ async function reserveAttempt(identifier: string, ip: string | null): Promise<nu
       .orderBy(desc(loginAttempts.id))
       .limit(MAX_FAILS);
     if (last.length === MAX_FAILS && last.every((a) => !a.ok)) return null;
+    if (ip) {
+      // Same network address, any account: stops one address trying many passwords on many people.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"ip:" + ip}, 0))`);
+      const [counted] = await tx
+        .select({ failed: count() })
+        .from(loginAttempts)
+        .where(
+          and(eq(loginAttempts.ip, ip), eq(loginAttempts.ok, false), gt(loginAttempts.at, since)),
+        );
+      if (Number(counted?.failed ?? 0) >= MAX_IP_FAILS) return null;
+    }
     const [row] = await tx
       .insert(loginAttempts)
       .values({ identifier, ip, ok: false })
@@ -125,11 +141,26 @@ export async function staffLogin(
       userAgent: ua?.slice(0, 300) ?? null,
     });
   });
+  await pruneAuthRecords().catch(() => undefined);
   return {
     status: "ok",
     token,
     employee: { employeeId: emp.employeeId, name: emp.name, role: emp.role },
   };
+}
+
+/**
+ * Removes old technical rows: sessions expired for a while, and login attempts older than the
+ * rate-limit history needs. Only auth tables, never school data. Runs after a successful login.
+ */
+export async function pruneAuthRecords(now = Date.now()): Promise<void> {
+  const { db } = getDb();
+  await db
+    .delete(authSessions)
+    .where(lt(authSessions.expiresAt, new Date(now - SESSION_KEEP_DAYS_AFTER_EXPIRY * 86_400_000)));
+  await db
+    .delete(loginAttempts)
+    .where(lt(loginAttempts.at, new Date(now - ATTEMPT_KEEP_DAYS * 86_400_000)));
 }
 
 /** Valid only while the session is unexpired and the account's authVersion/active state is unchanged. */

@@ -992,9 +992,9 @@ export function CanteenShiftsPage() {
                 ) : x.closedAt && can(emp, "canteen.reports") && can(emp, "finance.entry") ? (
                   <Button
                     variant="outline"
-                    onClick={() =>
+                    onClick={async () =>
                       notify(
-                        canteen.submitSettlement(x.id, emp.id),
+                        await canteen.submitSettlement(x.id, emp.id),
                         "Settlement sent to Accounts approval",
                       )
                     }

@@ -113,7 +113,10 @@ export const loginAttempts = pgTable(
     ok: boolean("ok").notNull(),
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("login_attempts_ident_idx").on(t.identifier, t.at)],
+  (t) => [
+    index("login_attempts_ident_idx").on(t.identifier, t.at),
+    index("login_attempts_ip_idx").on(t.ip, t.at),
+  ],
 );
 
 export const attendance = pgTable(
@@ -279,12 +282,22 @@ export const moneyEntries = pgTable(
   "money_entries",
   {
     id: text("id").primaryKey(),
+    // Client key for one attempt. A repeat with the same key returns the first result, never a second row.
+    idempotencyKey: text("idempotency_key").unique(),
     kind: text("kind").notNull(), // income | expense
     day: date("day").notNull(),
     account: text("account").notNull(),
     head: text("head").notNull(),
     studentId: text("student_id"),
     description: text("description").notNull().default(""),
+    // Detail fields the Finance screens show; kept here so no entry loses them on the server.
+    campus: text("campus").notNull().default(""),
+    qty: integer("qty").notNull().default(1),
+    note: text("note").notNull().default(""),
+    receivedBy: text("received_by").notNull().default(""),
+    subHead: text("sub_head").notNull().default(""),
+    expenseType: text("expense_type").notNull().default(""),
+    payee: text("payee").notNull().default(""),
     amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
     status: text("status").notNull().default("Pending"), // Pending | Approved | Rejected
     byId: text("by_id")
@@ -295,6 +308,7 @@ export const moneyEntries = pgTable(
   },
   (t) => [
     check("money_entries_kind_ck", sql`${t.kind} in ('income','expense')`),
+    check("money_entries_qty_ck", sql`${t.qty} > 0`),
     check("money_entries_status_ck", sql`${t.status} in ('Pending','Approved','Rejected')`),
     check("money_entries_account_ck", sql`${t.account} in ('Cash','Bank','Other')`),
     check("money_entries_amount_ck", sql`${t.amount} > 0`),
@@ -535,6 +549,8 @@ export const feeReceipts = pgTable(
   "fee_receipts",
   {
     id: text("id").primaryKey(),
+    // Client key for one attempt. A repeat with the same key returns the first receipt, never a second one.
+    idempotencyKey: text("idempotency_key").unique(),
     receiptNo: text("receipt_no").notNull().unique(),
     studentId: text("student_id").notNull(),
     day: date("day").notNull(),
@@ -593,4 +609,30 @@ export const auditLog = pgTable(
     ip: text("ip"),
   },
   (t) => [index("audit_log_entity_idx").on(t.entity, t.entityId)],
+);
+
+/**
+ * A departmental budget plan. Lines are kept as one jsonb list on the row, so a draft can be edited
+ * without deleting anything. Status moves once: Draft → Submitted → Approved | Rejected.
+ */
+export const budgets = pgTable(
+  "budgets",
+  {
+    id: text("id").primaryKey(),
+    program: text("program").notNull(),
+    guests: integer("guests").notNull().default(0),
+    campus: text("campus").notNull().default(""),
+    day: date("day").notNull(),
+    lines: jsonb("lines").notNull(),
+    status: text("status").notNull().default("Draft"),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    decidedBy: text("decided_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("budgets_status_ck", sql`${t.status} in ('Draft','Submitted','Approved','Rejected')`),
+    check("budgets_guests_ck", sql`${t.guests} >= 0`),
+  ],
 );
