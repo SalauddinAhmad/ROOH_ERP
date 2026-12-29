@@ -27,6 +27,12 @@ vi.mock("./finance-karz.functions", () => ({
   disburseKarzFn: server("karz-disburse"),
   repayKarzFn: server("karz-repay"),
 }));
+vi.mock("./finance-entries.functions", () => ({
+  createMoneyEntryFn: server("money-create"),
+  decideMoneyEntryFn: server("money-decide"),
+  listMoneyEntriesFn: async () => [],
+  listTransfersFn: async () => [],
+}));
 vi.mock("./finance-state.functions", () => ({
   loadFinanceStateFn: async () => ({
     opening: { Cash: 0, Bank: 0, Other: 0 },
@@ -70,6 +76,48 @@ describe("finance store idempotency keys", () => {
     state.next = [{ ok: false, message: "refused" }];
     await assignPetty(assignInput);
     await assignPetty({ ...assignInput, assigned: 600 });
+    expect(calls[0]!.key).not.toBe(calls[1]!.key);
+  });
+
+  it("an income retry after a dropped connection reuses the key, so one row is written", async () => {
+    const { submitServerIncome } = await import("./finance-store");
+    const income = {
+      date: "2026-02-01",
+      account: "Cash" as const,
+      head: "Tuition",
+      studentId: "S-100",
+      note: "Feb tuition",
+      amount: 1200,
+      qty: 1,
+      campus: "Uttara",
+      receivedBy: "emp-3",
+    };
+    state.next = [{ ok: true, message: "throw" }];
+    const first = await submitServerIncome(income as never);
+    expect(first.ok).toBe(false);
+    const retry = await submitServerIncome(income as never);
+    expect(retry.ok).toBe(true);
+    expect(calls.filter((c) => c.fn === "money-create")).toHaveLength(2);
+    expect(calls[0]!.key).toMatch(/^[0-9a-f]{32}$/);
+    expect(calls[1]!.key).toBe(calls[0]!.key);
+  });
+
+  it("a finished income entry frees its key, so the next identical entry is a new row", async () => {
+    const { submitServerExpense } = await import("./finance-store");
+    const expense = {
+      date: "2026-02-02",
+      account: "Cash" as const,
+      head: "Utilities",
+      subHead: "Electricity",
+      description: "Feb bill",
+      to: "DESCO",
+      type: "Operating" as const,
+      amount: 900,
+      campus: "Uttara",
+    };
+    await submitServerExpense(expense as never);
+    await submitServerExpense(expense as never);
+    expect(calls.filter((c) => c.fn === "money-create")).toHaveLength(2);
     expect(calls[0]!.key).not.toBe(calls[1]!.key);
   });
 });

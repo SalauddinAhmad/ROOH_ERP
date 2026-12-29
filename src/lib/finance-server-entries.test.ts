@@ -183,7 +183,7 @@ describe("server-backed finance writes", () => {
     expect(r).toEqual({ ok: true });
     const sent = serverCalls.create.mock.calls[0]?.[0]?.data;
     expect(sent.kind).toBe("income");
-    expect(sent.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(sent.idempotencyKey).toMatch(/^[0-9a-f]{32}$/);
     expect(getFinance().incomes.map((x) => x.id)).toEqual(["ME-9"]);
   });
 

@@ -851,9 +851,6 @@ export async function loadServerEntries(): Promise<R> {
   }
 }
 
-/** One key per submit, so a double click or a retry after a dropped connection writes one row. */
-const newKey = (): string => crypto.randomUUID();
-
 /** Pass a stable key when a retry must write the same row once (e.g. a posting made by another module). */
 export async function submitServerIncome(
   i: Omit<Income, "id" | "status" | "checkedBy" | "byId">,
@@ -861,23 +858,25 @@ export async function submitServerIncome(
 ): Promise<R> {
   const refused = postingError(i.date, i.amount);
   if (refused) return fail(refused);
+  const data = {
+    kind: "income" as const,
+    day: i.date,
+    account: i.account,
+    head: i.head,
+    studentId: i.studentId,
+    description: i.note,
+    amount: i.amount,
+    qty: i.qty,
+    campus: i.campus,
+    note: i.note,
+    receivedBy: i.receivedBy,
+  };
+  const fingerprint = "money-income|" + JSON.stringify(data);
   try {
     const r = await createMoneyEntryFn({
-      data: {
-        kind: "income",
-        day: i.date,
-        account: i.account,
-        head: i.head,
-        studentId: i.studentId,
-        description: i.note,
-        amount: i.amount,
-        qty: i.qty,
-        campus: i.campus,
-        note: i.note,
-        receivedBy: i.receivedBy,
-        idempotencyKey: idempotencyKey ?? newKey(),
-      },
+      data: { ...data, idempotencyKey: idempotencyKey ?? keyFor(fingerprint) },
     });
+    pendingKeys.delete(fingerprint);
     if (!r.ok) return fail(r.message);
     return loadServerEntries();
   } catch (e) {
@@ -891,23 +890,25 @@ export async function submitServerExpense(
 ): Promise<R> {
   const refused = postingError(e.date, e.amount);
   if (refused) return fail(refused);
+  const data = {
+    kind: "expense" as const,
+    day: e.date,
+    account: e.account,
+    head: e.head,
+    studentId: "",
+    description: e.description,
+    amount: e.amount,
+    campus: e.campus,
+    subHead: e.subHead,
+    expenseType: e.type,
+    payee: e.to,
+  };
+  const fingerprint = "money-expense|" + JSON.stringify(data);
   try {
     const r = await createMoneyEntryFn({
-      data: {
-        kind: "expense",
-        day: e.date,
-        account: e.account,
-        head: e.head,
-        studentId: "",
-        description: e.description,
-        amount: e.amount,
-        campus: e.campus,
-        subHead: e.subHead,
-        expenseType: e.type,
-        payee: e.to,
-        idempotencyKey: idempotencyKey ?? newKey(),
-      },
+      data: { ...data, idempotencyKey: idempotencyKey ?? keyFor(fingerprint) },
     });
+    pendingKeys.delete(fingerprint);
     if (!r.ok) return fail(r.message);
     return loadServerEntries();
   } catch (err) {
