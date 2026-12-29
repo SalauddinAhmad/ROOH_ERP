@@ -1046,7 +1046,8 @@ function OpeningBalanceCard({ opening }: { opening: Record<Account, number> }) {
   const unset = ACCOUNTS.filter((a) => !(opening[a] > 0));
   const [acc, setAcc] = useState<Account | "">(""),
     [amount, setAmount] = useState(""),
-    [asOf, setAsOf] = useState(firstOfMonth());
+    [asOf, setAsOf] = useState(firstOfMonth()),
+    [sure, setSure] = useState(false);
   if (me?.role !== "super_admin") return null;
   const save = async () => {
     if (!acc) return void toast.error("Choose an account");
@@ -1058,6 +1059,7 @@ function OpeningBalanceCard({ opening }: { opening: Record<Account, number> }) {
     ) {
       setAmount("");
       setAcc("");
+      setSure(false);
     }
   };
   return (
@@ -1085,9 +1087,15 @@ function OpeningBalanceCard({ opening }: { opening: Record<Account, number> }) {
           <DateField label="Opening as of" value={asOf} onChange={setAsOf} />
           <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={12} />
           <div className="flex items-end">
-            <button type="button" onClick={save} className={btn}>
+            <button type="button" onClick={save} disabled={!sure} className={btn}>
               Save opening
             </button>
+          </div>
+          <div className="sm:col-span-4">
+            <p className="mb-2 text-sm font-semibold text-destructive">
+              This cannot be changed after saving.
+            </p>
+            <Sure v={sure} set={setSure} />
           </div>
         </div>
       )}

@@ -21,6 +21,7 @@ import {
   round2,
 } from "./finance-ledger-rules";
 import { today } from "./dates";
+import { REPLAY_MISMATCH } from "./idempotency-rules";
 
 export type KarzResult = { ok: true } | { ok: false; message: string };
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["db"]["transaction"]>[0]>[0];
@@ -245,11 +246,22 @@ export async function repayKarz(
         sql`select pg_advisory_xact_lock(hashtext(${"karz_repay:" + idempotencyKey}))`,
       );
       const [first] = await tx
-        .select({ id: karzRepayments.id })
+        .select({
+          loanId: karzRepayments.loanId,
+          amount: karzRepayments.amount,
+          byId: karzRepayments.byId,
+        })
         .from(karzRepayments)
         .where(eq(karzRepayments.idempotencyKey, idempotencyKey))
         .limit(1);
-      if (first) return { ok: true as const };
+      if (first) {
+        // The day is not compared: a retry after midnight must still find the first repayment.
+        const same =
+          first.loanId === loanId &&
+          Number(first.amount) === round2(amount) &&
+          first.byId === actor.employeeId;
+        return same ? { ok: true as const } : { ok: false as const, message: REPLAY_MISMATCH };
+      }
     }
     await tx
       .select({ id: karzLoans.id })

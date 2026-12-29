@@ -100,4 +100,51 @@ describe("retried money writes do not post twice", () => {
     expect(await count("karz_repayments", "idempotency_key = 'repay-key-0001'")).toBe(1);
     expect(await count("finance_ledger", "source_type = 'karz_repay'")).toBe(1);
   });
+
+  it("a reused key with different details or another user is refused, not dropped silently", async () => {
+    const { assignPetty, addPettyLine } = await import("./finance-petty-bills.server");
+    const { repayKarz } = await import("./finance-karz.server");
+    const { REPLAY_MISMATCH } = await import("./idempotency-rules");
+
+    const assign = { empId: "emp-3", day: "2026-02-01", assigned: 500 };
+    expect(
+      await assignPetty({ ...assign, assigned: 999 }, accountant, "PC-3", "assign-key-001"),
+    ).toEqual({
+      ok: false,
+      message: REPLAY_MISMATCH,
+    });
+    expect(await assignPetty(assign, chairman, "PC-4", "assign-key-001")).toEqual({
+      ok: false,
+      message: REPLAY_MISMATCH,
+    });
+    expect(await count("petty_advances", "idempotency_key = 'assign-key-001'")).toBe(1);
+
+    const line = { day: "2026-02-02", description: "Chalk", amount: 50 };
+    expect(
+      await addPettyLine("PC-1", { ...line, description: "Pens" }, accountant, "line-key-0001"),
+    ).toEqual({ ok: false, message: REPLAY_MISMATCH });
+    expect(await count("petty_lines", "idempotency_key = 'line-key-0001'")).toBe(1);
+
+    expect(await repayKarz("KZ-1", 2000, accountant, "repay-key-0001")).toEqual({
+      ok: false,
+      message: REPLAY_MISMATCH,
+    });
+    expect(await count("karz_repayments", "idempotency_key = 'repay-key-0001'")).toBe(1);
+  });
+
+  it("opening balance: Chairman only, and only once per account", async () => {
+    const { setOpeningBalance } = await import("./finance-opening.server");
+    const bank = { account: "Bank" as const, amount: 5000, asOf: "2026-01-15" };
+
+    expect(await setOpeningBalance(bank, accountant)).toEqual({
+      ok: false,
+      message: "Only the Chairman may set an opening balance",
+    });
+    expect(await setOpeningBalance(bank, chairman)).toEqual({ ok: true });
+    expect(await setOpeningBalance(bank, chairman)).toEqual({
+      ok: false,
+      message: "Opening balance is already set for this account",
+    });
+    expect(await count("finance_ledger", "source_type = 'opening' AND account = 'Bank'")).toBe(1);
+  });
 });

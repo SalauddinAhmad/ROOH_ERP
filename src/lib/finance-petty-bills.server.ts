@@ -18,6 +18,7 @@ import {
   round2,
 } from "./finance-ledger-rules";
 import { isDateLocked } from "./finance-controls-rules";
+import { REPLAY_MISMATCH } from "./idempotency-rules";
 import { today } from "./dates";
 
 export type PettyBillResult = { ok: true } | { ok: false; message: string };
@@ -39,11 +40,23 @@ export async function assignPetty(
         sql`select pg_advisory_xact_lock(hashtext(${"petty_advance:" + idempotencyKey}))`,
       );
       const [first] = await tx
-        .select({ id: pettyAdvances.id })
+        .select({
+          empId: pettyAdvances.empId,
+          day: pettyAdvances.day,
+          assigned: pettyAdvances.assigned,
+          byId: pettyAdvances.byId,
+        })
         .from(pettyAdvances)
         .where(eq(pettyAdvances.idempotencyKey, idempotencyKey))
         .limit(1);
-      if (first) return { ok: true as const };
+      if (first) {
+        const same =
+          first.empId === empId &&
+          first.day === input.day &&
+          Number(first.assigned) === round2(input.assigned) &&
+          first.byId === actor.employeeId;
+        return same ? { ok: true as const } : { ok: false as const, message: REPLAY_MISMATCH };
+      }
     }
     const open = await tx
       .select({ id: pettyAdvances.id })
@@ -110,11 +123,25 @@ export async function addPettyLine(
         sql`select pg_advisory_xact_lock(hashtext(${"petty_line:" + idempotencyKey}))`,
       );
       const [first] = await tx
-        .select({ id: pettyLines.id })
+        .select({
+          advanceId: pettyLines.advanceId,
+          day: pettyLines.day,
+          description: pettyLines.description,
+          amount: pettyLines.amount,
+          byId: pettyLines.byId,
+        })
         .from(pettyLines)
         .where(eq(pettyLines.idempotencyKey, idempotencyKey))
         .limit(1);
-      if (first) return { ok: true as const };
+      if (first) {
+        const same =
+          first.advanceId === advanceId &&
+          first.day === line.day &&
+          first.description === line.description.trim() &&
+          Number(first.amount) === round2(line.amount) &&
+          first.byId === actor.employeeId;
+        return same ? { ok: true as const } : { ok: false as const, message: REPLAY_MISMATCH };
+      }
     }
     const [advance] = await tx
       .select({ status: pettyAdvances.status })

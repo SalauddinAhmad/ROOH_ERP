@@ -643,9 +643,9 @@ async function writeThenReload(write: () => Promise<WriteResult>): Promise<R> {
   return { ok: true };
 }
 
-// Idempotency keys: one key per identical pending request. A retry of the same request (double click,
-// dropped connection) sends the same key, so the server writes it once. The key is dropped only after
-// the server says ok, so a request that failed can be retried with the same key.
+// Idempotency keys: one key per identical pending request. A retry of the same request after a dropped
+// connection sends the same key, so the server writes it once. The key is dropped once the server has
+// answered (ok or refused): a refused request wrote nothing, so the next attempt may use a fresh key.
 const pendingKeys = new Map<string, string>();
 function keyFor(fingerprint: string): string {
   const known = pendingKeys.get(fingerprint);
@@ -668,7 +668,7 @@ export async function assignPetty(p: {
   const fingerprint = "petty-assign|" + JSON.stringify(data);
   return writeThenReload(async () => {
     const r = await assignPettyFn({ data: { ...data, idempotencyKey: keyFor(fingerprint) } });
-    if (r.ok) pendingKeys.delete(fingerprint);
+    pendingKeys.delete(fingerprint);
     return r;
   });
 }
@@ -680,7 +680,7 @@ export async function addPettyLine(advanceId: string, l: PettyLine): Promise<R> 
   const fingerprint = "petty-line|" + JSON.stringify(data);
   return writeThenReload(async () => {
     const r = await addPettyLineFn({ data: { ...data, idempotencyKey: keyFor(fingerprint) } });
-    if (r.ok) pendingKeys.delete(fingerprint);
+    pendingKeys.delete(fingerprint);
     return r;
   });
 }
@@ -817,7 +817,7 @@ export async function repayKarz(loanId: string, amount: number): Promise<R> {
     const r = await repayKarzFn({
       data: { loanId, amount, idempotencyKey: keyFor(fingerprint) },
     });
-    if (r.ok) pendingKeys.delete(fingerprint);
+    pendingKeys.delete(fingerprint);
     return r;
   });
 }

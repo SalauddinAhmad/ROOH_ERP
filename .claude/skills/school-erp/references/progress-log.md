@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-29 — Review fixes: replay refuses reused key with different details or another user; opening balance needs confirm; store drops key after any server answer
+- Pending: Fee/income/expense idempotency not added; migration 0008-0012 live check; VALIDATE CONSTRAINT 0008
+- Checks: tsc clean; eslint clean; vitest 53 files 504 tests pass incl. replay mismatch and opening tests
+
 ## 2026-12-29 — Chairman-only opening balance card on Transaction Accounts; store wrapper setOpeningBalance calls server fn
 - Pending: Opening UI not browser-tested (needs DB); migration 0008-0012 live check; VALIDATE CONSTRAINT 0008
 - Checks: tsc clean; eslint clean; vitest 53 files 502 tests pass
