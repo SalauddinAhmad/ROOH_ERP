@@ -54,6 +54,7 @@ import {
   loadServerFinance,
   payBill,
   repayKarz,
+  setOpeningBalance,
   requestKarz,
   saveBudget,
   settlePetty,
@@ -1039,6 +1040,61 @@ function useLedger() {
   return { f, rows: useMemo(() => ledger(f, pays), [f, pays]) };
 }
 
+/** Chairman-only: set each account's one-time opening balance. Shown only to super_admin; the server re-checks. */
+function OpeningBalanceCard({ opening }: { opening: Record<Account, number> }) {
+  const me = useEmployee();
+  const unset = ACCOUNTS.filter((a) => !(opening[a] > 0));
+  const [acc, setAcc] = useState<Account | "">(""),
+    [amount, setAmount] = useState(""),
+    [asOf, setAsOf] = useState(firstOfMonth());
+  if (me?.role !== "super_admin") return null;
+  const save = async () => {
+    if (!acc) return void toast.error("Choose an account");
+    if (
+      await okAsync(
+        setOpeningBalance({ account: acc, amount: Number(amount), asOf }),
+        `${acc} opening balance saved`,
+      )
+    ) {
+      setAmount("");
+      setAcc("");
+    }
+  };
+  return (
+    <Card title="Opening balance (Chairman only)">
+      <p className="mb-3 text-sm text-muted-foreground">
+        Set once per account, dated before its first entry. It cannot be changed after it is saved.
+      </p>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {ACCOUNTS.map((a) => (
+          <Pill key={a} tone={opening[a] > 0 ? "success" : "brand"}>
+            {a}: {opening[a] > 0 ? `set (${taka(opening[a])})` : "not set"}
+          </Pill>
+        ))}
+      </div>
+      {unset.length === 0 ? (
+        <p className="text-sm">All accounts have an opening balance.</p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Sel
+            label="Account *"
+            value={acc}
+            onChange={(v) => setAcc(v as Account)}
+            options={unset}
+          />
+          <DateField label="Opening as of" value={asOf} onChange={setAsOf} />
+          <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={12} />
+          <div className="flex items-end">
+            <button type="button" onClick={save} className={btn}>
+              Save opening
+            </button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export function AccountsPage({ daily }: { daily?: boolean }) {
   useServerEntries();
   const { f, rows } = useLedger();
@@ -1060,6 +1116,9 @@ export function AccountsPage({ daily }: { daily?: boolean }) {
       action={<PrintBtn />}
     >
       <BalanceCards />
+      <div className="print:hidden">
+        <OpeningBalanceCard opening={f.opening} />
+      </div>
       <Card>
         <div className="mb-4 flex flex-wrap gap-2 print:hidden" role="tablist">
           {ACCOUNTS.map((a) => (

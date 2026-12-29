@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-29 — Chairman-only opening balance card on Transaction Accounts; store wrapper setOpeningBalance calls server fn
+- Pending: Opening UI not browser-tested (needs DB); migration 0008-0012 live check; VALIDATE CONSTRAINT 0008
+- Checks: tsc clean; eslint clean; vitest 53 files 502 tests pass
+
 ## 2026-12-29 — Store sends idempotency keys for petty assign, petty line and karz repay; key kept on failure, freed on success, fingerprint-bound
 - Pending: Keys reset on page reload (in-memory); migration 0008-0012 live apply not verified; VALIDATE CONSTRAINT 0008; opening balance UI
 - Checks: tsc clean; eslint clean; vitest 53 files 502 tests pass incl. finance-keys.test.ts

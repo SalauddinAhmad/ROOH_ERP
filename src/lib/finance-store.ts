@@ -28,6 +28,7 @@ import {
   settlePettyFn,
 } from "./finance-petty-bills.functions";
 import { requestKarzFn, signKarzFn, disburseKarzFn, repayKarzFn } from "./finance-karz.functions";
+import { setOpeningBalanceFn } from "./finance-opening.functions";
 import { budgetLinesProblem } from "./finance-budget-rules";
 
 export const ACCOUNTS = ["Cash", "Bank", "Other"] as const;
@@ -799,6 +800,15 @@ export async function signKarz(
 
 export async function disburseKarz(loanId: string, account: Account): Promise<R> {
   return writeThenReload(() => disburseKarzFn({ data: { loanId, account } }));
+}
+
+/** Chairman sets an account's one-time opening balance. The server enforces the rule and the role. */
+export async function setOpeningBalance(p: {
+  account: Account;
+  amount: number;
+  asOf: string;
+}): Promise<R> {
+  return writeThenReload(() => setOpeningBalanceFn({ data: p }));
 }
 
 export async function repayKarz(loanId: string, amount: number): Promise<R> {
