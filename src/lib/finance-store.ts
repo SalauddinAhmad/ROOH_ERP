@@ -642,6 +642,20 @@ async function writeThenReload(write: () => Promise<WriteResult>): Promise<R> {
   return { ok: true };
 }
 
+// Idempotency keys: one key per identical pending request. A retry of the same request (double click,
+// dropped connection) sends the same key, so the server writes it once. The key is dropped only after
+// the server says ok, so a request that failed can be retried with the same key.
+const pendingKeys = new Map<string, string>();
+function keyFor(fingerprint: string): string {
+  const known = pendingKeys.get(fingerprint);
+  if (known) return known;
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const key = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  pendingKeys.set(fingerprint, key);
+  return key;
+}
+
 export async function assignPetty(p: {
   empId: string;
   date: string;
@@ -649,19 +663,25 @@ export async function assignPetty(p: {
 }): Promise<R> {
   const refused = postingError(p.date, p.assigned);
   if (refused) return fail(refused);
-  return writeThenReload(() =>
-    assignPettyFn({ data: { empId: p.empId, day: p.date, assigned: p.assigned } }),
-  );
+  const data = { empId: p.empId, day: p.date, assigned: p.assigned };
+  const fingerprint = "petty-assign|" + JSON.stringify(data);
+  return writeThenReload(async () => {
+    const r = await assignPettyFn({ data: { ...data, idempotencyKey: keyFor(fingerprint) } });
+    if (r.ok) pendingKeys.delete(fingerprint);
+    return r;
+  });
 }
 
 export async function addPettyLine(advanceId: string, l: PettyLine): Promise<R> {
   const refused = postingError(l.date, l.amount);
   if (refused) return fail(refused);
-  return writeThenReload(() =>
-    addPettyLineFn({
-      data: { advanceId, day: l.date, description: l.description, amount: l.amount },
-    }),
-  );
+  const data = { advanceId, day: l.date, description: l.description, amount: l.amount };
+  const fingerprint = "petty-line|" + JSON.stringify(data);
+  return writeThenReload(async () => {
+    const r = await addPettyLineFn({ data: { ...data, idempotencyKey: keyFor(fingerprint) } });
+    if (r.ok) pendingKeys.delete(fingerprint);
+    return r;
+  });
 }
 
 export async function settlePetty(advanceId: string): Promise<R> {
@@ -782,7 +802,14 @@ export async function disburseKarz(loanId: string, account: Account): Promise<R>
 }
 
 export async function repayKarz(loanId: string, amount: number): Promise<R> {
-  return writeThenReload(() => repayKarzFn({ data: { loanId, amount } }));
+  const fingerprint = "karz-repay|" + JSON.stringify({ loanId, amount });
+  return writeThenReload(async () => {
+    const r = await repayKarzFn({
+      data: { loanId, amount, idempotencyKey: keyFor(fingerprint) },
+    });
+    if (r.ok) pendingKeys.delete(fingerprint);
+    return r;
+  });
 }
 
 // ---------- Server-backed income, expense and transfer entries ----------

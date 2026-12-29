@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-29 — Store sends idempotency keys for petty assign, petty line and karz repay; key kept on failure, freed on success, fingerprint-bound
+- Pending: Keys reset on page reload (in-memory); migration 0008-0012 live apply not verified; VALIDATE CONSTRAINT 0008; opening balance UI
+- Checks: tsc clean; eslint clean; vitest 53 files 502 tests pass incl. finance-keys.test.ts
+
 ## 2026-12-29 — Idempotency keys added for petty advance, petty line and karz repayment (migration 0012, optional key on server functions, replay returns first result)
 - Pending: UI does not send idempotency keys yet; migration 0008-0012 live apply not verified; VALIDATE CONSTRAINT 0008; opening balance UI
 - Checks: tsc clean; vitest 52 files 499 tests pass incl. finance-replay.server.test.ts
