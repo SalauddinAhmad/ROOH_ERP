@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-29 — Idempotency keys added for petty advance, petty line and karz repayment (migration 0012, optional key on server functions, replay returns first result)
+- Pending: UI does not send idempotency keys yet; migration 0008-0012 live apply not verified; VALIDATE CONSTRAINT 0008; opening balance UI
+- Checks: tsc clean; vitest 52 files 499 tests pass incl. finance-replay.server.test.ts
+
 ## 2026-12-29 — Petty cash, karz and finance state server tests added (PGlite, real migrations and server writes); committed to feat/finance-server-tests as 0e88fd8, not pushed
 - Pending: Migration 0008-0011 live apply not verified; idempotency keys for petty assign, petty line, karz repay; VALIDATE CONSTRAINT for 0008; opening balance UI
 - Checks: bunx tsc --noEmit clean; eslint on new test files clean; bunx vitest run 51 files, 498 tests pass

@@ -233,12 +233,24 @@ export async function repayKarz(
   loanId: string,
   amount: number,
   actor: StaffIdentity,
+  idempotencyKey?: string,
 ): Promise<KarzResult> {
   if (!serverPermsOf(actor.role).includes("finance.entry"))
     return { ok: false, message: "You do not have permission to enter money" };
   const day = today();
   const { db } = getDb();
   return db.transaction(async (tx) => {
+    if (idempotencyKey) {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${"karz_repay:" + idempotencyKey}))`,
+      );
+      const [first] = await tx
+        .select({ id: karzRepayments.id })
+        .from(karzRepayments)
+        .where(eq(karzRepayments.idempotencyKey, idempotencyKey))
+        .limit(1);
+      if (first) return { ok: true as const };
+    }
     await tx
       .select({ id: karzLoans.id })
       .from(karzLoans)
@@ -257,6 +269,7 @@ export async function repayKarz(
       loanId,
       day,
       amount: String(round2(amount)),
+      idempotencyKey: idempotencyKey ?? null,
       byId: actor.employeeId,
     });
     await tx.insert(financeLedger).values({

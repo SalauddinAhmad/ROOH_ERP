@@ -26,6 +26,7 @@ export async function assignPetty(
   input: { empId: string; day: string; assigned: number },
   actor: StaffIdentity,
   id: string,
+  idempotencyKey?: string,
 ): Promise<PettyBillResult> {
   if (!serverPermsOf(actor.role).includes("finance.entry"))
     return { ok: false, message: "You do not have permission to enter money" };
@@ -33,6 +34,17 @@ export async function assignPetty(
   if (!empId) return { ok: false, message: "Choose a person" };
   const { db } = getDb();
   return db.transaction(async (tx) => {
+    if (idempotencyKey) {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${"petty_advance:" + idempotencyKey}))`,
+      );
+      const [first] = await tx
+        .select({ id: pettyAdvances.id })
+        .from(pettyAdvances)
+        .where(eq(pettyAdvances.idempotencyKey, idempotencyKey))
+        .limit(1);
+      if (first) return { ok: true as const };
+    }
     const open = await tx
       .select({ id: pettyAdvances.id })
       .from(pettyAdvances)
@@ -54,6 +66,7 @@ export async function assignPetty(
       day: input.day,
       assigned: amount,
       status: "Open",
+      idempotencyKey: idempotencyKey ?? null,
       byId: actor.employeeId,
     });
     await tx.insert(financeLedger).values({
@@ -82,6 +95,7 @@ export async function addPettyLine(
   advanceId: string,
   line: { day: string; description: string; amount: number },
   actor: StaffIdentity,
+  idempotencyKey?: string,
 ): Promise<PettyBillResult> {
   if (!serverPermsOf(actor.role).includes("finance.entry"))
     return { ok: false, message: "You do not have permission to enter money" };
@@ -91,6 +105,17 @@ export async function addPettyLine(
     return { ok: false, message: "Describe what the money was spent on" };
   const { db } = getDb();
   return db.transaction(async (tx) => {
+    if (idempotencyKey) {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${"petty_line:" + idempotencyKey}))`,
+      );
+      const [first] = await tx
+        .select({ id: pettyLines.id })
+        .from(pettyLines)
+        .where(eq(pettyLines.idempotencyKey, idempotencyKey))
+        .limit(1);
+      if (first) return { ok: true as const };
+    }
     const [advance] = await tx
       .select({ status: pettyAdvances.status })
       .from(pettyAdvances)
@@ -103,6 +128,7 @@ export async function addPettyLine(
       day: line.day,
       description: line.description.trim(),
       amount: String(round2(line.amount)),
+      idempotencyKey: idempotencyKey ?? null,
       byId: actor.employeeId,
     });
     await tx.insert(auditLog).values({

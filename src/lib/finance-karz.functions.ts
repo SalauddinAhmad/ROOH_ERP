@@ -57,8 +57,21 @@ export const disburseKarzFn = createServerFn({ method: "POST" })
 
 export const repayKarzFn = createServerFn({ method: "POST" })
   .middleware([requireStaff("finance.entry")])
-  .inputValidator((d: unknown) => z.object({ loanId: LOAN_ID, amount: z.number() }).parse(d))
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        loanId: LOAN_ID,
+        amount: z.number(),
+        idempotencyKey: z
+          .string()
+          .min(8)
+          .max(80)
+          .regex(/^[A-Za-z0-9_-]+$/)
+          .optional(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     const { repayKarz } = await import("./finance-karz.server");
-    return repayKarz(data.loanId, data.amount, context.staff);
+    return repayKarz(data.loanId, data.amount, context.staff, data.idempotencyKey);
   });

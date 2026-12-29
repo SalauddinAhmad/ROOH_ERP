@@ -6,15 +6,30 @@ import { requireStaff } from "./require-staff";
 
 const ACCOUNT = z.enum(["Cash", "Bank", "Other"]);
 const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+// Optional client key: the same key sent twice (double click, retry) writes one row.
+const KEY = z
+  .string()
+  .min(8)
+  .max(80)
+  .regex(/^[A-Za-z0-9_-]+$/)
+  .optional();
 
 export const assignPettyFn = createServerFn({ method: "POST" })
   .middleware([requireStaff("finance.entry")])
   .inputValidator((d: unknown) =>
-    z.object({ empId: z.string().min(1).max(40), day: DAY, assigned: z.number() }).parse(d),
+    z
+      .object({
+        empId: z.string().min(1).max(40),
+        day: DAY,
+        assigned: z.number(),
+        idempotencyKey: KEY,
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { assignPetty } = await import("./finance-petty-bills.server");
-    return assignPetty(data, context.staff, `PC-${crypto.randomUUID()}`);
+    const { idempotencyKey, ...input } = data;
+    return assignPetty(input, context.staff, `PC-${crypto.randomUUID()}`, idempotencyKey);
   });
 
 export const addPettyLineFn = createServerFn({ method: "POST" })
@@ -26,13 +41,14 @@ export const addPettyLineFn = createServerFn({ method: "POST" })
         day: DAY,
         description: z.string().max(300),
         amount: z.number(),
+        idempotencyKey: KEY,
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { addPettyLine } = await import("./finance-petty-bills.server");
-    const { advanceId, ...line } = data;
-    return addPettyLine(advanceId, line, context.staff);
+    const { advanceId, idempotencyKey, ...line } = data;
+    return addPettyLine(advanceId, line, context.staff, idempotencyKey);
   });
 
 export const settlePettyFn = createServerFn({ method: "POST" })
