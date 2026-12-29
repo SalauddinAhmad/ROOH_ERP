@@ -16,8 +16,12 @@ const rowsOf = (table: unknown) =>
 const db = {
   transaction: async (work: (tx: unknown) => Promise<unknown>) => {
     let release = () => {};
+    let held = false;
     // The advisory lock: the next transaction that asks for it waits until this one ends.
+    // Taking a second lock inside the same transaction does not wait for itself (as in Postgres).
     const execute = async () => {
+      if (held) return;
+      held = true;
       const before = lock;
       lock = new Promise<void>((done) => (release = done));
       await before;
@@ -28,12 +32,17 @@ const db = {
       release();
     }
   },
-  select: () => ({
+  select: (fields?: Record<string, unknown>) => ({
     from: (table: unknown) => {
       const query = {
         where: () => query,
         orderBy: () => query,
         limit: async (n: number) => rowsOf(table).slice(0, n),
+        // The per-address failure count (select with count()) resolves to one row.
+        then: (ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) =>
+          Promise.resolve(
+            fields ? [{ failed: attempts.filter((a) => !a.ok).length }] : rowsOf(table),
+          ).then(ok, bad),
       };
       return query;
     },

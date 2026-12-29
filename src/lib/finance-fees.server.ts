@@ -218,6 +218,8 @@ export interface CollectInput {
   reference: string;
   note: string;
   lines: { chargeId: string; amount: number }[];
+  /** One key per submit attempt. A repeat with the same key returns the first receipt. */
+  idempotencyKey?: string | undefined;
 }
 
 export async function collectFee(input: CollectInput, actor: StaffIdentity): Promise<FeeResult> {
@@ -231,6 +233,16 @@ export async function collectFee(input: CollectInput, actor: StaffIdentity): Pro
       .from(feeCharges)
       .where(eq(feeCharges.studentId, input.studentId))
       .for("update");
+    // Replay check comes after the lock: the first attempt has already used these dues, so the
+    // due check below would refuse a genuine repeat. Same key → same receipt, nothing new written.
+    if (input.idempotencyKey) {
+      const [first] = await tx
+        .select({ id: feeReceipts.id })
+        .from(feeReceipts)
+        .where(eq(feeReceipts.idempotencyKey, input.idempotencyKey))
+        .limit(1);
+      if (first) return { ok: true as const, id: first.id };
+    }
     const states = await chargeStates(tx, input.studentId);
     const byId = new Map(states.map((s) => [s.id, s]));
     const problem = collectProblem({
@@ -249,6 +261,7 @@ export async function collectFee(input: CollectInput, actor: StaffIdentity): Pro
     const id = `FR-${randomUUID()}`;
     await tx.insert(feeReceipts).values({
       id,
+      idempotencyKey: input.idempotencyKey ?? null,
       receiptNo: await nextReceiptNo(tx, input.day),
       studentId: input.studentId,
       day: input.day,

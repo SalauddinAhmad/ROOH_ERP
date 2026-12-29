@@ -48,9 +48,16 @@ export interface NewEntryInput {
   studentId: string;
   description: string;
   amount: number;
+  /** One key per submit attempt. A repeat with the same key returns the first result. */
+  idempotencyKey?: string | undefined;
 }
 
-/** Record a new income or expense as Pending. It does not touch the ledger until approved. */
+/**
+ * Record a new income or expense as Pending. It does not touch the ledger until approved.
+ * With an idempotencyKey, a repeated request (double click, retry after a dropped connection) gets
+ * the first result and writes no second row. The key's advisory lock makes two identical requests
+ * arriving at the same moment queue behind each other.
+ */
 export async function createMoneyEntry(
   input: NewEntryInput,
   actor: StaffIdentity,
@@ -58,13 +65,25 @@ export async function createMoneyEntry(
 ): Promise<EntryResult> {
   if (!serverPermsOf(actor.role).includes("finance.entry"))
     return { ok: false, message: "You do not have permission to enter money" };
-  const problem = entryProblem(input, today(), await getLatestClosedMonth());
-  if (problem) return { ok: false, message: problem };
-  if (!input.head.trim()) return { ok: false, message: "Choose a head" };
   const { db } = getDb();
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx): Promise<EntryResult> => {
+    if (input.idempotencyKey) {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${"money_entry:" + input.idempotencyKey}))`,
+      );
+      const [first] = await tx
+        .select({ id: moneyEntries.id })
+        .from(moneyEntries)
+        .where(eq(moneyEntries.idempotencyKey, input.idempotencyKey))
+        .limit(1);
+      if (first) return { ok: true };
+    }
+    const problem = entryProblem(input, today(), await getLatestClosedMonth());
+    if (problem) return { ok: false, message: problem };
+    if (!input.head.trim()) return { ok: false, message: "Choose a head" };
     await tx.insert(moneyEntries).values({
       id,
+      idempotencyKey: input.idempotencyKey ?? null,
       kind: input.kind,
       day: input.day,
       account: input.account,
@@ -82,8 +101,8 @@ export async function createMoneyEntry(
       entityId: id,
       details: { kind: input.kind, account: input.account, amount: round2(input.amount) },
     });
+    return { ok: true };
   });
-  return { ok: true };
 }
 
 /**

@@ -113,7 +113,10 @@ export const loginAttempts = pgTable(
     ok: boolean("ok").notNull(),
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("login_attempts_ident_idx").on(t.identifier, t.at)],
+  (t) => [
+    index("login_attempts_ident_idx").on(t.identifier, t.at),
+    index("login_attempts_ip_idx").on(t.ip, t.at),
+  ],
 );
 
 export const attendance = pgTable(
@@ -279,6 +282,8 @@ export const moneyEntries = pgTable(
   "money_entries",
   {
     id: text("id").primaryKey(),
+    // Client key for one attempt. A repeat with the same key returns the first result, never a second row.
+    idempotencyKey: text("idempotency_key").unique(),
     kind: text("kind").notNull(), // income | expense
     day: date("day").notNull(),
     account: text("account").notNull(),
@@ -535,6 +540,8 @@ export const feeReceipts = pgTable(
   "fee_receipts",
   {
     id: text("id").primaryKey(),
+    // Client key for one attempt. A repeat with the same key returns the first receipt, never a second one.
+    idempotencyKey: text("idempotency_key").unique(),
     receiptNo: text("receipt_no").notNull().unique(),
     studentId: text("student_id").notNull(),
     day: date("day").notNull(),

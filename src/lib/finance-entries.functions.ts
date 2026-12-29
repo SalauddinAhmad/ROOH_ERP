@@ -19,6 +19,7 @@ export const createMoneyEntryFn = createServerFn({ method: "POST" })
         studentId: z.string().max(40),
         description: z.string().max(300),
         amount: z.number(),
+        idempotencyKey: z.string().min(8).max(80).optional(),
       })
       .parse(d),
   )

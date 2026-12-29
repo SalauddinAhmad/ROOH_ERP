@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-29 — Server-side safety: append-only DB triggers for finance_ledger/audit_log (migration 0008), maker-not-checker constraints, idempotency keys for money entries and fee receipts (migration 0009), IP-level login throttle (50 fails/15 min), pruning of expired sessions and 30-day-old login attempts
+- Pending: UI still uses browser stores for these calls; VALIDATE CONSTRAINT after live data check; demo login removal (needs owner approval); backup restore drill; guardian login move
+- Checks: vitest 45 files / 474 tests pass; tsc clean; eslint clean on changed files
+
 ## 2026-12-28 — Month-end close button now calls closeMonthFn (server) instead of browser closeMonth; browser store is not updated after a server close, so the page shows the month as ready until reload.
 - Pending: Browser closeMonth still exists in finance-store; race between posting and close not locked; no live DB test; browser store and server closed_periods can disagree until the store is switched
 - Checks: tsc clean; eslint clean; vitest 42 files / 458 tests pass; no live DB run
