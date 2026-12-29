@@ -71,6 +71,20 @@
       "when": 1798503923208,
       "tag": "0009_idempotency_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798507335081,
+      "tag": "0010_money_entry_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798520858935,
+      "tag": "0011_budgets",
+      "breakpoints": true
     }
   ]
 }

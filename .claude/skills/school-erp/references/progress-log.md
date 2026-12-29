@@ -8,6 +8,26 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-29 — Step 7: petty cash, bills, budgets, karz and opening balances moved to the server (migration 0011 budgets table; server budget module, state read model, server functions; store actions are server-first and reload state; UI awaits them)
+- Pending: Not applied to live DB: migrations 0008-0011. Idempotency keys missing for petty assign/line and karz repay. Opening balance has no UI setter. No PGlite test yet for loadFinanceState or petty/karz server rules. Nothing committed or pushed.
+- Checks: tsc clean; eslint clean on changed files; vitest 49 files / 494 tests pass
+
+## 2026-12-29 — Step 6: ops sales, purchases, payments, FR approvals and canteen settlement now post to the server first. Local state changes only after Finance accepts. Stable idempotency keys (settlement:shift, pay:deal:n, fr:id:line, deal key from UI) and in-flight locks.
+- Pending: Step 6 gaps: FR partial-failure test not written yet (needs a PO and approved FR fixture); saveDeal key is per form, not per sale in server replay; transfer has no idempotency key; budget, petty cash, bills, karz and opening balance still browser-only (step 7).
+- Checks: bunx tsc --noEmit: 0; eslint on changed files: 0; bunx vitest run: 48 files, 491 tests pass
+
+## 2026-12-29 — Finance UI: income, expense, transfer and approve now call the server; finance list pages load from the server on open
+- Pending: Canteen and ops postings (step 6); petty cash, bills, karz, budget, opening balance (step 7); transfer idempotency key; apply migrations 0008-0010 on live DB (owner approval)
+- Checks: vitest full suite; tsc ok; eslint ok on finance-ui
+
+## 2026-12-29 — Finance store: server-backed load and submit for income, expense, transfer and decide; browser add functions kept until UI step
+- Pending: Finance UI call sites switch to submit*/decideServerEntry; then canteen and ops; petty, bills, karz, opening still browser-only
+- Checks: vitest 47 files 488 pass; tsc ok; eslint ok on changed files
+
+## 2026-12-29 — Finance: migration 0010 adds detail columns to money_entries; server input and list reads for income, expense and transfers
+- Pending: Finance store hydrate from server; Finance UI wired to async server calls; canteen and ops postings via server; petty, bills, karz, opening balance still browser-only
+- Checks: vitest 46 files 478 pass; tsc ok; eslint ok on changed files
+
 ## 2026-12-29 — Server-side safety: append-only DB triggers for finance_ledger/audit_log (migration 0008), maker-not-checker constraints, idempotency keys for money entries and fee receipts (migration 0009), IP-level login throttle (50 fails/15 min), pruning of expired sessions and 30-day-old login attempts
 - Pending: UI still uses browser stores for these calls; VALIDATE CONSTRAINT after live data check; demo login removal (needs owner approval); backup restore drill; guardian login move
 - Checks: vitest 45 files / 474 tests pass; tsc clean; eslint clean on changed files

@@ -2,7 +2,7 @@
 import { createBrowserStore } from "./browser-store";
 import { can, getEmployee, getHR, approvalCheck, type Permission } from "./hr-store";
 import { getStudents, fullName } from "./student-store";
-import { closedDate, finance } from "./finance-store";
+import { closedDate, submitServerIncome } from "./finance-store";
 import { dateOf, today } from "./dates";
 
 export interface MenuItem {
@@ -164,6 +164,8 @@ const save = (next: CanteenState) => store.setOrThrow(() => next);
 export const useCanteen = store.use;
 export const getCanteen = store.get;
 const fail = (error: string): Result => ({ ok: false, error });
+// Settlements in flight, so a double click cannot send the same shift twice.
+const settling = new Set<string>();
 const round = (n: number) => Math.round(n * 100) / 100;
 const valid = (n: number) => Number.isFinite(n) && n >= 0 && n <= 10_000_000;
 const stamp = () => new Date().toISOString();
@@ -585,7 +587,7 @@ export const canteen = {
     });
     return { ok: true };
   },
-  submitSettlement(shiftId: string, byId: string): Result {
+  async submitSettlement(shiftId: string, byId: string): Promise<Result> {
     const err = access(byId, "canteen.reports");
     if (err) return fail(err);
     const e = getEmployee(byId),
@@ -598,20 +600,30 @@ export const canteen = {
     if (totals.net <= 0)
       return fail("No positive net cash to submit; reconcile refunds with Accounts");
     if (shift.difference !== 0) return fail("Reconcile the cash difference before settlement");
-    const r = finance.addIncome({
-      kind: "General",
-      date: today(),
-      head: "Canteen cash clearing",
-      studentId: "",
-      qty: 1,
-      amount: totals.net,
-      account: "Cash",
-      campus: "",
-      note: `${shift.id}: cash sales ${totals.cashSales}; prepaid wallet deposits ${totals.recharges}; refunds ${totals.refunds}. Wallet deposits are liabilities, not food revenue. Opening float excluded.`,
-      receivedBy: e.name,
-      byId,
-    });
-    if (!r.ok) return fail("error" in r ? String(r.error) : "Accounts submission failed");
+    if (settling.has(shiftId)) return fail("This settlement is already being sent");
+    settling.add(shiftId);
+    let r: Awaited<ReturnType<typeof submitServerIncome>>;
+    try {
+      // The key is fixed per shift, so a retry after a lost reply cannot send the settlement twice.
+      r = await submitServerIncome(
+        {
+          kind: "General",
+          date: today(),
+          head: "Canteen cash clearing",
+          studentId: "",
+          qty: 1,
+          amount: totals.net,
+          account: "Cash",
+          campus: "",
+          note: `${shift.id}: cash sales ${totals.cashSales}; prepaid wallet deposits ${totals.recharges}; refunds ${totals.refunds}. Wallet deposits are liabilities, not food revenue. Opening float excluded.`,
+          receivedBy: e.name,
+        },
+        `settlement:${shiftId}`,
+      );
+    } finally {
+      settling.delete(shiftId);
+    }
+    if (!r.ok) return fail(r.error);
     save({
       ...s,
       shifts: s.shifts.map((x) => (x.id === shiftId ? { ...x, financeRef: shiftId } : x)),

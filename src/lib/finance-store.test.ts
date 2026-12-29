@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { freshStorage } from "./test-helpers";
-
-let memory: Map<string, string>;
-beforeEach(() => {
-  memory = freshStorage();
-});
+import { describe, expect, it } from "vitest";
+import {
+  budgetDecideProblem,
+  budgetEditProblem,
+  budgetLinesProblem,
+  budgetSubmitProblem,
+} from "./finance-budget-rules";
 
 async function setup() {
   const { seedStaff, staffFixture } = await import("./test-fixtures");
@@ -28,81 +28,40 @@ describe("posting dates and amounts", () => {
   });
 });
 
-describe("budgets", () => {
-  it("the maker submits and another approver decides, once", async () => {
-    const { finance, getFinance, today } = await setup();
-    const line = { purpose: "Food", unit: 100, qty: 5, details: "", remark: "" };
-    const saved = finance.saveBudget({
-      program: "Sports day",
-      guests: 50,
-      campus: "Uttara",
-      date: today(),
-      lines: [line],
-      status: "Draft",
-      byId: "head_accountant",
-    });
-    expect(saved.ok).toBe(true);
-    const { id } = getFinance().budgets.find((b) => b.program === "Sports day")!;
-    expect(finance.decideBudget(id, "Approved", "super_admin").ok).toBe(false);
-    expect(finance.submitBudget(id, "super_admin").ok).toBe(false);
-    expect(finance.submitBudget(id, "head_accountant").ok).toBe(true);
-    expect(finance.decideBudget(id, "Approved", "head_accountant").ok).toBe(false);
-    expect(finance.decideBudget(id, "Approved", "teacher").ok).toBe(false);
-    expect(finance.decideBudget(id, "Approved", "super_admin").ok).toBe(true);
-    expect(finance.decideBudget(id, "Rejected", "super_admin").ok).toBe(false);
-  });
-});
+describe("budget rules shared by browser and server", () => {
+  const line = { purpose: "Food", unit: 100, qty: 5, details: "", remark: "" };
 
-describe("karz (staff loan)", () => {
-  it("is signed in order, by the right role, and never by the borrower", async () => {
-    const { finance, getFinance, today } = await setup();
-    const asked = finance.requestKarz({
-      empId: "hr_admin",
-      designation: "HR",
-      date: today(),
-      reason: "Medical",
-      amount: 12000,
-      months: 6,
-      session: "2026-2027",
-    });
-    expect(asked.ok).toBe(true);
-    const { id } = getFinance().karz.find((k) => k.empId === "hr_admin")!;
-    const { hr, getEmployee } = await import("./hr-store");
-    hr.upsertEmployee({ ...getEmployee("hr_admin")!, id: "hr_2" });
-    expect(finance.signKarz(id, "HR", "Approved", "hr_admin").ok).toBe(false);
-    expect(finance.signKarz(id, "Manager", "Approved", "super_admin").ok).toBe(false);
-    expect(finance.signKarz(id, "HR", "Approved", "teacher").ok).toBe(false);
-    expect(finance.signKarz(id, "HR", "Approved", "hr_2").ok).toBe(true);
-    expect(finance.signKarz(id, "HR", "Rejected", "hr_2").ok).toBe(false);
-    expect(finance.signKarz(id, "Manager", "Approved", "super_admin").ok).toBe(true);
-    expect(getFinance().karz.find((k) => k.id === id)!.signedBy).toEqual({
-      HR: "hr_2",
-      Manager: "super_admin",
-    });
+  it("every line needs a purpose, a unit cost and a quantity above zero", () => {
+    expect(budgetLinesProblem([line])).toBeNull();
+    expect(budgetLinesProblem([])).toMatch(/purpose/);
+    expect(budgetLinesProblem([{ ...line, purpose: " " }])).toMatch(/purpose/);
+    expect(budgetLinesProblem([{ ...line, unit: 0 }])).toMatch(/purpose/);
+    expect(budgetLinesProblem([{ ...line, qty: 0 }])).toMatch(/purpose/);
   });
-});
 
-describe("petty cash", () => {
-  it("is settled once and takes no spending afterwards", async () => {
-    // Cash in hand must cover the 500 petty cash: the store has no opening-balance setter, so write one.
-    memory.set(
-      "rooh-finance-store-v1",
-      JSON.stringify({ opening: { Cash: 1000, Bank: 0, Other: 0 } }),
+  it("only a draft is editable or submittable, and only by its maker", () => {
+    expect(budgetEditProblem("Draft", "head_accountant", "head_accountant")).toBeNull();
+    expect(budgetEditProblem("Draft", "head_accountant", "teacher")).toMatch(/made this budget/);
+    expect(budgetEditProblem("Submitted", "head_accountant", "head_accountant")).toMatch(/draft/);
+    expect(budgetSubmitProblem("Draft", "head_accountant", "head_accountant")).toBeNull();
+    expect(budgetSubmitProblem("Draft", "head_accountant", "super_admin")).toMatch(
+      /made this budget/,
     );
-    const { finance, getFinance, today } = await setup();
-    const given = finance.assignPetty({
-      empId: "teacher",
-      date: today(),
-      assigned: 500,
-      byId: "head_accountant",
-    });
-    expect(given.ok).toBe(true);
-    const { id } = getFinance().petty.find((p) => p.empId === "teacher")!;
-    const line = { date: today(), description: "Paper", amount: 200 };
-    expect(finance.addPettyLine(id, { ...line, amount: 0 }).ok).toBe(false);
-    expect(finance.addPettyLine(id, line).ok).toBe(true);
-    expect(finance.settlePetty(id).ok).toBe(true);
-    expect(finance.settlePetty(id).ok).toBe(false);
-    expect(finance.addPettyLine(id, line).ok).toBe(false);
+    expect(budgetSubmitProblem("Submitted", "head_accountant", "head_accountant")).toMatch(/draft/);
+  });
+
+  it("maker cannot decide, and only super_admin decides a submitted budget", () => {
+    expect(
+      budgetDecideProblem("Submitted", "head_accountant", "super_admin", "super_admin"),
+    ).toBeNull();
+    expect(
+      budgetDecideProblem("Submitted", "head_accountant", "head_accountant", "super_admin"),
+    ).toMatch(/another person/);
+    expect(
+      budgetDecideProblem("Submitted", "head_accountant", "teacher", "head_accountant"),
+    ).toMatch(/cannot approve/);
+    expect(
+      budgetDecideProblem("Approved", "head_accountant", "super_admin", "super_admin"),
+    ).toMatch(/Already decided/);
   });
 });

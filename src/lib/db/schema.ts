@@ -290,6 +290,14 @@ export const moneyEntries = pgTable(
     head: text("head").notNull(),
     studentId: text("student_id"),
     description: text("description").notNull().default(""),
+    // Detail fields the Finance screens show; kept here so no entry loses them on the server.
+    campus: text("campus").notNull().default(""),
+    qty: integer("qty").notNull().default(1),
+    note: text("note").notNull().default(""),
+    receivedBy: text("received_by").notNull().default(""),
+    subHead: text("sub_head").notNull().default(""),
+    expenseType: text("expense_type").notNull().default(""),
+    payee: text("payee").notNull().default(""),
     amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
     status: text("status").notNull().default("Pending"), // Pending | Approved | Rejected
     byId: text("by_id")
@@ -300,6 +308,7 @@ export const moneyEntries = pgTable(
   },
   (t) => [
     check("money_entries_kind_ck", sql`${t.kind} in ('income','expense')`),
+    check("money_entries_qty_ck", sql`${t.qty} > 0`),
     check("money_entries_status_ck", sql`${t.status} in ('Pending','Approved','Rejected')`),
     check("money_entries_account_ck", sql`${t.account} in ('Cash','Bank','Other')`),
     check("money_entries_amount_ck", sql`${t.amount} > 0`),
@@ -600,4 +609,30 @@ export const auditLog = pgTable(
     ip: text("ip"),
   },
   (t) => [index("audit_log_entity_idx").on(t.entity, t.entityId)],
+);
+
+/**
+ * A departmental budget plan. Lines are kept as one jsonb list on the row, so a draft can be edited
+ * without deleting anything. Status moves once: Draft → Submitted → Approved | Rejected.
+ */
+export const budgets = pgTable(
+  "budgets",
+  {
+    id: text("id").primaryKey(),
+    program: text("program").notNull(),
+    guests: integer("guests").notNull().default(0),
+    campus: text("campus").notNull().default(""),
+    day: date("day").notNull(),
+    lines: jsonb("lines").notNull(),
+    status: text("status").notNull().default("Draft"),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    decidedBy: text("decided_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("budgets_status_ck", sql`${t.status} in ('Draft','Submitted','Approved','Rejected')`),
+    check("budgets_guests_ck", sql`${t.guests} >= 0`),
+  ],
 );

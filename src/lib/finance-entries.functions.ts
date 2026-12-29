@@ -20,6 +20,13 @@ export const createMoneyEntryFn = createServerFn({ method: "POST" })
         description: z.string().max(300),
         amount: z.number(),
         idempotencyKey: z.string().min(8).max(80).optional(),
+        campus: z.string().max(80).optional(),
+        qty: z.number().int().positive().max(100000).optional(),
+        note: z.string().max(300).optional(),
+        receivedBy: z.string().max(120).optional(),
+        subHead: z.string().max(120).optional(),
+        expenseType: z.string().max(120).optional(),
+        payee: z.string().max(160).optional(),
       })
       .parse(d),
   )
@@ -61,4 +68,20 @@ export const createTransferFn = createServerFn({ method: "POST" })
     const { createTransfer } = await import("./finance-entries.server");
     const id = `TR-${crypto.randomUUID()}`;
     return createTransfer(data, context.staff, id);
+  });
+
+/** Income or expense list for the Finance screen. Reads only; needs the finance module permission. */
+export const listMoneyEntriesFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff("module.finance")])
+  .inputValidator((d: unknown) => z.object({ kind: z.enum(["income", "expense"]) }).parse(d))
+  .handler(async ({ data }) => {
+    const { listMoneyEntries } = await import("./finance-entries.server");
+    return listMoneyEntries(data.kind);
+  });
+
+export const listTransfersFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff("module.finance")])
+  .handler(async () => {
+    const { listTransfers } = await import("./finance-entries.server");
+    return listTransfers();
   });

@@ -468,26 +468,32 @@ export function DealPage({ kind }: { kind: Deal["kind"] }) {
     [account, setAccount] = useState<Account>("Cash"),
     [sure, setSure] = useState(false),
     [done, setDone] = useState<string | null>(null);
+  // One key per deal being entered: a retry after a lost reply cannot post the Finance entry twice.
+  const [saveKey, setSaveKey] = useState(() => crypto.randomUUID());
   const matches = find.trim() ? parties.filter((p) => has(find, p.name, p.mobile)).slice(0, 5) : [];
   const party = parties.find((p) => p.id === partyId);
   const upd = (i: number, p: Partial<Line>) =>
     setLines((x) => x.map((l, j) => (j === i ? { ...l, ...p } : l)));
   const draft = { lines, extraDiscount: Math.max(0, Number(extra) || 0), discType };
   const total = dealTotal(draft);
-  const save = () => {
+  const save = async () => {
     if (!me) return;
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    const r = ops.saveDeal({
-      kind,
-      partyId,
-      date,
-      ...draft,
-      paid: Math.max(0, Number(paid) || 0),
-      account,
-      byId: me.id,
-    });
+    const r = await ops.saveDeal(
+      {
+        kind,
+        partyId,
+        date,
+        ...draft,
+        paid: Math.max(0, Number(paid) || 0),
+        account,
+        byId: me.id,
+      },
+      saveKey,
+    );
     if (ok(r, kind === "Sale" ? "Sale saved — stock reduced" : "Purchase saved — stock added")) {
       setDone(r.ok ? (r.id ?? null) : null);
+      setSaveKey(crypto.randomUUID());
       setLines([blankLine()]);
       setExtra("");
       setPaid("");
@@ -893,10 +899,10 @@ export function DealListPage({
                       />
                       <GhostBtn
                         tone="success"
-                        onClick={() =>
+                        onClick={async () =>
                           me &&
                           ok(
-                            ops.payDeal(d.id, Number(pay[d.id] ?? dealDue(d)), me.id),
+                            await ops.payDeal(d.id, Number(pay[d.id] ?? dealDue(d)), me.id),
                             kind === "Sale" ? "Payment received" : "Payment recorded",
                           )
                         }
@@ -2140,13 +2146,17 @@ export function FrListPage({ kind }: { kind: FR["kind"] }) {
                   <span className="flex gap-1">
                     <GhostBtn
                       tone="success"
-                      onClick={() => ok(ops.decideFR(f.id, "Approved", me.id), "Approved")}
+                      onClick={async () =>
+                        ok(await ops.decideFR(f.id, "Approved", me.id), "Approved")
+                      }
                     >
                       Approve
                     </GhostBtn>
                     <GhostBtn
                       tone="danger"
-                      onClick={() => ok(ops.decideFR(f.id, "Rejected", me.id), "Rejected")}
+                      onClick={async () =>
+                        ok(await ops.decideFR(f.id, "Rejected", me.id), "Rejected")
+                      }
                     >
                       Reject
                     </GhostBtn>

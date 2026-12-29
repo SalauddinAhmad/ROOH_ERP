@@ -1,5 +1,5 @@
 // Finance & Accounts pages (income, expenses, accounts, budget, Karz-e-Hassana). Same blocks as every section.
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   ArrowDownLeft,
@@ -43,6 +43,26 @@ import {
   type LedgerRow,
 } from "@/lib/finance-store";
 import { checkBill, type BillCheckResult } from "@/lib/bill-check";
+import {
+  assignPetty,
+  addBill,
+  addPettyLine,
+  decideBudget,
+  decideServerEntry,
+  disburseKarz,
+  loadServerEntries,
+  loadServerFinance,
+  payBill,
+  repayKarz,
+  requestKarz,
+  saveBudget,
+  settlePetty,
+  signKarz,
+  submitBudget,
+  submitServerExpense,
+  submitServerIncome,
+  submitServerTransfer,
+} from "@/lib/finance-store";
 import { today } from "@/lib/dates";
 
 export function FinancePage(props: {
@@ -71,6 +91,18 @@ export const tone = (s: string) =>
       : ["Running", "Submitted"].includes(s)
         ? "info"
         : "brand") as "success" | "danger" | "info" | "brand";
+// Loads income, expense and transfer rows from the server when a page opens.
+export function useServerEntries() {
+  useEffect(() => {
+    void loadServerEntries().then((r) => {
+      if (!r.ok) toast.error(r.error ?? "Could not load finance entries");
+    });
+    void loadServerFinance().then((r) => {
+      if (!r.ok) toast.error(r.error ?? "Could not load petty cash, bills and budgets");
+    });
+  }, []);
+}
+
 export const ok = (r: { ok: boolean; error?: string }, msg: string) => {
   if (!r.ok) {
     toast.error(r.error ?? "Could not save");
@@ -79,6 +111,8 @@ export const ok = (r: { ok: boolean; error?: string }, msg: string) => {
   toast.success(msg);
   return true;
 };
+const okAsync = async (p: Promise<{ ok: boolean; error?: string }>, msg: string) =>
+  ok(await p, msg);
 const firstOfMonth = () => today().slice(0, 8) + "01";
 
 export function Sel({
@@ -404,6 +438,7 @@ export function ExpenseHeadsPage() {
 
 // ===================== Income =====================
 export function IncomeEntryPage({ kind }: { kind: "Student" | "General" }) {
+  useServerEntries();
   const me = useEmployee(),
     campuses = useCampuses();
   const heads = useFinance((s) => s.incomeHeads).filter((h) => h.type === kind && h.active);
@@ -426,31 +461,29 @@ export function IncomeEntryPage({ kind }: { kind: "Student" | "General" }) {
     const p = heads.find((x) => x.name === h)?.price;
     if (p) setAmount(String(p * (Number(qty) || 1)));
   };
-  const submit = () => {
-    if (!me) return;
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!me || busy) return;
     if (!head || !account) return void toast.error("Choose income head and payment mode");
     if (kind === "Student" && !stu) return void toast.error("Enter a valid Student ID");
     const n = Number(qty);
     if (!Number.isInteger(n) || n < 1) return void toast.error("Quantity must be 1 or more");
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    if (
-      ok(
-        finance.addIncome({
-          kind,
-          date,
-          head,
-          studentId: stu?.id ?? "",
-          qty: n,
-          amount: Number(amount),
-          account: account as Account,
-          campus,
-          note: note.trim(),
-          receivedBy: by.trim() || me.name,
-          byId: me.id,
-        }),
-        "Income added — waiting for approval",
-      )
-    ) {
+    setBusy(true);
+    const r = await submitServerIncome({
+      kind,
+      date,
+      head,
+      studentId: stu?.id ?? "",
+      qty: n,
+      amount: Number(amount),
+      account: account as Account,
+      campus,
+      note: note.trim(),
+      receivedBy: by.trim() || me.name,
+    });
+    setBusy(false);
+    if (ok(r, "Income added — waiting for approval")) {
       setSid("");
       setAmount("");
       setNote("");
@@ -608,14 +641,15 @@ function ApproveTable<T extends Income | Expense>({
   const nm = useEmployeeName();
   useHR((s) => s.financeLimit);
   const can = !!me && can_(me, "finance.approve");
-  const decide = (r: T, s: "Approved" | "Rejected") => {
+  const decide = async (r: T, s: "Approved" | "Rejected") => {
     if (!me) return;
     const block = s === "Approved" ? approvalCheck(me, r.amount) : null;
     if (block) {
       toast.error(block);
       return;
     }
-    ok(finance.decide(kind, r.id, s, me.id), s);
+    // The server checks maker ≠ checker, the approval limit and the overdraw rule.
+    ok(await decideServerEntry(r.id, s), s);
   };
   return (
     <DataTable
@@ -680,6 +714,7 @@ function ApproveTable<T extends Income | Expense>({
   );
 }
 export function ApprovePage({ kind }: { kind: "incomes" | "expenses" }) {
+  useServerEntries();
   const all = useFinance((s) => s[kind]) as (Income | Expense)[];
   const [status, setStatus] = useState("Pending");
   const rows = all.filter((r) => !status || r.status === status);
@@ -721,6 +756,7 @@ export function ApprovePage({ kind }: { kind: "incomes" | "expenses" }) {
 
 // ===================== Expenses =====================
 export function AddExpensePage() {
+  useServerEntries();
   const me = useEmployee(),
     campuses = useCampuses();
   const heads = useFinance((s) => s.expenseHeads).filter((h) => h.active);
@@ -739,28 +775,26 @@ export function AddExpensePage() {
     [from, setFrom] = useState(firstOfMonth()),
     [toD, setToD] = useState(today());
   const subs = heads.filter((h) => h.parent === head).map((h) => h.name);
-  const submit = () => {
-    if (!me) return;
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!me || busy) return;
     if (!head || !to.trim() || !account)
       return void toast.error("Choose expense head, payment mode and who it was paid to");
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    if (
-      ok(
-        finance.addExpense({
-          date,
-          head,
-          subHead: sub,
-          type: type.trim(),
-          to: to.trim(),
-          campus,
-          account: account as Account,
-          description: desc.trim(),
-          amount: Number(amount),
-          byId: me.id,
-        }),
-        "Expense added — waiting for approval",
-      )
-    ) {
+    setBusy(true);
+    const r = await submitServerExpense({
+      date,
+      head,
+      subHead: sub,
+      type: type.trim(),
+      to: to.trim(),
+      campus,
+      account: account as Account,
+      description: desc.trim(),
+      amount: Number(amount),
+    });
+    setBusy(false);
+    if (ok(r, "Expense added — waiting for approval")) {
       setAmount("");
       setDesc("");
       setTo("");
@@ -862,6 +896,7 @@ export function AddExpensePage() {
 
 // ===================== Accounts =====================
 export function TransferPage() {
+  useServerEntries();
   const me = useEmployee(),
     list = useFinance((s) => s.transfers);
   const [date, setDate] = useState(today()),
@@ -872,23 +907,21 @@ export function TransferPage() {
     [sure, setSure] = useState(false);
   const [f1, setF1] = useState(firstOfMonth()),
     [f2, setF2] = useState(today());
-  const submit = () => {
-    if (!me) return;
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!me || busy) return;
     if (!from || !to) return void toast.error("Choose both accounts");
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    if (
-      ok(
-        finance.addTransfer({
-          date,
-          from: from as Account,
-          to: to as Account,
-          amount: Number(amount),
-          note: note.trim(),
-          byId: me.id,
-        }),
-        "Amount transferred",
-      )
-    ) {
+    setBusy(true);
+    const r = await submitServerTransfer({
+      date,
+      from: from as Account,
+      to: to as Account,
+      amount: Number(amount),
+      note: note.trim(),
+    });
+    setBusy(false);
+    if (ok(r, "Amount transferred")) {
       setAmount("");
       setNote("");
       setSure(false);
@@ -1007,6 +1040,7 @@ function useLedger() {
 }
 
 export function AccountsPage({ daily }: { daily?: boolean }) {
+  useServerEntries();
   const { f, rows } = useLedger();
   const [acc, setAcc] = useState<Account>("Cash"),
     [from, setFrom] = useState(daily ? today() : firstOfMonth()),
@@ -1202,14 +1236,11 @@ export function PettyCashPage() {
     [ld, setLd] = useState(""),
     [la, setLa] = useState("");
   const nm = (id: string) => emps.find((e) => e.id === id) ?? { id, name: id };
-  const assign = () => {
+  const assign = async () => {
     if (!me) return;
     if (!emp) return void toast.error("Choose an employee");
     if (
-      ok(
-        finance.assignPetty({ empId: emp, date, assigned: Number(amount), byId: me.id }),
-        "Petty cash given",
-      )
+      await okAsync(assignPetty({ empId: emp, date, assigned: Number(amount) }), "Petty cash given")
     )
       setAmount("");
   };
@@ -1262,11 +1293,11 @@ export function PettyCashPage() {
               <Txt label="Amount (৳)" type="number" value={la} onChange={setLa} max={8} />
               <div className="flex items-end">
                 <GhostBtn
-                  onClick={() => {
+                  onClick={async () => {
                     if (!ld.trim()) return void toast.error("Write what it was spent on");
                     if (
-                      ok(
-                        finance.addPettyLine(cur.id, {
+                      await okAsync(
+                        addPettyLine(cur.id, {
                           date: today(),
                           description: ld.trim(),
                           amount: Number(la),
@@ -1286,7 +1317,7 @@ export function PettyCashPage() {
                 <GhostBtn
                   tone="success"
                   onClick={() => {
-                    ok(finance.settlePetty(cur.id), "Settled");
+                    okAsync(settlePetty(cur.id), "Settled");
                   }}
                 >
                   Settle
@@ -1379,7 +1410,7 @@ export function PurchaseBillPage() {
   const headNames = heads
     .filter((h) => h.active)
     .map((h) => (h.parent ? `${h.parent} / ${h.name}` : h.name));
-  const askCheck = () => {
+  const askCheck = async () => {
     if (!sup.trim() && !notes.trim())
       return void toast.error("Write the supplier or bill details first");
     const r = checkBill(
@@ -1398,7 +1429,7 @@ export function PurchaseBillPage() {
     setAi(r);
     if (r.head) setHead(r.head);
   };
-  const submit = (ev: React.FormEvent<HTMLFormElement>) => {
+  const submit = async (ev: React.FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
     if (!me) return;
     if (!sup.trim() || !billNo.trim())
@@ -1412,8 +1443,8 @@ export function PurchaseBillPage() {
     )
       return void toast.error("Bill image must be PDF/JPG/PNG under 5 MB");
     if (
-      ok(
-        finance.addBill({
+      await okAsync(
+        addBill({
           poNo: po.trim(),
           supplier: sup.trim(),
           contact,
@@ -1426,7 +1457,6 @@ export function PurchaseBillPage() {
           file: file
             ? { name: file.name.slice(0, 120), size: file.size, type: file.type }
             : undefined,
-          byId: me.id,
         }),
         "Bill uploaded",
       )
@@ -1593,9 +1623,7 @@ export function PurchaseBillPage() {
                     </select>
                     <GhostBtn
                       tone="success"
-                      onClick={() =>
-                        ok(finance.payBill(b.id, payFrom[b.id] ?? "Bank"), "Bill paid")
-                      }
+                      onClick={() => okAsync(payBill(b.id, payFrom[b.id] ?? "Bank"), "Bill paid")}
                     >
                       Pay
                     </GhostBtn>
@@ -1657,21 +1685,20 @@ export function MakeBudgetPage() {
     [sure, setSure] = useState(false);
   const upd = (i: number, p: Partial<BudgetLine>) =>
     setLines((x) => x.map((l, j) => (j === i ? { ...l, ...p } : l)));
-  const save = (status: "Draft" | "Submitted") => {
+  const save = async (status: "Draft" | "Submitted") => {
     if (!me) return;
     if (!program.trim()) return void toast.error("Write the program name");
     if (status === "Submitted" && !sure)
       return void toast.error("Please tick “Are you sure to submit?”");
     if (
-      ok(
-        finance.saveBudget({
+      await okAsync(
+        saveBudget({
           program: program.trim(),
           guests: Math.max(0, Number(guests) || 0),
           campus,
           date,
           lines,
-          status,
-          byId: me.id,
+          submit: status === "Submitted",
         }),
         status === "Draft" ? "Budget saved as draft" : "Budget submitted for approval",
       )
@@ -1826,9 +1853,7 @@ export function BudgetListPage() {
                 <span className="flex gap-1">
                   <GhostBtn onClick={() => setOpen(b.id)}>View</GhostBtn>
                   {b.status === "Draft" && me && b.byId === me.id && (
-                    <GhostBtn
-                      onClick={() => ok(finance.submitBudget(b.id, me.id), "Budget submitted")}
-                    >
+                    <GhostBtn onClick={() => okAsync(submitBudget(b.id), "Budget submitted")}>
                       Submit
                     </GhostBtn>
                   )}
@@ -1839,17 +1864,13 @@ export function BudgetListPage() {
                       <>
                         <GhostBtn
                           tone="success"
-                          onClick={() =>
-                            ok(finance.decideBudget(b.id, "Approved", me.id), "Budget approved")
-                          }
+                          onClick={() => okAsync(decideBudget(b.id, "Approved"), "Budget approved")}
                         >
                           Approve
                         </GhostBtn>
                         <GhostBtn
                           tone="danger"
-                          onClick={() =>
-                            ok(finance.decideBudget(b.id, "Rejected", me.id), "Budget rejected")
-                          }
+                          onClick={() => okAsync(decideBudget(b.id, "Rejected"), "Budget rejected")}
                         >
                           Reject
                         </GhostBtn>
@@ -1877,14 +1898,14 @@ export function KarzRequestPage() {
   const monthly =
     Number(amount) > 0 && Number(months) > 0 ? Math.ceil(Number(amount) / Number(months)) : 0;
   const mine = me ? list.filter((k) => k.empId === me.id) : [];
-  const submit = () => {
+  const submit = async () => {
     if (!me) return;
     if (reason.trim().length < 10)
       return void toast.error("Please explain the reason (at least 10 letters)");
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
     if (
-      ok(
-        finance.requestKarz({
+      await okAsync(
+        requestKarz({
           empId: me.id,
           designation: me.designation,
           date,
@@ -1970,13 +1991,13 @@ function KarzTable({ rows, sign, manage }: { rows: Karz[]; sign?: boolean; manag
       <span className="flex gap-1">
         <GhostBtn
           tone="success"
-          onClick={() => ok(finance.signKarz(k.id, s, "Approved", me.id), `${s} approved`)}
+          onClick={() => okAsync(signKarz(k.id, s, "Approved"), `${s} approved`)}
         >
           ✓
         </GhostBtn>
         <GhostBtn
           tone="danger"
-          onClick={() => ok(finance.signKarz(k.id, s, "Rejected", me.id), `${s} rejected`)}
+          onClick={() => okAsync(signKarz(k.id, s, "Rejected"), `${s} rejected`)}
         >
           ✕
         </GhostBtn>
@@ -2040,7 +2061,7 @@ function KarzTable({ rows, sign, manage }: { rows: Karz[]; sign?: boolean; manag
                         </select>
                         <GhostBtn
                           tone="success"
-                          onClick={() => ok(finance.disburseKarz(k.id, acc), "Loan paid out")}
+                          onClick={() => okAsync(disburseKarz(k.id, acc), "Loan paid out")}
                         >
                           Pay out
                         </GhostBtn>
@@ -2061,8 +2082,8 @@ function KarzTable({ rows, sign, manage }: { rows: Karz[]; sign?: boolean; manag
                         />
                         <GhostBtn
                           onClick={() =>
-                            ok(
-                              finance.repayKarz(
+                            okAsync(
+                              repayKarz(
                                 k.id,
                                 Number(pay[k.id] ?? Math.min(k.monthly, k.amount - karzPaid(k))),
                               ),

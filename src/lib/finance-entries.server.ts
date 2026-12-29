@@ -3,7 +3,7 @@
 // overdraw check are all enforced here, inside one transaction with the row locked, so a double
 // click cannot approve the same entry twice. Callers must already be signed in with the permission
 // checked (see finance-entries.functions.ts).
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import { auditLog, financeLedger, moneyEntries, transferEntries } from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
@@ -50,6 +50,13 @@ export interface NewEntryInput {
   amount: number;
   /** One key per submit attempt. A repeat with the same key returns the first result. */
   idempotencyKey?: string | undefined;
+  campus?: string | undefined;
+  qty?: number | undefined;
+  note?: string | undefined;
+  receivedBy?: string | undefined;
+  subHead?: string | undefined;
+  expenseType?: string | undefined;
+  payee?: string | undefined;
 }
 
 /**
@@ -90,6 +97,13 @@ export async function createMoneyEntry(
       head: input.head.trim(),
       studentId: input.studentId.trim() || null,
       description: input.description.trim(),
+      campus: (input.campus ?? "").trim(),
+      qty: input.qty ?? 1,
+      note: (input.note ?? "").trim(),
+      receivedBy: (input.receivedBy ?? "").trim(),
+      subHead: (input.subHead ?? "").trim(),
+      expenseType: (input.expenseType ?? "").trim(),
+      payee: (input.payee ?? "").trim(),
       amount: String(round2(input.amount)),
       status: "Pending",
       byId: actor.employeeId,
@@ -245,4 +259,84 @@ export async function createTransfer(
     });
     return { ok: true as const };
   });
+}
+
+/** One row of the Finance list. Amounts are numbers for the screen; the database keeps them as numeric. */
+export interface MoneyEntryRow {
+  id: string;
+  kind: "income" | "expense";
+  date: string;
+  account: LedgerAccount;
+  head: string;
+  studentId: string;
+  description: string;
+  campus: string;
+  qty: number;
+  note: string;
+  receivedBy: string;
+  subHead: string;
+  expenseType: string;
+  payee: string;
+  amount: number;
+  status: "Pending" | "Approved" | "Rejected";
+  byId: string;
+  checkedBy: string;
+}
+
+/** Income or expense entries, newest first. Read-only; the list never changes a row. */
+export async function listMoneyEntries(kind: "income" | "expense"): Promise<MoneyEntryRow[]> {
+  const { db } = getDb();
+  const rows = await db
+    .select()
+    .from(moneyEntries)
+    .where(eq(moneyEntries.kind, kind))
+    .orderBy(desc(moneyEntries.day), desc(moneyEntries.createdAt));
+  return rows.map((r) => ({
+    id: r.id,
+    kind,
+    date: String(r.day),
+    account: r.account as LedgerAccount,
+    head: r.head,
+    studentId: r.studentId ?? "",
+    description: r.description,
+    campus: r.campus,
+    qty: r.qty,
+    note: r.note,
+    receivedBy: r.receivedBy,
+    subHead: r.subHead,
+    expenseType: r.expenseType,
+    payee: r.payee,
+    amount: Number(r.amount),
+    status: r.status as MoneyEntryRow["status"],
+    byId: r.byId,
+    checkedBy: r.checkedBy ?? "",
+  }));
+}
+
+export interface TransferRow {
+  id: string;
+  date: string;
+  from: LedgerAccount;
+  to: LedgerAccount;
+  amount: number;
+  note: string;
+  byId: string;
+}
+
+/** Internal transfers between accounts, newest first. */
+export async function listTransfers(): Promise<TransferRow[]> {
+  const { db } = getDb();
+  const rows = await db
+    .select()
+    .from(transferEntries)
+    .orderBy(desc(transferEntries.day), desc(transferEntries.createdAt));
+  return rows.map((r) => ({
+    id: r.id,
+    date: String(r.day),
+    from: r.fromAccount as LedgerAccount,
+    to: r.toAccount as LedgerAccount,
+    amount: Number(r.amount),
+    note: r.note,
+    byId: r.byId,
+  }));
 }

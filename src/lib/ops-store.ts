@@ -6,7 +6,13 @@
 import { createBrowserStore } from "./browser-store";
 import { archiveRow, type WithArchive } from "./archive";
 import { createIdMaker, repairIds } from "./record-ids";
-import { entryDateError, finance, postingError, type Account } from "./finance-store";
+import {
+  entryDateError,
+  postingError,
+  submitServerExpense,
+  submitServerIncome,
+  type Account,
+} from "./finance-store";
 import { deletionCheck } from "./hr-store";
 import { today } from "./dates";
 
@@ -240,6 +246,8 @@ const store = createBrowserStore<State>({
 export const useOps = store.use;
 export const getOps = store.get;
 const nextId = createIdMaker(store);
+// Postings in flight, so a double click cannot post the same entry twice.
+const busy = new Set<string>();
 type R = { ok: true; id?: string } | { ok: false; error: string };
 const fail = (error: string): R => ({ ok: false, error });
 const log = (byId: string, action: string, ref: string) =>
@@ -348,7 +356,8 @@ export const ops = {
   },
 
   // ----- sales & purchases (stock moves here only) -----
-  saveDeal(d: Omit<Deal, "id" | "payments">): R {
+  async saveDeal(d: Omit<Deal, "id" | "payments">, idempotencyKey?: string): Promise<R> {
+    if (busy.has("deal")) return fail("Another sale or purchase is being saved, wait a moment");
     if (!d.partyId) return fail(`Choose a ${d.kind === "Sale" ? "customer" : "vendor"}`);
     if (
       !d.lines.length ||
@@ -373,6 +382,24 @@ export const ops = {
     const refused = d.paid > 0 ? postingError(d.date, d.paid) : entryDateError(d.date);
     if (refused) return fail(refused);
     const id = nextId(d.kind === "Sale" ? "SL" : "PU");
+    // Finance is written first: if it refuses, no sale or purchase is saved and no stock moves.
+    if (d.paid > 0) {
+      busy.add("deal");
+      let posted: R;
+      try {
+        posted = await ops.toFinance(
+          d.kind,
+          id,
+          d.paid,
+          d.account,
+          d.date,
+          idempotencyKey ?? crypto.randomUUID(),
+        );
+      } finally {
+        busy.delete("deal");
+      }
+      if (!posted.ok) return posted;
+    }
     const sign = d.kind === "Sale" ? -1 : 1;
     store.set((x) => ({
       ...x,
@@ -388,51 +415,68 @@ export const ops = {
         ...x.deals,
       ],
     }));
-    if (d.paid > 0) ops.toFinance(d.kind, id, d.paid, d.account, d.byId, d.date);
     log(d.byId, `${d.kind} saved · ৳${total}`, id);
     return { ok: true, id };
   },
-  payDeal(id: string, amount: number, byId: string): R {
+  async payDeal(id: string, amount: number, byId: string): Promise<R> {
     const d = store.get().deals.find((x) => x.id === id);
     if (!d) return fail("Not found");
     if (!(amount > 0) || amount > dealDue(d)) return fail("Amount is more than what is due");
     const refused = postingError(today(), amount);
     if (refused) return fail(refused);
+    if (busy.has(`pay:${id}`)) return fail("This payment is already being saved");
+    // The key is fixed by the deal and its payment count, so a retry after a lost reply cannot pay twice.
+    busy.add(`pay:${id}`);
+    let posted: R;
+    try {
+      posted = await ops.toFinance(
+        d.kind,
+        id,
+        amount,
+        d.account,
+        today(),
+        `pay:${id}:${d.payments.length}`,
+      );
+    } finally {
+      busy.delete(`pay:${id}`);
+    }
+    if (!posted.ok) return posted;
     store.set((s) => ({
       ...s,
       deals: s.deals.map((x) =>
         x.id === id ? { ...x, payments: [...x.payments, { date: today(), amount }] } : x,
       ),
     }));
-    ops.toFinance(d.kind, id, amount, d.account, byId, today());
     log(byId, `${d.kind === "Sale" ? "Payment received" : "Bill paid"} · ৳${amount}`, id);
     return { ok: true };
   },
-  /** Pending entry in Finance. Callers ask `postingError` first, so it cannot be refused here. */
+  /** Pending entry in Finance, written on the server. The server also checks the date and amount. */
   toFinance(
     kind: Deal["kind"],
     ref: string,
     amount: number,
     account: Account,
-    byId: string,
     date: string,
-  ) {
+    idempotencyKey: string,
+  ): Promise<R> {
     if (kind === "Sale")
-      finance.addIncome({
-        kind: "General",
-        date,
-        head: "Store Sale",
-        studentId: "",
-        qty: 1,
-        amount,
-        account,
-        campus: "Main Campus",
-        note: ref,
-        receivedBy: "Store",
-        byId,
-      });
-    else
-      finance.addExpense({
+      return submitServerIncome(
+        {
+          kind: "General",
+          date,
+          head: "Store Sale",
+          studentId: "",
+          qty: 1,
+          amount,
+          account,
+          campus: "Main Campus",
+          note: ref,
+          receivedBy: "Store",
+        },
+        idempotencyKey,
+      );
+    return submitServerExpense(
+      {
         date,
         head: "Store Purchase",
         subHead: "",
@@ -442,8 +486,9 @@ export const ops = {
         account,
         description: `Purchase ${ref}`,
         amount,
-        byId,
-      });
+      },
+      idempotencyKey,
+    );
   },
 
   // ----- procurement -----
@@ -606,38 +651,51 @@ export const ops = {
     log(f.byId, `${f.kind} submitted · ৳${total}`, id);
     return { ok: true, id };
   },
-  decideFR(id: string, status: "Approved" | "Rejected", byId: string): R {
+  async decideFR(id: string, status: "Approved" | "Rejected", byId: string): Promise<R> {
     const f = store.get().frs.find((x) => x.id === id);
     if (!f || f.status !== "Pending") return fail("Already decided");
     if (f.byId === byId) return fail("You submitted this — another person must approve it");
+    if (busy.has(`fr:${id}`)) return fail("This request is already being decided");
     if (f.kind === "SP" && status === "Approved")
       for (const l of f.lines) {
         const refused = postingError(today(), l.amount);
         if (refused) return fail(refused);
       }
-    store.set((s) => ({
-      ...s,
-      frs: s.frs.map((x) => (x.id === id ? { ...x, status, checkedBy: byId } : x)),
-    }));
-    if (f.kind === "SP" && status === "Approved") {
-      const sup = store.get().suppliers;
-      f.lines.forEach((l) =>
-        finance.addExpense({
-          date: today(),
-          head: "Procurement",
-          subHead: "",
-          type: f.poId || "Supplier payment",
-          to: sup.find((x) => x.id === l.supplierId)?.name ?? l.supplierId,
-          campus: l.campus,
-          account: l.mop === "CASH" ? "Cash" : "Bank",
-          description: `${id} · ${l.item}`,
-          amount: l.amount,
-          byId,
-        }),
-      );
+    busy.add(`fr:${id}`);
+    try {
+      if (f.kind === "SP" && status === "Approved") {
+        const sup = store.get().suppliers;
+        for (const [i, l] of f.lines.entries()) {
+          // The key is fixed per line, so a retry does not post the lines that already reached Finance.
+          const posted = await submitServerExpense(
+            {
+              date: today(),
+              head: "Procurement",
+              subHead: "",
+              type: f.poId || "Supplier payment",
+              to: sup.find((x) => x.id === l.supplierId)?.name ?? l.supplierId,
+              campus: l.campus,
+              account: l.mop === "CASH" ? "Cash" : "Bank",
+              description: `${id} · ${l.item}`,
+              amount: l.amount,
+            },
+            `fr:${id}:${i}`,
+          );
+          if (!posted.ok)
+            return fail(
+              `Finance refused line ${i + 1}: ${posted.error}. Nothing is approved yet; press Approve again to retry.`,
+            );
+        }
+      }
+      store.set((s) => ({
+        ...s,
+        frs: s.frs.map((x) => (x.id === id ? { ...x, status, checkedBy: byId } : x)),
+      }));
+      log(byId, `${f.kind} ${status.toLowerCase()}`, id);
+      return { ok: true };
+    } finally {
+      busy.delete(`fr:${id}`);
     }
-    log(byId, `${f.kind} ${status.toLowerCase()}`, id);
-    return { ok: true };
   },
 
   // ----- transport -----
