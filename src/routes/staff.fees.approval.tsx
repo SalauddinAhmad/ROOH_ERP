@@ -50,20 +50,20 @@ function ApprovalPage() {
   const rows = st.payments.filter((p) => !status || p.status === status);
   const pending = st.payments.filter((p) => p.status === "Pending");
   const eligible = pending.filter((p) => !fees.paymentDecisionCheck(p.id, me?.id ?? ""));
-  const decide = (id: string, next: "Approved" | "Rejected") => {
-    const error = fees.decidePayment(id, next, me?.id ?? "");
+  const decide = async (id: string, next: "Approved" | "Rejected") => {
+    const error = await fees.decidePayment(id, next, me?.id ?? "");
     if (error) toast.error(error);
     else toast.success(`Payment ${next.toLowerCase()}`);
   };
-  const approveAll = () => {
+  const approveAll = async () => {
     if (!confirm(`Approve ${eligible.length} eligible payments?`)) return;
     let count = 0;
     const errors: string[] = [];
-    eligible.forEach((p) => {
-      const error = fees.decidePayment(p.id, "Approved", me?.id ?? "");
+    for (const p of eligible) {
+      const error = await fees.decidePayment(p.id, "Approved", me?.id ?? "");
       if (error) errors.push(error);
       else count++;
-    });
+    }
     if (count) toast.success(`${count} payments approved`);
     if (errors.length) toast.error(`${errors.length} not approved: ${errors[0]}`);
   };

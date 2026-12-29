@@ -19,6 +19,7 @@ import { AppShell, type NavItem } from "@/components/app/AppShell";
 import { StudentIdSearch } from "@/components/app/StudentId";
 import { EmployeeContext } from "@/components/app/context";
 import { applyServerCheck, clearSession, isServerSession, useEmployee } from "@/lib/session";
+import { refreshFees } from "@/lib/fee-store";
 import { ROLE_LABEL, permsOf, useHR, type Permission } from "@/lib/hr-store";
 import { SECTIONS, sectionPerm } from "@/lib/modules";
 
@@ -102,6 +103,10 @@ function StaffLayout() {
   }, [emp, navigate]);
   // A login made by the central server must still be valid there: on opening, and whenever the tab is used again.
   const empId = emp?.id;
+  // Fee charges and receipts are cached from the server; refresh them once a staff member is signed in.
+  useEffect(() => {
+    if (empId) void refreshFees();
+  }, [empId]);
   useEffect(() => {
     if (!empId) return;
     let live = true;

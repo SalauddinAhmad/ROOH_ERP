@@ -647,7 +647,7 @@ async function writeThenReload(write: () => Promise<WriteResult>): Promise<R> {
 // connection sends the same key, so the server writes it once. The key is dropped once the server has
 // answered (ok or refused): a refused request wrote nothing, so the next attempt may use a fresh key.
 const pendingKeys = new Map<string, string>();
-function keyFor(fingerprint: string): string {
+export function keyFor(fingerprint: string): string {
   const known = pendingKeys.get(fingerprint);
   if (known) return known;
   const bytes = new Uint8Array(16);
@@ -655,6 +655,10 @@ function keyFor(fingerprint: string): string {
   const key = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   pendingKeys.set(fingerprint, key);
   return key;
+}
+/** Forget a key once its request was answered (ok or refused). */
+export function releaseKey(fingerprint: string): void {
+  pendingKeys.delete(fingerprint);
 }
 
 export async function assignPetty(p: {

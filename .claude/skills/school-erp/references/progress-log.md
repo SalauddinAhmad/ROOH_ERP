@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-29 — Fee forward, collect and approval now go through the server (addChargesFn, collectFeeFn, decideFeeReceiptFn); fee list hydrates from loadFeeStateFn on staff sign-in
+- Pending: Browser-tested fee screens against live DB; PGlite test for loadFeeState; migrations 0008-0012 live check
+- Checks: bunx vitest run: 53 files, 506 tests pass; bunx tsc --noEmit clean; eslint clean on changed files
+
 ## 2026-12-29 — Fee charges: addCharges returns the server rows (id, inserted flag) so the browser can key its invoices to server ids
 - Pending: Browser fees.forward to call addChargesFn; collect and approve via server; load fee lists from server
 - Checks: vitest 53 files / 506 tests pass; tsc clean; eslint clean

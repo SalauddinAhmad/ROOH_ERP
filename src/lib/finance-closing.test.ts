@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { seedStaff, staffFixture } from "./test-fixtures";
+
+vi.mock("./finance-fees.functions", async () =>
+  (await import("./test-fee-server")).feeServerMock(),
+);
 const memory = new Map<string, string>();
 Object.assign(globalThis, {
   window: globalThis,
@@ -77,7 +81,7 @@ describe("accounting controls", () => {
   test("Accountant cannot delete a forwarded fee", async () => {
     await setup();
     const { fees, getFees } = await import("./fee-store");
-    fees.forward([
+    await fees.forward([
       {
         studentId: "RIS-2026-001",
         month: "2026-01",

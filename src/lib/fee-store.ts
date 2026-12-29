@@ -4,7 +4,13 @@ import { createBrowserStore } from "./browser-store";
 import { archiveRow, type WithArchive } from "./archive";
 import { getStudents } from "./student-store";
 import { approvalCheck, deletionCheck, can, getEmployee } from "./hr-store";
-import { closedDate, entryDateError } from "./finance-store";
+import { closedDate, entryDateError, keyFor, releaseKey } from "./finance-store";
+import {
+  addChargesFn,
+  collectFeeFn,
+  decideFeeReceiptFn,
+  loadFeeStateFn,
+} from "./finance-fees.functions";
 import { isoDate, thisMonth, today } from "./dates";
 
 export const PAY_MODES = ["Cash", "Bank", "bKash", "Nagad", "Other"] as const;
@@ -354,8 +360,6 @@ export const monthLabel = (m: string) => {
 
 // ---------- Actions ----------
 /** One student pays one fee type once a month, whatever its kind or description. */
-const dupKey = (i: Pick<Invoice, "studentId" | "month" | "typeName">) =>
-  `${i.studentId}|${i.month}|${i.typeName}`;
 /** Maker-checker for the price list: an approver other than the person who added the row. */
 export function priceApprovalCheck(row: FeeType | Facility | undefined, byId: string) {
   if (!row || row.approved) return "Already approved or missing";
@@ -469,21 +473,20 @@ export const fees = {
    * Adds invoices. A student who already has the same fee type for the month is skipped and listed in
    * `skipped`, whatever the description or kind. Closed months and zero amounts are skipped too.
    */
-  forward(list: Omit<Invoice, "id" | "createdOn">[]) {
-    const have = new Set(store.get().invoices.map(dupKey));
-    const skipped = new Set<string>();
-    const add: Invoice[] = [];
-    for (const i of list) {
-      if (i.amount <= 0 || closedDate(`${i.month}-01`)) continue;
-      const key = dupKey(i);
-      if (have.has(key)) skipped.add(i.studentId);
-      else {
-        have.add(key);
-        add.push({ ...i, id: uid("IN-"), createdOn: today() });
-      }
-    }
-    if (add.length) store.set((s) => ({ ...s, invoices: [...s.invoices, ...add] }));
-    return { added: add.length, skipped: [...skipped] };
+  async forward(
+    list: Omit<Invoice, "id" | "createdOn">[],
+  ): Promise<{ added: number; skipped: string[]; error?: string }> {
+    const items = list.filter((i) => i.amount > 0 && !closedDate(`${i.month}-01`));
+    if (!items.length) return { added: 0, skipped: [] };
+    const res = await addChargesFn({ data: { items } });
+    if (!res.ok) return { added: 0, skipped: [], error: res.message };
+    const known = new Set(store.get().invoices.map((i) => i.id));
+    const fresh = res.rows.filter((r) => !known.has(r.id)).map((r) => ({ ...r }));
+    if (fresh.length) store.set((s) => ({ ...s, invoices: [...s.invoices, ...fresh] }));
+    return {
+      added: res.rows.filter((r) => r.inserted).length,
+      skipped: [...new Set(res.rows.filter((r) => !r.inserted).map((r) => r.studentId))],
+    };
   },
   removeInvoice(id: string, byId: string) {
     const denied = deletionCheck(byId);
@@ -494,7 +497,9 @@ export const fees = {
     store.set((s) => archiveRow(s, "invoices", id));
     return null;
   },
-  collect(p: Omit<Payment, "id" | "receiptNo" | "total" | "status">) {
+  async collect(
+    p: Omit<Payment, "id" | "receiptNo" | "total" | "status">,
+  ): Promise<{ payment?: Payment; error?: string }> {
     const s = store.get();
     const collector = p.collectedById ? getEmployee(p.collectedById) : null;
     if (!collector || !can(collector, "fees.collect"))
@@ -515,7 +520,29 @@ export const fees = {
           error: `${inv.typeName} (${monthLabel(inv.month)}) exceeds the available due after pending collections`,
         };
     }
-    const seq = s.receiptSeq + 1;
+    // Same request sent twice (double tap, retry) reuses one key, so the server writes one receipt.
+    // A dropped connection keeps the key; an answered request frees it.
+    const fingerprint = `fee-collect|${JSON.stringify([p.studentId, p.date, p.mode, p.reference, p.note, lines])}`;
+    let res;
+    try {
+      res = await collectFeeFn({
+        data: {
+          studentId: p.studentId,
+          day: p.date,
+          mode: p.mode as CollectMode,
+          reference: p.reference,
+          note: p.note,
+          lines: lines.map((l) => ({ chargeId: l.invoiceId, amount: l.amount })),
+          idempotencyKey: keyFor(fingerprint),
+        },
+      });
+    } catch {
+      return {
+        error: "Could not reach the server. Try again; the receipt will not be duplicated.",
+      };
+    }
+    releaseKey(fingerprint);
+    if (!res.ok) return { error: res.message };
     const pay: Payment = {
       ...p,
       collectedBy: collector.name,
@@ -523,12 +550,13 @@ export const fees = {
       decidedBy: undefined,
       decidedOn: undefined,
       lines,
-      id: uid("PY-"),
-      receiptNo: `RCT-${today().slice(0, 4)}-${String(seq).padStart(4, "0")}`,
+      id: res.id,
+      receiptNo: res.receiptNo,
       total: lines.reduce((a, l) => a + l.amount, 0),
       status: "Pending",
     };
-    store.set((x) => ({ ...x, payments: [pay, ...x.payments], receiptSeq: seq }));
+    if (!store.get().payments.some((x) => x.id === pay.id))
+      store.set((x) => ({ ...x, payments: [pay, ...x.payments] }));
     return { payment: pay };
   },
   paymentDecisionCheck(id: string, byId: string): string | null {
@@ -545,7 +573,11 @@ export const fees = {
     if (payment.collectedById === byId) return "Another approver must decide your collection";
     return null;
   },
-  decidePayment(id: string, status: "Approved" | "Rejected", byId: string): string | null {
+  async decidePayment(
+    id: string,
+    status: "Approved" | "Rejected",
+    byId: string,
+  ): Promise<string | null> {
     const denied = fees.paymentDecisionCheck(id, byId);
     if (denied) return denied;
     if (status === "Approved") {
@@ -559,6 +591,13 @@ export const fees = {
           return "Collection exceeds the current approved balance; review this payment";
       }
     }
+    let res;
+    try {
+      res = await decideFeeReceiptFn({ data: { id, decision: status } });
+    } catch {
+      return "Could not reach the server. Refresh the page to see the current status.";
+    }
+    if (!res.ok) return res.message;
     store.set((s) => ({
       ...s,
       payments: s.payments.map((p) =>
@@ -656,3 +695,33 @@ export const fees = {
 };
 
 export const __resetFees = store.reset;
+
+type CollectMode = "Cash" | "Bank" | "bKash" | "Nagad" | "Other";
+
+/**
+ * Replace the browser copy of fee charges and receipts with the server's. The server is the source of
+ * truth; this only caches it for the screens. Local-only rows from before the server was used are dropped.
+ */
+export async function refreshFees(): Promise<void> {
+  const res = await loadFeeStateFn().catch(() => null);
+  if (!res || !res.ok) return;
+  store.set((s) => ({
+    ...s,
+    invoices: res.charges.map((c) => ({ ...c })),
+    payments: res.receipts.map((r): Payment => ({
+      id: r.id,
+      receiptNo: r.receiptNo,
+      studentId: r.studentId,
+      date: r.day,
+      mode: r.mode,
+      reference: r.reference,
+      lines: r.lines,
+      total: r.total,
+      collectedBy: r.collectedByName,
+      collectedById: r.collectedBy,
+      decidedBy: r.decidedBy ?? undefined,
+      status: r.status,
+      note: r.note,
+    })),
+  }));
+}

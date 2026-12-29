@@ -1,6 +1,12 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { closeJanuary2020 } from "./test-helpers";
 import { seedStaff, staffFixture } from "./test-fixtures";
+
+// The server keeps the real fee rules (tested against PostgreSQL in the finance-fees server tests).
+// Here the server is an in-memory stand-in, so the browser store's own rules are what gets checked.
+vi.mock("./finance-fees.functions", async () =>
+  (await import("./test-fee-server")).feeServerMock(),
+);
 
 const memory = new Map<string, string>();
 Object.assign(globalThis, {
@@ -51,8 +57,9 @@ beforeEach(async () => {
     staffFixture("EMP-014", "accountant", { name: "Test Accountant" }),
   ]);
 });
-function invoice() {
-  fees.forward([
+
+async function invoice() {
+  await fees.forward([
     {
       studentId: "RIS-2026-001",
       month: "2026-01",
@@ -79,14 +86,16 @@ function collect(invoiceId: string, amount = 1000, by = "EMP-014") {
     lines: [{ invoiceId, amount }],
   });
 }
-function paymentId(result: ReturnType<typeof collect>) {
+async function paymentId(pending: ReturnType<typeof collect>) {
+  const result = await pending;
   if (!result.payment) throw new Error(result.error ?? "Payment missing");
   return result.payment.id;
 }
+
 describe("approved fee balances and independent approval", () => {
-  it("pending 1,000 does not reduce the 1,000 due or unlock the guardian", () => {
-    const inv = invoice();
-    collect(inv.id);
+  it("pending 1,000 does not reduce the 1,000 due or unlock the guardian", async () => {
+    const inv = await invoice();
+    await collect(inv.id);
     expect(balanceOf(inv)).toMatchObject({ paid: 0, due: 1000, pending: 1000, collectible: 0 });
     const item = portalFeeItems(inv.studentId).find((f) => f.id === inv.id);
     expect(item).toMatchObject({ status: "due", amount: 1000, pendingAmount: 1000 });
@@ -94,92 +103,94 @@ describe("approved fee balances and independent approval", () => {
     if (!item) throw new Error("Portal fixture missing");
     expect(feeSummary({ ...STUDENT, fees: [item], graceDays: 5 }).locked).toBe(true);
   });
-  it("approved 1,000 reduces due to zero and records the independent approver", () => {
-    const inv = invoice(),
-      id = paymentId(collect(inv.id));
-    expect(fees.decidePayment(id, "Approved", "EMP-000")).toBeNull();
+  it("approved 1,000 reduces due to zero and records the independent approver", async () => {
+    const inv = await invoice();
+    const id = await paymentId(collect(inv.id));
+    expect(await fees.decidePayment(id, "Approved", "EMP-000")).toBeNull();
     expect(balanceOf(inv)).toMatchObject({ paid: 1000, due: 0, pending: 0 });
     expect(getFees().payments.find((p) => p.id === id)?.decidedBy).toBe("EMP-000");
     expect(portalFeeItems(inv.studentId).find((f) => f.id === inv.id)?.status).toBe("paid");
   });
-  it("partial approved payments contribute to paid session totals", () => {
-    const inv = invoice(),
-      id = paymentId(collect(inv.id, 400));
-    fees.decidePayment(id, "Approved", "EMP-000");
+  it("partial approved payments contribute to paid session totals", async () => {
+    const inv = await invoice();
+    const id = await paymentId(collect(inv.id, 400));
+    await fees.decidePayment(id, "Approved", "EMP-000");
     const item = portalFeeItems(inv.studentId).find((f) => f.id === inv.id);
     if (!item) throw new Error("Portal fixture missing");
     expect(feeSummary({ ...STUDENT, fees: [item] })).toMatchObject({ total: 600, paidTotal: 400 });
   });
-  it("pending reservations prevent a second collection exceeding remaining 600", () => {
-    const inv = invoice();
-    collect(inv.id, 400);
-    expect(collect(inv.id, 601).error).toMatch(/pending/);
-    expect(collect(inv.id, 600).payment?.total).toBe(600);
+  it("pending reservations prevent a second collection exceeding remaining 600", async () => {
+    const inv = await invoice();
+    await collect(inv.id, 400);
+    expect((await collect(inv.id, 601)).error).toMatch(/pending/);
+    expect((await collect(inv.id, 600)).payment?.total).toBe(600);
   });
-  it("rejection restores collection availability without marking the invoice paid", () => {
-    const inv = invoice(),
-      id = paymentId(collect(inv.id));
-    expect(fees.decidePayment(id, "Rejected", "EMP-000")).toBeNull();
+  it("rejection restores collection availability without marking the invoice paid", async () => {
+    const inv = await invoice();
+    const id = await paymentId(collect(inv.id));
+    expect(await fees.decidePayment(id, "Rejected", "EMP-000")).toBeNull();
     expect(balanceOf(inv)).toMatchObject({ paid: 0, due: 1000, pending: 0, collectible: 1000 });
   });
-  it("Accountant cannot approve even another employee's collection", () => {
-    const inv = invoice(),
-      id = paymentId(collect(inv.id, 1000, "EMP-000"));
-    expect(fees.decidePayment(id, "Approved", "EMP-014")).toMatch(/permission/);
+  it("Accountant cannot approve even another employee's collection", async () => {
+    const inv = await invoice();
+    const id = await paymentId(collect(inv.id, 1000, "EMP-000"));
+    expect(await fees.decidePayment(id, "Approved", "EMP-014")).toMatch(/permission/);
     expect(getFees().payments.find((p) => p.id === id)?.status).toBe("Pending");
   });
-  it("Chairman cannot approve or reject their own collection", () => {
-    const inv = invoice(),
-      id = paymentId(collect(inv.id, 1000, "EMP-000"));
-    expect(fees.decidePayment(id, "Approved", "EMP-000")).toMatch(/Another approver/);
-    expect(fees.decidePayment(id, "Rejected", "EMP-000")).toMatch(/Another approver/);
+  it("Chairman cannot approve or reject their own collection", async () => {
+    const inv = await invoice();
+    const id = await paymentId(collect(inv.id, 1000, "EMP-000"));
+    expect(await fees.decidePayment(id, "Approved", "EMP-000")).toMatch(/Another approver/);
+    expect(await fees.decidePayment(id, "Rejected", "EMP-000")).toMatch(/Another approver/);
   });
-  it("does not allow a decided payment to be changed", () => {
-    const id = paymentId(collect(invoice().id));
-    fees.decidePayment(id, "Approved", "EMP-000");
-    expect(fees.decidePayment(id, "Rejected", "EMP-000")).toMatch(/already decided/);
+  it("does not allow a decided payment to be changed", async () => {
+    const id = await paymentId(collect((await invoice()).id));
+    await fees.decidePayment(id, "Approved", "EMP-000");
+    expect(await fees.decidePayment(id, "Rejected", "EMP-000")).toMatch(/already decided/);
     expect(getFees().payments.find((p) => p.id === id)?.status).toBe("Approved");
   });
-  it("requires an identified permitted collector and ignores forged display names", () => {
-    const inv = invoice();
-    expect(collect(inv.id, 1000, "missing").error).toMatch(/permission/);
-    const payment = collect(inv.id).payment;
+  it("requires an identified permitted collector and ignores forged display names", async () => {
+    const inv = await invoice();
+    expect((await collect(inv.id, 1000, "missing")).error).toMatch(/permission/);
+    const payment = (await collect(inv.id)).payment;
     expect(payment?.collectedById).toBe("EMP-014");
     expect(payment?.collectedBy).toBe(getEmployee("EMP-014")?.name);
   });
-  it("prevents duplicate lines and non-finite collection amounts", () => {
-    const inv = invoice();
-    expect(collect(inv.id, Number.NaN).error).toMatch(/valid/);
+  it("prevents duplicate lines and non-finite collection amounts", async () => {
+    const inv = await invoice();
+    expect((await collect(inv.id, Number.NaN)).error).toMatch(/valid/);
     expect(
-      fees.collect({
-        studentId: inv.studentId,
-        date: "2026-10-17",
-        mode: "Cash",
-        reference: "",
-        note: "",
-        collectedBy: "",
-        collectedById: "EMP-014",
-        lines: [
-          { invoiceId: inv.id, amount: 600 },
-          { invoiceId: inv.id, amount: 600 },
-        ],
-      }).error,
+      (
+        await fees.collect({
+          studentId: inv.studentId,
+          date: "2026-10-17",
+          mode: "Cash",
+          reference: "",
+          note: "",
+          collectedBy: "",
+          collectedById: "EMP-014",
+          lines: [
+            { invoiceId: inv.id, amount: 600 },
+            { invoiceId: inv.id, amount: 600 },
+          ],
+        })
+      ).error,
     ).toMatch(/Duplicate/);
   });
-  it("cannot delete an invoice with pending collected money", () => {
-    const inv = invoice();
-    collect(inv.id);
+  it("cannot delete an invoice with pending collected money", async () => {
+    const inv = await invoice();
+    await collect(inv.id);
     expect(fees.removeInvoice(inv.id, "EMP-000")).toMatch(/already collected/);
   });
-  it("uses the Chairman-set approval limit for Senior Head Accountant", () => {
+  it("uses the Chairman-set approval limit for Senior Head Accountant", async () => {
     const base = getEmployee("EMP-002");
     if (!base) throw new Error("Employee missing");
     hr.upsertEmployee({ ...base, role: "head_accountant" });
     hr.setFinanceLimit(999);
-    const id = paymentId(collect(invoice().id));
-    expect(fees.decidePayment(id, "Approved", "EMP-002")).toMatch(/Chairman/);
+    const id = await paymentId(collect((await invoice()).id));
+    expect(await fees.decidePayment(id, "Approved", "EMP-002")).toMatch(/Chairman/);
     hr.setFinanceLimit(1000);
-    expect(fees.decidePayment(id, "Approved", "EMP-002")).toBeNull();
+    expect(await fees.decidePayment(id, "Approved", "EMP-002")).toBeNull();
   });
 });
 
@@ -202,7 +213,7 @@ describe("prices and closed months", () => {
     fees.saveFacility({ ...bus, id: saved().id, amount: 1800 }, "EMP-000");
     expect(saved()).toMatchObject({ approved: false, amount: 1800, addedBy: "EMP-000" });
   });
-  it("bills one fee type once per student and month, whatever the description, and names who was skipped", () => {
+  it("bills one fee type once per student and month, whatever the description, and names who was skipped", async () => {
     const tuition = {
       studentId: "RIS-2026-001",
       month: "2026-01",
@@ -212,20 +223,23 @@ describe("prices and closed months", () => {
       dueDate: "2026-01-10",
       kind: "Regular" as const,
     };
-    expect(fees.forward([tuition])).toEqual({ added: 1, skipped: [] });
-    expect(fees.forward([{ ...tuition, description: "Tuition January" }])).toEqual({
+    expect(await fees.forward([tuition])).toEqual({ added: 1, skipped: [] });
+    expect(await fees.forward([{ ...tuition, description: "Tuition January" }])).toEqual({
       added: 0,
       skipped: ["RIS-2026-001"],
     });
-    expect(fees.forward([{ ...tuition, kind: "Dues" as const }])).toEqual({
+    expect(await fees.forward([{ ...tuition, kind: "Dues" as const }])).toEqual({
       added: 0,
       skipped: ["RIS-2026-001"],
     });
-    expect(fees.forward([{ ...tuition, typeName: "Session Fee" }])).toEqual({
+    expect(await fees.forward([{ ...tuition, typeName: "Session Fee" }])).toEqual({
       added: 1,
       skipped: [],
     });
-    expect(fees.forward([{ ...tuition, month: "2026-02" }])).toEqual({ added: 1, skipped: [] });
+    expect(await fees.forward([{ ...tuition, month: "2026-02" }])).toEqual({
+      added: 1,
+      skipped: [],
+    });
     const billed = getFees().invoices.filter(
       (i) =>
         i.studentId === "RIS-2026-001" && i.month === "2026-01" && i.typeName === "Tuition Fee",
@@ -267,7 +281,7 @@ describe("prices and closed months", () => {
     const bill = { studentId: "RIS-2026-001", typeName: "Test Fee", description: "Closed month" };
     const row = { ...bill, amount: 100, dueDate: "2020-01-10", kind: "Extra" as const };
     await closeJanuary2020();
-    expect(fees.forward([{ ...row, month: "2020-01" }]).added).toBe(0);
-    expect(fees.forward([{ ...row, month: "2020-02" }]).added).toBe(1);
+    expect((await fees.forward([{ ...row, month: "2020-01" }])).added).toBe(0);
+    expect((await fees.forward([{ ...row, month: "2020-02" }])).added).toBe(1);
   });
 });

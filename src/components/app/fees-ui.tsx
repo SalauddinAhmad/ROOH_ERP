@@ -239,7 +239,7 @@ export function CollectPanel({ student, onDone }: { student: StudentRec; onDone?
     );
 
   const total = d.open.reduce((a, r) => a + (Number(amounts[r.inv.id]) || 0), 0);
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = parseForm(
       z.object({
@@ -257,7 +257,7 @@ export function CollectPanel({ student, onDone }: { student: StudentRec; onDone?
       amount: Math.round(Number(amounts[r.inv.id]) || 0),
     }));
     if (lines.some((l) => l.amount < 0)) return void toast.error("Amounts cannot be negative");
-    const res = fees.collect({
+    const res = await fees.collect({
       studentId: student.id,
       date: f.date,
       mode: f.mode,
@@ -391,7 +391,7 @@ export function ForwardForm({ kind }: { kind: InvoiceKind }) {
             label: `${f.typeName} · ${f.className || "All classes"} · ${taka(f.amount)}`,
           }));
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(
       z.object({
@@ -424,7 +424,7 @@ export function ForwardForm({ kind }: { kind: InvoiceKind }) {
           ? "No students are enrolled in this facility"
           : "No active students in this class",
       );
-    const result = fees.forward(
+    const result = await fees.forward(
       targets.map((s) => ({
         studentId: s.id,
         month: d.month,
@@ -435,6 +435,7 @@ export function ForwardForm({ kind }: { kind: InvoiceKind }) {
         kind,
       })),
     );
+    if (result.error) return void toast.error(result.error);
     setSkipped(result.skipped);
     toast[result.added ? "success" : "info"](
       result.added ? `Forwarded to ${result.added} students` : "Already forwarded for this month",
@@ -443,7 +444,7 @@ export function ForwardForm({ kind }: { kind: InvoiceKind }) {
     setInfoId("");
   };
 
-  const auto = () => {
+  const auto = async () => {
     const m = thisMonth(),
       due = `${m}-10`;
     const list = studs.flatMap((s) =>
@@ -464,7 +465,8 @@ export function ForwardForm({ kind }: { kind: InvoiceKind }) {
           kind: "Regular" as const,
         })),
     );
-    const result = fees.forward(list);
+    const result = await fees.forward(list);
+    if (result.error) return void toast.error(result.error);
     setSkipped(result.skipped);
     toast[result.added ? "success" : "info"](
       result.added

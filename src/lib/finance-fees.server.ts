@@ -270,7 +270,13 @@ export interface CollectInput {
   idempotencyKey?: string | undefined;
 }
 
-export async function collectFee(input: CollectInput, actor: StaffIdentity): Promise<FeeResult> {
+export type CollectResult =
+  { ok: true; id: string; receiptNo: string } | { ok: false; message: string };
+
+export async function collectFee(
+  input: CollectInput,
+  actor: StaffIdentity,
+): Promise<CollectResult> {
   if (!serverPermsOf(actor.role).includes("fees.collect"))
     return deny("You do not have permission to collect fees");
   const { db } = getDb();
@@ -285,11 +291,11 @@ export async function collectFee(input: CollectInput, actor: StaffIdentity): Pro
     // due check below would refuse a genuine repeat. Same key → same receipt, nothing new written.
     if (input.idempotencyKey) {
       const [first] = await tx
-        .select({ id: feeReceipts.id })
+        .select({ id: feeReceipts.id, receiptNo: feeReceipts.receiptNo })
         .from(feeReceipts)
         .where(eq(feeReceipts.idempotencyKey, input.idempotencyKey))
         .limit(1);
-      if (first) return { ok: true as const, id: first.id };
+      if (first) return { ok: true as const, id: first.id, receiptNo: first.receiptNo };
     }
     const states = await chargeStates(tx, input.studentId);
     const byId = new Map(states.map((s) => [s.id, s]));
@@ -307,10 +313,11 @@ export async function collectFee(input: CollectInput, actor: StaffIdentity): Pro
     const used = input.lines.filter((l) => l.amount > 0);
     const total = round2(used.reduce((a, l) => a + l.amount, 0));
     const id = `FR-${randomUUID()}`;
+    const receiptNo = await nextReceiptNo(tx, input.day);
     await tx.insert(feeReceipts).values({
       id,
       idempotencyKey: input.idempotencyKey ?? null,
-      receiptNo: await nextReceiptNo(tx, input.day),
+      receiptNo,
       studentId: input.studentId,
       day: input.day,
       mode: input.mode,
@@ -335,7 +342,7 @@ export async function collectFee(input: CollectInput, actor: StaffIdentity): Pro
       entityId: id,
       details: { studentId: input.studentId, total, mode: input.mode },
     });
-    return { ok: true as const, id };
+    return { ok: true as const, id, receiptNo };
   });
 }
 
@@ -523,4 +530,49 @@ export async function loadStudentFees(studentId: string, actor: StaffIdentity) {
     .from(feeReceipts)
     .where(eq(feeReceipts.studentId, studentId));
   return { ok: true as const, charges, receipts };
+}
+
+/**
+ * Every active fee charge and every receipt, for the staff fee screens. Browsers keep only a cache of
+ * this; the server stays the source of truth. Voided charges are left out.
+ */
+export async function loadFeeState(actor: StaffIdentity) {
+  const perms = serverPermsOf(actor.role);
+  if (!perms.includes("fees.collect") && !perms.includes("finance.approve"))
+    return deny("You do not have permission to view fees");
+  const { db } = getDb();
+  const charges = await db.select().from(feeCharges).where(eq(feeCharges.status, "Active"));
+  const receipts = await db.select().from(feeReceipts);
+  const lines = await db.select().from(feeReceiptLines);
+  return {
+    ok: true as const,
+    charges: charges.map((c) => ({
+      id: c.id,
+      studentId: c.studentId,
+      month: c.month,
+      typeName: c.typeName,
+      description: c.description,
+      amount: num(c.amount),
+      dueDate: String(c.dueDate),
+      kind: c.kind as ForwardedCharge["kind"],
+      createdOn: String(c.createdOn),
+    })),
+    receipts: receipts.map((r) => ({
+      id: r.id,
+      receiptNo: r.receiptNo,
+      studentId: r.studentId,
+      day: String(r.day),
+      mode: r.mode as CollectInput["mode"],
+      reference: r.reference,
+      note: r.note,
+      total: num(r.total),
+      status: r.status as "Pending" | "Approved" | "Rejected",
+      collectedBy: r.collectedBy,
+      collectedByName: r.collectedByName,
+      decidedBy: r.decidedBy ?? null,
+      lines: lines
+        .filter((l) => l.paymentId === r.id)
+        .map((l) => ({ invoiceId: l.invoiceId, amount: num(l.amount) })),
+    })),
+  };
 }

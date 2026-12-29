@@ -112,3 +112,10 @@ export const loadStudentFeesFn = createServerFn({ method: "GET" })
     const { loadStudentFees } = await import("./finance-fees.server");
     return loadStudentFees(data.studentId, context.staff);
   });
+
+export const loadFeeStateFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff()])
+  .handler(async ({ context }) => {
+    const { loadFeeState } = await import("./finance-fees.server");
+    return loadFeeState(context.staff);
+  });
