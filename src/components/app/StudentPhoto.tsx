@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Camera, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { students, type StudentRec } from "@/lib/student-store";
+import { saveStudentOnServer, type StudentRec } from "@/lib/student-store";
 
 /** Demo photo is resized before saving with the student; the school API will supply a private media URL. */
 export function StudentPhoto({ student, editable }: { student: StudentRec; editable: boolean }) {
@@ -33,10 +33,14 @@ export function StudentPhoto({ student, editable }: { student: StudentRec; edita
       if (!context) throw new Error("Unable to prepare photo");
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL("image/webp", 0.85);
-      students.updateStudent({
-        ...student,
-        photo: { name: file.name.slice(0, 120), size: file.size, type: file.type, dataUrl },
-      });
+      const err = await saveStudentOnServer(
+        {
+          ...student,
+          photo: { name: file.name.slice(0, 120), size: file.size, type: file.type, dataUrl },
+        },
+        "update",
+      );
+      if (err) return void toast.error(err);
       setFailed(false);
       toast.success("Student photo updated");
     } catch {

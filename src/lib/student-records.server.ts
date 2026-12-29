@@ -1,115 +1,131 @@
-// Server-only: student master records (Student ID is the key, exactly as issued).
-// Every call is checked here against the signed-in actor; the browser RequirePerm is UX only.
-// Writes are audited. Student rows are never deleted: status changes instead.
+// Server-only: student master records. The full StudentRec (as the browser store uses it) is kept in
+// students.profile as JSON; the indexed columns (name, class, section, status, guardian) are copied from it
+// here, never trusted from the browser. Student ID is the key, exactly as issued.
+// Every call is checked against the signed-in actor. Writes are audited. Records are never hard-deleted.
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 import { getDb } from "./db/client.server";
-import { auditLog, students } from "./db/schema";
+import { applicants, auditLog, students } from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
 import { serverPermsOf } from "./hr-store";
+import { RECORD_MAX_BYTES } from "./student-records.limits";
 
-export const PROFILE_MAX_BYTES = 64 * 1024;
+// A record carries one photo as a resized WebP data URL (about 640 px), so the limit is set well above that.
 
-export type ProfileValue = string | number | boolean | null;
+const CORE = z
+  .object({
+    id: z.string().trim().min(1).max(40),
+    firstName: z.string().trim().min(1).max(80),
+    lastName: z.string().max(80),
+    className: z.string().max(40),
+    section: z.string().max(10),
+    status: z.enum(["Active", "Alumni"]),
+    fatherName: z.string().max(160),
+    fatherPhone: z.string().max(30),
+  })
+  .passthrough();
 
-export type StudentRecordInput = {
-  studentId: string;
-  name: string;
-  className: string | null;
-  section: string | null;
-  roll: string | null;
-  branchId: string | null;
-  sessionId: string | null;
-  status: string;
-  guardianName: string | null;
-  guardianPhone: string | null;
-  profile: Record<string, ProfileValue>;
-};
-
+export type SaveMode = "admit" | "update";
 export type StudentRecordResult =
   { ok: true; studentId: string; created: boolean } | { ok: false; message: string };
 
 const deny = (message: string) => ({ ok: false as const, message });
 
-/** Pure rule: which fields a record must have before it is saved. Returns a problem or null. */
-export function studentRecordProblem(input: StudentRecordInput): string | null {
-  if (!input.studentId.trim()) return "Student ID is required";
-  if (!input.name.trim()) return "Student name is required";
-  if (!["active", "left", "transferred", "inactive"].includes(input.status))
-    return "Unknown student status";
-  if (JSON.stringify(input.profile).length > PROFILE_MAX_BYTES)
-    return "Student details are too large; remove attached images first";
-  return null;
+/** Parse and check the record sent by the browser. Returns the record or a problem. */
+export function parseStudentRecord(
+  studentId: string,
+  recordJson: string,
+): { record: z.infer<typeof CORE> & Record<string, unknown> } | { problem: string } {
+  if (Buffer.byteLength(recordJson, "utf8") > RECORD_MAX_BYTES)
+    return { problem: "Student details are too large; remove attached images first" };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(recordJson);
+  } catch {
+    return { problem: "Student details could not be read" };
+  }
+  const parsed = CORE.safeParse(raw);
+  if (!parsed.success) return { problem: "Student details are incomplete or invalid" };
+  if (parsed.data.id !== studentId.trim()) return { problem: "Student ID does not match" };
+  return { record: parsed.data as z.infer<typeof CORE> & Record<string, unknown> };
 }
 
-/** Create a new student, or update an existing one, in one transaction with an audit row. */
+/** Admit a new student, or update one that exists. Refuses to overwrite in the wrong direction. */
 export async function saveStudentRecord(
-  input: StudentRecordInput,
+  mode: SaveMode,
+  studentId: string,
+  recordJson: string,
   actor: StaffIdentity,
 ): Promise<StudentRecordResult> {
-  if (!serverPermsOf(actor.role).includes("students.manage"))
+  if (!serverPermsOf(actor.role).includes("module.students"))
     return deny("You do not have permission to admit or edit students");
-  const problem = studentRecordProblem(input);
-  if (problem) return deny(problem);
+  const parsed = parseStudentRecord(studentId, recordJson);
+  if ("problem" in parsed) return deny(parsed.problem);
+  const rec = parsed.record;
+  const id = rec.id;
   const { db } = getDb();
-  const studentId = input.studentId.trim();
-  const values = {
-    name: input.name.trim(),
-    className: input.className,
-    section: input.section,
-    roll: input.roll,
-    branchId: input.branchId,
-    sessionId: input.sessionId,
-    status: input.status,
-    guardianName: input.guardianName,
-    guardianPhone: input.guardianPhone,
-    profile: input.profile,
-    updatedAt: new Date(),
-  };
   return db.transaction(async (tx) => {
     const [existing] = await tx
       .select({ studentId: students.studentId })
       .from(students)
-      .where(eq(students.studentId, studentId))
+      .where(eq(students.studentId, id))
       .for("update");
-    if (existing) {
-      await tx.update(students).set(values).where(eq(students.studentId, studentId));
-    } else {
-      await tx.insert(students).values({ studentId, ...values });
-    }
+    if (mode === "admit" && existing) return deny("This student ID already exists");
+    if (mode === "update" && !existing) return deny("Student not found");
+    const values = {
+      name: `${rec.firstName} ${rec.lastName}`.trim(),
+      className: rec.className || null,
+      section: rec.section || null,
+      status: rec.status,
+      guardianName: rec.fatherName || null,
+      guardianPhone: rec.fatherPhone || null,
+      profile: rec,
+      updatedAt: new Date(),
+    };
+    if (existing) await tx.update(students).set(values).where(eq(students.studentId, id));
+    else await tx.insert(students).values({ studentId: id, ...values });
     await tx.insert(auditLog).values({
       actorId: actor.employeeId,
       action: existing ? "students.updated" : "students.admitted",
       entity: "students",
-      entityId: studentId,
-      details: { status: input.status, className: input.className, section: input.section },
+      entityId: id,
+      details: { status: rec.status, className: rec.className, section: rec.section },
     });
-    return { ok: true as const, studentId, created: !existing };
+    // Admitting from an application marks that application Admitted in the same transaction.
+    const fromForm: unknown = rec["fromForm"];
+    const formNo = typeof fromForm === "string" ? fromForm.trim() : "";
+    if (formNo) {
+      await tx
+        .update(applicants)
+        .set({ status: "Admitted", updatedAt: new Date() })
+        .where(eq(applicants.formNo, formNo));
+    }
+    return { ok: true as const, studentId: id, created: !existing };
   });
 }
 
-/** Read the student list. Needs students.view; the profile is returned only to students.manage. */
+/** List students. Needs students.view. The profile and photo go only to module.students. */
 export async function listStudentRecords(actor: StaffIdentity) {
-  if (!serverPermsOf(actor.role).includes("students.view"))
-    return deny("You do not have permission to view students");
-  const canSeeProfile = serverPermsOf(actor.role).includes("students.manage");
+  const perms = serverPermsOf(actor.role);
+  if (!perms.includes("students.view")) return deny("You do not have permission to view students");
+  const full = perms.includes("module.students");
   const { db } = getDb();
   const rows = await db.select().from(students).orderBy(students.studentId);
   return {
     ok: true as const,
-    rows: rows.map((r) => ({
-      studentId: r.studentId,
-      name: r.name,
-      className: r.className,
-      section: r.section,
-      roll: r.roll,
-      branchId: r.branchId,
-      sessionId: r.sessionId,
-      status: r.status,
-      guardianName: r.guardianName,
-      guardianPhone: r.guardianPhone,
-      // Private details (NID, medical notes, family data) go only to roles that can admit and edit.
-      profile: canSeeProfile ? (r.profile as Record<string, ProfileValue>) : {},
-      updatedAt: r.updatedAt.toISOString(),
-    })),
+    rows: rows.map((r) => {
+      const rec = { ...(r.profile as Record<string, unknown>) };
+      if (!full) {
+        delete rec["profile"];
+        delete rec["photo"];
+      }
+      return {
+        studentId: r.studentId,
+        status: r.status,
+        // JSON text keeps the wire type simple; the browser parses it back into a StudentRec.
+        record: JSON.stringify(rec),
+        updatedAt: r.updatedAt.toISOString(),
+      };
+    }),
   };
 }

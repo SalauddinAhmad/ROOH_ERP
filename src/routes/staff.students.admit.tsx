@@ -16,7 +16,8 @@ import {
   fullName,
   getStudents,
   nextStudentId,
-  students,
+  isDuplicateChild,
+  saveStudentOnServer,
   useStudents,
   type StudentRec,
 } from "@/lib/student-store";
@@ -116,7 +117,7 @@ function AdmitPage() {
   const me = useEmployeeCtx();
   const newId = () => nextStudentId().replace(/^[A-Za-z0-9]+/, prefix || "RIS");
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
     const d = parseForm(schema, form);
@@ -129,7 +130,10 @@ function AdmitPage() {
     if (gpw && gpw.length < MIN_PASSWORD)
       return void toast.error(`Guardian app password must be at least ${MIN_PASSWORD} characters`);
     const { confirm: _c, ...rest } = d;
-    const err = students.admit(toRecord(rest, { photo, fromForm: applicant?.formNo, profile }));
+    const err = await saveStudentOnServer(
+      toRecord(rest, { photo, fromForm: applicant?.formNo, profile }),
+      "admit",
+    );
     if (err) return void toast.error(err);
     toast.success(`${d.firstName} admitted as ${d.id}`);
     if (gpw)
@@ -187,8 +191,17 @@ function AdmitPage() {
       used.add(id);
       n++;
     });
-    const { added, duplicates } = students.importStudents(ok);
-    bad.push(...duplicates.map((s) => `${fullName(s)} (${s.dob}): already in the student list`));
+    // Each child is saved on the server one by one; a row the server refuses is reported, not dropped silently.
+    let added = 0;
+    for (const rec of ok) {
+      if (isDuplicateChild(rec)) {
+        bad.push(`${fullName(rec)} (${rec.dob}): already in the student list`);
+        continue;
+      }
+      const err = await saveStudentOnServer(rec, "admit");
+      if (err) bad.push(`${fullName(rec)} (${rec.id}): ${err}`);
+      else added++;
+    }
     setRejected(bad);
     toast[added ? "success" : "error"](
       `${added} imported${bad.length ? `, ${bad.length} rejected` : ""}`,

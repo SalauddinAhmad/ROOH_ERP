@@ -15,7 +15,6 @@ export const PERMISSIONS = [
   { key: "marks.enter", label: "Enter class test & term marks", group: "Academic" },
   { key: "lesson.plan", label: "Submit lesson plans", group: "Academic" },
   { key: "students.view", label: "View student information", group: "Students" },
-  { key: "students.manage", label: "Admit and edit student records", group: "Students" },
   { key: "staff.view", label: "View staff directory & attendance", group: "HR" },
   { key: "staff.manage", label: "Add / edit staff and assign duties", group: "HR" },
   { key: "leave.approve", label: "Approve or reject leave requests", group: "HR" },

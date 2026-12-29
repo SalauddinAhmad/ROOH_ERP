@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { KeyRound, MessageSquareText, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Card, PageHeader, Pill, StatCard } from "@/components/app/ui";
@@ -7,7 +7,14 @@ import { Field, SettingsGate, Table, sBtn, sInput } from "@/components/app/setti
 import { useEmployeeCtx } from "@/components/app/context";
 import { StudentIdLink } from "@/components/app/StudentId";
 import { dateTimeOf } from "@/lib/dates";
-import { MIN_PASSWORD, guardians, maskPhone, smsReady, useGuardians } from "@/lib/guardian-store";
+import {
+  MIN_PASSWORD,
+  guardians,
+  maskPhone,
+  refreshGuardians,
+  smsReady,
+  useGuardians,
+} from "@/lib/guardian-store";
 import { fullName, useStudents } from "@/lib/student-store";
 import { useFees } from "@/lib/fee-store";
 
@@ -32,6 +39,9 @@ function Page() {
   const [sid, setSid] = useState("");
   const [pw, setPw] = useState("");
   const [q, setQ] = useState("");
+  useEffect(() => {
+    void refreshGuardians();
+  }, []);
   const name = (id: string) => {
     const r = studs.find((s) => s.id === id);
     return r ? fullName(r) : "Unknown";
@@ -112,7 +122,9 @@ function Page() {
                     {!l ? (
                       <Pill tone="neutral">Not set</Pill>
                     ) : (
-                      <button onClick={() => guardians.toggle(s.id)}>
+                      <button
+                        onClick={() => void guardians.toggle(s.id).then((e) => e && toast.error(e))}
+                      >
                         {l.active ? (
                           <Pill tone="success">Active</Pill>
                         ) : (

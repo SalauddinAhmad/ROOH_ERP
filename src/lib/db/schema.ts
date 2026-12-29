@@ -83,10 +83,27 @@ export const guardianLogins = pgTable("guardian_logins", {
     .references(() => students.studentId),
   passwordHash: text("password_hash"),
   phoneVerified: boolean("phone_verified").notNull().default(false),
+  /** Closed by the office: the guardian can no longer sign in. */
+  active: boolean("active").notNull().default(true),
   failedAttempts: integer("failed_attempts").notNull().default(0),
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
   ...stamps,
 });
+
+/** Admission applications, keyed by the printed form number. Status moves forward only in the store. */
+export const applicants = pgTable(
+  "applicants",
+  {
+    formNo: text("form_no").primaryKey(),
+    status: text("status").notNull().default("Applied"),
+    session: text("session"),
+    classFor: text("class_for"),
+    /** Full application record as the browser sends it (JSON, validated on the server). */
+    data: jsonb("data").notNull().default({}),
+    ...stamps,
+  },
+  (t) => [index("applicants_status_idx").on(t.status)],
+);
 
 /** Server-side sessions; browser only holds an opaque HttpOnly cookie token hash lookup. */
 export const authSessions = pgTable(

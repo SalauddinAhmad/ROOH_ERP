@@ -27,8 +27,9 @@ import {
   CLASSES,
   ageOf,
   fullName,
+  getStudents,
+  saveApplicantOnServer,
   statusTone,
-  students,
   testTotal,
   useStudents,
 } from "@/lib/student-store";
@@ -102,20 +103,24 @@ function TestPage() {
     };
     const sheet = (await attach(img, "sheetImg")) ?? sel?.test?.sheet;
     const sheetPdf = (await attach(pdf, "sheetPdf")) ?? sel?.test?.sheetPdf;
-    students.saveTest(
-      d.formNo,
-      {
-        date: d.date,
-        subjects,
-        sheet,
-        sheetPdf,
-        approvedClass: d.approvedClass,
-        coordComment: d.coordComment,
-        arabicComment: d.arabicComment,
-        supervisorComment: d.supervisorComment,
-      },
-      d.decision === "Eligible",
+    const test = {
+      date: d.date,
+      subjects,
+      sheet,
+      sheetPdf,
+      approvedClass: d.approvedClass,
+      coordComment: d.coordComment,
+      arabicComment: d.arabicComment,
+      supervisorComment: d.supervisorComment,
+    };
+    const cur = getStudents().applicants.find((a) => a.formNo === d.formNo);
+    if (!cur) return void toast.error("Application not found");
+    const eligible = d.decision === "Eligible";
+    const err = await saveApplicantOnServer(
+      { ...cur, test, status: eligible ? "Eligible" : "Not Eligible" },
+      "update",
     );
+    if (err) return void toast.error(err);
     toast.success(`Result saved — ${d.decision}`);
     setFormNo("");
   };

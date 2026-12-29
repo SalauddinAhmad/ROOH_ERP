@@ -1,4 +1,32 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// The password, lockout and open/closed rules live on the server (guardian-login.server.test.ts).
+// These tests cover what this store does with the server's answers, using a small in-memory fake.
+const fake = vi.hoisted(() => ({
+  pw: new Map<string, string>(),
+  fails: new Map<string, number>(),
+}));
+vi.mock("./guardian-login.functions", () => ({
+  setGuardianPasswordFn: async ({ data }: { data: { studentId: string; password: string } }) => {
+    if (data.password.length < 6)
+      return { ok: false, message: "Password must be at least 6 characters." };
+    fake.pw.set(data.studentId, data.password);
+    fake.fails.delete(data.studentId);
+    return { ok: true };
+  },
+  setGuardianActiveFn: async () => ({ ok: true }),
+  listGuardianLoginsFn: async () => ({ rows: [] }),
+  guardianSignInFn: async ({ data }: { data: { studentId: string; password: string } }) => {
+    const n = fake.fails.get(data.studentId) ?? 0;
+    if (n >= 5) return { ok: false, message: "Too many wrong tries. Please wait 5 minutes." };
+    if (fake.pw.get(data.studentId) !== data.password) {
+      fake.fails.set(data.studentId, n + 1);
+      return { ok: false, message: "Student ID or password is incorrect." };
+    }
+    fake.fails.delete(data.studentId);
+    return { ok: true, studentId: data.studentId, phoneVerified: false };
+  },
+}));
 
 const mem = new Map<string, string>();
 Object.assign(globalThis, {
@@ -46,6 +74,8 @@ describe("guardian logins", () => {
   beforeEach(() => {
     mem.clear();
     __resetGuardians();
+    fake.pw.clear();
+    fake.fails.clear();
     // The student store keeps its records across tests in this file; importing skips IDs already there.
     students.importStudents([
       admittedStudent("RIS-2026-001", "Asha"),

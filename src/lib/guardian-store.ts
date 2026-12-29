@@ -1,15 +1,20 @@
 // Guardian (student app) logins, SMS verification codes and account-delete requests.
-// Demo: kept in this browser. The real server must hash passwords (bcrypt/argon2),
-// send the SMS code itself and enforce the same lockout / expiry / one-pending-request rules.
+// Passwords, lockout and open/closed state live on the server (guardian-login.server.ts); this browser keeps
+// only a copy of the login list for the screens. SMS codes are still local until an SMS service is connected.
 import { createBrowserStore } from "./browser-store";
 import { getFees } from "./fee-store";
 import { findStudentRec } from "./student-store";
 import { today } from "./dates";
+import {
+  guardianSignInFn,
+  listGuardianLoginsFn,
+  setGuardianActiveFn,
+  setGuardianPasswordFn,
+} from "./guardian-login.functions";
 
 export type Decision = "Pending" | "Approved" | "Rejected";
 export interface GuardianLogin {
   studentId: string;
-  hash: string;
   active: boolean;
   setOn: string;
   setBy: string;
@@ -48,7 +53,6 @@ interface State {
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
 export const MIN_PASSWORD = 6;
 const MAX_FAILS = 5,
-  LOCK_MS = 5 * 60_000,
   OTP_MS = 10 * 60_000;
 
 const seed = (): State => ({
@@ -62,7 +66,6 @@ const store = createBrowserStore<State>({ key: "rooh-guardian-store-v1", seed })
 export const useGuardians = store.use;
 export const getGuardians = store.get;
 export function __resetGuardians() {
-  fails.clear();
   store.reset();
 }
 
@@ -71,7 +74,8 @@ async function sha(text: string) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-const pwHash = (id: string, pw: string) => sha(`rooh-guardian:${norm(id)}:${pw}`);
+const serverError = (e: unknown) =>
+  e instanceof Error ? e.message : "The school server could not be reached. Nothing was saved.";
 /** SMS codes start only once an SMS service is connected in Fees & SMS Settings. */
 export const smsReady = () => getFees().settings.smsProvider !== "Not connected";
 export const guardianPhone = (studentId: string) => {
@@ -81,20 +85,40 @@ export const guardianPhone = (studentId: string) => {
 export const maskPhone = (p: string) =>
   p.length > 4 ? `${"•".repeat(Math.max(0, p.length - 4))}${p.slice(-4)}` : p;
 
-// Failed-attempt lockout (per Student ID, this browser). The server must enforce it too.
-const fails = new Map<string, { n: number; until: number }>();
-function locked(id: string) {
-  const f = fails.get(id);
-  return !!f && f.until > Date.now();
+/** Keeps this browser's copy of the login list in step with the server's answer. */
+function rememberLogin(id: string, phoneVerified: boolean) {
+  store.set((s) => {
+    const cur = s.logins.find((l) => l.studentId === id);
+    const next: GuardianLogin = cur
+      ? { ...cur, phoneVerified }
+      : { studentId: id, active: true, setOn: today(), setBy: "", phoneVerified };
+    return {
+      ...s,
+      logins: cur ? s.logins.map((l) => (l.studentId === id ? next : l)) : [next, ...s.logins],
+    };
+  });
 }
-function fail(id: string) {
-  const f = fails.get(id) ?? { n: 0, until: 0 };
-  f.n += 1;
-  if (f.n >= MAX_FAILS) {
-    f.until = Date.now() + LOCK_MS;
-    f.n = 0;
-  }
-  fails.set(id, f);
+
+/** Loads the server's login list (open state, phone check) into this browser's copy. Office screens use it. */
+export async function refreshGuardians(): Promise<void> {
+  const res = await listGuardianLoginsFn().catch(() => null);
+  if (!res) return;
+  store.set((s) => {
+    const logins = [...s.logins];
+    for (const r of res.rows) {
+      const i = logins.findIndex((l) => l.studentId === r.studentId);
+      const merged: GuardianLogin = {
+        studentId: r.studentId,
+        active: r.active,
+        phoneVerified: r.phoneVerified,
+        setOn: i >= 0 ? (logins[i]?.setOn ?? r.updatedAt.slice(0, 10)) : r.updatedAt.slice(0, 10),
+        setBy: i >= 0 ? (logins[i]?.setBy ?? "") : "",
+      };
+      if (i >= 0) logins[i] = merged;
+      else logins.push(merged);
+    }
+    return { ...s, logins };
+  });
 }
 
 export type SignIn =
@@ -105,16 +129,14 @@ export type SignIn =
 export const guardians = {
   async setPassword(studentId: string, pw: string, by: string): Promise<string | null> {
     const id = norm(studentId);
-    if (!findStudentRec(id)) return "Student ID not found";
-    if (pw.length < MIN_PASSWORD) return `Password must be at least ${MIN_PASSWORD} characters`;
-    if (pw.length > 64) return "Password is too long";
-    if (/^(\d)\1+$/.test(pw)) return "Choose a less obvious password";
-    const hash = await pwHash(id, pw);
+    const res = await setGuardianPasswordFn({ data: { studentId: id, password: pw } }).catch(
+      (e: unknown) => ({ ok: false as const, message: serverError(e) }),
+    );
+    if (!res.ok) return res.message;
     store.set((s) => {
       const cur = s.logins.find((l) => l.studentId === id);
       const next: GuardianLogin = {
         studentId: id,
-        hash,
         active: cur?.active ?? true,
         setOn: today(),
         setBy: by,
@@ -127,28 +149,29 @@ export const guardians = {
     });
     return null;
   },
-  toggle(studentId: string) {
+  async toggle(studentId: string): Promise<string | null> {
+    const cur = store.get().logins.find((l) => l.studentId === studentId);
+    if (!cur) return "Set a password for this student first";
+    const res = await setGuardianActiveFn({
+      data: { studentId, active: !cur.active },
+    }).catch((e: unknown) => ({ ok: false as const, message: serverError(e) }));
+    if (!res.ok) return res.message;
     store.set((s) => ({
       ...s,
       logins: s.logins.map((l) => (l.studentId === studentId ? { ...l, active: !l.active } : l)),
     }));
+    return null;
   },
 
   async signIn(rawId: string, pw: string): Promise<SignIn> {
     const id = norm(rawId);
-    if (locked(id)) return { error: "Too many wrong tries. Please wait 5 minutes." };
-    const login = store.get().logins.find((l) => l.studentId === id);
-    const rec = findStudentRec(id);
-    if (!login || !rec || !pw || (await pwHash(id, pw)) !== login.hash) {
-      fail(id);
-      return { error: "Student ID or password is incorrect." };
-    }
-    if (!login.active)
-      return { error: "This app account is closed. Please contact the school office." };
-    if (rec.status !== "Active")
-      return { error: "This student is no longer active. Please contact the school office." };
-    fails.delete(id);
-    if (login.phoneVerified || !smsReady()) return { studentId: id, needCode: false };
+    // The server checks the password, the lockout, the open state and the student's status.
+    const res = await guardianSignInFn({ data: { studentId: id, password: pw } }).catch(
+      (e: unknown) => ({ ok: false as const, message: serverError(e) }),
+    );
+    if (!res.ok) return { error: res.message };
+    rememberLogin(id, res.phoneVerified);
+    if (res.phoneVerified || !smsReady()) return { studentId: id, needCode: false };
     const phone = guardianPhone(id);
     if (!phone)
       return { error: "No guardian mobile number on file. Please contact the school office." };

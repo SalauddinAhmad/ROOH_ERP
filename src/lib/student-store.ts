@@ -1,8 +1,10 @@
 // Admissions & Students store kept in this browser (localStorage). Starts with no records.
-// Replace with the school's own API; the server must re-validate everything and enforce `module.students`.
+// Student records are saved on the server first (saveStudentOnServer) and cached here; the server enforces module.students.
 import { createBrowserStore } from "./browser-store";
 import { archiveRow, type WithArchive } from "./archive";
 import { today } from "./dates";
+import { listApplicantsFn, saveApplicantFn } from "./applicant-records.functions";
+import { listStudentsFn, saveStudentFn } from "./student-records.functions";
 
 export const CLASSES = [
   "PG",
@@ -301,22 +303,6 @@ export const students = {
     store.set((s) => ({ ...s, soldForms: [f, ...s.soldForms] }));
     return null;
   },
-  submitApplication(a: Omit<Applicant, "status">) {
-    if (store.get().applicants.some((x) => x.formNo === a.formNo))
-      return "An application for this form number already exists";
-    store.set((s) => ({ ...s, applicants: [{ ...a, status: "Pending" }, ...s.applicants] }));
-    return null;
-  },
-  saveTest(formNo: string, test: TestResult, eligible: boolean) {
-    store.set((s) => ({
-      ...s,
-      applicants: s.applicants.map((a) =>
-        a.formNo === formNo && a.status !== "Admitted"
-          ? { ...a, test, status: eligible ? "Eligible" : "Not Eligible" }
-          : a,
-      ),
-    }));
-  },
   admit(rec: StudentRec) {
     if (store.get().students.some((x) => x.id === rec.id)) return "This student ID already exists";
     store.set((s) => ({
@@ -434,3 +420,100 @@ export const statusTone = (s: ApplicantStatus | ApprovalStatus) =>
       Rejected: "danger",
     }) as const
   )[s];
+
+/**
+ * Save an admitted or edited student on the server. The local cache changes only after the server says yes,
+ * so a refused or failed save never shows as saved. Returns an error message, or null when saved.
+ */
+export async function saveStudentOnServer(
+  rec: StudentRec,
+  mode: "admit" | "update",
+): Promise<string | null> {
+  const res = await saveStudentFn({
+    data: { mode, studentId: rec.id, record: JSON.stringify(rec) },
+  }).catch(() => null);
+  if (!res) return "Could not reach the server. Nothing was saved.";
+  if (!res.ok) return res.message;
+  store.set((s) => {
+    const exists = s.students.some((x) => x.id === rec.id);
+    return {
+      ...s,
+      students: exists ? s.students.map((x) => (x.id === rec.id ? rec : x)) : [rec, ...s.students],
+      applicants:
+        mode === "admit" && rec.fromForm
+          ? s.applicants.map((a) => (a.formNo === rec.fromForm ? { ...a, status: "Admitted" } : a))
+          : s.applicants,
+    };
+  });
+  return null;
+}
+
+/**
+ * Refresh the cache from the server. A teacher's list has no profile or photo, so the browser keeps the
+ * ones it already has for that student. Records that exist only in this browser are kept, not dropped.
+ */
+/** True when this child is already in the cache (same name and date of birth, the store's rule). */
+export const isDuplicateChild = (rec: StudentRec) =>
+  store.get().students.some((s) => childKey(s) === childKey(rec));
+
+export async function refreshStudents(): Promise<void> {
+  const res = await listStudentsFn().catch(() => null);
+  if (!res || !res.ok) return;
+  store.set((s) => {
+    const local = new Map(s.students.map((x) => [x.id, x]));
+    const fromServer = res.rows.map((row): StudentRec => {
+      const server = JSON.parse(row.record) as StudentRec;
+      const mine = local.get(row.studentId);
+      return {
+        ...server,
+        photo: server.photo ?? mine?.photo,
+        profile: server.profile ?? mine?.profile,
+      };
+    });
+    const serverIds = new Set(res.rows.map((r) => r.studentId));
+    const localOnly = s.students.filter((x) => !serverIds.has(x.id));
+    return { ...s, students: [...fromServer, ...localOnly] };
+  });
+}
+
+/** Saves an application on the server first, then mirrors it locally. "submit" creates; "update" changes it. */
+export async function saveApplicantOnServer(
+  a: Applicant,
+  mode: "submit" | "update",
+): Promise<string | null> {
+  const res = await saveApplicantFn({ data: { mode, record: JSON.stringify(a) } }).catch(
+    (e: unknown) => ({
+      ok: false as const,
+      message:
+        e instanceof Error
+          ? e.message
+          : "The school server could not be reached. Nothing was saved.",
+    }),
+  );
+  if (!res.ok) return res.message;
+  store.set((s) => ({
+    ...s,
+    applicants:
+      mode === "submit"
+        ? [a, ...s.applicants.filter((x) => x.formNo !== a.formNo)]
+        : s.applicants.map((x) => (x.formNo === a.formNo ? a : x)),
+  }));
+  return null;
+}
+
+/** Loads applications from the server. Rows the user may not read in full keep their local copy. */
+export async function refreshApplicants(): Promise<void> {
+  const res = await listApplicantsFn().catch(() => null);
+  if (!res) return;
+  store.set((s) => {
+    const fromServer: Applicant[] = [];
+    const serverForms = new Set<string>();
+    for (const row of res.rows) {
+      if (!row.record) continue;
+      serverForms.add(row.formNo);
+      fromServer.push(JSON.parse(row.record) as Applicant);
+    }
+    const localOnly = s.applicants.filter((a) => !serverForms.has(a.formNo));
+    return { ...s, applicants: [...fromServer, ...localOnly] };
+  });
+}

@@ -73,10 +73,8 @@ function LoginPage() {
       }
       // Staff sign in only through the server. Anything else is a guardian (student) login.
       const r = await guardians.signIn(id.trim(), pw);
-      if ("error" in r)
-        return setErr(
-          /locked|try again in/i.test(r.error) ? r.error : "ID or password is incorrect.",
-        );
+      // The server's messages are already generic (no hint whether the ID exists), so show them as they are.
+      if ("error" in r) return setErr(r.error);
       setPw("");
       if (r.needCode) {
         setErr("");

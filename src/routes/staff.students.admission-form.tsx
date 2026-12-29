@@ -34,7 +34,7 @@ import {
   SESSIONS,
   ageOf,
   getStudents,
-  students,
+  saveApplicantOnServer,
   useStudents,
   type SoldForm,
 } from "@/lib/student-store";
@@ -77,7 +77,7 @@ function AdmissionFormPage() {
   const [pick, setPick] = useState<SoldForm | null>(null);
   const navigate = useNavigate();
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
     const d = parseForm(schema, form);
@@ -89,33 +89,37 @@ function AdmissionFormPage() {
     const x = readExtra(form);
     if (typeof x === "string") return void toast.error(x);
     const { currentSchool, previousSchools } = readSchools(form);
-    const err = students.submitApplication({
-      ...splitCampus(d.campus),
-      formNo: d.formNo,
-      session: d.session,
-      submittedOn: d.submittedOn,
-      classFor: d.classFor,
-      firstName: d.firstName,
-      lastName: d.lastName,
-      dob: d.dob,
-      gender: d.gender,
-      placeOfBirth: d.placeOfBirth,
-      nationality: d.nationality,
-      religion: d.religion,
-      birthCert: d.birthCert,
-      passport: d.passport,
-      photo,
-      fatherName: d.fatherName,
-      fatherPhone: d.fatherPhone,
-      motherName: d.motherName,
-      motherPhone: d.motherPhone,
-      address: d.address,
-      currentSchool,
-      previousSchool: previousSchools[0],
-      previousSchools,
-      ...x.flags,
-      extra: x.extra,
-    });
+    const err = await saveApplicantOnServer(
+      {
+        status: "Pending",
+        ...splitCampus(d.campus),
+        formNo: d.formNo,
+        session: d.session,
+        submittedOn: d.submittedOn,
+        classFor: d.classFor,
+        firstName: d.firstName,
+        lastName: d.lastName,
+        dob: d.dob,
+        gender: d.gender,
+        placeOfBirth: d.placeOfBirth,
+        nationality: d.nationality,
+        religion: d.religion,
+        birthCert: d.birthCert,
+        passport: d.passport,
+        photo,
+        fatherName: d.fatherName,
+        fatherPhone: d.fatherPhone,
+        motherName: d.motherName,
+        motherPhone: d.motherPhone,
+        address: d.address,
+        currentSchool,
+        previousSchool: previousSchools[0],
+        previousSchools,
+        ...x.flags,
+        extra: x.extra,
+      },
+      "submit",
+    );
     if (err) return void toast.error(err);
     toast.success("Application submitted");
     navigate({ to: "/staff/students/applicants" });

@@ -6,8 +6,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import * as schema from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
 
-// Real SQL on an in-memory PostgreSQL with every committed migration applied (same harness as the
-// idempotency tests).
+// Real SQL on an in-memory PostgreSQL with every committed migration applied.
 const pg = new PGlite();
 const testDb = drizzle(pg, { schema });
 vi.mock("./db/client.server", () => ({
@@ -18,21 +17,23 @@ vi.mock("./db/client.server", () => ({
 
 const admin: StaffIdentity = { employeeId: "EMP-000", name: "Admin", role: "super_admin" };
 const teacher: StaffIdentity = { employeeId: "EMP-T1", name: "Teacher", role: "teacher" };
+const staff: StaffIdentity = { employeeId: "EMP-S1", name: "Staff", role: "staff" };
 
-const record = (over: Partial<Record<string, unknown>> = {}) => ({
-  studentId: "RIS-2026-001",
-  name: "Test Student",
-  className: "Grade 4",
+const rec = (over: Record<string, unknown> = {}) => ({
+  id: "RIS-2026-001",
+  firstName: "Test",
+  lastName: "Student",
+  className: "Class 4",
   section: "A",
-  roll: "1",
-  branchId: null,
-  sessionId: null,
-  status: "active",
-  guardianName: "Test Guardian",
-  guardianPhone: "01700000000",
-  profile: { bloodGroup: "B+" },
+  status: "Active",
+  fatherName: "Test Father",
+  fatherPhone: "01700000000",
+  bloodGroup: "B+",
+  photo: { name: "p.webp", size: 10, type: "image/webp", dataUrl: "data:image/webp;base64,AAAA" },
+  profile: { placeOfBirth: "Dhaka" },
   ...over,
 });
+const json = (r: Record<string, unknown>) => JSON.stringify(r);
 
 describe("student records on the server", () => {
   beforeAll(async () => {
@@ -45,62 +46,116 @@ describe("student records on the server", () => {
       );
     }
     await pg.query(
-      `INSERT INTO employees (employee_id, name, role) VALUES ('EMP-000','Admin','super_admin'),('EMP-T1','Teacher','teacher')`,
+      `INSERT INTO employees (employee_id, name, role) VALUES ('EMP-000','Admin','super_admin'),('EMP-T1','Teacher','teacher'),('EMP-S1','Staff','staff')`,
     );
   }, 60_000);
   afterAll(async () => {
     await pg.close();
   });
 
-  it("admits a new student and writes an audit row", async () => {
+  it("admits a new student with core columns copied from the record, and audits it", async () => {
     const { saveStudentRecord } = await import("./student-records.server");
-    expect(await saveStudentRecord(record(), admin)).toEqual({
+    expect(await saveStudentRecord("admit", "RIS-2026-001", json(rec()), admin)).toEqual({
       ok: true,
       studentId: "RIS-2026-001",
       created: true,
     });
+    const row = await pg.query(
+      `SELECT name, class_name, status, guardian_phone FROM students WHERE student_id='RIS-2026-001'`,
+    );
+    expect(row.rows).toEqual([
+      {
+        name: "Test Student",
+        class_name: "Class 4",
+        status: "Active",
+        guardian_phone: "01700000000",
+      },
+    ]);
     const audit = await pg.query(
       `SELECT action, actor_id FROM audit_log WHERE entity='students' AND entity_id='RIS-2026-001'`,
     );
     expect(audit.rows).toEqual([{ action: "students.admitted", actor_id: "EMP-000" }]);
   });
 
-  it("updates the same Student ID instead of creating a second row", async () => {
+  it("refuses to admit over an existing Student ID", async () => {
     const { saveStudentRecord } = await import("./student-records.server");
-    const res = await saveStudentRecord(record({ name: "Renamed Student" }), admin);
+    expect(await saveStudentRecord("admit", "RIS-2026-001", json(rec()), admin)).toEqual({
+      ok: false,
+      message: "This student ID already exists",
+    });
+  });
+
+  it("updates an existing student, and refuses update of an unknown ID", async () => {
+    const { saveStudentRecord } = await import("./student-records.server");
+    const res = await saveStudentRecord(
+      "update",
+      "RIS-2026-001",
+      json(rec({ firstName: "Renamed" })),
+      admin,
+    );
     expect(res).toMatchObject({ ok: true, created: false });
-    const rows = await pg.query(`SELECT name FROM students WHERE student_id='RIS-2026-001'`);
-    expect(rows.rows).toEqual([{ name: "Renamed Student" }]);
+    const row = await pg.query(`SELECT name FROM students WHERE student_id='RIS-2026-001'`);
+    expect(row.rows).toEqual([{ name: "Renamed Student" }]);
+    expect(
+      await saveStudentRecord("update", "RIS-9999-999", json(rec({ id: "RIS-9999-999" })), admin),
+    ).toEqual({ ok: false, message: "Student not found" });
   });
 
-  it("refuses a teacher without students.manage, and writes nothing", async () => {
+  it("refuses a record whose ID does not match the request", async () => {
     const { saveStudentRecord } = await import("./student-records.server");
-    const res = await saveStudentRecord(record({ studentId: "RIS-2026-999" }), teacher);
+    expect(
+      await saveStudentRecord("update", "RIS-2026-001", json(rec({ id: "RIS-OTHER" })), admin),
+    ).toEqual({
+      ok: false,
+      message: "Student ID does not match",
+    });
+  });
+
+  it("refuses a teacher (no module.students) and writes nothing", async () => {
+    const { saveStudentRecord } = await import("./student-records.server");
+    const res = await saveStudentRecord(
+      "admit",
+      "RIS-2026-999",
+      json(rec({ id: "RIS-2026-999" })),
+      teacher,
+    );
     expect(res).toMatchObject({ ok: false });
-    const rows = await pg.query(`SELECT 1 FROM students WHERE student_id='RIS-2026-999'`);
-    expect(rows.rows).toHaveLength(0);
+    const row = await pg.query(`SELECT 1 FROM students WHERE student_id='RIS-2026-999'`);
+    expect(row.rows).toHaveLength(0);
   });
 
-  it("refuses an unknown status and an oversized profile", async () => {
+  it("refuses a record that is incomplete, has a bad status, or is too large", async () => {
     const { saveStudentRecord } = await import("./student-records.server");
-    expect(await saveStudentRecord(record({ status: "deleted" }), admin)).toMatchObject({
+    expect(
+      await saveStudentRecord(
+        "admit",
+        "RIS-2026-700",
+        json(rec({ id: "RIS-2026-700", status: "Deleted" })),
+        admin,
+      ),
+    ).toMatchObject({ ok: false, message: "Student details are incomplete or invalid" });
+    expect(await saveStudentRecord("admit", "RIS-2026-701", "{not json", admin)).toMatchObject({
       ok: false,
-      message: "Unknown student status",
+      message: "Student details could not be read",
     });
-    const big = { note: "x".repeat(70 * 1024) };
-    expect(await saveStudentRecord(record({ profile: big }), admin)).toMatchObject({
+    const huge = json(rec({ id: "RIS-2026-702", note: "x".repeat(1024 * 1024 + 10) }));
+    expect(await saveStudentRecord("admit", "RIS-2026-702", huge, admin)).toMatchObject({
       ok: false,
     });
   });
 
-  it("lists students to a teacher (view permission) and refuses a role without it", async () => {
+  it("lists full records to module.students, and strips profile and photo for a teacher", async () => {
     const { listStudentRecords } = await import("./student-records.server");
-    const list = await listStudentRecords(teacher);
-    expect(list.ok && list.rows.map((r) => r.studentId)).toEqual(["RIS-2026-001"]);
-    expect(list.ok && list.rows[0]?.profile).toEqual({});
     const full = await listStudentRecords(admin);
-    expect(full.ok && full.rows[0]?.profile).toEqual({ bloodGroup: "B+" });
-    const none: StaffIdentity = { employeeId: "EMP-X", name: "Staff", role: "staff" };
-    expect(await listStudentRecords(none)).toMatchObject({ ok: false });
+    expect(full.ok && JSON.parse(full.rows[0]!.record).photo).toBeDefined();
+    const limited = await listStudentRecords(teacher);
+    expect(limited.ok).toBe(true);
+    if (limited.ok) {
+      const r = JSON.parse(limited.rows[0]!.record) as Record<string, unknown>;
+      expect(r["photo"]).toBeUndefined();
+      expect(r["profile"]).toBeUndefined();
+      expect(r["bloodGroup"]).toBe("B+");
+    }
+    expect(await listStudentRecords(staff)).toMatchObject({ ok: false });
   });
 });

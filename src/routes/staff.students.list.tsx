@@ -21,7 +21,7 @@ import {
   CLASSES,
   SECTIONS_LIST,
   fullName,
-  students,
+  saveStudentOnServer,
   useStudents,
   type StudentRec,
 } from "@/lib/student-store";
@@ -72,7 +72,7 @@ function StudentListPage() {
       matches(q, s.id, fullName(s), s.fatherPhone),
   );
 
-  const save = (e: FormEvent<HTMLFormElement>) => {
+  const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!open) return;
     const d = parseForm(studentSchema, e.currentTarget);
@@ -80,7 +80,8 @@ function StudentListPage() {
     const profile = readProfile(e.currentTarget, d.hand);
     if (typeof profile === "string") return void toast.error(profile);
     const rec = toRecord({ ...d, id: open.id }, { ...open, profile });
-    students.updateStudent(rec);
+    const err = await saveStudentOnServer(rec, "update");
+    if (err) return void toast.error(err);
     setOpen(rec);
     setEdit(false);
     toast.success("Student updated");
