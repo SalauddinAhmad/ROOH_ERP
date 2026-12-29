@@ -6,17 +6,9 @@ import { Card, PageHeader, Pill, StatCard } from "@/components/app/ui";
 import { Field, SettingsGate, Table, sBtn, sInput } from "@/components/app/settings-ui";
 import { useEmployeeCtx } from "@/components/app/context";
 import { StudentIdLink } from "@/components/app/StudentId";
-import { dateTimeOf } from "@/lib/dates";
-import {
-  MIN_PASSWORD,
-  guardians,
-  maskPhone,
-  refreshGuardians,
-  smsReady,
-  useGuardians,
-} from "@/lib/guardian-store";
+import { MIN_PASSWORD, guardians, refreshGuardians, useGuardians } from "@/lib/guardian-store";
 import { fullName, useStudents } from "@/lib/student-store";
-import { useFees } from "@/lib/fee-store";
+import { getSmsSettingsFn } from "@/lib/sms-otp.functions";
 
 export const Route = createFileRoute("/staff/settings/guardian-logins")({
   head: () => ({
@@ -33,14 +25,17 @@ function Page() {
   const me = useEmployeeCtx();
   const logins = useGuardians((g) => g.logins);
   const requests = useGuardians((g) => g.deleteRequests);
-  const outbox = useGuardians((g) => g.outbox);
   const studs = useStudents((s) => s.students.filter((x) => x.status === "Active"));
-  useFees((f) => f.settings.smsProvider);
+  // null while loading; the SMS code state comes from the server.
+  const [codesOn, setCodesOn] = useState<boolean | null>(null);
   const [sid, setSid] = useState("");
   const [pw, setPw] = useState("");
   const [q, setQ] = useState("");
   useEffect(() => {
     void refreshGuardians();
+    getSmsSettingsFn()
+      .then((r) => setCodesOn(r.settings?.enabled ?? false))
+      .catch(() => setCodesOn(null));
   }, []);
   const name = (id: string) => {
     const r = studs.find((s) => s.id === id);
@@ -80,14 +75,14 @@ function Page() {
         <StatCard
           icon={MessageSquareText}
           label="SMS code"
-          value={smsReady() ? "On" : "Waiting for SMS service"}
-          tone={smsReady() ? "success" : "default"}
+          value={codesOn === null ? "…" : codesOn ? "On" : "Off"}
+          tone={codesOn ? "success" : "default"}
         />
       </div>
-      {!smsReady() && (
+      {codesOn === false && (
         <p className="rounded-2xl bg-muted p-3 text-sm text-muted-foreground">
-          SMS verification starts automatically once an SMS service is chosen in Fees & SMS
-          Settings. Until then guardians sign in with Student ID and password only.
+          SMS login codes are off, so guardians sign in with Student ID and password only. Turn them
+          on in Fees &amp; SMS Settings.
         </p>
       )}
       <div className="grid gap-5 lg:grid-cols-3">
@@ -233,23 +228,6 @@ function Page() {
           ))}
         </Table>
       </Card>
-      {outbox.length > 0 && (
-        <Card title="SMS waiting to be sent">
-          <Table head={["Time", "Student", "To", "Message", "Status"]}>
-            {outbox.slice(0, 30).map((m) => (
-              <tr key={m.id}>
-                <td className="py-3 pr-3 text-xs">{dateTimeOf(m.createdOn)}</td>
-                <td className="pr-3">{m.studentId}</td>
-                <td className="pr-3">{maskPhone(m.to)}</td>
-                <td className="pr-3">{m.purpose}</td>
-                <td>
-                  <Pill tone="neutral">{m.status}</Pill>
-                </td>
-              </tr>
-            ))}
-          </Table>
-        </Card>
-      )}
     </div>
   );
 }

@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-29 — Guardian login codes (SMS) moved to the server; dashboard card in Fees & SMS Settings saves code on/off, provider, sender, API URL, validity, tries, resend wait and message. API key stays in SMS_API_KEY.
+- Pending: Real SMS provider request format not verified; set SMS_API_KEY on VPS; deploy and apply migration 0014; consolidate browser due-reminder SMS card with server card; IP rate limit on guardian sign-in and OTP sends.
+- Checks: vitest 58 files / 544 tests pass; tsc clean; eslint clean on changed files
+
 ## 2026-12-29 — Guardian portal sessions: server cookie rooh_gid, checked on every portal load; ended by sign-out, password reset, login closed, student not Active or expiry
 - Pending: Guardian OTP still browser-only; the cookie is issued at password success before the SMS step; legacy browser-only portal logins must sign in again
 - Checks: tsc clean; eslint clean; vitest 57 files / 533 tests pass

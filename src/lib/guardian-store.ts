@@ -1,12 +1,12 @@
-// Guardian (student app) logins, SMS verification codes and account-delete requests.
-// Passwords, lockout and open/closed state live on the server (guardian-login.server.ts); this browser keeps
-// only a copy of the login list for the screens. SMS codes are still local until an SMS service is connected.
+// Guardian (student app) logins and account-delete requests.
+// Passwords, lockout, open/closed state and SMS login codes live on the server (guardian-login.server.ts,
+// sms-otp.server.ts); this browser keeps only a copy of the login list for the screens.
 import { createBrowserStore } from "./browser-store";
-import { getFees } from "./fee-store";
 import { findStudentRec } from "./student-store";
 import { today } from "./dates";
 import {
   guardianSignInFn,
+  guardianVerifyCodeFn,
   listGuardianLoginsFn,
   setGuardianActiveFn,
   setGuardianPasswordFn,
@@ -29,37 +29,17 @@ export interface DeleteRequest {
   decidedBy?: string | undefined;
   decidedOn?: string | undefined;
 }
-export interface SmsOut {
-  id: string;
-  to: string;
-  studentId: string;
-  purpose: "Login code";
-  createdOn: string;
-  status: "Waiting for SMS service";
-}
-interface Otp {
-  studentId: string;
-  codeHash: string;
-  expires: number;
-  tries: number;
-}
 interface State {
   logins: GuardianLogin[];
   deleteRequests: DeleteRequest[];
-  outbox: SmsOut[];
-  otps: Otp[];
 }
 
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
 export const MIN_PASSWORD = 6;
-const MAX_FAILS = 5,
-  OTP_MS = 10 * 60_000;
 
 const seed = (): State => ({
   logins: [],
   deleteRequests: [],
-  outbox: [],
-  otps: [],
 });
 
 const store = createBrowserStore<State>({ key: "rooh-guardian-store-v1", seed });
@@ -70,21 +50,8 @@ export function __resetGuardians() {
 }
 
 const norm = (id: string) => id.trim().toUpperCase();
-async function sha(text: string) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 const serverError = (e: unknown) =>
   e instanceof Error ? e.message : "The school server could not be reached. Nothing was saved.";
-/** SMS codes start only once an SMS service is connected in Fees & SMS Settings. */
-export const smsReady = () => getFees().settings.smsProvider !== "Not connected";
-export const guardianPhone = (studentId: string) => {
-  const r = findStudentRec(studentId);
-  return r ? r.fatherPhone || r.motherPhone : "";
-};
-export const maskPhone = (p: string) =>
-  p.length > 4 ? `${"•".repeat(Math.max(0, p.length - 4))}${p.slice(-4)}` : p;
-
 /** Keeps this browser's copy of the login list in step with the server's answer. */
 function rememberLogin(id: string, phoneVerified: boolean) {
   store.set((s) => {
@@ -165,61 +132,24 @@ export const guardians = {
 
   async signIn(rawId: string, pw: string): Promise<SignIn> {
     const id = norm(rawId);
-    // The server checks the password, the lockout, the open state and the student's status.
+    // The server checks the password, the lockout, the open state, the student's status and, when
+    // login codes are on, sends the code to the guardian's phone. Nothing about codes is decided here.
     const res = await guardianSignInFn({ data: { studentId: id, password: pw } }).catch(
       (e: unknown) => ({ ok: false as const, message: serverError(e) }),
     );
     if (!res.ok) return { error: res.message };
     rememberLogin(id, res.phoneVerified);
-    if (res.phoneVerified || !smsReady()) return { studentId: id, needCode: false };
-    const phone = guardianPhone(id);
-    if (!phone)
-      return { error: "No guardian mobile number on file. Please contact the school office." };
-    const code = String(crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000).padStart(
-      6,
-      "0",
-    );
-    const codeHash = await sha(`otp:${id}:${code}`);
-    store.set((s) => ({
-      ...s,
-      otps: [
-        ...s.otps.filter((o) => o.studentId !== id),
-        { studentId: id, codeHash, expires: Date.now() + OTP_MS, tries: 0 },
-      ],
-      // The code itself is never stored or shown; the server's SMS service sends it.
-      outbox: [
-        {
-          id: uid("SMS-"),
-          to: phone,
-          studentId: id,
-          purpose: "Login code" as const,
-          createdOn: new Date().toISOString(),
-          status: "Waiting for SMS service" as const,
-        },
-        ...s.outbox,
-      ].slice(0, 200),
-    }));
-    return { studentId: id, needCode: true, phone: maskPhone(phone) };
+    if (res.needCode) return { studentId: id, needCode: true, phone: res.phone };
+    return { studentId: id, needCode: false };
   },
+  /** Checks the code the guardian typed on the server. Returns the reason it failed, or null when it is right. */
   async verifyCode(studentId: string, code: string): Promise<string | null> {
-    const otp = store.get().otps.find((o) => o.studentId === studentId);
-    if (!otp || otp.expires < Date.now()) return "The code has expired. Please sign in again.";
-    if (otp.tries >= MAX_FAILS) return "Too many wrong codes. Please sign in again.";
-    if (
-      !/^\d{6}$/.test(code.trim()) ||
-      (await sha(`otp:${studentId}:${code.trim()}`)) !== otp.codeHash
-    ) {
-      store.set((s) => ({
-        ...s,
-        otps: s.otps.map((o) => (o.studentId === studentId ? { ...o, tries: o.tries + 1 } : o)),
-      }));
-      return "The code is not correct.";
-    }
-    store.set((s) => ({
-      ...s,
-      otps: s.otps.filter((o) => o.studentId !== studentId),
-      logins: s.logins.map((l) => (l.studentId === studentId ? { ...l, phoneVerified: true } : l)),
-    }));
+    const id = norm(studentId);
+    const res = await guardianVerifyCodeFn({ data: { studentId: id, code: code.trim() } }).catch(
+      (e: unknown) => ({ ok: false as const, message: serverError(e) }),
+    );
+    if (!res.ok) return res.message;
+    rememberLogin(id, true);
     return null;
   },
 

@@ -15,6 +15,7 @@ vi.mock("./guardian-login.functions", () => ({
     return { ok: true };
   },
   setGuardianActiveFn: async () => ({ ok: true }),
+  guardianVerifyCodeFn: async () => ({ ok: false, message: "The code is not correct." }),
   listGuardianLoginsFn: async () => ({ rows: [] }),
   guardianSignInFn: async ({ data }: { data: { studentId: string; password: string } }) => {
     const n = fake.fails.get(data.studentId) ?? 0;

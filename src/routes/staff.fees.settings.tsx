@@ -1,10 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Card } from "@/components/app/ui";
 import { FeesPage, KV } from "@/components/app/fees-ui";
-import { Field, SubmitBtn, inputCls, parseForm, v } from "@/components/app/forms";
+import {
+  Field,
+  SelectField,
+  SubmitBtn,
+  TextArea,
+  inputCls,
+  parseForm,
+  v,
+} from "@/components/app/forms";
 import {
   SMS_PROVIDERS,
   activeSmsProfile,
@@ -14,6 +22,8 @@ import {
   useFees,
   type SmsProfile,
 } from "@/lib/fee-store";
+import { getSmsSettingsFn, saveSmsSettingsFn } from "@/lib/sms-otp.functions";
+import type { SmsSettingsView } from "@/lib/sms-otp.server";
 
 export const Route = createFileRoute("/staff/fees/settings")({
   head: () => ({
@@ -176,6 +186,149 @@ function FeeSettingsPage() {
           <SubmitBtn>Save settings</SubmitBtn>
         </div>
       </form>
+      <LoginCodeCard />
     </FeesPage>
+  );
+}
+
+const loginCodeSchema = z.object({
+  codeState: z.enum(["on", "off"]),
+  provider: v.oneOf(SMS_PROVIDERS),
+  senderId: v.req(20),
+  apiUrl: z.string().trim().max(200).default(""),
+  otpMinutes: z.coerce.number().int().min(1, "must be 1 to 30").max(30, "must be 1 to 30"),
+  maxTries: z.coerce.number().int().min(1, "must be 1 to 10").max(10, "must be 1 to 10"),
+  resendSeconds: z.coerce.number().int().min(0, "must be 0 to 600").max(600, "must be 0 to 600"),
+  template: z
+    .string()
+    .trim()
+    .min(10, "is too short")
+    .max(200, "must be 200 characters or less")
+    .refine((t) => t.includes("{code}"), "must contain {code}"),
+});
+
+/** Guardian login codes. Saved on the server; the API key stays in the server's SMS_API_KEY and is never shown. */
+function LoginCodeCard() {
+  const [cfg, setCfg] = useState<SmsSettingsView | null>(null);
+  const [loadErr, setLoadErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    getSmsSettingsFn()
+      .then((r) => {
+        if (r.settings) setCfg(r.settings);
+        else setLoadErr("You do not have permission to change SMS settings.");
+      })
+      .catch((e: unknown) =>
+        setLoadErr(e instanceof Error ? e.message : "The school server could not be reached."),
+      );
+  }, []);
+
+  const save = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (busy) return;
+    const d = parseForm(loginCodeSchema, e.currentTarget);
+    if (!d) return;
+    setBusy(true);
+    try {
+      const r = await saveSmsSettingsFn({
+        data: {
+          enabled: d.codeState === "on",
+          provider: d.provider,
+          senderId: d.senderId,
+          apiUrl: d.apiUrl,
+          otpMinutes: d.otpMinutes,
+          maxTries: d.maxTries,
+          resendSeconds: d.resendSeconds,
+          template: d.template,
+        },
+      });
+      if (!r.ok) return void toast.error(r.message);
+      const fresh = await getSmsSettingsFn();
+      if (fresh.settings) setCfg(fresh.settings);
+      toast.success("Login code settings saved");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save. Nothing was changed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loadErr)
+    return (
+      <Card title="Guardian login code (SMS)" className="mt-5">
+        <p className="text-sm text-muted-foreground">{loadErr}</p>
+      </Card>
+    );
+  if (!cfg)
+    return (
+      <Card title="Guardian login code (SMS)" className="mt-5">
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      </Card>
+    );
+  return (
+    <Card title="Guardian login code (SMS)" className="mt-5">
+      <form onSubmit={save} className="space-y-4">
+        <SelectField
+          label="Login code"
+          name="codeState"
+          required
+          defaultValue={cfg.enabled ? "on" : "off"}
+          options={[
+            { value: "on", label: "On — a code is texted after the password" },
+            { value: "off", label: "Off — password only" },
+          ]}
+        />
+        <SelectField
+          label="SMS provider"
+          name="provider"
+          required
+          defaultValue={cfg.provider}
+          options={SMS_PROVIDERS}
+        />
+        <Field label="Sender ID" name="senderId" required defaultValue={cfg.senderId} />
+        <Field
+          label="API URL (https, from provider)"
+          name="apiUrl"
+          placeholder="https://..."
+          defaultValue={cfg.apiUrl}
+        />
+        <Field
+          label="Code valid (minutes)"
+          name="otpMinutes"
+          type="number"
+          required
+          defaultValue={String(cfg.otpMinutes)}
+        />
+        <Field
+          label="Wrong tries allowed"
+          name="maxTries"
+          type="number"
+          required
+          defaultValue={String(cfg.maxTries)}
+        />
+        <Field
+          label="Wait before resend (seconds)"
+          name="resendSeconds"
+          type="number"
+          required
+          defaultValue={String(cfg.resendSeconds)}
+        />
+        <TextArea
+          label={`Message (must contain ${"{code}"})`}
+          name="template"
+          required
+          defaultValue={cfg.template}
+        />
+        <p className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">
+          API key:{" "}
+          {cfg.apiKeySet
+            ? "set on the server."
+            : "not set on the server yet. The school's IT person adds SMS_API_KEY to the server."}{" "}
+          It is never shown here.
+        </p>
+        <SubmitBtn>{busy ? "Saving…" : "Save login code settings"}</SubmitBtn>
+      </form>
+    </Card>
   );
 }

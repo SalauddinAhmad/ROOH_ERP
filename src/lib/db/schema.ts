@@ -90,6 +90,42 @@ export const guardianLogins = pgTable("guardian_logins", {
   ...stamps,
 });
 
+/** SMS gateway and login-code options, one row (id = 'default'). The API key is never stored here: it is SMS_API_KEY. */
+export const smsSettings = pgTable(
+  "sms_settings",
+  {
+    id: text("id").primaryKey(),
+    enabled: boolean("enabled").notNull().default(false),
+    provider: text("provider").notNull().default("Not connected"),
+    senderId: text("sender_id").notNull().default("ROOH"),
+    apiUrl: text("api_url").notNull().default(""),
+    otpMinutes: integer("otp_minutes").notNull().default(10),
+    maxTries: integer("max_tries").notNull().default(5),
+    resendSeconds: integer("resend_seconds").notNull().default(60),
+    template: text("template")
+      .notNull()
+      .default("Your ROOH login code is {code}. Valid for {minutes} minutes. Do not share it."),
+    updatedBy: text("updated_by"),
+    ...stamps,
+  },
+  (t) => [
+    check("sms_otp_minutes_ck", sql`${t.otpMinutes} between 1 and 30`),
+    check("sms_max_tries_ck", sql`${t.maxTries} between 1 and 10`),
+    check("sms_resend_ck", sql`${t.resendSeconds} between 0 and 600`),
+  ],
+);
+
+/** The one pending login code per guardian. Only its SHA-256 hash is kept; the code exists only in the SMS. */
+export const guardianOtps = pgTable("guardian_otps", {
+  studentId: text("student_id")
+    .primaryKey()
+    .references(() => students.studentId),
+  codeHash: text("code_hash").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  tries: integer("tries").notNull().default(0),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
+});
+
 /** Admission applications, keyed by the printed form number. Status moves forward only in the store. */
 export const applicants = pgTable(
   "applicants",

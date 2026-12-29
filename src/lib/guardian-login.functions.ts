@@ -55,16 +55,51 @@ export const guardianSignInFn = createServerFn({ method: "POST" })
     const { guardianSignIn } = await import("./guardian-login.server");
     const r = await guardianSignIn(data.studentId, data.password);
     if (!r.ok) return r;
-    const { issueGuardianSession, GUARDIAN_COOKIE, GUARDIAN_SESSION_DAYS } =
-      await import("./guardian-session.server");
-    const token = await issueGuardianSession(
-      r.studentId,
-      getRequestIP({ xForwardedFor: true }) ?? null,
-      getRequestHeader("user-agent") ?? null,
-    );
-    setCookie(GUARDIAN_COOKIE, token, guardianCookieOpts(GUARDIAN_SESSION_DAYS));
-    return r;
+    // A phone that is not yet verified gets a code first. No portal session is issued until the code is right.
+    if (!r.phoneVerified) {
+      const { startGuardianOtp } = await import("./sms-otp.server");
+      const otp = await startGuardianOtp(r.studentId);
+      if (otp.kind === "failed") return { ok: false as const, message: otp.message };
+      if (otp.kind === "sent")
+        return {
+          ok: true as const,
+          studentId: r.studentId,
+          phoneVerified: false,
+          needCode: true as const,
+          phone: otp.maskedPhone,
+        };
+    }
+    await issueGuardianCookie(r.studentId);
+    return {
+      ok: true as const,
+      studentId: r.studentId,
+      phoneVerified: r.phoneVerified,
+      needCode: false as const,
+      phone: "",
+    };
   });
+
+/** The second step: the guardian types the code. Public, like sign-in; a wrong code counts against the code. */
+export const guardianVerifyCodeFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ studentId: sid, code: z.string().max(12) }).parse(d))
+  .handler(async ({ data }) => {
+    const { verifyGuardianOtp } = await import("./sms-otp.server");
+    const r = await verifyGuardianOtp(data.studentId, data.code);
+    if (!r.ok) return r;
+    await issueGuardianCookie(data.studentId);
+    return { ok: true as const };
+  });
+
+async function issueGuardianCookie(studentId: string): Promise<void> {
+  const { issueGuardianSession, GUARDIAN_COOKIE, GUARDIAN_SESSION_DAYS } =
+    await import("./guardian-session.server");
+  const token = await issueGuardianSession(
+    studentId,
+    getRequestIP({ xForwardedFor: true }) ?? null,
+    getRequestHeader("user-agent") ?? null,
+  );
+  setCookie(GUARDIAN_COOKIE, token, guardianCookieOpts(GUARDIAN_SESSION_DAYS));
+}
 
 /** The portal asks who is signed in. "error" and "no-db" never end a session: only "signed-out" does. */
 export const guardianMeFn = createServerFn({ method: "GET" }).handler(async () => {
