@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-30 — Admitted applications: server accepts Admitted only when a student record already points at the form (profile.fromForm). Browser upload sends admitted applications after their students.
+- Pending: Three test files time out in beforeAll under full parallel load (guardian-session, sms-otp, petty-karz); pass alone. Raise hook timeout or serialize. Deploy of this change needs approval.
+- Checks: vitest: applicant + planner tests pass; full suite 57/60 files under load, failures are hook timeouts that pass alone; tsc clean; eslint clean; production build passes
+
 ## 2026-12-30 — Browser-only students and applications can be sent to the server from Students > Student Details. Records the server already holds are skipped; Admitted applications are kept aside (server refuses that status on a new save). Each record goes through the existing server save checks.
 - Pending: Admitted applications need a server rule to be uploaded; deploy and migrations 0014-0015 still need approval.
 - Checks: vitest 60 files / 552 tests pass; tsc clean; eslint clean; production build passes

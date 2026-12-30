@@ -73,9 +73,8 @@ function StudentListPage() {
       const r = await uploadLegacyRecords();
       if (typeof r === "string") return void toast.error(r);
       const failed = r.studentsFailed.length + r.applicantsFailed.length;
-      const held = r.heldAdmitted.length;
       toast[failed ? "warning" : "success"](
-        `Students sent ${r.studentsSent}, already on server ${r.studentsOnServer}. Applications sent ${r.applicantsSent}, already on server ${r.applicantsOnServer}. Failed ${failed}. Admitted applications kept aside ${held}.`,
+        `Students sent ${r.studentsSent}, already on server ${r.studentsOnServer}. Applications sent ${r.applicantsSent}, already on server ${r.applicantsOnServer}. Admitted applications sent ${r.admittedSent}. Failed ${failed}.`,
       );
       if (failed)
         console.warn("Legacy upload failures", [...r.studentsFailed, ...r.applicantsFailed]);

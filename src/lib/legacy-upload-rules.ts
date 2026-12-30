@@ -6,10 +6,13 @@ export type LegacyApplicant = { formNo: string; status: string };
 export type LegacyStudent = { id: string };
 
 export type LegacyUploadPlan<A, S> = {
-  /** Applications the server does not hold yet, sent first so an admission can link to them. */
+  /** Pending, Eligible or Not Eligible applications the server does not hold yet. Sent first. */
   applicants: A[];
-  /** Applications already marked Admitted here. The server refuses that status on a new save, so they are held. */
-  heldAdmitted: string[];
+  /**
+   * Applications marked Admitted here that the server does not hold yet. The server accepts Admitted only when
+   * the student is already on the server, so these are sent after the students.
+   */
+  admittedLater: A[];
   /** Applications the server already holds. */
   applicantsOnServer: number;
   /** Students the server does not hold yet. */
@@ -27,14 +30,14 @@ export function planLegacyUpload<A extends LegacyApplicant, S extends LegacyStud
 ): LegacyUploadPlan<A, S> {
   const plan: LegacyUploadPlan<A, S> = {
     applicants: [],
-    heldAdmitted: [],
+    admittedLater: [],
     applicantsOnServer: 0,
     students: [],
     studentsOnServer: 0,
   };
   for (const a of localApplicants) {
     if (serverFormNos.has(a.formNo)) plan.applicantsOnServer++;
-    else if (a.status === "Admitted") plan.heldAdmitted.push(a.formNo);
+    else if (a.status === "Admitted") plan.admittedLater.push(a);
     else plan.applicants.push(a);
   }
   for (const s of localStudents) {
@@ -47,7 +50,7 @@ export function planLegacyUpload<A extends LegacyApplicant, S extends LegacyStud
 export type LegacyUploadReport = {
   applicantsSent: number;
   applicantsFailed: string[];
-  heldAdmitted: string[];
+  admittedSent: number;
   applicantsOnServer: number;
   studentsSent: number;
   studentsFailed: string[];

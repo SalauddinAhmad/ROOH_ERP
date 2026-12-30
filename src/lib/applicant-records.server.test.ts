@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
@@ -51,7 +52,10 @@ describe("admission applications on the server", () => {
   });
 
   it("a new application starts Pending and a second submit with the same form number is refused", async () => {
-    expect(await saveApplicantRecord("submit", app(), admin)).toEqual({ ok: true, formNo: "F-100" });
+    expect(await saveApplicantRecord("submit", app(), admin)).toEqual({
+      ok: true,
+      formNo: "F-100",
+    });
     const [row] = await testDb.select().from(schema.applicants);
     expect(row?.status).toBe("Pending");
     expect(row?.classFor).toBe("Class 4");
@@ -111,10 +115,55 @@ describe("admission applications on the server", () => {
     expect(await listApplicantRecords(staff)).toBeNull();
     const viewer = await listApplicantRecords(accountant);
     const row = viewer?.find((r) => r.formNo === "F-200");
-    expect(row).toMatchObject({ formNo: "F-200", status: "Pending", classFor: "Class 1", record: null });
+    expect(row).toMatchObject({
+      formNo: "F-200",
+      status: "Pending",
+      classFor: "Class 1",
+      record: null,
+    });
     const full = await listApplicantRecords(admin);
     const admitted = full?.find((r) => r.formNo === "F-100");
     expect(admitted?.status).toBe("Admitted");
-    expect(JSON.parse(admitted?.record ?? "{}")).toMatchObject({ status: "Admitted", firstName: "Rahim" });
+    expect(JSON.parse(admitted?.record ?? "{}")).toMatchObject({
+      status: "Admitted",
+      firstName: "Rahim",
+    });
+  });
+
+  it("Admitted is accepted on a new save only when the admitted student is already on the server", async () => {
+    const refused = await saveApplicantRecord(
+      "submit",
+      app({ formNo: "F-300", status: "Admitted" }),
+      admin,
+    );
+    expect(refused).toEqual({
+      ok: false,
+      message: "Admit the applicant from the admission screen",
+    });
+    expect(
+      await testDb.select().from(schema.applicants).where(eq(schema.applicants.formNo, "F-300")),
+    ).toEqual([]);
+
+    const student = JSON.stringify({
+      id: "RIS-2026-051",
+      firstName: "Karim",
+      lastName: "Ali",
+      className: "Class 3",
+      section: "B",
+      status: "Active",
+      fatherName: "Father",
+      fatherPhone: "01711111111",
+      fromForm: "F-300",
+    });
+    expect((await saveStudentRecord("admit", "RIS-2026-051", student, admin)).ok).toBe(true);
+
+    expect(
+      await saveApplicantRecord("submit", app({ formNo: "F-300", status: "Admitted" }), admin),
+    ).toEqual({ ok: true, formNo: "F-300" });
+    const [row] = await testDb
+      .select()
+      .from(schema.applicants)
+      .where(eq(schema.applicants.formNo, "F-300"));
+    expect(row?.status).toBe("Admitted");
   });
 });

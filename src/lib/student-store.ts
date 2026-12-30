@@ -542,7 +542,7 @@ export async function uploadLegacyRecords(): Promise<LegacyUploadReport | string
   const report: LegacyUploadReport = {
     applicantsSent: 0,
     applicantsFailed: [],
-    heldAdmitted: plan.heldAdmitted,
+    admittedSent: 0,
     applicantsOnServer: plan.applicantsOnServer,
     studentsSent: 0,
     studentsFailed: [],
@@ -561,6 +561,16 @@ export async function uploadLegacyRecords(): Promise<LegacyUploadReport | string
     }).catch(() => ({ ok: false as const, message: "server not reached" }));
     if (res.ok) report.studentsSent++;
     else report.studentsFailed.push(`${st.id}: ${res.message}`);
+  }
+  // Admitted applications last: the server accepts that status only once the admitted student is on the server.
+  for (const a of plan.admittedLater) {
+    const res = await saveApplicantFn({
+      data: { mode: "submit", record: JSON.stringify(a) },
+    }).catch(() => ({ ok: false as const, message: "server not reached" }));
+    if (res.ok) {
+      report.applicantsSent++;
+      report.admittedSent++;
+    } else report.applicantsFailed.push(`${a.formNo}: ${res.message}`);
   }
   await Promise.all([refreshApplicants(), refreshStudents()]);
   return report;

@@ -10,10 +10,10 @@ describe("planLegacyUpload", () => {
   ];
   const students = [{ id: "S-1" }, { id: "S-2" }, { id: "S-3" }];
 
-  it("sends only what the server does not hold; keeps Admitted applications aside", () => {
+  it("sends only what the server does not hold; Admitted applications go after students", () => {
     const plan = planLegacyUpload(apps, students, new Set(["F-4"]), new Set(["S-2"]));
     expect(plan.applicants.map((a) => a.formNo)).toEqual(["F-1", "F-2"]);
-    expect(plan.heldAdmitted).toEqual(["F-3"]);
+    expect(plan.admittedLater.map((a) => a.formNo)).toEqual(["F-3"]);
     expect(plan.applicantsOnServer).toBe(1);
     expect(plan.students.map((s) => s.id)).toEqual(["S-1", "S-3"]);
     expect(plan.studentsOnServer).toBe(1);
@@ -27,7 +27,7 @@ describe("planLegacyUpload", () => {
       new Set(["S-1", "S-2", "S-3"]),
     );
     expect(plan.applicants.map((x) => x.formNo)).toEqual(["F-4"]);
-    expect(plan.heldAdmitted).toEqual(["F-3"]);
+    expect(plan.admittedLater.map((a) => a.formNo)).toEqual(["F-3"]);
     expect(plan.students).toEqual([]);
     expect(plan.applicantsOnServer).toBe(2);
     expect(plan.studentsOnServer).toBe(3);
@@ -37,7 +37,7 @@ describe("planLegacyUpload", () => {
     const plan = planLegacyUpload([], [], new Set(), new Set());
     expect(plan).toEqual({
       applicants: [],
-      heldAdmitted: [],
+      admittedLater: [],
       applicantsOnServer: 0,
       students: [],
       studentsOnServer: 0,

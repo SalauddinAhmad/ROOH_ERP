@@ -1,10 +1,11 @@
 // Admission applications on the server. Keyed by the printed form number.
-// Rules: a new application starts Pending; an Admitted application is final; "Admitted" is set only by
-// admitting the student (student-records.server.ts), never by a plain save. Every write is audited.
-import { eq } from "drizzle-orm";
+// Rules: a new application starts Pending; an Admitted application is final. "Admitted" is saved only when a
+// student record on the server already points at this form (profile.fromForm), so an admission cannot be
+// faked from a plain save. Every write is audited.
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "./db/client.server";
-import { applicants, auditLog } from "./db/schema";
+import { applicants, auditLog, students } from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
 import { serverPermsOf } from "./hr-store";
 import { RECORD_MAX_BYTES } from "./student-records.limits";
@@ -44,7 +45,6 @@ export async function saveApplicantRecord(
   if (!parsed.success) return deny("Application details are incomplete or invalid");
   const rec = parsed.data;
   const formNo = rec.formNo;
-  if (rec.status === "Admitted") return deny("Admit the applicant from the admission screen");
   const { db } = getDb();
   return db.transaction(async (tx) => {
     const [existing] = await tx
@@ -52,10 +52,21 @@ export async function saveApplicantRecord(
       .from(applicants)
       .where(eq(applicants.formNo, formNo))
       .for("update");
-    if (mode === "submit" && existing) return deny("An application for this form number already exists");
+    if (mode === "submit" && existing)
+      return deny("An application for this form number already exists");
     if (mode === "update" && !existing) return deny("Application not found");
     if (existing?.status === "Admitted") return deny("An admitted application cannot be changed");
-    const status: ApplicantStatus = (rec.status ?? existing?.status ?? "Pending") as ApplicantStatus;
+    if (rec.status === "Admitted") {
+      const [linked] = await tx
+        .select({ studentId: students.studentId })
+        .from(students)
+        .where(sql`${students.profile}->>'fromForm' = ${formNo}`)
+        .limit(1);
+      if (!linked) return deny("Admit the applicant from the admission screen");
+    }
+    const status: ApplicantStatus = (rec.status ??
+      existing?.status ??
+      "Pending") as ApplicantStatus;
     const values = {
       status,
       session: rec.session || null,
