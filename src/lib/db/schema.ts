@@ -13,6 +13,7 @@ import {
   index,
   uniqueIndex,
   check,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -661,6 +662,80 @@ export const feeCharges = pgTable(
 );
 
 /** Financial aid for one student on one fee type. Approved by the Chairman only, never edited. */
+/** Discount kinds (financial aid types). Archived, never erased. */
+export const feeDiscountTypes = pgTable(
+  "fee_discount_types",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    archived: boolean("archived").notNull().default(false),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("fee_discount_types_name_uq")
+      .on(sql`lower(${t.name})`)
+      .where(sql`${t.archived} = false`),
+  ],
+);
+
+/** Extra fee facilities (transport, lab, etc.). A changed amount needs approval by another person. */
+export const feeFacilities = pgTable(
+  "fee_facilities",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    recurring: boolean("recurring").notNull().default(false),
+    active: boolean("active").notNull().default(true),
+    approved: boolean("approved").notNull().default(false),
+    addedBy: text("added_by").notNull(),
+    approvedBy: text("approved_by"),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("fee_facilities_name_uq").on(sql`lower(${t.name})`),
+    check("fee_facilities_amount_ck", sql`${t.amount} >= 0`),
+    check(
+      "fee_facilities_approver_ck",
+      sql`${t.approvedBy} is null or ${t.approvedBy} <> ${t.addedBy}`,
+    ),
+  ],
+);
+
+/** A student enrolled in a facility. Leaving sets active=false; the row is kept. */
+export const feeFacilityMembers = pgTable(
+  "fee_facility_members",
+  {
+    studentId: text("student_id")
+      .notNull()
+      .references(() => students.studentId),
+    facilityId: text("facility_id")
+      .notNull()
+      .references(() => feeFacilities.id),
+    since: text("since").notNull(),
+    active: boolean("active").notNull().default(true),
+    ...stamps,
+  },
+  (t) => [primaryKey({ columns: [t.studentId, t.facilityId] })],
+);
+
+/** Fee settings: one row (id 'main'). The SMS API key is never stored here. */
+export const feeSettings = pgTable(
+  "fee_settings",
+  {
+    id: text("id").primaryKey(),
+    graceDays: integer("grace_days").notNull().default(5),
+    smsProvider: text("sms_provider").notNull().default("Not connected"),
+    smsSenderId: text("sms_sender_id").notNull().default("ROOH"),
+    smsApiUrl: text("sms_api_url").notNull().default(""),
+    dueTemplate: text("due_template").notNull(),
+    smsProfiles: jsonb("sms_profiles").notNull().default({}),
+    updatedBy: text("updated_by"),
+    ...stamps,
+  },
+  (t) => [check("fee_settings_grace_ck", sql`${t.graceDays} between 0 and 90`)],
+);
+
 export const feeConcessions = pgTable(
   "fee_concessions",
   {
@@ -676,6 +751,7 @@ export const feeConcessions = pgTable(
     decidedOn: date("decided_on"),
     recommendedBy: text("recommended_by").references(() => employees.employeeId),
     decidedBy: text("decided_by").references(() => employees.employeeId),
+    archived: boolean("archived").notNull().default(false),
     ...stamps,
   },
   (t) => [

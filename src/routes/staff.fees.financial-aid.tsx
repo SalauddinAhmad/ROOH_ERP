@@ -39,8 +39,8 @@ function FinancialAidPage() {
     [cls, setCls] = useState(""),
     [type, setType] = useState("");
   const stu = (id: string) => studs.find((x) => x.id === id);
-  const decide = (id: string, status: "Approved" | "Rejected") => {
-    const error = fees.decideDiscount(id, status, me?.id ?? "");
+  const decide = async (id: string, status: "Approved" | "Rejected") => {
+    const error = await fees.decideDiscount(id, status);
     if (error) toast.error(error);
     else toast.success(`Discount ${status.toLowerCase()}`);
   };
@@ -111,8 +111,9 @@ function FinancialAidPage() {
                     <GhostBtn
                       tone="danger"
                       onClick={() => {
-                        const error = fees.removeDiscount(r.id, me?.id ?? "");
-                        if (error) toast.error(error);
+                        void fees.removeDiscount(r.id).then((error) => {
+                          if (error) toast.error(error);
+                        });
                       }}
                     >
                       Remove

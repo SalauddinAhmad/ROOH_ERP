@@ -154,9 +154,10 @@ function ForwardedPage() {
                   <GhostBtn
                     tone="danger"
                     onClick={() => {
-                      const e = fees.removeInvoice(r.id, me?.id ?? "");
-                      if (e) toast.error(e);
-                      else toast.success("Fee removed");
+                      void fees.removeInvoice(r.id).then((e) => {
+                        if (e) toast.error(e);
+                        else toast.success("Fee removed");
+                      });
                     }}
                   >
                     Remove

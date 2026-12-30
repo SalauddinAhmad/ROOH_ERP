@@ -37,34 +37,6 @@ async function setup() {
   return { ...store, ...hr };
 }
 
-async function admitStudent(id: string) {
-  const { students } = await import("./student-store");
-  const error = students.admit({
-    id,
-    firstName: "Test",
-    lastName: "Student",
-    branchId: "BR-1",
-    buildingId: "BL-1",
-    session: "2026-2027",
-    className: "Class 4",
-    section: "A",
-    house: "Al-Fajr",
-    hand: "Right Hand",
-    dob: "2016-01-01",
-    gender: "Female",
-    nationality: "Bangladeshi",
-    religion: "Islam",
-    birthCert: "",
-    fatherName: "Test Father",
-    fatherPhone: "01711111111",
-    motherName: "Test Mother",
-    motherPhone: "01722222222",
-    address: "Uttara, Dhaka",
-    status: "Active",
-    admittedOn: "2026-01-05",
-  });
-  if (error) throw new Error(error);
-}
 describe("accounting controls", () => {
   test("Accountant cannot approve even if approval permission is enabled", async () => {
     const { hr, approvalCheck, getEmployee } = await setup();
@@ -77,25 +49,6 @@ describe("accounting controls", () => {
     const { deletionCheck, hr } = await setup();
     hr.setRolePerm("accountant", "finance.delete", true);
     expect(deletionCheck("EMP-014")).not.toBeNull();
-  });
-  test("Accountant cannot delete a forwarded fee", async () => {
-    await setup();
-    const { fees, getFees } = await import("./fee-store");
-    await fees.forward([
-      {
-        studentId: "RIS-2026-001",
-        month: "2026-01",
-        typeName: "Tuition Fee",
-        description: "Tuition Fee January 2026",
-        amount: 1500,
-        dueDate: "2026-01-10",
-        kind: "Regular",
-      },
-    ]);
-    const invoice = getFees().invoices[0];
-    if (!invoice) throw new Error("Missing invoice");
-    expect(fees.removeInvoice(invoice.id, "EMP-014")).toContain("permission");
-    expect(getFees().invoices.some((i) => i.id === invoice.id)).toBe(true);
   });
   test("Accountant cannot delete suppliers", async () => {
     await setup();
@@ -169,40 +122,5 @@ describe("accounting controls", () => {
       }).ok,
     ).toBe(false);
     expect(finance.closeMonth("2020-01", "EMP-HEAD").ok).toBe(false);
-  });
-  test("Senior Head Accountant can recommend but does not auto-approve a discount", async () => {
-    await setup();
-    await admitStudent("RIS-2026-001");
-    const { fees, getFees } = await import("./fee-store");
-    const result = fees.recommendDiscount(
-      ["RIS-2026-001"],
-      {
-        typeName: "Special Discount",
-        applicableFor: "Tuition Fee",
-        mode: "%",
-        value: 15,
-        reason: "Financial hardship",
-      },
-      "EMP-HEAD",
-    );
-    expect(result).toEqual({ count: 1 });
-    const discount = getFees().discounts.find((d) => d.recommendedBy === "EMP-HEAD");
-    if (!discount) throw new Error("Missing recommendation");
-    expect(fees.decideDiscount(discount.id, "Approved", "EMP-HEAD")).not.toBeNull();
-    expect(fees.decideDiscount(discount.id, "Approved", "EMP-014")).not.toBeNull();
-    expect(getFees().discounts.find((d) => d.recommendedBy === "EMP-HEAD")?.status).toBe("Pending");
-    expect(
-      fees.recommendDiscount(
-        ["RIS-2026-001"],
-        {
-          typeName: "Special Discount",
-          applicableFor: "Tuition Fee",
-          mode: "%",
-          value: 15,
-          reason: "Request",
-        },
-        "EMP-014",
-      ),
-    ).toHaveProperty("error");
   });
 });

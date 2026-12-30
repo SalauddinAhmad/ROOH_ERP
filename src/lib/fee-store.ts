@@ -1,25 +1,36 @@
 // Demo Fees store kept in this browser (localStorage), same pattern as student-store.
 // Replace with the school's own API; the server must re-validate everything and enforce `module.fees`.
 import { createBrowserStore } from "./browser-store";
-import { archiveRow, type WithArchive } from "./archive";
+import { type WithArchive } from "./archive";
 import { getStudents } from "./student-store";
-import { approvalCheck, deletionCheck, can, getEmployee } from "./hr-store";
+import { approvalCheck, can, getEmployee } from "./hr-store";
 import { closedDate, entryDateError, keyFor, releaseKey } from "./finance-store";
 import {
+  addDiscountTypeFn,
   addFeeTypeFn,
+  approveFacilityFn,
   approveFeeTypeFn,
+  joinFacilityFn,
+  leaveFacilityFn,
   loadFeeConfigFn,
+  removeConcessionFn,
+  removeDiscountTypeFn,
   removeFeeTypeFn,
+  saveFacilityFn,
   saveFeeAmountFn,
+  saveFeeSettingsFn,
   toggleFeeAmountFn,
 } from "./fee-config.functions";
 import {
   addChargesFn,
   collectFeeFn,
+  decideConcessionFn,
   decideFeeReceiptFn,
   loadFeeStateFn,
+  recommendConcessionFn,
+  voidChargeFn,
 } from "./finance-fees.functions";
-import { isoDate, thisMonth, today } from "./dates";
+import { isoDate, thisMonth } from "./dates";
 
 export const PAY_MODES = ["Cash", "Bank", "bKash", "Nagad", "Other"] as const;
 export type Approval = "Pending" | "Approved" | "Rejected";
@@ -107,8 +118,8 @@ export interface Discount {
   createdOn: string;
   /** Day the Chairman approved it. A discount applies only to bills made on or after this day. */
   decidedOn?: string | undefined;
-  recommendedBy?: string;
-  reason?: string;
+  recommendedBy?: string | undefined;
+  reason?: string | undefined;
 }
 
 interface State extends WithArchive {
@@ -160,8 +171,6 @@ export const DEFAULT_FEE_SETTINGS: FeeSettings = {
 /** Profile for the active provider, falling back to the legacy flat fields. */
 export const activeSmsProfile = (s: FeeSettings): SmsProfile =>
   s.smsProfiles[s.smsProvider] ?? { senderId: s.smsSenderId, apiUrl: s.smsApiUrl, username: "" };
-
-const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
 
 const seed = (): State => {
   const types = [
@@ -381,7 +390,7 @@ const serverBusy = () => ({
   message: "The school server is busy. Please try again.",
 });
 
-/** Re-reads the fee types and fee amounts from the server. The server is the source of truth. */
+/** Re-reads the fee price list, facilities, discounts and settings from the server. The server is the source of truth. */
 export async function refreshFeeConfig(): Promise<void> {
   const res = await loadFeeConfigFn().catch(() => null);
   if (!res || !res.ok) return;
@@ -395,6 +404,38 @@ export async function refreshFeeConfig(): Promise<void> {
       approvedBy: t.approvedBy ?? undefined,
     })),
     feeInfos: res.amounts.map((a): FeeInfo => ({ ...a })),
+    discountTypes: res.discountTypes.map((t): DiscountType => ({ id: t.id, name: t.name })),
+    facilities: res.facilities.map((f): Facility => ({
+      id: f.id,
+      name: f.name,
+      amount: f.amount,
+      recurring: f.recurring,
+      active: f.active,
+      approved: f.approved,
+      addedBy: f.addedBy,
+      approvedBy: f.approvedBy ?? undefined,
+    })),
+    members: res.facilities.flatMap((f) =>
+      f.members.map((m): FacilityMember => ({
+        studentId: m.studentId,
+        facilityId: f.id,
+        since: m.since,
+      })),
+    ),
+    discounts: res.discounts.map((d): Discount => ({
+      id: d.id,
+      studentId: d.studentId,
+      typeName: d.typeName,
+      applicableFor: d.applicableFor,
+      mode: d.mode,
+      value: d.value,
+      status: d.status,
+      createdOn: d.createdOn,
+      decidedOn: d.decidedOn ?? undefined,
+      recommendedBy: d.recommendedBy ?? undefined,
+      reason: d.reason,
+    })),
+    settings: { ...res.settings },
   }));
 }
 
@@ -432,59 +473,32 @@ export const fees = {
     await refreshFeeConfig();
     return null;
   },
-  /** A changed amount is a new price, so another person has to approve it again. */
-  saveFacility(
+  /** A changed amount is a new price, so another person has to approve it again. The server checks it. */
+  async saveFacility(
     f: Pick<Facility, "name" | "amount" | "recurring" | "active"> & { id?: string | undefined },
-    byId: string,
-  ) {
-    if (
-      store
-        .get()
-        .facilities.some((x) => x.id !== f.id && x.name.toLowerCase() === f.name.toLowerCase())
-    )
-      return "This facility already exists";
-    store.set((s) => ({
-      ...s,
-      facilities: f.id
-        ? s.facilities.map((x) => {
-            if (x.id !== f.id) return x;
-            const saved = { ...x, ...f, id: x.id };
-            return f.amount === x.amount
-              ? saved
-              : { ...saved, approved: false, addedBy: byId, approvedBy: undefined };
-          })
-        : [...s.facilities, { ...f, id: uid("FC-"), approved: false, addedBy: byId }],
-    }));
+  ): Promise<string | null> {
+    const res = await saveFacilityFn({ data: { ...f, id: f.id } }).catch(serverBusy);
+    if (!res.ok) return res.message;
+    await refreshFeeConfig();
     return null;
   },
-  approveFacility(id: string, byId: string) {
-    const denied = priceApprovalCheck(
-      store.get().facilities.find((x) => x.id === id),
-      byId,
-    );
-    if (denied) return denied;
-    store.set((s) => ({
-      ...s,
-      facilities: s.facilities.map((x) =>
-        x.id === id ? { ...x, approved: true, approvedBy: byId } : x,
-      ),
-    }));
+  async approveFacility(id: string): Promise<string | null> {
+    const res = await approveFacilityFn({ data: { id } }).catch(serverBusy);
+    if (!res.ok) return res.message;
+    await refreshFeeConfig();
     return null;
   },
-  join(studentId: string, facilityId: string) {
-    if (store.get().members.some((m) => m.studentId === studentId && m.facilityId === facilityId))
-      return "Already enrolled";
-    store.set((s) => ({
-      ...s,
-      members: [...s.members, { studentId, facilityId, since: thisMonth() }],
-    }));
+  async join(studentId: string, facilityId: string): Promise<string | null> {
+    const res = await joinFacilityFn({ data: { studentId, facilityId } }).catch(serverBusy);
+    if (!res.ok) return res.message;
+    await refreshFeeConfig();
     return null;
   },
-  leave(studentId: string, facilityId: string) {
-    store.set((s) => ({
-      ...s,
-      members: s.members.filter((m) => !(m.studentId === studentId && m.facilityId === facilityId)),
-    }));
+  async leave(studentId: string, facilityId: string): Promise<string | null> {
+    const res = await leaveFacilityFn({ data: { studentId, facilityId } }).catch(serverBusy);
+    if (!res.ok) return res.message;
+    await refreshFeeConfig();
+    return null;
   },
   /**
    * Adds invoices. A student who already has the same fee type for the month is skipped and listed in
@@ -505,13 +519,11 @@ export const fees = {
       skipped: [...new Set(res.rows.filter((r) => !r.inserted).map((r) => r.studentId))],
     };
   },
-  removeInvoice(id: string, byId: string) {
-    const denied = deletionCheck(byId);
-    if (denied) return denied;
-    const invoice = store.get().invoices.find((i) => i.id === id);
-    if (invoice && closedDate(`${invoice.month}-01`)) return "This accounting period is closed";
-    if (paidOn(id, store.get(), false) > 0) return "Money was already collected against this fee";
-    store.set((s) => archiveRow(s, "invoices", id));
+  /** Removes an invoice through the server's void rule (closed months and collected money are refused). */
+  async removeInvoice(id: string): Promise<string | null> {
+    const res = await voidChargeFn({ data: { id } }).catch(serverBusy);
+    if (!res.ok) return res.message;
+    await refreshFees();
     return null;
   },
   async collect(
@@ -623,29 +635,23 @@ export const fees = {
     }));
     return null;
   },
-  addDiscountType(name: string) {
-    if (store.get().discountTypes.some((t) => t.name.toLowerCase() === name.toLowerCase()))
-      return "This discount type already exists";
-    store.set((s) => ({ ...s, discountTypes: [...s.discountTypes, { id: uid("DT-"), name }] }));
+  async addDiscountType(name: string): Promise<string | null> {
+    const res = await addDiscountTypeFn({ data: { name } }).catch(serverBusy);
+    if (!res.ok) return res.message;
+    await refreshFeeConfig();
     return null;
   },
-  removeDiscountType(id: string, byId: string) {
-    const denied = deletionCheck(byId);
-    if (denied) return denied;
-    const t = store.get().discountTypes.find((x) => x.id === id);
-    if (t && store.get().discounts.some((d) => d.typeName === t.name))
-      return "Students still have this discount";
-    store.set((s) => archiveRow(s, "discountTypes", id));
+  async removeDiscountType(id: string): Promise<string | null> {
+    const res = await removeDiscountTypeFn({ data: { id } }).catch(serverBusy);
+    if (!res.ok) return res.message;
+    await refreshFeeConfig();
     return null;
   },
-  recommendDiscount(
+  /** Recommends one discount per student. Each one is checked and saved on the server as Pending. */
+  async recommendDiscount(
     studentIds: string[],
     d: Omit<Discount, "id" | "studentId" | "status" | "createdOn">,
-    byId: string,
-  ) {
-    const employee = getEmployee(byId);
-    if (!employee || !can(employee, "fees.discount"))
-      return { error: "You do not have discount recommendation permission" };
+  ): Promise<{ count?: number; error?: string }> {
     if (!d.reason?.trim()) return { error: "A recommendation reason is required" };
     if (!Number.isFinite(d.value) || d.value <= 0 || (d.mode === "%" && d.value > 100))
       return { error: "Enter a valid discount amount" };
@@ -654,59 +660,45 @@ export const fees = {
       studentIds.some((id) => !getStudents().students.some((s) => s.id === id))
     )
       return { error: "Choose valid students" };
-    return { count: fees.assignDiscount(studentIds, { ...d, recommendedBy: byId }) };
+    let count = 0;
+    for (const studentId of studentIds) {
+      const res = await recommendConcessionFn({
+        data: {
+          studentId,
+          discountType: d.typeName,
+          applicableFor: d.applicableFor,
+          mode: d.mode,
+          value: d.value,
+          reason: d.reason,
+        },
+      }).catch(serverBusy);
+      if (!res.ok) {
+        await refreshFeeConfig();
+        return count ? { count, error: res.message } : { error: res.message };
+      }
+      count += 1;
+    }
+    await refreshFeeConfig();
+    return { count };
   },
-  assignDiscount(
-    studentIds: string[],
-    d: Omit<Discount, "id" | "studentId" | "status" | "createdOn">,
-  ) {
-    const have = store.get().discounts;
-    const add = studentIds
-      .filter(
-        (id) =>
-          !have.some(
-            (x) =>
-              x.studentId === id &&
-              x.applicableFor === d.applicableFor &&
-              x.typeName === d.typeName &&
-              x.status !== "Rejected",
-          ),
-      )
-      .map((studentId) => ({
-        ...d,
-        studentId,
-        id: uid("DS-"),
-        status: "Pending" as const,
-        createdOn: today(),
-      }));
-    if (add.length) store.set((s) => ({ ...s, discounts: [...add, ...s.discounts] }));
-    return add.length;
-  },
-  decideDiscount(id: string, status: "Approved" | "Rejected", byId: string) {
-    const employee = getEmployee(byId),
-      row = store.get().discounts.find((d) => d.id === id);
-    if (employee?.role !== "super_admin") return "Only the Chairman may decide this recommendation";
-    if (!row || row.status !== "Pending") return "This recommendation is already decided";
-    if (row.recommendedBy === byId) return "Another approver must decide your recommendation";
-    store.set((s) => ({
-      ...s,
-      discounts: s.discounts.map((d) =>
-        d.id === id
-          ? { ...d, status, decidedOn: status === "Approved" ? today() : d.decidedOn }
-          : d,
-      ),
-    }));
+  /** Chairman decides; the server refuses the recommender and anyone who is not the Chairman. */
+  async decideDiscount(id: string, status: "Approved" | "Rejected"): Promise<string | null> {
+    const res = await decideConcessionFn({ data: { id, decision: status } }).catch(serverBusy);
+    if (!res.ok) return res.message;
+    await refreshFeeConfig();
     return null;
   },
-  saveSettings(patch: Partial<FeeSettings>) {
-    store.set((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+  /** Saves the fee settings on the server. The SMS API key is never sent here. */
+  async saveSettings(patch: Partial<FeeSettings>): Promise<string | null> {
+    const res = await saveFeeSettingsFn({ data: patch }).catch(serverBusy);
+    if (!res.ok) return res.message;
+    await refreshFeeConfig();
+    return null;
   },
-  removeDiscount(id: string, byId: string) {
-    const denied = deletionCheck(byId);
-    if (denied) return denied;
-    const row = store.get().discounts.find((d) => d.id === id);
-    if (!row || row.status === "Approved") return "Approved discounts cannot be removed";
-    store.set((s) => archiveRow(s, "discounts", id));
+  async removeDiscount(id: string): Promise<string | null> {
+    const res = await removeConcessionFn({ data: { id } }).catch(serverBusy);
+    if (!res.ok) return res.message;
+    await refreshFeeConfig();
     return null;
   },
 };

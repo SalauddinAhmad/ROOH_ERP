@@ -51,11 +51,11 @@ function ExtraListPage() {
         (!sec || r.s.section === sec) &&
         matches(q, r.s.id, fullName(r.s)),
     );
-  const add = (e: FormEvent<HTMLFormElement>) => {
+  const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
-    const err = fees.join(d.studentId, d.facilityId);
+    const err = await fees.join(d.studentId, d.facilityId);
     if (err) return void toast.error(err);
     toast.success("Student enrolled");
     setKey((k) => k + 1);
@@ -111,7 +111,10 @@ function ExtraListPage() {
             {
               label: "Action",
               cell: (r) => (
-                <GhostBtn tone="danger" onClick={() => fees.leave(r.m.studentId, r.m.facilityId)}>
+                <GhostBtn
+                  tone="danger"
+                  onClick={() => void fees.leave(r.m.studentId, r.m.facilityId)}
+                >
                   Remove
                 </GhostBtn>
               ),

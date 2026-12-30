@@ -134,6 +134,13 @@
       "when": 1798636416128,
       "tag": "0018_stormy_sabra",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798636729427,
+      "tag": "0019_same_rictor",
+      "breakpoints": true
     }
   ]
 }

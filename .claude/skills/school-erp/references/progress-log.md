@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-30 — Fee facilities, members, discount types, fee settings, discount removal and invoice removal kept on the server (migration 0019)
+- Pending: Academic, exam, SPR, calendar, HR, payroll, talent, ops, canteen, front, lead, workflow and settings stores still browser-only
+- Checks: vitest 63 files / 573 tests pass; tsc clean; build node-server ok
+
 ## 2026-12-30 — Fee types and fee amounts moved to the server (migration 0018, fee-config.server.ts, fee-config.functions.ts); maker != checker for fee type approval
 - Pending: Fee facilities, members, discount types, fee settings and invoice removal still browser-only; then academic, exam, SPR, calendar, HR, payroll, talent, ops, canteen, front, lead, workflow, settings
 - Checks: bunx vitest run 62 files / 568 tests pass; tsc clean; build node-server ok

@@ -177,11 +177,6 @@ describe("approved fee balances and independent approval", () => {
       ).error,
     ).toMatch(/Duplicate/);
   });
-  it("cannot delete an invoice with pending collected money", async () => {
-    const inv = await invoice();
-    await collect(inv.id);
-    expect(fees.removeInvoice(inv.id, "EMP-000")).toMatch(/already collected/);
-  });
   it("uses the Chairman-set approval limit for Senior Head Accountant", async () => {
     const base = getEmployee("EMP-002");
     if (!base) throw new Error("Employee missing");
@@ -195,24 +190,6 @@ describe("approved fee balances and independent approval", () => {
 });
 
 describe("prices and closed months", () => {
-  const bus = { name: "River bus", amount: 1500, recurring: true, active: true };
-  const saved = () => getFees().facilities.find((f) => f.name === bus.name)!;
-
-  it("another person with approval rights approves a price, also after it changes", () => {
-    const base = getEmployee("EMP-014")!;
-    hr.upsertEmployee({ ...base, id: "EMP-HEAD", role: "head_accountant" });
-    expect(fees.saveFacility(bus, "EMP-HEAD")).toBeNull();
-    expect(saved().approved).toBe(false);
-    expect(fees.approveFacility(saved().id, "EMP-HEAD")).toMatch(/You added this/);
-    expect(fees.approveFacility(saved().id, "EMP-014")).not.toBeNull();
-    expect(fees.approveFacility(saved().id, "EMP-000")).toBeNull();
-    expect(fees.approveFacility(saved().id, "EMP-000")).toMatch(/Already approved/);
-
-    fees.saveFacility({ ...bus, id: saved().id, active: false }, "EMP-000");
-    expect(saved().approved).toBe(true);
-    fees.saveFacility({ ...bus, id: saved().id, amount: 1800 }, "EMP-000");
-    expect(saved()).toMatchObject({ approved: false, amount: 1800, addedBy: "EMP-000" });
-  });
   it("bills one fee type once per student and month, whatever the description, and names who was skipped", async () => {
     const tuition = {
       studentId: "RIS-2026-001",

@@ -40,21 +40,18 @@ function FacilitiesPage() {
   const members = useFees((s) => s.members);
   const [edit, setEdit] = useState<Facility | null>(null),
     [key, setKey] = useState(0);
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
     if (d.amount <= 0) return void toast.error("Amount must be more than 0");
-    const err = fees.saveFacility(
-      {
-        id: edit?.id,
-        name: d.name,
-        amount: Math.round(d.amount),
-        recurring: d.recurring === "Yes",
-        active: d.status === "Active",
-      },
-      me?.id ?? "",
-    );
+    const err = await fees.saveFacility({
+      id: edit?.id,
+      name: d.name,
+      amount: Math.round(d.amount),
+      recurring: d.recurring === "Yes",
+      active: d.status === "Active",
+    });
     if (err) return void toast.error(err);
     const sameAmount = edit?.amount === Math.round(d.amount);
     toast.success(
@@ -136,8 +133,9 @@ function FacilitiesPage() {
                     <GhostBtn
                       tone="success"
                       onClick={() => {
-                        const err = fees.approveFacility(r.id, me.id);
-                        if (err) toast.error(err);
+                        void fees.approveFacility(r.id).then((err) => {
+                          if (err) toast.error(err);
+                        });
                       }}
                     >
                       Approve

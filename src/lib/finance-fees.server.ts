@@ -447,6 +447,20 @@ export async function recommendConcession(
     .from(students)
     .where(eq(students.studentId, input.studentId));
   if (!student) return deny("Choose a valid student");
+  const [have] = await db
+    .select({ id: feeConcessions.id })
+    .from(feeConcessions)
+    .where(
+      and(
+        eq(feeConcessions.studentId, input.studentId),
+        eq(feeConcessions.discountType, input.discountType),
+        eq(feeConcessions.applicableFor, input.applicableFor),
+        eq(feeConcessions.archived, false),
+        ne(feeConcessions.status, "Rejected"),
+      ),
+    )
+    .limit(1);
+  if (have) return deny("This student already has this discount");
   const id = `DS-${randomUUID()}`;
   await db.insert(feeConcessions).values({
     id,
@@ -468,6 +482,34 @@ export async function recommendConcession(
     details: { studentId: input.studentId, value: round2(input.value), mode: input.mode },
   });
   return { ok: true as const, id };
+}
+
+/** Removes a concession that is not approved. It is archived, never erased. */
+export async function removeConcession(id: string, actor: StaffIdentity): Promise<FeeResult> {
+  if (!serverPermsOf(actor.role).includes("finance.delete") || actor.role === "accountant")
+    return deny("You do not have permission to delete accounts records");
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(feeConcessions)
+      .where(eq(feeConcessions.id, id))
+      .for("update");
+    if (!row || row.archived) return deny("Discount not found");
+    if (row.status === "Approved") return deny("Approved discounts cannot be removed");
+    await tx
+      .update(feeConcessions)
+      .set({ archived: true, updatedAt: new Date() })
+      .where(eq(feeConcessions.id, id));
+    await tx.insert(auditLog).values({
+      actorId: actor.employeeId,
+      action: "fees.concession_removed",
+      entity: "fee_concessions",
+      entityId: id,
+      details: { studentId: row.studentId },
+    });
+    return { ok: true as const };
+  });
 }
 
 /** Chairman (super admin) decides a concession. The person who recommended it cannot. */

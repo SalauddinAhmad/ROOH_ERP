@@ -1,5 +1,4 @@
 import { Button } from "@/components/ui/button";
-import { useEmployee } from "@/lib/session";
 import { RequirePerm } from "@/components/app/RequirePerm";
 import { TextArea } from "@/components/app/forms";
 import { useNavigate } from "@tanstack/react-router";
@@ -31,7 +30,6 @@ const schema = z.object({
 });
 
 export function DiscountAssignPage({ recommendation = false }: { recommendation?: boolean }) {
-  const me = useEmployee();
   const dtypes = useFees((s) => s.discountTypes.map((d) => d.name));
   const ftypes = useFees((s) => s.feeTypes.filter((t) => t.approved).map((t) => t.name));
   const [cls, setCls] = useState(""),
@@ -51,7 +49,7 @@ export function DiscountAssignPage({ recommendation = false }: { recommendation?
       return n;
     });
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
@@ -66,14 +64,10 @@ export function DiscountAssignPage({ recommendation = false }: { recommendation?
       mode: d.mode,
       value: Math.round(d.value),
     };
-    const result = fees.recommendDiscount(
-      [...picked],
-      {
-        ...detail,
-        reason: String(new FormData(e.currentTarget).get("reason") ?? "Office recommendation"),
-      },
-      me?.id ?? "",
-    );
+    const result = await fees.recommendDiscount([...picked], {
+      ...detail,
+      reason: String(new FormData(e.currentTarget).get("reason") ?? "Office recommendation"),
+    });
     if ("error" in result) return void toast.error(result.error);
     const n = result.count;
     toast.success(

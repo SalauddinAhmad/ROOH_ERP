@@ -43,11 +43,11 @@ function DiscountTypesPage() {
   const rows = useFees((s) => s.discountTypes);
   const used = useFees((s) => s.discounts);
   const [key, setKey] = useState(0);
-  const add = (e: FormEvent<HTMLFormElement>) => {
+  const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
-    const err = fees.addDiscountType(d.name);
+    const err = await fees.addDiscountType(d.name);
     if (err) return void toast.error(err);
     toast.success("Discount type added");
     setKey((k) => k + 1);
@@ -80,8 +80,9 @@ function DiscountTypesPage() {
                     <GhostBtn
                       tone="danger"
                       onClick={() => {
-                        const e = fees.removeDiscountType(r.id, me?.id ?? "");
-                        if (e) toast.error(e);
+                        void fees.removeDiscountType(r.id).then((e) => {
+                          if (e) toast.error(e);
+                        });
                       }}
                     >
                       Remove
