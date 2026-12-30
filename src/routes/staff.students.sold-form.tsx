@@ -90,12 +90,12 @@ function SoldFormPage() {
   const [session, setSession] = useState("");
   const [key, setKey] = useState(0);
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
     const { campus, confirm: _c, ...rest } = d;
-    const err = students.addSoldForm({ ...rest, ...splitCampus(campus) });
+    const err = await students.addSoldForm({ ...rest, ...splitCampus(campus) });
     if (err) return void toast.error(err);
     toast.success(`Form ${d.formNo} recorded — use Print in the list for the receipt`);
     setKey((k) => k + 1);

@@ -854,3 +854,127 @@ export const budgets = pgTable(
     check("budgets_guests_ck", sql`${t.guests} >= 0`),
   ],
 );
+
+/** Student exit requests. Approval moves the student to Alumni; the row itself is never deleted. */
+export const studentExits = pgTable(
+  "student_exits",
+  {
+    id: text("id").primaryKey(),
+    studentId: text("student_id")
+      .notNull()
+      .references(() => students.studentId),
+    exitDate: date("exit_date").notNull(),
+    reason: text("reason").notNull(),
+    feedback: text("feedback").notNull().default(""),
+    status: text("status").notNull().default("Pending"),
+    requestedBy: text("requested_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    decidedBy: text("decided_by").references(() => employees.employeeId),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    ...stamps,
+  },
+  (t) => [
+    check("student_exits_status_ck", sql`${t.status} in ('Pending','Approved','Rejected')`),
+    uniqueIndex("student_exits_one_pending")
+      .on(t.studentId)
+      .where(sql`${t.status} = 'Pending'`),
+  ],
+);
+
+/** Transfer certificate requests. A certificate number is issued only on approval and never reused. */
+export const tcRequests = pgTable(
+  "tc_requests",
+  {
+    id: text("id").primaryKey(),
+    studentId: text("student_id")
+      .notNull()
+      .references(() => students.studentId),
+    reason: text("reason").notNull(),
+    status: text("status").notNull().default("Pending"),
+    requestedOn: date("requested_on").notNull(),
+    certNo: text("cert_no"),
+    issuedOn: date("issued_on"),
+    requestedBy: text("requested_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    decidedBy: text("decided_by").references(() => employees.employeeId),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    ...stamps,
+  },
+  (t) => [
+    check("tc_requests_status_ck", sql`${t.status} in ('Pending','Approved','Rejected')`),
+    uniqueIndex("tc_requests_cert_no_uq").on(t.certNo),
+    uniqueIndex("tc_requests_one_pending")
+      .on(t.studentId)
+      .where(sql`${t.status} = 'Pending'`),
+  ],
+);
+
+/** Discipline and incident notes on a student. File metadata only; the file itself is not stored here. */
+export const studentIncidents = pgTable(
+  "student_incidents",
+  {
+    id: text("id").primaryKey(),
+    studentId: text("student_id")
+      .notNull()
+      .references(() => students.studentId),
+    incidentDate: date("incident_date").notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    action: text("action").notNull().default(""),
+    file: jsonb("file"),
+    recordedBy: text("recorded_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [index("student_incidents_student_idx").on(t.studentId)],
+);
+
+/** School houses. A new house waits for approval; a house with students cannot be removed. */
+export const schoolHouses = pgTable(
+  "school_houses",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    approved: boolean("approved").notNull().default(false),
+    archived: boolean("archived").notNull().default(false),
+    ...stamps,
+  },
+  (t) => [uniqueIndex("school_houses_name_uq").on(sql`lower(${t.name})`)],
+);
+
+/** Sold admission forms, keyed by the printed form number (case-insensitive unique). */
+export const soldForms = pgTable(
+  "sold_forms",
+  {
+    formNo: text("form_no").primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    soldDate: date("sold_date").notNull(),
+    price: numeric("price", { precision: 12, scale: 2 }).notNull(),
+    paymentMode: text("payment_mode").notNull(),
+    record: jsonb("record").notNull(),
+    soldBy: text("sold_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("sold_forms_formno_ci_uq").on(sql`lower(${t.formNo})`),
+    check("sold_forms_price_ck", sql`${t.price} >= 0`),
+  ],
+);
+
+/** The certificate wording and signatures. One row, id 'main'. */
+export const certSettings = pgTable("cert_settings", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  sign1: text("sign1").notNull(),
+  sign2: text("sign2").notNull(),
+  updatedBy: text("updated_by").references(() => employees.employeeId),
+  ...stamps,
+});

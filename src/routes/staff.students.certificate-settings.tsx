@@ -17,11 +17,12 @@ const schema = z.object({ title: v.req(80), body: v.req(600), sign1: v.req(40), 
 
 function CertSettingsPage() {
   const cert = useStudents((s) => s.cert);
-  const save = (e: FormEvent<HTMLFormElement>) => {
+  const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
-    students.saveCert(d);
+    const err = await students.saveCert(d);
+    if (err) return void toast.error(err);
     toast.success("Certificate saved");
   };
   return (

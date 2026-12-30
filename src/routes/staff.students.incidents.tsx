@@ -48,7 +48,7 @@ function IncidentsPage() {
     const s = all.find((x) => x.id === id);
     return s ? fullName(s) : id;
   };
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
     const d = parseForm(schema, form);
@@ -56,7 +56,8 @@ function IncidentsPage() {
     const file = readFile(form, "file");
     if (file === false) return;
     const { confirm: _c, ...rest } = d;
-    students.addIncident({ ...rest, file });
+    const err = await students.addIncident({ ...rest, file });
+    if (err) return void toast.error(err);
     toast.success("Incident recorded");
     setKey((k) => k + 1);
   };

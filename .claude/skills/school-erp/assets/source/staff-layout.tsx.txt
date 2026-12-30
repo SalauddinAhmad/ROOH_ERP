@@ -20,7 +20,7 @@ import { StudentIdSearch } from "@/components/app/StudentId";
 import { EmployeeContext } from "@/components/app/context";
 import { applyServerCheck, clearSession, isServerSession, useEmployee } from "@/lib/session";
 import { refreshFees } from "@/lib/fee-store";
-import { refreshApplicants, refreshStudents } from "@/lib/student-store";
+import { refreshApplicants, refreshStudentDesk, refreshStudents } from "@/lib/student-store";
 import { ROLE_LABEL, permsOf, useHR, type Permission } from "@/lib/hr-store";
 import { SECTIONS, sectionPerm } from "@/lib/modules";
 
@@ -112,6 +112,7 @@ function StaffLayout() {
   useEffect(() => {
     if (empId) {
       void refreshStudents();
+      void refreshStudentDesk();
       void refreshApplicants();
     }
   }, [empId]);

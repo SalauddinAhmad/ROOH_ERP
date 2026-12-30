@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { useEmployeeCtx } from "@/components/app/context";
 import { z } from "zod";
 import { Brand } from "@/components/app/Brand";
 import { Card, Pill } from "@/components/app/ui";
@@ -40,7 +39,6 @@ export const Route = createFileRoute("/staff/students/tc")({
 const schema = z.object({ studentId: v.req(30), reason: v.req(1000), confirm: confirmSchema });
 
 function TcPage() {
-  const me = useEmployeeCtx();
   const reqs = useStudents((s) => s.tcRequests);
   const all = useStudents((s) => s.students);
   const [cls, setCls] = useState(""),
@@ -48,18 +46,18 @@ function TcPage() {
   const [key, setKey] = useState(0);
   const [print, setPrint] = useState<TcRequest | null>(null);
   const stu = (id: string) => all.find((x) => x.id === id);
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
-    const err = students.requestTc({ studentId: d.studentId, reason: d.reason });
+    const err = await students.requestTc({ studentId: d.studentId, reason: d.reason });
     if (err) return void toast.error(err);
     toast.success("TC requested");
     setKey((k) => k + 1);
   };
 
-  const decide = (id: string, status: "Approved" | "Rejected") => {
-    const error = students.decideTc(id, status, me.id);
+  const decide = async (id: string, status: "Approved" | "Rejected") => {
+    const error = await students.decideTc(id, status);
     if (error) toast.error(error);
     else toast.success(`TC request ${status.toLowerCase()}`);
   };

@@ -1,10 +1,23 @@
 // Admissions & Students store kept in this browser (localStorage). Starts with no records.
 // Student records are saved on the server first (saveStudentOnServer) and cached here; the server enforces module.students.
 import { createBrowserStore } from "./browser-store";
-import { archiveRow, type WithArchive } from "./archive";
+import { type WithArchive } from "./archive";
 import { today } from "./dates";
 import { listApplicantsFn, saveApplicantFn } from "./applicant-records.functions";
 import { listStudentsFn, saveStudentFn } from "./student-records.functions";
+import {
+  addHouseFn,
+  addIncidentFn,
+  addSoldFormFn,
+  approveHouseFn,
+  decideExitFn,
+  decideTcFn,
+  loadStudentDeskFn,
+  removeHouseFn,
+  requestExitFn,
+  requestTcFn,
+  saveCertSettingsFn,
+} from "./student-desk.functions";
 import { planLegacyUpload, type LegacyUploadReport } from "./legacy-upload-rules";
 
 export const CLASSES = [
@@ -272,7 +285,6 @@ export const testTotal = (t?: TestResult) =>
         of: t.subjects.reduce((a, s) => a + s.total, 0),
       }
     : null;
-const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
 /** Same child: same name, birth date and father's phone. */
 const childKey = (s: StudentRec) =>
   [
@@ -296,14 +308,72 @@ export function nextStudentId(prefix = "RIS") {
   return `${prefix}-${y}-${String(n).padStart(3, "0")}`;
 }
 
-// ---------- Mutations (return an error message or null) ----------
+// ---------- Desk actions: every change is saved on the server first; the cache follows the server's answer ----------
+type DeskAnswer = { ok: true; id?: string } | { ok: false; message: string };
+const unreachable = "The school server could not be reached. Nothing was saved.";
+const answerError = (a: DeskAnswer) => (a.ok ? null : a.message);
+const failed = (e: unknown) => ({
+  ok: false as const,
+  message: e instanceof Error ? e.message : unreachable,
+});
+
+interface DeskWire {
+  exits: ExitRec[];
+  tcRequests: TcRequest[];
+  incidents: {
+    id: string;
+    studentId: string;
+    incidentDate: string;
+    title: string;
+    description: string;
+    action: string;
+    file: string | null;
+  }[];
+  houses: { id: string; name: string; approved: boolean }[];
+  soldForms: {
+    formNo: string;
+    branchId: string;
+    soldDate: string;
+    price: number;
+    paymentMode: string;
+    record: string;
+  }[];
+  cert: { title: string; body: string; sign1: string; sign2: string } | null;
+}
+
+/** Loads the desk lists (exits, TCs, incidents, houses, sold forms, certificate wording) from the server. */
+export async function refreshStudentDesk(): Promise<void> {
+  const res = (await loadStudentDeskFn().catch(() => null)) as DeskWire | null;
+  if (!res) return;
+  store.set((s) => ({
+    ...s,
+    exits: res.exits,
+    tcRequests: res.tcRequests,
+    incidents: res.incidents.map((i) => ({
+      id: i.id,
+      studentId: i.studentId,
+      date: i.incidentDate,
+      title: i.title,
+      description: i.description,
+      action: i.action,
+      file: i.file ? (JSON.parse(i.file) as FileMeta) : undefined,
+    })),
+    houses: res.houses.map((h) => ({ id: h.id, name: h.name, approved: h.approved })),
+    soldForms: res.soldForms.map((f) => ({
+      ...(JSON.parse(f.record) as SoldForm),
+      formNo: f.formNo,
+      branchId: f.branchId,
+      soldDate: f.soldDate,
+      price: f.price,
+      paymentMode: f.paymentMode,
+    })),
+    cert: res.cert ?? s.cert,
+  }));
+}
+
 export const students = {
-  addSoldForm(f: SoldForm) {
-    if (store.get().soldForms.some((x) => x.formNo.toLowerCase() === f.formNo.toLowerCase()))
-      return "This form number is already used";
-    store.set((s) => ({ ...s, soldForms: [f, ...s.soldForms] }));
-    return null;
-  },
+  // Cache-only writes. No screen calls these: real saves go through saveStudentOnServer.
+  // Kept for the test fixtures and the promotion move, which moves until the exam module goes to the server (B7).
   admit(rec: StudentRec) {
     if (store.get().students.some((x) => x.id === rec.id)) return "This student ID already exists";
     store.set((s) => ({
@@ -337,76 +407,82 @@ export const students = {
   updateStudent(rec: StudentRec) {
     store.set((s) => ({ ...s, students: s.students.map((x) => (x.id === rec.id ? rec : x)) }));
   },
-  addHouse(name: string) {
-    if (store.get().houses.some((h) => h.name.toLowerCase() === name.toLowerCase()))
-      return "This house already exists";
-    store.set((s) => ({ ...s, houses: [...s.houses, { id: uid("HS-"), name, approved: false }] }));
-    return null;
+  async addSoldForm(f: SoldForm): Promise<string | null> {
+    const { branchId, buildingId, ...rest } = f;
+    const res = await addSoldFormFn({
+      data: {
+        formNo: f.formNo,
+        branchId,
+        soldDate: f.soldDate,
+        price: f.price,
+        paymentMode: f.paymentMode,
+        record: { ...rest, branchId, buildingId },
+      },
+    }).catch(failed);
+    if (res.ok) await refreshStudentDesk();
+    return answerError(res);
   },
-  approveHouse(id: string) {
-    store.set((s) => ({
-      ...s,
-      houses: s.houses.map((h) => (h.id === id ? { ...h, approved: true } : h)),
-    }));
+  async requestExit(e: Omit<ExitRec, "id" | "status" | "decidedBy">): Promise<string | null> {
+    const res = await requestExitFn({
+      data: {
+        studentId: e.studentId,
+        exitDate: e.exitDate,
+        reason: e.reason,
+        feedback: e.feedback,
+      },
+    }).catch(failed);
+    if (res.ok) await refreshStudentDesk();
+    return answerError(res);
   },
-  removeHouse(id: string) {
-    store.set((s) => archiveRow(s, "houses", id));
+  /** Approving moves the student to Alumni on the server; both lists are reloaded from it. */
+  async decideExit(id: string, status: "Approved" | "Rejected"): Promise<string | null> {
+    const res = await decideExitFn({ data: { id, decision: status } }).catch(failed);
+    if (res.ok) await Promise.all([refreshStudentDesk(), refreshStudents()]);
+    return answerError(res);
   },
-  requestExit(e: Omit<ExitRec, "id" | "status">) {
-    if (store.get().exits.some((x) => x.studentId === e.studentId && x.status === "Pending"))
-      return "An exit request is already pending for this student";
-    store.set((s) => ({ ...s, exits: [{ ...e, id: uid("EX-"), status: "Pending" }, ...s.exits] }));
-    return null;
+  async addIncident(i: Omit<Incident, "id">): Promise<string | null> {
+    const res = await addIncidentFn({
+      data: {
+        studentId: i.studentId,
+        incidentDate: i.date,
+        title: i.title,
+        description: i.description,
+        action: i.action,
+        file: i.file ? { name: i.file.name, size: i.file.size, type: i.file.type } : null,
+      },
+    }).catch(failed);
+    if (res.ok) await refreshStudentDesk();
+    return answerError(res);
   },
-  decideExit(id: string, status: "Approved" | "Rejected", byId: string): string | null {
-    const ex = store.get().exits.find((x) => x.id === id);
-    if (!ex) return "Exit request not found";
-    if (ex.status !== "Pending") return "This request is already decided";
-    store.set((s) => ({
-      ...s,
-      exits: s.exits.map((x) => (x.id === id ? { ...x, status, decidedBy: byId } : x)),
-      students:
-        status === "Approved"
-          ? s.students.map((st) => (st.id === ex.studentId ? { ...st, status: "Alumni" } : st))
-          : s.students,
-    }));
-    return null;
+  async requestTc(t: { studentId: string; reason: string }): Promise<string | null> {
+    const res = await requestTcFn({ data: t }).catch(failed);
+    if (res.ok) await refreshStudentDesk();
+    return answerError(res);
   },
-  addIncident(i: Omit<Incident, "id">) {
-    store.set((s) => ({ ...s, incidents: [{ ...i, id: uid("IN-") }, ...s.incidents] }));
+  async decideTc(id: string, status: "Approved" | "Rejected"): Promise<string | null> {
+    const res = await decideTcFn({ data: { id, decision: status } }).catch(failed);
+    if (res.ok) await refreshStudentDesk();
+    return answerError(res);
   },
-  requestTc(t: Omit<TcRequest, "id" | "status" | "requestedOn">) {
-    if (store.get().tcRequests.some((x) => x.studentId === t.studentId && x.status === "Pending"))
-      return "A TC request is already pending for this student";
-    store.set((s) => ({
-      ...s,
-      tcRequests: [
-        { ...t, id: uid("TC-"), status: "Pending", requestedOn: today() },
-        ...s.tcRequests,
-      ],
-    }));
-    return null;
+  async addHouse(name: string): Promise<string | null> {
+    const res = await addHouseFn({ data: { name } }).catch(failed);
+    if (res.ok) await refreshStudentDesk();
+    return answerError(res);
   },
-  decideTc(id: string, status: "Approved" | "Rejected", byId: string): string | null {
-    const requests = store.get().tcRequests;
-    const request = requests.find((x) => x.id === id);
-    if (!request) return "TC request not found";
-    if (request.status !== "Pending") return "This request is already decided";
-    const serial = String(requests.filter((t) => t.certNo).length + 1).padStart(3, "0");
-    const issued =
-      status === "Approved"
-        ? { certNo: `TC-${today().slice(0, 4)}-${serial}`, issuedOn: today() }
-        : {};
-    store.set((s) => ({
-      ...s,
-      tcRequests: s.tcRequests.map((x) =>
-        x.id === id ? { ...x, status, decidedBy: byId, ...issued } : x,
-      ),
-    }));
-    return null;
+  async approveHouse(id: string): Promise<string | null> {
+    const res = await approveHouseFn({ data: { id } }).catch(failed);
+    if (res.ok) await refreshStudentDesk();
+    return answerError(res);
   },
-  saveCert(c: CertSettings) {
-    store.set((s) => ({ ...s, cert: c }));
+  async removeHouse(id: string): Promise<string | null> {
+    const res = await removeHouseFn({ data: { id } }).catch(failed);
+    if (res.ok) await refreshStudentDesk();
+    return answerError(res);
+  },
+  async saveCert(c: CertSettings): Promise<string | null> {
+    const res = await saveCertSettingsFn({ data: c }).catch(failed);
+    if (res.ok) await refreshStudentDesk();
+    return answerError(res);
   },
 };
 

@@ -54,33 +54,6 @@ describe("importing students", () => {
   });
 });
 
-describe("leaving the school", () => {
-  it("an exit is decided once and makes the student an alumnus", async () => {
-    const { students, getStudents, student } = await setup();
-    students.requestExit({
-      studentId: student.id,
-      exitDate: "2026-12-31",
-      reason: "Moving",
-      feedback: "",
-    });
-    const { id } = getStudents().exits.find((x) => x.studentId === student.id)!;
-    expect(students.decideExit(id, "Approved", "EMP-000")).toBeNull();
-    expect(students.decideExit(id, "Rejected", "EMP-000")).toMatch(/already decided/);
-    expect(getStudents().students.find((s) => s.id === student.id)!.status).toBe("Alumni");
-  });
-  it("a transfer certificate gets its number and date once", async () => {
-    const { students, getStudents, student } = await setup();
-    const { today } = await import("./dates");
-    students.requestTc({ studentId: student.id, reason: "Moving" });
-    const { id } = getStudents().tcRequests.find((t) => t.studentId === student.id)!;
-    expect(students.decideTc(id, "Approved", "EMP-000")).toBeNull();
-    const issued = getStudents().tcRequests.find((t) => t.id === id)!;
-    expect(issued).toMatchObject({ issuedOn: today(), decidedBy: "EMP-000" });
-    expect(issued.certNo).toMatch(/^TC-\d{4}-\d{3}$/);
-    expect(students.decideTc(id, "Approved", "EMP-000")).toMatch(/already decided/);
-  });
-});
-
 describe("promotion and exam passes", () => {
   it("promotes only to a later session", async () => {
     const { getStudents, student } = await setup();

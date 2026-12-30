@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-30 — B4: student desk (exits, TC, incidents, houses, sold forms, certificate wording) moved to server tables 0020 with permission and maker-checker checks; UI rewired
+- Pending: Apply migrations 0019 and 0020 on deploy; SMS provider and SMS_API_KEY from school/IT; promotion and exam moves still cache-only until B7
+- Checks: vitest 64 files / 587 tests pass; tsc clean; build node-server ok
+
 ## 2026-12-30 — Fee facilities, members, discount types, fee settings, discount removal and invoice removal kept on the server (migration 0019)
 - Pending: Academic, exam, SPR, calendar, HR, payroll, talent, ops, canteen, front, lead, workflow and settings stores still browser-only
 - Checks: vitest 63 files / 573 tests pass; tsc clean; build node-server ok

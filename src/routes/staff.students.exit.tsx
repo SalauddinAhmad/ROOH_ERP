@@ -2,7 +2,6 @@ import { StudentIdLink } from "@/components/app/StudentId";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { useEmployeeCtx } from "@/components/app/context";
 import { z } from "zod";
 import { Card, Pill } from "@/components/app/ui";
 import { StudentsPage } from "@/components/app/ModulePage";
@@ -38,16 +37,15 @@ const schema = z.object({
 });
 
 function ExitPage() {
-  const me = useEmployeeCtx();
   const exits = useStudents((s) => s.exits);
   const all = useStudents((s) => s.students);
   const [key, setKey] = useState(0);
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
     const { confirm: _c, ...rest } = d;
-    const err = students.requestExit(rest);
+    const err = await students.requestExit(rest);
     if (err) return void toast.error(err);
     toast.success("Exit request added — approve it to move the student to Alumni");
     setKey((k) => k + 1);
@@ -105,8 +103,8 @@ function ExitPage() {
                   <div className="flex gap-2">
                     <GhostBtn
                       tone="success"
-                      onClick={() => {
-                        const error = students.decideExit(r.id, "Approved", me.id);
+                      onClick={async () => {
+                        const error = await students.decideExit(r.id, "Approved");
                         if (error) toast.error(error);
                         else toast.success("Moved to Alumni");
                       }}
@@ -115,8 +113,8 @@ function ExitPage() {
                     </GhostBtn>
                     <GhostBtn
                       tone="danger"
-                      onClick={() => {
-                        const error = students.decideExit(r.id, "Rejected", me.id);
+                      onClick={async () => {
+                        const error = await students.decideExit(r.id, "Rejected");
                         if (error) toast.error(error);
                         else toast("Exit request rejected");
                       }}

@@ -28,11 +28,14 @@ function HousesPage() {
   const houses = useStudents((s) => s.houses);
   const all = useStudents((s) => s.students);
   const [key, setKey] = useState(0);
-  const add = (e: FormEvent<HTMLFormElement>) => {
+  const houseDone = (err: string | null) => {
+    if (err) toast.error(err);
+  };
+  const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
-    const err = students.addHouse(d.name);
+    const err = await students.addHouse(d.name);
     if (err) return void toast.error(err);
     toast.success("House added — waiting for approval");
     setKey((k) => k + 1);
@@ -73,7 +76,10 @@ function HousesPage() {
                 cell: (r) => (
                   <div className="flex gap-2">
                     {!r.approved && (
-                      <GhostBtn tone="success" onClick={() => students.approveHouse(r.id)}>
+                      <GhostBtn
+                        tone="success"
+                        onClick={() => void students.approveHouse(r.id).then(houseDone)}
+                      >
                         Approve
                       </GhostBtn>
                     )}
@@ -82,7 +88,7 @@ function HousesPage() {
                       onClick={() => {
                         if (all.some((s) => s.house === r.name))
                           toast.error("Students are in this house");
-                        else students.removeHouse(r.id);
+                        else void students.removeHouse(r.id).then(houseDone);
                       }}
                     >
                       Remove
