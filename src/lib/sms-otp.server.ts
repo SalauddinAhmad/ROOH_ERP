@@ -15,6 +15,7 @@ import {
 } from "./db/schema";
 import { sha256, type StaffIdentity } from "./auth.server";
 import { serverPermsOf } from "./hr-store";
+import { chargeStates } from "./finance-fees.server";
 
 const ROW = "default";
 const SMS_OFF = "Not connected";
@@ -200,7 +201,7 @@ export async function saveSmsSettings(
 }
 
 /** Sends one SMS through the chosen gateway. The URL must be https and redirects are refused, so the key stays put. */
-async function sendSms(
+export async function sendSms(
   gw: { apiUrl: string; senderId: string },
   to: string,
   text: string,
@@ -329,4 +330,92 @@ export async function verifyGuardianOtp(studentId: string, code: string): Promis
       .where(eq(guardianLogins.studentId, id));
     return { ok: true as const };
   });
+}
+
+export type DueRemindersResult =
+  | { ok: true; sent: number; failed: number; noPhone: number; noDue: number }
+  | { ok: false; message: string };
+
+const DUE_LIMIT = 200;
+
+/** "2026-01" -> "Jan 2026", the same wording the fee screens use. */
+const monthText = (m: string) => {
+  const [y, mo] = m.split("-").map(Number);
+  return new Date(y!, mo! - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+};
+
+/**
+ * Sends one due reminder per student to the guardian phone held on the server. The amount and months are
+ * worked out here from the charges, not taken from the browser. Needs module.fees. Audited (counts only).
+ */
+export async function sendDueReminders(
+  actor: StaffIdentity,
+  studentIds: string[],
+  template: string,
+): Promise<DueRemindersResult> {
+  if (!serverPermsOf(actor.role).includes("module.fees"))
+    return deny("You do not have permission to send fee reminders");
+  const ids = [...new Set(studentIds)];
+  if (ids.length > DUE_LIMIT) return deny(`Send at most ${DUE_LIMIT} reminders at a time`);
+  const cfg = await readSettings();
+  if (cfg.provider === SMS_OFF)
+    return deny("Choose an SMS gateway in Guardian login code (SMS) first");
+  const { db } = getDb();
+  const [gw] = await db
+    .select({ senderId: smsGateways.senderId, apiUrl: smsGateways.apiUrl })
+    .from(smsGateways)
+    .where(eq(smsGateways.name, cfg.provider));
+  if (!gw) return deny("The chosen SMS gateway is missing. Add it again.");
+
+  let sent = 0;
+  let failed = 0;
+  let noPhone = 0;
+  let noDue = 0;
+  for (const id of ids) {
+    const [st] = await db
+      .select({ name: students.name, phone: students.guardianPhone, status: students.status })
+      .from(students)
+      .where(eq(students.studentId, id));
+    if (!st || st.status !== "Active") {
+      noDue++;
+      continue;
+    }
+    const charges = await chargeStates(db, id);
+    const due = charges.reduce((a, c) => a + c.due, 0);
+    if (due <= 0) {
+      noDue++;
+      continue;
+    }
+    const phone = (st.phone ?? "").replace(/[\s-]/g, "");
+    if (!/^\+?\d{8,15}$/.test(phone)) {
+      noPhone++;
+      continue;
+    }
+    const months = [...new Set(charges.filter((c) => c.due > 0).map((c) => c.month))].sort();
+    const values: Record<string, string> = {
+      name: st.name,
+      id,
+      due: Math.round(due).toLocaleString("en-IN"),
+      months: months.map(monthText).join(", "),
+    };
+    const text = template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? "");
+    try {
+      await sendSms(gw, phone, text);
+      sent++;
+    } catch (e) {
+      failed++;
+      console.error(
+        "[sms] due reminder not sent:",
+        e instanceof Error ? e.message : "unknown error",
+      );
+    }
+  }
+  await db.insert(auditLog).values({
+    actorId: actor.employeeId,
+    action: "sms.due_sent",
+    entity: "fee_charges",
+    entityId: "due-reminders",
+    details: { requested: ids.length, sent, failed, noPhone, noDue },
+  });
+  return { ok: true, sent, failed, noPhone, noDue };
 }

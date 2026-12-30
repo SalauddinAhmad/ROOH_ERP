@@ -7,8 +7,8 @@ import { Card, StatCard } from "@/components/app/ui";
 import { FeesPage } from "@/components/app/fees-ui";
 import { DataTable, FilterSelect, PrintBtn, inputCls } from "@/components/app/forms";
 import { CLASSES, SECTIONS_LIST, fullName, useStudents } from "@/lib/student-store";
-import { balanceOf, monthLabel, smsText, useFees } from "@/lib/fee-store";
-import { getSmsStatusFn } from "@/lib/sms-otp.functions";
+import { balanceOf, monthLabel, useFees } from "@/lib/fee-store";
+import { getSmsStatusFn, sendDueRemindersFn } from "@/lib/sms-otp.functions";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { today } from "@/lib/dates";
 
@@ -47,23 +47,34 @@ function DueReportPage() {
     .filter((r) => r.due > 0)
     .sort((a, b) => b.due - a.due);
   const total = rows.reduce((a, r) => a + r.due, 0);
+  const [sending, setSending] = useState(false);
   const notify = async () => {
-    const cfg = st.settings;
-    const sample = rows[0]
-      ? smsText(cfg.dueTemplate, {
-          name: fullName(rows[0].s),
-          id: rows[0].s.id,
-          due: rows[0].due.toLocaleString("en-IN"),
-          months: rows[0].months.map(monthLabel).join(", "),
-        })
-      : "";
+    if (sending) return;
     const status = await getSmsStatusFn().catch(() => null);
     if (!status || status.provider === "Not connected")
-      return void toast.warning("SMS service not connected yet. Set it up in Fees → SMS Settings.");
-    toast.warning(
-      `${rows.length} reminders are ready but not sent. Sending starts when the school server is connected.`,
-      { description: sample },
-    );
+      return void toast.warning(
+        "SMS service not connected yet. Choose a gateway in Guardian login code (SMS) on this page.",
+      );
+    if (
+      !window.confirm(
+        `Send one due reminder SMS to ${rows.length} guardian(s) now? Amounts are worked out on the server.`,
+      )
+    )
+      return;
+    setSending(true);
+    try {
+      const r = await sendDueRemindersFn({
+        data: { studentIds: rows.map((x) => x.s.id), template: st.settings.dueTemplate },
+      });
+      if (!r.ok) return void toast.error(r.message);
+      toast.success(
+        `Sent ${r.sent}. Failed ${r.failed}. No guardian phone ${r.noPhone}. Nothing due ${r.noDue}.`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not send. Please try again.");
+    } finally {
+      setSending(false);
+    }
   };
   return (
     <FeesPage
@@ -73,7 +84,7 @@ function DueReportPage() {
         <div className="flex gap-2">
           <button
             onClick={notify}
-            disabled={!rows.length}
+            disabled={!rows.length || sending}
             className="flex h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold text-primary disabled:opacity-50 print:hidden"
           >
             <MessageSquare className="size-4" />

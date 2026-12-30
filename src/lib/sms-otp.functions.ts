@@ -40,6 +40,20 @@ export const addSmsGatewayFn = createServerFn({ method: "POST" })
     return addSmsGateway(context.staff, data);
   });
 
+const dueInput = z.object({
+  studentIds: z.array(z.string().trim().min(1).max(40)).max(200),
+  template: z.string().trim().min(10).max(200),
+});
+
+/** Sends due reminders. Needs module.fees; amounts and phone numbers are worked out on the server. */
+export const sendDueRemindersFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("module.fees")])
+  .inputValidator((d: unknown) => dueInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { sendDueReminders } = await import("./sms-otp.server");
+    return sendDueReminders(context.staff, data.studentIds, data.template);
+  });
+
 /** Provider status for the fees screens (due report). Needs module.fees; carries no key and no URL. */
 export const getSmsStatusFn = createServerFn({ method: "GET" })
   .middleware([requireStaff("module.fees")])

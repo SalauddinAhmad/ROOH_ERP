@@ -5,7 +5,15 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { eq } from "drizzle-orm";
 import * as schema from "./db/schema";
-import { guardianLogins, guardianOtps, smsGateways, smsSettings, students } from "./db/schema";
+import {
+  auditLog,
+  feeCharges,
+  guardianLogins,
+  guardianOtps,
+  smsGateways,
+  smsSettings,
+  students,
+} from "./db/schema";
 import { sha256, type StaffIdentity } from "./auth.server";
 
 // Real SQL on an in-memory PostgreSQL with every committed migration applied.
@@ -28,6 +36,7 @@ const {
   getSmsStatus,
   listSmsGateways,
   saveSmsSettings,
+  sendDueReminders,
   startGuardianOtp,
   verifyGuardianOtp,
 } = await import("./sms-otp.server");
@@ -233,5 +242,70 @@ describe("guardian login codes (SMS)", () => {
     expect(r).toMatchObject({ ok: true, phoneVerified: false });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(await startGuardianOtp("S-1")).toMatchObject({ kind: "sent" });
+  });
+
+  it("due reminders: a chosen gateway and module.fees are needed; amount and phone come from the server; no-phone and nothing-due are skipped", async () => {
+    await testDb.insert(feeCharges).values([
+      {
+        id: "C-1",
+        studentId: "S-1",
+        month: "2026-12",
+        typeName: "Tuition",
+        description: "",
+        amount: "1500",
+        dueDate: "2026-12-10",
+        kind: "Regular",
+        createdOn: "2026-12-01",
+        status: "Active",
+      },
+      {
+        id: "C-2",
+        studentId: "S-2",
+        month: "2026-12",
+        typeName: "Tuition",
+        description: "",
+        amount: "800",
+        dueDate: "2026-12-10",
+        kind: "Regular",
+        createdOn: "2026-12-01",
+        status: "Active",
+      },
+    ]);
+    const tpl = "Dear {name}, due {due} for {months} (ID {id}).";
+    try {
+      // No gateway chosen: nothing is sent.
+      expect(await sendDueReminders(admin, ["S-1"], tpl)).toMatchObject({ ok: false });
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      await saveSmsSettings(admin, ON);
+      const teacher: StaffIdentity = { employeeId: "EMP-900", name: "T", role: "teacher" };
+      expect(await sendDueReminders(teacher, ["S-1"], tpl)).toMatchObject({ ok: false });
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      expect(await sendDueReminders(admin, ["S-1", "S-2", "S-404"], tpl)).toEqual({
+        ok: true,
+        sent: 1,
+        failed: 0,
+        noPhone: 1,
+        noDue: 1,
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const body = JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body)) as {
+        to: string;
+        message: string;
+      };
+      expect(body.to).toBe(PHONE);
+      expect(body.message).toBe("Dear Test, due 1,500 for Dec 2026 (ID S-1).");
+      const audit = await testDb.select().from(auditLog).where(eq(auditLog.action, "sms.due_sent"));
+      expect(audit.at(-1)?.details).toEqual({
+        requested: 3,
+        sent: 1,
+        failed: 0,
+        noPhone: 1,
+        noDue: 1,
+      });
+    } finally {
+      await testDb.delete(feeCharges);
+    }
   });
 });

@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-30 — Due reminder SMS now sent from the server (Fees > Due report > Send SMS): amount and months from fee charges, phone from student record, gateway must be chosen, module.fees required, audited with counts only, max 200 per call.
+- Pending: Real provider API format; SMS_API_KEY on VPS; migrations 0014-0015 and deploy need approval; legacy portal logins sign in again once; earlier overwritten draft files unrecoverable.
+- Checks: vitest 59 files / 549 tests pass; tsc clean; eslint clean on changed files; production build passes
+
 ## 2026-12-29 — Dashboard: SMS gateways can be added from Fees > Guardian login code (SMS) (name, sender ID, https API URL); gateway chosen from the list; table sms_gateways (migration 0015); API key still only SMS_API_KEY on server.
 - Pending: Real provider API format; SMS_API_KEY on VPS; migration 0014 and 0015 + deploy need approval; legacy portal logins sign in again once; earlier overwritten draft files unrecoverable.
 - Checks: vitest 59 files / 548 tests pass; tsc clean; eslint clean on changed files
