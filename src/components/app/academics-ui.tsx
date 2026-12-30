@@ -1,5 +1,5 @@
 // Shared building blocks for every Academics page (one pattern, see docs/design-guide.md).
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { ClipboardCheck, Pencil, Trash2, Users } from "lucide-react";
@@ -28,11 +28,11 @@ import {
   type StudentRec,
 } from "@/lib/student-store";
 import { useHR } from "@/lib/hr-store";
+import { archiveTask, fetchTasks, saveTask, setTaskMarks } from "@/lib/academic-tasks-client";
 import {
   CT_TITLES,
   SCHOOL_TYPES,
   TERMS,
-  academics,
   classesOfType,
   useAcademics,
   type Task,
@@ -201,14 +201,15 @@ export function TaskPage({ kind }: { kind: TaskKind }) {
   const pick = useClassPicker();
   const [term, setTerm] = useState<string>(TERMS[0]);
   const subjects = useSubjects(pick.cls);
-  const all = useAcademics((s) => s.tasks);
-  const tasks = all.filter(
-    (t) =>
-      t.kind === kind &&
-      t.term === term &&
-      (!pick.cls || t.className === pick.cls) &&
-      (!pick.sec || t.section === pick.sec),
-  );
+  const [rows, setRows] = useState<Task[] | null>(null);
+  const reload = useCallback(() => {
+    if (!pick.cls || !pick.sec) return setRows(null);
+    void fetchTasks(pick.cls, pick.sec).then(setRows);
+  }, [pick.cls, pick.sec]);
+  useEffect(() => {
+    reload();
+  }, [reload]);
+  const tasks = (rows ?? []).filter((t) => t.kind === kind && t.term === term);
   const [edit, setEdit] = useState<Task | null>(null);
   const [marking, setMarking] = useState<string | null>(null);
   const [key, setKey] = useState(0);
@@ -220,13 +221,13 @@ export function TaskPage({ kind }: { kind: TaskKind }) {
     fullMarks: z.coerce.number().int().min(1, "must be at least 1").max(200, "must be 200 or less"),
     confirm: confirmSchema,
   });
-  const save = (e: FormEvent<HTMLFormElement>) => {
+  const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!pick.ready) return void toast.error("Choose class and section first");
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
     if (!subjects.includes(d.subject)) return void toast.error("Pick a subject of this class");
-    academics.saveTask({
+    const res = await saveTask({
       id: edit?.id,
       kind,
       term: term as Term,
@@ -237,12 +238,13 @@ export function TaskPage({ kind }: { kind: TaskKind }) {
       title: d.title,
       details: d.details,
       fullMarks: d.fullMarks,
-      marks: edit?.marks ?? {},
       by: edit?.by ?? me.name,
     });
+    if (!res.ok) return void toast.error(res.message);
     toast.success(edit ? "Updated" : `${kind} added`);
     setEdit(null);
     setKey((k) => k + 1);
+    reload();
   };
   const markTask = tasks.find((t) => t.id === marking);
   return (
@@ -356,9 +358,13 @@ export function TaskPage({ kind }: { kind: TaskKind }) {
                       </GhostBtn>
                       <GhostBtn
                         tone="danger"
-                        onClick={() =>
-                          confirm("Delete this work and its marks?") && academics.removeTask(t.id)
-                        }
+                        onClick={async () => {
+                          if (!confirm("Delete this work and its marks?")) return;
+                          const res = await archiveTask(t.id);
+                          if (!res.ok) return void toast.error(res.message);
+                          toast.success("Removed");
+                          reload();
+                        }}
                       >
                         <Trash2 className="inline size-4" />
                       </GhostBtn>
@@ -370,17 +376,32 @@ export function TaskPage({ kind }: { kind: TaskKind }) {
           </Card>
         </div>
       )}
-      {markTask && <MarkSheet key={markTask.id} task={markTask} onClose={() => setMarking(null)} />}
+      {markTask && (
+        <MarkSheet
+          key={markTask.id}
+          task={markTask}
+          onClose={() => setMarking(null)}
+          onSaved={reload}
+        />
+      )}
     </AcademicsPage>
   );
 }
 
-function MarkSheet({ task, onClose }: { task: Task; onClose: () => void }) {
+function MarkSheet({
+  task,
+  onClose,
+  onSaved,
+}: {
+  task: Task;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const students = useClassStudents(task.className, task.section);
   const [marks, setMarks] = useState<Record<string, string>>(() =>
     Object.fromEntries(Object.entries(task.marks).map(([k, n]) => [k, String(n)])),
   );
-  const save = () => {
+  const save = async () => {
     const out: Record<string, number> = {};
     for (const [id, raw] of Object.entries(marks)) {
       if (raw.trim() === "") continue;
@@ -389,8 +410,10 @@ function MarkSheet({ task, onClose }: { task: Task; onClose: () => void }) {
         return void toast.error(`Marks must be between 0 and ${task.fullMarks}`);
       out[id] = n;
     }
-    academics.setMarks(task.id, out);
+    const res = await setTaskMarks(task.id, out);
+    if (!res.ok) return void toast.error(res.message);
     toast.success("Marks saved");
+    onSaved();
     onClose();
   };
   const vals = Object.values(marks)

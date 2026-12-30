@@ -1,6 +1,6 @@
 import { StudentIdLink } from "@/components/app/StudentId";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Fingerprint } from "lucide-react";
 import { Card, Pill } from "@/components/app/ui";
 import {
@@ -12,7 +12,8 @@ import {
 import { DateField } from "@/components/app/DateField";
 import { DataTable } from "@/components/app/forms";
 import { fullName } from "@/lib/student-store";
-import { classKey, useAcademics } from "@/lib/academic-store";
+import { type Mark } from "@/lib/academic-store";
+import { fetchRegister } from "@/lib/academic-records-client";
 import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/academics/attendance-device")({
@@ -25,12 +26,23 @@ export const Route = createFileRoute("/staff/academics/attendance-device")({
   component: DevicePage,
 });
 
-/** Card/finger machine punches. Until the school's device is linked, this mirrors the marked attendance. */
+/** Card/finger machine punches. Until the school's device is linked, this shows the attendance marked by teachers, read from the server. */
 function DevicePage() {
   const pick = useClassPicker();
   const [date, setDate] = useState(today());
   const students = useClassStudents(pick.cls, pick.sec);
-  const marks = useAcademics((s) => s.attendance[`${classKey(pick.cls, pick.sec)}|${date}`]) ?? {};
+  // Marks come from the server register for this class, section and date.
+  const [marks, setMarks] = useState<Record<string, Mark>>({});
+  useEffect(() => {
+    if (!pick.ready) return;
+    let live = true;
+    void fetchRegister(pick.cls, pick.sec, date).then((m) => {
+      if (live) setMarks(m ?? {});
+    });
+    return () => {
+      live = false;
+    };
+  }, [pick.ready, pick.cls, pick.sec, date]);
   return (
     <AcademicsPage
       title="Student Attendance Device"

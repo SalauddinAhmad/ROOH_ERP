@@ -1,8 +1,16 @@
 // Demo Academics store kept in this browser (localStorage), same pattern as fee-store.
 // Replace with the school's own API; the server must re-validate input and enforce `module.academics`.
 import { createBrowserStore } from "./browser-store";
-import { DAYS, TERMS, dayOf, type Day, type Mark } from "./academic-rules";
-export { DAYS, TERMS, dayOf, type Day, type Mark } from "./academic-rules";
+import { DAYS, TERMS, dayOf, type Day, type Mark, type TaskKind } from "./academic-rules";
+export {
+  DAYS,
+  TASK_KINDS,
+  TERMS,
+  dayOf,
+  type Day,
+  type Mark,
+  type TaskKind,
+} from "./academic-rules";
 import { archiveRow, type WithArchive } from "./archive";
 import { CLASSES, CURRENT_SESSION, getStudents } from "./student-store";
 
@@ -16,9 +24,7 @@ export const DEPARTMENTS = [
 ] as const;
 export const WEEKS = ["Week - 1", "Week - 2", "Week - 3", "Week - 4", "Week - 5"] as const;
 export const CT_TITLES = ["CT - 1", "CT - 2", "CT - 3"] as const;
-export const TASK_KINDS = ["Home Work", "Class Work", "Class Test", "Term Project"] as const;
 export type Term = (typeof TERMS)[number];
-export type TaskKind = (typeof TASK_KINDS)[number];
 
 /** Early Years = PG/Nursery/KG; everything else is Primary School. */
 export const schoolTypeOf = (cls: string) =>

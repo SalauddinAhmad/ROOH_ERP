@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-31 — B6 completed in code: coursework, monthly reports, promotion, publish flag, routine file and eligibility moved to server; UI rewired
+- Pending: B7 HR/payroll, ops, canteen, rest; B8; apply migrations 0019-0025 only via deploy with approval; switch coursework readers off browser cache
+- Checks: vitest 68 files / 639 tests pass; tsc clean; eslint clean on changed files
+
 ## 2026-12-30 — B6: exam config UI (weights, grading, class performance, behaviour, publish, eligibility, passes, schedule) now saves through exam-config server functions; passes and schedules and eligibility read from the server
 - Pending: Monthly report, promotion, admit card, term report data, attendance-device flow, schedule routine file storage, publish state read from server (no load fn yet)
 - Checks: vitest 67 files / 625 passed; tsc clean; eslint clean

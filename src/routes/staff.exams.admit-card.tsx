@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, Pill } from "@/components/app/ui";
 import { ExamsPage, useTermClass } from "@/components/app/exams-ui";
 import { PickFirst, useClassStudents } from "@/components/app/academics-ui";
 import { PrintBtn, inputCls } from "@/components/app/forms";
+import type { Term } from "@/lib/academic-rules";
 import { fullName } from "@/lib/student-store";
-import { canSit, useExams } from "@/lib/exam-store";
+import { fetchEligibility, fetchPasses } from "@/lib/exam-config-client";
+import { today } from "@/lib/dates";
 import { printPad } from "@/lib/print-pad";
 
 const RULES = [
@@ -26,11 +28,37 @@ function AdmitCards() {
   const f = useTermClass();
   const [exam, setExam] = useState("");
   const [all, setAll] = useState(false);
-  const ex = useExams((s) => s);
+  // Eligibility and temporary passes come from the server; the cache is not read here.
+  const [access, setAccess] = useState<{
+    term: string;
+    eligible: Record<string, boolean>;
+    passes: Record<string, boolean>;
+  } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void Promise.all([fetchEligibility(f.term as Term), fetchPasses()]).then(([elig, passes]) => {
+      if (!live) return;
+      const on = today();
+      const eligible: Record<string, boolean> = {};
+      for (const [id, st] of Object.entries(elig ?? {})) if (st === "Approved") eligible[id] = true;
+      const pass: Record<string, boolean> = {};
+      for (const p of passes ?? [])
+        if (p.term === f.term && p.status === "Approved" && p.startDate <= on && on <= p.endDate)
+          pass[p.studentId] = true;
+      setAccess({ term: f.term, eligible, passes: pass });
+    });
+    return () => {
+      live = false;
+    };
+  }, [f.term]);
+  const canSitNow = (id: string): "Eligible" | "Temporary pass" | null => {
+    if (!access || access.term !== f.term) return null;
+    if (access.eligible[id]) return "Eligible";
+    if (access.passes[id]) return "Temporary pass";
+    return null;
+  };
   const students = useClassStudents(f.cls, f.sec);
-  const rows = students
-    .map((s) => ({ s, ok: canSit(f.term, s.id, undefined, ex) }))
-    .filter((x) => all || x.ok);
+  const rows = students.map((s) => ({ s, ok: canSitNow(s.id) })).filter((x) => all || x.ok);
   return (
     <ExamsPage
       title="Admit Card Generate"

@@ -18,6 +18,14 @@ import {
   loadClassPerfFn,
   listPassesFn,
   loadBehaviourFn,
+  loadPublishedFn,
+  getScheduleFileFn,
+  createMonthlyFn,
+  setMonthlyPublishedFn,
+  archiveMonthlyFn,
+  listMonthlyFn,
+  promoteStudentsFn,
+  listPromotionsFn,
 } from "./exam-config.functions";
 import {
   exams,
@@ -181,7 +189,15 @@ export function decidePass(id: string, status: "Approved" | "Rejected") {
   );
 }
 
-export function addSchedule(examType: string, cls: string, title: string) {
+export interface RoutineUpload {
+  name: string;
+  type: string;
+  size: number;
+  data: string;
+}
+
+/** Stores a timetable entry, with an optional routine file (PDF or image, 2 MB at most). */
+export function addSchedule(examType: string, cls: string, title: string, file?: RoutineUpload) {
   return run(
     () =>
       addScheduleFn({
@@ -189,10 +205,100 @@ export function addSchedule(examType: string, cls: string, title: string) {
           examType: examType as "Class Test" | "Mid Term" | "Final Term",
           className: cls,
           title,
+          ...(file ? { file } : {}),
         },
       }),
     () => undefined,
   );
+}
+
+/** Reads one routine file's body. Null when refused or missing. */
+export async function fetchScheduleFile(id: string) {
+  try {
+    return (await getScheduleFileFn({ data: { id } })) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether results of one class and section are published, from the server. Null when refused. */
+export async function fetchPublished(term: Term, cls: string, sec: string) {
+  try {
+    return (await loadPublishedFn({ data: { term, className: cls, section: sec } })) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export interface MonthlyDraft {
+  term: Term;
+  className: string;
+  section: string;
+  from: string;
+  to: string;
+}
+
+export function createMonthly(d: MonthlyDraft) {
+  return run(
+    () => createMonthlyFn({ data: d }),
+    () => undefined,
+  );
+}
+
+export function setMonthlyPublished(id: string, published: boolean) {
+  return run(
+    () => setMonthlyPublishedFn({ data: { id, published } }),
+    () => undefined,
+  );
+}
+
+export function archiveMonthly(id: string) {
+  return run(
+    () => archiveMonthlyFn({ data: { id } }),
+    () => undefined,
+  );
+}
+
+export async function fetchMonthly() {
+  try {
+    return (await listMonthlyFn()) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export interface PromoteDraft {
+  studentIds: string[];
+  toSession: string;
+  toClass: string;
+  toSection: string;
+  promotionType: "Passed" | "Failed" | "Conditional";
+}
+
+/** Promotes on the server first; the browser cache mirrors only the confirmed result. */
+export async function promoteStudents(
+  d: PromoteDraft,
+): Promise<ConfigOutcome & { moved?: number; skipped?: number }> {
+  try {
+    const res = await promoteStudentsFn({ data: d });
+    if (!res.ok) return { ok: false, message: res.message ?? "Promotion refused" };
+    exams.promote(
+      d.studentIds,
+      { session: d.toSession, className: d.toClass, section: d.toSection },
+      d.promotionType,
+    );
+    return { ok: true, moved: res.moved, skipped: res.skipped };
+  } catch (e) {
+    return { ok: false, message: errorText(e) };
+  }
+}
+
+export async function fetchPromotions(studentIds: string[]) {
+  try {
+    return (await listPromotionsFn({ data: { studentIds } })) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function removeSchedule(id: string) {

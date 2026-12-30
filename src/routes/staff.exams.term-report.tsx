@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
@@ -8,7 +9,7 @@ import { StudentIdLink } from "@/components/app/StudentId";
 import { fullName } from "@/lib/student-store";
 import { useAcademics } from "@/lib/academic-store";
 import { rKey, termResult, useExams } from "@/lib/exam-store";
-import { setPublished } from "@/lib/exam-config-client";
+import { fetchPublished, setPublished } from "@/lib/exam-config-client";
 import type { Term } from "@/lib/academic-rules";
 
 export const Route = createFileRoute("/staff/exams/term-report")({
@@ -25,7 +26,19 @@ function TermReport() {
   const ex = useExams((s) => s);
   useAcademics((s) => s.tasks);
   const key = rKey(f.term, f.cls, f.sec);
-  const published = Boolean(ex.published[key]);
+  // Publish state is read from the server for this class and section; the cache is only a mirror.
+  const [pub, setPub] = useState<{ key: string; on: boolean } | null>(null);
+  useEffect(() => {
+    if (!f.ready) return;
+    let live = true;
+    void fetchPublished(f.term as Term, f.cls, f.sec).then((on) => {
+      if (live && on !== null) setPub({ key, on });
+    });
+    return () => {
+      live = false;
+    };
+  }, [f.ready, f.term, f.cls, f.sec, key]);
+  const published = pub?.key === key ? pub.on : false;
   const ranked = students
     .map((s) => ({ s, r: termResult(f.term, s.id, f.cls, f.sec, subs, ex) }))
     .sort((a, b) => b.r.gpa - a.r.gpa || b.r.avg - a.r.avg);
@@ -34,6 +47,7 @@ function TermReport() {
       return void toast.error("Some term exam marks are missing — complete Make Term Result first");
     const r = await setPublished(f.term as Term, f.cls, f.sec, !published);
     if (!r.ok) return void toast.error(r.message);
+    setPub({ key, on: !published });
     toast.success(published ? "Result unpublished" : "Result published to guardians");
   };
   return (

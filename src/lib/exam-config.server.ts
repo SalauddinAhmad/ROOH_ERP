@@ -555,14 +555,45 @@ export async function decidePass(
 
 // ---------- Exam timetable ----------
 
+/** Routine file: PDF or image, at most 2 MB. Stored as base64 text in the row. */
+export const ROUTINE_TYPES = ["application/pdf", "image/png", "image/jpeg"] as const;
+export const ROUTINE_MAX_BYTES = 2 * 1024 * 1024;
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+export interface RoutineFile {
+  name: string;
+  type: string;
+  size: number;
+  data: string;
+}
+
+function routineError(f: RoutineFile): string | null {
+  if (!(ROUTINE_TYPES as readonly string[]).includes(f.type))
+    return "The routine must be a PDF, PNG or JPG file.";
+  if (!Number.isInteger(f.size) || f.size < 1 || f.size > ROUTINE_MAX_BYTES)
+    return "The routine file must be 2 MB or smaller.";
+  if (!f.data.length || f.data.length % 4 !== 0 || !BASE64.test(f.data))
+    return "The routine file is not valid base64 data.";
+  // base64 expands by 4/3; the decoded size must match the declared size within the padding.
+  const decoded =
+    Math.floor((f.data.length * 3) / 4) -
+    (f.data.endsWith("==") ? 2 : f.data.endsWith("=") ? 1 : 0);
+  if (decoded !== f.size) return "The routine file size does not match its data.";
+  return null;
+}
+
 export async function addSchedule(
   actor: StaffIdentity,
-  input: { examType: string; className: string; title: string },
+  input: { examType: string; className: string; title: string; file?: RoutineFile | undefined },
 ): Promise<ConfigResult> {
   if (!canEdit(actor)) return deny(NO_ACCESS);
   if (!(EXAM_TYPE_LIST as readonly string[]).includes(input.examType))
     return deny("Pick a valid exam type.");
   if (!input.title.trim()) return deny("Title is required.");
+  if (input.file) {
+    const err = routineError(input.file);
+    if (err) return deny(err);
+  }
   const id = `ES-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   const { db } = getDb();
   await db.transaction(async (tx) => {
@@ -571,6 +602,10 @@ export async function addSchedule(
       examType: input.examType,
       className: input.className,
       title: input.title.trim(),
+      fileName: input.file?.name.slice(0, 120) ?? null,
+      fileType: input.file?.type ?? null,
+      fileSize: input.file?.size ?? null,
+      fileData: input.file?.data ?? null,
       addedBy: actor.employeeId,
     });
     await tx.insert(auditLog).values({
@@ -612,11 +647,57 @@ export async function listSchedules(actor: StaffIdentity) {
       examType: examSchedules.examType,
       className: examSchedules.className,
       title: examSchedules.title,
+      fileName: examSchedules.fileName,
+      fileType: examSchedules.fileType,
       createdAt: examSchedules.createdAt,
     })
     .from(examSchedules)
     .where(isNull(examSchedules.archivedAt));
+  // The file body is not sent in the list; it is fetched one row at a time by getScheduleFile.
   return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+}
+
+/** The routine file of one timetable entry. Null when there is none or the actor has no exam access. */
+export async function getScheduleFile(
+  actor: StaffIdentity,
+  id: string,
+): Promise<RoutineFile | null> {
+  if (!canEdit(actor)) return null;
+  const { db } = getDb();
+  const [row] = await db
+    .select({
+      fileName: examSchedules.fileName,
+      fileType: examSchedules.fileType,
+      fileSize: examSchedules.fileSize,
+      fileData: examSchedules.fileData,
+    })
+    .from(examSchedules)
+    .where(and(eq(examSchedules.id, id), isNull(examSchedules.archivedAt)))
+    .limit(1);
+  if (!row || !row.fileData || !row.fileName || !row.fileType || row.fileSize === null) return null;
+  return { name: row.fileName, type: row.fileType, size: row.fileSize, data: row.fileData };
+}
+
+/** Publication flag for one class and section. Null when the actor has no exam access. */
+export async function loadPublished(
+  actor: StaffIdentity,
+  input: { term: string; className: string; section: string },
+): Promise<boolean | null> {
+  if (!canEdit(actor)) return null;
+  if (!isTerm(input.term)) return null;
+  const { db } = getDb();
+  const [row] = await db
+    .select({ published: examPublications.published })
+    .from(examPublications)
+    .where(
+      and(
+        eq(examPublications.term, input.term),
+        eq(examPublications.className, input.className),
+        eq(examPublications.section, input.section),
+      ),
+    )
+    .limit(1);
+  return row?.published ?? false;
 }
 
 /** Eligibility decisions for one term, per Student ID. Null when the actor has no exam access. */

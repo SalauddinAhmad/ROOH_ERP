@@ -178,6 +178,18 @@ export const addScheduleFn = createServerFn({ method: "POST" })
         examType: z.enum(["Class Test", "Mid Term", "Final Term"]),
         className: TEXT,
         title: z.string().trim().min(1).max(120),
+        file: z
+          .object({
+            name: z.string().trim().min(1).max(120),
+            type: z.string().max(40),
+            size: z
+              .number()
+              .int()
+              .min(1)
+              .max(2 * 1024 * 1024),
+            data: z.string().max(2_800_000),
+          })
+          .optional(),
       })
       .parse(d),
   )
@@ -222,4 +234,87 @@ export const listPassesFn = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { listPasses } = await import("./exam-config.server");
     return listPasses(context.staff);
+  });
+
+export const getScheduleFileFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .inputValidator((d: unknown) => z.object({ id: z.string().min(1).max(40) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { getScheduleFile } = await import("./exam-config.server");
+    return getScheduleFile(context.staff, data.id);
+  });
+
+export const loadPublishedFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .inputValidator((d: unknown) => z.object({ term: TERM, className: TEXT, section: TEXT }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { loadPublished } = await import("./exam-config.server");
+    return loadPublished(context.staff, data);
+  });
+
+const MONTH_PERIOD = z.object({
+  term: TERM,
+  className: TEXT,
+  section: TEXT,
+  from: DAY,
+  to: DAY,
+});
+
+export const createMonthlyFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .inputValidator((d: unknown) => MONTH_PERIOD.parse(d))
+  .handler(async ({ data, context }) => {
+    const { createMonthly } = await import("./exam-monthly.server");
+    return createMonthly(context.staff, data);
+  });
+
+export const setMonthlyPublishedFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .inputValidator((d: unknown) =>
+    z.object({ id: z.string().min(1).max(40), published: z.boolean() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { setMonthlyPublished } = await import("./exam-monthly.server");
+    return setMonthlyPublished(context.staff, data.id, data.published);
+  });
+
+export const archiveMonthlyFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .inputValidator((d: unknown) => z.object({ id: z.string().min(1).max(40) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { archiveMonthly } = await import("./exam-monthly.server");
+    return archiveMonthly(context.staff, data.id);
+  });
+
+export const listMonthlyFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff()])
+  .handler(async ({ context }) => {
+    const { listMonthly } = await import("./exam-monthly.server");
+    return listMonthly(context.staff);
+  });
+
+const PROMOTE = z.object({
+  studentIds: z.array(z.string().min(1).max(40)).min(1).max(500),
+  toSession: z.string().min(1).max(20),
+  toClass: z.string().max(40),
+  toSection: z.string().max(20),
+  promotionType: z.enum(["Passed", "Failed", "Conditional"]),
+});
+
+export const promoteStudentsFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .inputValidator((d: unknown) => PROMOTE.parse(d))
+  .handler(async ({ data, context }) => {
+    const { promoteStudents } = await import("./exam-promotion.server");
+    return promoteStudents(context.staff, data);
+  });
+
+export const listPromotionsFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .inputValidator((d: unknown) =>
+    z.object({ studentIds: z.array(z.string().min(1).max(40)).max(2000) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { listPromotions } = await import("./exam-promotion.server");
+    return listPromotions(context.staff, data.studentIds);
   });

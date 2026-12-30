@@ -7,6 +7,10 @@ export type Term = (typeof TERMS)[number];
 /** P = present, L = late, A = absent. */
 export type Mark = "P" | "A" | "L";
 
+/** Coursework kinds. Shared by the browser screens and the server, so both use one list. */
+export const TASK_KINDS = ["Home Work", "Class Work", "Class Test", "Term Project"] as const;
+export type TaskKind = (typeof TASK_KINDS)[number];
+
 export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"] as const;
 export type Day = (typeof DAYS)[number];
 

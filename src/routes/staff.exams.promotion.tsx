@@ -12,7 +12,8 @@ import {
 import { FilterSelect } from "@/components/app/forms";
 import { CLASSES, SECTIONS_LIST, SESSIONS } from "@/lib/student-store";
 import { TERMS } from "@/lib/academic-store";
-import { PROMOTION_TYPES, exams, termResult, useExams, type PromotionType } from "@/lib/exam-store";
+import { PROMOTION_TYPES, termResult, useExams } from "@/lib/exam-store";
+import { promoteStudents } from "@/lib/exam-config-client";
 
 export const Route = createFileRoute("/staff/exams/promotion")({
   head: () => ({
@@ -48,21 +49,25 @@ function Promotion() {
         })
         .map((s) => s.id),
     );
-  const submit = () => {
+  const submit = async () => {
     if (!sel.length) return void toast.error("Select at least one student");
     const cls = type === "Failed" ? pick.cls : toClass || next;
     const sec = type === "Failed" ? pick.sec : toSec || pick.sec;
     if (!toSession || !cls || !sec)
       return void toast.error("Choose the session, class and section to promote to");
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    const n = exams.promote(
-      sel,
-      { session: toSession, className: cls, section: sec },
-      type as PromotionType,
-    );
-    if (n < sel.length)
+    const r = await promoteStudents({
+      studentIds: sel,
+      toSession,
+      toClass: cls,
+      toSection: sec,
+      promotionType: type as "Passed" | "Failed" | "Conditional",
+    });
+    if (!r.ok) return void toast.error(r.message);
+    const n = r.moved ?? 0;
+    if (r.skipped)
       toast.warning(
-        `${sel.length - n} skipped: already in ${toSession} or a later session, or already promoted`,
+        `${r.skipped} skipped: already in ${toSession} or a later session, or already promoted`,
       );
     if (!n) return;
     toast.success(`${n} student${n === 1 ? "" : "s"} moved to ${cls} - ${sec} (${toSession})`);

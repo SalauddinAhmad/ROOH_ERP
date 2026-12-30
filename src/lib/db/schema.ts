@@ -1185,6 +1185,92 @@ export const examSchedules = pgTable("exam_schedules", {
   title: text("title").notNull(),
   /** Removing a timetable entry archives it; the row is kept. */
   archivedAt: timestamp("archived_at", { withTimezone: true }),
+  /** Routine file (PDF or image, at most 2 MB), base64 text. Null when the entry has no file. */
+  fileName: text("file_name"),
+  fileType: text("file_type"),
+  fileSize: integer("file_size"),
+  fileData: text("file_data"),
   addedBy: text("added_by").references(() => employees.employeeId),
   ...stamps,
 });
+
+/** Coursework (Home Work, Class Work, Class Test, Term Project). Marks are kept per Student ID. */
+export const academicTasks = pgTable(
+  "academic_tasks",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(),
+    term: text("term").notNull(),
+    taskDate: date("task_date").notNull(),
+    className: text("class_name").notNull(),
+    section: text("section").notNull(),
+    subject: text("subject").notNull(),
+    title: text("title").notNull(),
+    details: text("details").notNull().default(""),
+    fullMarks: integer("full_marks").notNull(),
+    marks: jsonb("marks").notNull().default({}),
+    /** Removing a task archives it; its marks are kept. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    addedBy: text("added_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    index("academic_tasks_class_idx").on(t.term, t.className, t.section),
+    check(
+      "academic_tasks_kind_ck",
+      sql`${t.kind} in ('Home Work', 'Class Work', 'Class Test', 'Term Project')`,
+    ),
+    check("academic_tasks_term_ck", sql`${t.term} in ('Mid Term', 'Final Term')`),
+    check("academic_tasks_full_ck", sql`${t.fullMarks} > 0`),
+  ],
+);
+
+/** Monthly report period for one class and section. Removing archives it. */
+export const examMonthlyReports = pgTable(
+  "exam_monthly_reports",
+  {
+    id: text("id").primaryKey(),
+    term: text("term").notNull(),
+    className: text("class_name").notNull(),
+    section: text("section").notNull(),
+    fromDate: date("from_date").notNull(),
+    toDate: date("to_date").notNull(),
+    published: boolean("published").notNull().default(false),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    addedBy: text("added_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("exam_monthly_period_uq")
+      .on(t.term, t.className, t.section, t.fromDate, t.toDate)
+      .where(sql`${t.archivedAt} is null`),
+    check("exam_monthly_dates_ck", sql`${t.toDate} >= ${t.fromDate}`),
+  ],
+);
+
+/** Promotion record per Student ID and destination session; the student's class moves in the same transaction. */
+export const examPromotions = pgTable(
+  "exam_promotions",
+  {
+    id: text("id").primaryKey(),
+    studentId: text("student_id")
+      .notNull()
+      .references(() => students.studentId),
+    promotionType: text("promotion_type").notNull(),
+    fromSession: text("from_session").notNull(),
+    fromClass: text("from_class").notNull(),
+    fromSection: text("from_section").notNull(),
+    toSession: text("to_session").notNull(),
+    toClass: text("to_class").notNull(),
+    toSection: text("to_section").notNull(),
+    decidedBy: text("decided_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("exam_promotions_student_session_uq").on(t.studentId, t.toSession),
+    check(
+      "exam_promotions_type_ck",
+      sql`${t.promotionType} in ('Passed', 'Failed', 'Conditional')`,
+    ),
+  ],
+);
