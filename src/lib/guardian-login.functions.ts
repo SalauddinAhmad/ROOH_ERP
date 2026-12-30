@@ -142,3 +142,48 @@ export const guardianSignOutFn = createServerFn({ method: "POST" }).handler(asyn
   deleteCookie(GUARDIAN_COOKIE, { path: "/" });
   return { ok: true as const };
 });
+
+/** The guardian asks the office to close the app login. Only the signed-in guardian's own student is used. */
+export const requestGuardianDeleteFn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ reason: z.string().max(500) }).parse(d))
+  .handler(async ({ data }) => {
+    const { dbConfigured } = await import("./db/client.server");
+    if (!dbConfigured())
+      return { ok: false as const, message: "The school server is not available" };
+    const { guardianFromToken, GUARDIAN_COOKIE } = await import("./guardian-session.server");
+    const g = await guardianFromToken(getCookie(GUARDIAN_COOKIE));
+    if (!g) return { ok: false as const, message: "Please sign in again" };
+    const { requestGuardianDelete } = await import("./guardian-delete.server");
+    return requestGuardianDelete(g.studentId, data.reason);
+  });
+
+/** The guardian's latest request, so the portal can show whether it is still waiting. */
+export const guardianDeleteStatusFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { dbConfigured } = await import("./db/client.server");
+  if (!dbConfigured()) return { status: "no-db" as const };
+  const { guardianFromToken, GUARDIAN_COOKIE } = await import("./guardian-session.server");
+  const g = await guardianFromToken(getCookie(GUARDIAN_COOKIE));
+  if (!g) return { status: "signed-out" as const };
+  const { latestGuardianDelete } = await import("./guardian-delete.server");
+  const last = await latestGuardianDelete(g.studentId);
+  return { status: "ok" as const, last };
+});
+
+export const listGuardianDeleteRequestsFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff("module.settings")])
+  .handler(async ({ context }) => {
+    const { listGuardianDeleteRequests } = await import("./guardian-delete.server");
+    return { rows: (await listGuardianDeleteRequests(context.staff)) ?? [] };
+  });
+
+export const decideGuardianDeleteFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("module.settings")])
+  .inputValidator((d: unknown) =>
+    z
+      .object({ id: z.string().min(1).max(40), decision: z.enum(["Approved", "Rejected"]) })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { decideGuardianDelete } = await import("./guardian-delete.server");
+    return decideGuardianDelete(data.id, data.decision, context.staff);
+  });

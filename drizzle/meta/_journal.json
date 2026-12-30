@@ -120,6 +120,13 @@
       "when": 1798634177264,
       "tag": "0016_tense_zodiak",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798635951009,
+      "tag": "0017_curved_mister_fear",
+      "breakpoints": true
     }
   ]
 }

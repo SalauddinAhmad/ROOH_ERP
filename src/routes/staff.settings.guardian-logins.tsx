@@ -6,7 +6,13 @@ import { Card, PageHeader, Pill, StatCard } from "@/components/app/ui";
 import { Field, SettingsGate, Table, sBtn, sInput } from "@/components/app/settings-ui";
 import { useEmployeeCtx } from "@/components/app/context";
 import { StudentIdLink } from "@/components/app/StudentId";
-import { MIN_PASSWORD, guardians, refreshGuardians, useGuardians } from "@/lib/guardian-store";
+import {
+  MIN_PASSWORD,
+  guardians,
+  refreshGuardianDeletes,
+  refreshGuardians,
+  useGuardians,
+} from "@/lib/guardian-store";
 import { fullName, useStudents } from "@/lib/student-store";
 import { getSmsSettingsFn } from "@/lib/sms-otp.functions";
 
@@ -31,8 +37,13 @@ function Page() {
   const [sid, setSid] = useState("");
   const [pw, setPw] = useState("");
   const [q, setQ] = useState("");
+  const decideDone = (err: string | null) => {
+    if (err) toast.error(err);
+    else toast.success("Saved");
+  };
   useEffect(() => {
     void refreshGuardians();
+    void refreshGuardianDeletes();
     getSmsSettingsFn()
       .then((r) => setCodesOn(r.settings?.enabled ?? false))
       .catch(() => setCodesOn(null));
@@ -209,14 +220,14 @@ function Page() {
                       onClick={() =>
                         confirm(
                           `Close the app login for ${r.studentId}? School records are kept.`,
-                        ) && guardians.decideDelete(r.id, "Approved", me.id)
+                        ) && void guardians.decideDelete(r.id, "Approved").then(decideDone)
                       }
                       className="rounded-full px-3 py-1 text-xs font-semibold text-destructive hover:bg-destructive/10"
                     >
                       Close login
                     </button>
                     <button
-                      onClick={() => guardians.decideDelete(r.id, "Rejected", me.id)}
+                      onClick={() => void guardians.decideDelete(r.id, "Rejected").then(decideDone)}
                       className="rounded-full px-3 py-1 text-xs font-semibold hover:bg-muted"
                     >
                       Decline

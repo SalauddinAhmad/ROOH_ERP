@@ -147,6 +147,29 @@ export const ipAttempts = pgTable("ip_attempts", {
   resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
 });
 
+/** Guardian requests to close the app login. The office decides; a decision never deletes school records. */
+export const guardianDeleteRequests = pgTable(
+  "guardian_delete_requests",
+  {
+    id: text("id").primaryKey(),
+    studentId: text("student_id")
+      .notNull()
+      .references(() => students.studentId),
+    reason: text("reason").notNull(),
+    status: text("status").notNull().default("Pending"),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+    decidedBy: text("decided_by"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("guardian_delete_status_ck", sql`${t.status} in ('Pending','Approved','Rejected')`),
+    check("guardian_delete_reason_ck", sql`length(${t.reason}) between 5 and 500`),
+    uniqueIndex("guardian_delete_one_pending")
+      .on(t.studentId)
+      .where(sql`${t.status} = 'Pending'`),
+  ],
+);
+
 /** Admission applications, keyed by the printed form number. Status moves forward only in the store. */
 export const applicants = pgTable(
   "applicants",

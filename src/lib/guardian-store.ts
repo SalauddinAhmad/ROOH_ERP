@@ -1,13 +1,17 @@
 // Guardian (student app) logins and account-delete requests.
-// Passwords, lockout, open/closed state and SMS login codes live on the server (guardian-login.server.ts,
-// sms-otp.server.ts); this browser keeps only a copy of the login list for the screens.
+// Passwords, lockout, open/closed state, SMS login codes and delete requests live on the server
+// (guardian-login.server.ts, sms-otp.server.ts, guardian-delete.server.ts). This browser keeps only
+// copies of the lists for the screens.
 import { createBrowserStore } from "./browser-store";
 import { findStudentRec } from "./student-store";
 import { today } from "./dates";
 import {
   guardianSignInFn,
+  decideGuardianDeleteFn,
   guardianVerifyCodeFn,
+  listGuardianDeleteRequestsFn,
   listGuardianLoginsFn,
+  requestGuardianDeleteFn,
   setGuardianActiveFn,
   setGuardianPasswordFn,
 } from "./guardian-login.functions";
@@ -34,7 +38,6 @@ interface State {
   deleteRequests: DeleteRequest[];
 }
 
-const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
 export const MIN_PASSWORD = 6;
 
 const seed = (): State => ({
@@ -86,6 +89,24 @@ export async function refreshGuardians(): Promise<void> {
     }
     return { ...s, logins };
   });
+}
+
+/** Loads the office list of delete requests from the server. Only the office screen calls it. */
+export async function refreshGuardianDeletes(): Promise<void> {
+  const res = await listGuardianDeleteRequestsFn().catch(() => null);
+  if (!res) return;
+  store.set((s) => ({
+    ...s,
+    deleteRequests: res.rows.map((r) => ({
+      id: r.id,
+      studentId: r.studentId,
+      reason: r.reason,
+      requestedOn: r.requestedAt.slice(0, 10),
+      status: r.status as Decision,
+      decidedBy: r.decidedBy ?? undefined,
+      decidedOn: r.decidedAt ? r.decidedAt.slice(0, 10) : undefined,
+    })),
+  }));
 }
 
 export type SignIn =
@@ -153,34 +174,22 @@ export const guardians = {
     return null;
   },
 
-  requestDelete(studentId: string, reason: string): string | null {
-    const r = reason.trim().slice(0, 500);
-    if (r.length < 5) return "Please write a short reason";
-    if (store.get().deleteRequests.some((d) => d.studentId === studentId && d.status === "Pending"))
-      return "A request is already waiting for the office";
-    store.set((s) => ({
-      ...s,
-      deleteRequests: [
-        { id: uid("DR-"), studentId, reason: r, requestedOn: today(), status: "Pending" },
-        ...s.deleteRequests,
-      ],
+  /** The guardian's own session decides whose request this is; the server checks it. */
+  async requestDelete(reason: string): Promise<string | null> {
+    const res = await requestGuardianDeleteFn({ data: { reason } }).catch((e: unknown) => ({
+      ok: false as const,
+      message: serverError(e),
     }));
-    return null;
+    return res.ok ? null : res.message;
   },
-  /** Approving closes the app login only; school records are never deleted. */
-  decideDelete(id: string, status: "Approved" | "Rejected", by: string) {
-    const req = store.get().deleteRequests.find((d) => d.id === id);
-    if (!req || req.status !== "Pending") return;
-    store.set((s) => ({
-      ...s,
-      deleteRequests: s.deleteRequests.map((d) =>
-        d.id === id ? { ...d, status, decidedBy: by, decidedOn: today() } : d,
-      ),
-      logins:
-        status === "Approved"
-          ? s.logins.map((l) => (l.studentId === req.studentId ? { ...l, active: false } : l))
-          : s.logins,
-    }));
+  /** Approving closes the app login only; school records are never deleted. The server does the work. */
+  async decideDelete(id: string, status: "Approved" | "Rejected"): Promise<string | null> {
+    const res = await decideGuardianDeleteFn({ data: { id, decision: status } }).catch(
+      (e: unknown) => ({ ok: false as const, message: serverError(e) }),
+    );
+    if (!res.ok) return res.message;
+    await Promise.all([refreshGuardianDeletes(), refreshGuardians()]);
+    return null;
   },
 };
 

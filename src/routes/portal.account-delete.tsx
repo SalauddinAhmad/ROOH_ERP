@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { usePortalStudent } from "@/components/app/context";
 import { PortalPage } from "@/components/app/portal-ui";
 import { Card } from "@/components/app/ui";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { guardians, useGuardians } from "@/lib/guardian-store";
+import { guardians } from "@/lib/guardian-store";
+import { guardianDeleteStatusFn } from "@/lib/guardian-login.functions";
 import { dmy } from "@/components/app/portal-ui";
 
 export const Route = createFileRoute("/portal/account-delete")({
@@ -22,15 +23,21 @@ export const Route = createFileRoute("/portal/account-delete")({
 function Del() {
   const s = usePortalStudent();
   const [reason, setReason] = useState("");
-  const last = useGuardians((g) => g.deleteRequests.find((d) => d.studentId === s.id));
+  const [last, setLast] = useState<{ status: string; requestedAt: string } | null>(null);
   const sent = last?.status === "Pending";
-  const submit = () => {
-    const err = guardians.requestDelete(s.id, reason);
+  useEffect(() => {
+    void guardianDeleteStatusFn().then((r) => {
+      if (r.status === "ok") setLast(r.last);
+    });
+  }, []);
+  const submit = async () => {
+    const err = await guardians.requestDelete(reason);
     if (err) {
       toast.error(err);
       return;
     }
     setReason("");
+    setLast({ status: "Pending", requestedAt: new Date().toISOString() });
     toast.success("Request sent to the school office");
   };
   return (
@@ -51,8 +58,8 @@ function Del() {
         )}
         {sent ? (
           <p className="mt-4 rounded-2xl bg-success-soft p-4 text-sm font-medium text-success">
-            Your request of {last ? dmy(last.requestedOn) : ""} is waiting for the office. They will
-            contact you.
+            Your request of {last ? dmy(last.requestedAt.slice(0, 10)) : ""} is waiting for the
+            office. They will contact you.
           </p>
         ) : (
           <div className="mt-4 space-y-3">
@@ -64,7 +71,7 @@ function Del() {
               className="min-h-28 rounded-xl"
             />
             <Button
-              onClick={submit}
+              onClick={() => void submit()}
               className="h-12 w-full rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Send request

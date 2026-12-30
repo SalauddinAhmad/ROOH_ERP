@@ -5,6 +5,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const fake = vi.hoisted(() => ({
   pw: new Map<string, string>(),
   fails: new Map<string, number>(),
+  active: new Map<string, boolean>(),
+  requests: [] as {
+    id: string;
+    studentId: string;
+    reason: string;
+    status: string;
+    requestedAt: string;
+    decidedBy: string | null;
+    decidedAt: string | null;
+  }[],
 }));
 vi.mock("./guardian-login.functions", () => ({
   setGuardianPasswordFn: async ({ data }: { data: { studentId: string; password: string } }) => {
@@ -12,11 +22,51 @@ vi.mock("./guardian-login.functions", () => ({
       return { ok: false, message: "Password must be at least 6 characters." };
     fake.pw.set(data.studentId, data.password);
     fake.fails.delete(data.studentId);
+    fake.active.set(data.studentId, true);
     return { ok: true };
   },
   setGuardianActiveFn: async () => ({ ok: true }),
   guardianVerifyCodeFn: async () => ({ ok: false, message: "The code is not correct." }),
-  listGuardianLoginsFn: async () => ({ rows: [] }),
+  listGuardianLoginsFn: async () => ({
+    rows: [...fake.active].map(([studentId, active]) => ({
+      studentId,
+      active,
+      phoneVerified: false,
+      updatedAt: "2026-01-15T00:00:00.000Z",
+    })),
+  }),
+  requestGuardianDeleteFn: async ({ data }: { data: { reason: string } }) => {
+    const r = data.reason.trim();
+    if (r.length < 5) return { ok: false, message: "Please write a short reason" };
+    const studentId = "RIS-2026-001";
+    if (fake.requests.some((x) => x.studentId === studentId && x.status === "Pending"))
+      return { ok: false, message: "A request is already waiting for the office" };
+    fake.requests.unshift({
+      id: "DR-" + (fake.requests.length + 1),
+      studentId,
+      reason: r,
+      status: "Pending",
+      requestedAt: "2026-01-20T00:00:00.000Z",
+      decidedBy: null,
+      decidedAt: null,
+    });
+    return { ok: true, id: fake.requests[0]!.id };
+  },
+  listGuardianDeleteRequestsFn: async () => ({ rows: fake.requests }),
+  decideGuardianDeleteFn: async ({
+    data,
+  }: {
+    data: { id: string; decision: "Approved" | "Rejected" };
+  }) => {
+    const req = fake.requests.find((x) => x.id === data.id);
+    if (!req) return { ok: false, message: "Request not found" };
+    if (req.status !== "Pending") return { ok: false, message: "This request was already decided" };
+    req.status = data.decision;
+    req.decidedBy = "EMP-000";
+    req.decidedAt = "2026-01-21T00:00:00.000Z";
+    if (data.decision === "Approved") fake.active.set(req.studentId, false);
+    return { ok: true };
+  },
   guardianSignInFn: async ({ data }: { data: { studentId: string; password: string } }) => {
     const n = fake.fails.get(data.studentId) ?? 0;
     if (n >= 5) return { ok: false, message: "Too many wrong tries. Please wait 5 minutes." };
@@ -38,8 +88,14 @@ Object.assign(globalThis, {
     removeItem: (k: string) => void mem.delete(k),
   },
 });
-const { __resetGuardians, canUsePortal, getGuardians, guardians } =
-  await import("./guardian-store");
+const {
+  __resetGuardians,
+  canUsePortal,
+  getGuardians,
+  guardians,
+  refreshGuardianDeletes,
+  refreshGuardians,
+} = await import("./guardian-store");
 const { forGuardian } = await import("./calendar-store");
 const { students } = await import("./student-store");
 
@@ -77,6 +133,8 @@ describe("guardian logins", () => {
     __resetGuardians();
     fake.pw.clear();
     fake.fails.clear();
+    fake.active.clear();
+    fake.requests.length = 0;
     // The student store keeps its records across tests in this file; importing skips IDs already there.
     students.importStudents([
       admittedStudent("RIS-2026-001", "Asha"),
@@ -106,11 +164,22 @@ describe("guardian logins", () => {
   });
   it("delete request goes to the office; approval closes the login only", async () => {
     expect(await guardians.setPassword("RIS-2026-001", "123456", "EMP-000")).toBeNull();
-    expect(guardians.requestDelete("RIS-2026-001", "no")).toMatch(/reason/);
-    expect(guardians.requestDelete("RIS-2026-001", "Moving abroad")).toBeNull();
-    expect(guardians.requestDelete("RIS-2026-001", "Moving abroad")).toMatch(/already/);
+    expect(await guardians.requestDelete("no")).toMatch(/reason/);
+    expect(await guardians.requestDelete("Moving abroad")).toBeNull();
+    expect(await guardians.requestDelete("Moving abroad")).toMatch(/already/);
+    await refreshGuardianDeletes();
+    expect(getGuardians().deleteRequests).toHaveLength(1);
+    expect(getGuardians().deleteRequests[0]).toMatchObject({
+      studentId: "RIS-2026-001",
+      reason: "Moving abroad",
+      status: "Pending",
+    });
+    await refreshGuardians();
     expect(canUsePortal("RIS-2026-001")).toBe(true);
-    guardians.decideDelete(getGuardians().deleteRequests[0]!.id, "Approved", "EMP-000");
+    expect(
+      await guardians.decideDelete(getGuardians().deleteRequests[0]!.id, "Approved"),
+    ).toBeNull();
+    expect(getGuardians().deleteRequests[0]!.status).toBe("Approved");
     expect(canUsePortal("RIS-2026-001")).toBe(false);
   });
 });
