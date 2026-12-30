@@ -1,24 +1,39 @@
 // Per-IP attempt limit for public guardian endpoints (sign-in and code check). Server only.
-// In memory: it resets on restart and is per server process, which is fine for the single school VPS.
+// Kept in the ip_attempts table, so the count is shared by every server process and survives restarts.
 // The limit is generous on purpose: many families can share one home or school network IP.
+import { sql } from "drizzle-orm";
+import { getDb } from "./db/client.server";
+import { ipAttempts } from "./db/schema";
+
 export const IP_WINDOW_MS = 10 * 60_000;
 export const IP_MAX_ATTEMPTS = 60;
 
-const hits = new Map<string, { count: number; resetAt: number }>();
+/** Expired rows older than this are removed, now and then. They are only counters, not school data. */
+const PRUNE_AFTER_MS = 24 * 60 * 60_000;
 
-/** Counts one attempt for this IP. Returns false when the IP is over the limit for the window. */
-export function allowAttempt(ip: string | null, now = Date.now()): boolean {
+/**
+ * Counts one attempt for this IP. Returns false when the IP is over the limit for the window.
+ * One atomic upsert: a new window starts when the old one has passed, so concurrent requests cannot both slip past the limit.
+ */
+export async function allowAttempt(ip: string | null, now = Date.now()): Promise<boolean> {
+  const { db } = getDb();
   const key = ip?.trim() || "unknown";
-  const cur = hits.get(key);
-  if (!cur || cur.resetAt <= now) {
-    hits.set(key, { count: 1, resetAt: now + IP_WINDOW_MS });
-    return true;
-  }
-  cur.count += 1;
-  return cur.count <= IP_MAX_ATTEMPTS;
-}
-
-/** Test helper. */
-export function __resetAttempts(): void {
-  hits.clear();
+  const at = new Date(now);
+  const reset = new Date(now + IP_WINDOW_MS);
+  const [row] = await db
+    .insert(ipAttempts)
+    .values({ ip: key, count: 1, resetAt: reset })
+    .onConflictDoUpdate({
+      target: ipAttempts.ip,
+      set: {
+        count: sql`CASE WHEN ${ipAttempts.resetAt} <= ${at} THEN 1 ELSE ${ipAttempts.count} + 1 END`,
+        resetAt: sql`CASE WHEN ${ipAttempts.resetAt} <= ${at} THEN ${reset} ELSE ${ipAttempts.resetAt} END`,
+      },
+    })
+    .returning({ count: ipAttempts.count });
+  if (Math.random() < 0.01)
+    await db
+      .delete(ipAttempts)
+      .where(sql`${ipAttempts.resetAt} < ${new Date(now - PRUNE_AFTER_MS)}`);
+  return Number(row?.count ?? 0) <= IP_MAX_ATTEMPTS;
 }

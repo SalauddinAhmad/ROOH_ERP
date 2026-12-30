@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-30 — Guardian sign-in IP limit kept in the database (ip_attempts, migration 0016) so it is shared across processes and survives restarts.
+- Pending: Migration 0016 runs on the next deploy (deploy.sh applies it). Old rows are pruned now and then.
+- Checks: vitest: 60 files, 555 tests pass; tsc clean; eslint clean; production build passes
+
 ## 2026-12-30 — Admitted applications: server accepts Admitted only when a student record already points at the form (profile.fromForm). Browser upload sends admitted applications after their students.
 - Pending: Three test files time out in beforeAll under full parallel load (guardian-session, sms-otp, petty-karz); pass alone. Raise hook timeout or serialize. Deploy of this change needs approval.
 - Checks: vitest: applicant + planner tests pass; full suite 57/60 files under load, failures are hook timeouts that pass alone; tsc clean; eslint clean; production build passes

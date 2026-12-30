@@ -53,7 +53,7 @@ export const guardianSignInFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { allowAttempt } = await import("./ip-limit.server");
-    if (!allowAttempt(getRequestIP({ xForwardedFor: true }) ?? null))
+    if (!(await allowAttempt(getRequestIP({ xForwardedFor: true }) ?? null)))
       return {
         ok: false as const,
         message: "Too many attempts from this network. Please wait a few minutes.",
@@ -90,7 +90,7 @@ export const guardianVerifyCodeFn = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ studentId: sid, code: z.string().max(12) }).parse(d))
   .handler(async ({ data }) => {
     const { allowAttempt } = await import("./ip-limit.server");
-    if (!allowAttempt(getRequestIP({ xForwardedFor: true }) ?? null))
+    if (!(await allowAttempt(getRequestIP({ xForwardedFor: true }) ?? null)))
       return {
         ok: false as const,
         message: "Too many attempts from this network. Please wait a few minutes.",

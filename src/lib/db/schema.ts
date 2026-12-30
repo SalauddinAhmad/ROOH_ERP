@@ -140,6 +140,13 @@ export const guardianOtps = pgTable("guardian_otps", {
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
 });
 
+/** Sign-in attempts per client IP for the public guardian endpoints. Operational counter, not school data. */
+export const ipAttempts = pgTable("ip_attempts", {
+  ip: text("ip").primaryKey(),
+  count: integer("count").notNull().default(0),
+  resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
+});
+
 /** Admission applications, keyed by the printed form number. Status moves forward only in the store. */
 export const applicants = pgTable(
   "applicants",
