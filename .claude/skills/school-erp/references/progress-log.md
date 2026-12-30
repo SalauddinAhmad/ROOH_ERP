@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-30 — Browser-only students and applications can be sent to the server from Students > Student Details. Records the server already holds are skipped; Admitted applications are kept aside (server refuses that status on a new save). Each record goes through the existing server save checks.
+- Pending: Admitted applications need a server rule to be uploaded; deploy and migrations 0014-0015 still need approval.
+- Checks: vitest 60 files / 552 tests pass; tsc clean; eslint clean; production build passes
+
 ## 2026-12-30 — Due reminder SMS now sent from the server (Fees > Due report > Send SMS): amount and months from fee charges, phone from student record, gateway must be chosen, module.fees required, audited with counts only, max 200 per call.
 - Pending: Real provider API format; SMS_API_KEY on VPS; migrations 0014-0015 and deploy need approval; legacy portal logins sign in again once; earlier overwritten draft files unrecoverable.
 - Checks: vitest 59 files / 549 tests pass; tsc clean; eslint clean on changed files; production build passes

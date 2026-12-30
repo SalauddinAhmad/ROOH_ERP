@@ -5,6 +5,7 @@ import { archiveRow, type WithArchive } from "./archive";
 import { today } from "./dates";
 import { listApplicantsFn, saveApplicantFn } from "./applicant-records.functions";
 import { listStudentsFn, saveStudentFn } from "./student-records.functions";
+import { planLegacyUpload, type LegacyUploadReport } from "./legacy-upload-rules";
 
 export const CLASSES = [
   "PG",
@@ -516,4 +517,51 @@ export async function refreshApplicants(): Promise<void> {
     const localOnly = s.applicants.filter((a) => !serverForms.has(a.formNo));
     return { ...s, applicants: [...fromServer, ...localOnly] };
   });
+}
+
+/**
+ * Sends students and applications that exist only in this browser to the school server. Records the server
+ * already holds are skipped, never overwritten. Each record still goes through the server's own checks
+ * (permission, duplicate, size, audit). Applications first, so an admission can link to them.
+ * Returns a report, or an error message when the server cannot be read.
+ */
+export async function uploadLegacyRecords(): Promise<LegacyUploadReport | string> {
+  const [serverApps, serverStudents] = await Promise.all([
+    listApplicantsFn().catch(() => null),
+    listStudentsFn().catch(() => null),
+  ]);
+  if (!serverApps || !serverStudents) return "Could not reach the server. Nothing was sent.";
+  if (!serverStudents.ok) return serverStudents.message;
+  const local = store.get();
+  const plan = planLegacyUpload(
+    local.applicants,
+    local.students,
+    new Set(serverApps.rows.map((r) => r.formNo)),
+    new Set(serverStudents.rows.map((r) => r.studentId)),
+  );
+  const report: LegacyUploadReport = {
+    applicantsSent: 0,
+    applicantsFailed: [],
+    heldAdmitted: plan.heldAdmitted,
+    applicantsOnServer: plan.applicantsOnServer,
+    studentsSent: 0,
+    studentsFailed: [],
+    studentsOnServer: plan.studentsOnServer,
+  };
+  for (const a of plan.applicants) {
+    const res = await saveApplicantFn({
+      data: { mode: "submit", record: JSON.stringify(a) },
+    }).catch(() => ({ ok: false as const, message: "server not reached" }));
+    if (res.ok) report.applicantsSent++;
+    else report.applicantsFailed.push(`${a.formNo}: ${res.message}`);
+  }
+  for (const st of plan.students) {
+    const res = await saveStudentFn({
+      data: { mode: "admit", studentId: st.id, record: JSON.stringify(st) },
+    }).catch(() => ({ ok: false as const, message: "server not reached" }));
+    if (res.ok) report.studentsSent++;
+    else report.studentsFailed.push(`${st.id}: ${res.message}`);
+  }
+  await Promise.all([refreshApplicants(), refreshStudents()]);
+  return report;
 }

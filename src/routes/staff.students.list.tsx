@@ -22,6 +22,7 @@ import {
   SECTIONS_LIST,
   fullName,
   saveStudentOnServer,
+  uploadLegacyRecords,
   useStudents,
   type StudentRec,
 } from "@/lib/student-store";
@@ -58,6 +59,30 @@ function StudentTable({ rows, onOpen }: { rows: StudentRec[]; onOpen: (s: Studen
 
 function StudentListPage() {
   const all = useStudents((s) => s.students);
+  const [uploading, setUploading] = useState(false);
+  const sendOldRecords = async () => {
+    if (uploading) return;
+    if (
+      !window.confirm(
+        "Send student and application records that are saved only in this browser to the school server? Records the server already has are skipped, not overwritten.",
+      )
+    )
+      return;
+    setUploading(true);
+    try {
+      const r = await uploadLegacyRecords();
+      if (typeof r === "string") return void toast.error(r);
+      const failed = r.studentsFailed.length + r.applicantsFailed.length;
+      const held = r.heldAdmitted.length;
+      toast[failed ? "warning" : "success"](
+        `Students sent ${r.studentsSent}, already on server ${r.studentsOnServer}. Applications sent ${r.applicantsSent}, already on server ${r.applicantsOnServer}. Failed ${failed}. Admitted applications kept aside ${held}.`,
+      );
+      if (failed)
+        console.warn("Legacy upload failures", [...r.studentsFailed, ...r.applicantsFailed]);
+    } finally {
+      setUploading(false);
+    }
+  };
   const [q, setQ] = useState(""),
     [cls, setCls] = useState(""),
     [sec, setSec] = useState("");
@@ -90,6 +115,11 @@ function StudentListPage() {
   return (
     <StudentsPage title="Student Details" subtitle="Every active student across all branches.">
       <Card title={`${rows.length} students`}>
+        <div className="mb-3 flex justify-end">
+          <GhostBtn onClick={sendOldRecords}>
+            {uploading ? "Sending…" : "Send browser-only records to server"}
+          </GhostBtn>
+        </div>
         <div className="mb-3">
           <SearchBar value={q} onChange={setQ} placeholder="Search student…">
             <FilterSelect
