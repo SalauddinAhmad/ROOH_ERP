@@ -230,7 +230,10 @@ export const attendance = pgTable(
     markedBy: text("marked_by").references(() => employees.employeeId),
     ...stamps,
   },
-  (t) => [uniqueIndex("attendance_student_day_uq").on(t.studentId, t.day)],
+  (t) => [
+    uniqueIndex("attendance_student_day_uq").on(t.studentId, t.day),
+    check("attendance_status_ck", sql`${t.status} in ('present','absent','late','leave')`),
+  ],
 );
 
 export const feeInvoices = pgTable(
@@ -294,7 +297,20 @@ export const examMarks = pgTable(
     enteredBy: text("entered_by").references(() => employees.employeeId),
     ...stamps,
   },
-  (t) => [uniqueIndex("exam_marks_uq").on(t.studentId, t.sessionId, t.term, t.subject)],
+  (t) => [
+    // session_id may be NULL: coalesce it so one student has one mark per subject and term, even then.
+    uniqueIndex("exam_marks_uq").on(
+      t.studentId,
+      sql`coalesce(${t.sessionId}, '')`,
+      t.term,
+      t.subject,
+    ),
+    check("exam_marks_full_ck", sql`${t.fullMarks} > 0`),
+    check(
+      "exam_marks_range_ck",
+      sql`${t.marks} is null or (${t.marks} >= 0 and ${t.marks} <= ${t.fullMarks})`,
+    ),
+  ],
 );
 
 /** Append-only finance ledger: rows are never updated or deleted, only reversed. */
@@ -984,5 +1000,191 @@ export const certSettings = pgTable("cert_settings", {
   sign1: text("sign1").notNull(),
   sign2: text("sign2").notNull(),
   updatedBy: text("updated_by").references(() => employees.employeeId),
+  ...stamps,
+});
+
+// ---------- B6 exams: configuration, class performance, behaviour, publication, eligibility, passes ----------
+
+/** Marks split for one class and subject (exam, CT, CW, HW). Each row must total 100. */
+export const examWeights = pgTable(
+  "exam_weights",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    className: text("class_name").notNull(),
+    subject: text("subject").notNull(),
+    exam: integer("exam").notNull(),
+    ct: integer("ct").notNull(),
+    cw: integer("cw").notNull(),
+    hw: integer("hw").notNull(),
+    updatedBy: text("updated_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("exam_weights_class_subject_uq").on(t.className, t.subject),
+    check("exam_weights_total_ck", sql`${t.exam} + ${t.ct} + ${t.cw} + ${t.hw} = 100`),
+    check(
+      "exam_weights_parts_ck",
+      sql`${t.exam} >= 0 and ${t.ct} >= 0 and ${t.cw} >= 0 and ${t.hw} >= 0`,
+    ),
+  ],
+);
+
+/**
+ * Grade scale. scope '' is the default scale; any other value is a class name.
+ * A new scale never deletes the old one: old rows get active = false.
+ */
+export const examGradeBands = pgTable(
+  "exam_grade_bands",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    scope: text("scope").notNull().default(""),
+    grade: text("grade").notNull(),
+    minMark: numeric("min_mark", { precision: 5, scale: 2 }).notNull(),
+    maxMark: numeric("max_mark", { precision: 5, scale: 2 }).notNull(),
+    point: numeric("point", { precision: 3, scale: 2 }).notNull(),
+    remark: text("remark"),
+    active: boolean("active").notNull().default(true),
+    updatedBy: text("updated_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("exam_grade_bands_active_grade_uq")
+      .on(t.scope, t.grade)
+      .where(sql`${t.active}`),
+    check(
+      "exam_grade_bands_range_ck",
+      sql`${t.minMark} >= 0 and ${t.maxMark} <= 100 and ${t.minMark} <= ${t.maxMark}`,
+    ),
+    check("exam_grade_bands_point_ck", sql`${t.point} >= 0`),
+  ],
+);
+
+/** Class-performance marks (out of 10) for one subject, per student. */
+export const examClassPerf = pgTable(
+  "exam_class_perf",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    term: text("term").notNull(),
+    className: text("class_name").notNull(),
+    section: text("section").notNull(),
+    subject: text("subject").notNull(),
+    studentId: text("student_id")
+      .notNull()
+      .references(() => students.studentId),
+    marks: numeric("marks", { precision: 4, scale: 2 }).notNull(),
+    enteredBy: text("entered_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("exam_class_perf_uq").on(t.term, t.studentId, t.subject),
+    check("exam_class_perf_range_ck", sql`${t.marks} >= 0 and ${t.marks} <= 10`),
+  ],
+);
+
+/** Behaviour ratings for one student and term (report card). */
+export const studentBehaviour = pgTable(
+  "student_behaviour",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    term: text("term").notNull(),
+    studentId: text("student_id")
+      .notNull()
+      .references(() => students.studentId),
+    punctuality: text("punctuality").notNull().default(""),
+    behavior: text("behavior").notNull().default(""),
+    cleanliness: text("cleanliness").notNull().default(""),
+    handwriting: text("handwriting").notNull().default(""),
+    comments: text("comments").notNull().default(""),
+    updatedBy: text("updated_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => {
+    const rating = (c: typeof t.punctuality) =>
+      sql`${c} in ('', 'Excellent', 'Very Good', 'Good', 'Needs Improvement')`;
+    return [
+      uniqueIndex("student_behaviour_uq").on(t.term, t.studentId),
+      check("student_behaviour_punctuality_ck", rating(t.punctuality)),
+      check("student_behaviour_behavior_ck", rating(t.behavior)),
+      check("student_behaviour_cleanliness_ck", rating(t.cleanliness)),
+      check("student_behaviour_handwriting_ck", rating(t.handwriting)),
+    ];
+  },
+);
+
+/** Whether a term's results for one class and section are published to guardians. */
+export const examPublications = pgTable(
+  "exam_publications",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    term: text("term").notNull(),
+    className: text("class_name").notNull(),
+    section: text("section").notNull(),
+    published: boolean("published").notNull().default(false),
+    updatedBy: text("updated_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [uniqueIndex("exam_publications_uq").on(t.term, t.className, t.section)],
+);
+
+/** Term eligibility decision per student. */
+export const examEligibility = pgTable(
+  "exam_eligibility",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    term: text("term").notNull(),
+    studentId: text("student_id")
+      .notNull()
+      .references(() => students.studentId),
+    status: text("status").notNull(),
+    decidedBy: text("decided_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("exam_eligibility_uq").on(t.term, t.studentId),
+    check("exam_eligibility_status_ck", sql`${t.status} in ('Pending', 'Approved', 'Rejected')`),
+  ],
+);
+
+/** Temporary exam pass (sit even when not eligible). The requester can never decide their own pass. */
+export const tempPasses = pgTable(
+  "temp_passes",
+  {
+    id: text("id").primaryKey(),
+    term: text("term").notNull(),
+    studentId: text("student_id")
+      .notNull()
+      .references(() => students.studentId),
+    exam: text("exam").notNull(),
+    startDate: date("start_date").notNull(),
+    endDate: date("end_date").notNull(),
+    status: text("status").notNull().default("Pending"),
+    requestedBy: text("requested_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    decidedBy: text("decided_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("temp_passes_open_uq")
+      .on(t.studentId, t.term)
+      .where(sql`${t.status} <> 'Rejected'`),
+    check("temp_passes_dates_ck", sql`${t.endDate} >= ${t.startDate}`),
+    check("temp_passes_status_ck", sql`${t.status} in ('Pending', 'Approved', 'Rejected')`),
+    check(
+      "temp_passes_maker_not_checker_ck",
+      sql`${t.decidedBy} is null or ${t.decidedBy} <> ${t.requestedBy}`,
+    ),
+  ],
+);
+
+/** Exam timetable entries per class. The attached file is not stored yet (see status file). */
+export const examSchedules = pgTable("exam_schedules", {
+  id: text("id").primaryKey(),
+  examType: text("exam_type").notNull(),
+  className: text("class_name").notNull(),
+  title: text("title").notNull(),
+  /** Removing a timetable entry archives it; the row is kept. */
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  addedBy: text("added_by").references(() => employees.employeeId),
   ...stamps,
 });

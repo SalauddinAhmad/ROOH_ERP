@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Trash2 } from "lucide-react";
@@ -20,8 +20,17 @@ import {
   v,
 } from "@/components/app/forms";
 import { CLASSES } from "@/lib/student-store";
-import { EXAM_TYPES, exams, useExams } from "@/lib/exam-store";
+import { EXAM_TYPES } from "@/lib/exam-store";
+import { addSchedule, fetchSchedules, removeSchedule } from "@/lib/exam-config-client";
 import { fmtDate } from "@/lib/portal-data";
+
+type ScheduleView = {
+  id: string;
+  examType: string;
+  className: string;
+  title: string;
+  createdAt: string;
+};
 
 export const Route = createFileRoute("/staff/exams/schedule")({
   head: () => ({
@@ -38,12 +47,21 @@ const schema = z.object({
 });
 
 function Schedule() {
-  const all = useExams((s) => s.schedules);
+  // Timetable entries come from the server; removing one archives it on the server.
+  const [all, setAll] = useState<ScheduleView[] | null>(null);
+  const reload = async () => {
+    setAll((await fetchSchedules()) ?? []);
+  };
+  useEffect(() => {
+    void reload();
+  }, []);
   const [type, setType] = useState(""),
     [cls, setCls] = useState(""),
     [key, setKey] = useState(0);
-  const rows = all.filter((x) => (!type || x.examType === type) && (!cls || x.className === cls));
-  const save = (e: FormEvent<HTMLFormElement>) => {
+  const rows = (all ?? []).filter(
+    (x) => (!type || x.examType === type) && (!cls || x.className === cls),
+  );
+  const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
     const d = parseForm(schema, form);
@@ -51,9 +69,16 @@ function Schedule() {
     const file = readFile(form, "routine", ["image", "pdf"]);
     if (file === false) return;
     if (!file) return void toast.error("Attach the exam routine (PDF, JPG or PNG)");
-    exams.addSchedule({ examType: d.examType, className: d.className, title: d.title, file });
+    const r = await addSchedule(d.examType, d.className, d.title);
+    if (!r.ok) return void toast.error(r.message);
     toast.success("Exam schedule added");
     setKey((k) => k + 1);
+    void reload();
+  };
+  const remove = async (id: string) => {
+    const r = await removeSchedule(id);
+    if (!r.ok) return void toast.error(r.message);
+    void reload();
   };
   return (
     <ExamsPage title="Exam Schedule" subtitle="Upload the exam routine for each class.">
@@ -95,12 +120,11 @@ function Schedule() {
               { label: "Title", cell: (x) => x.title, primary: true },
               { label: "Exam", cell: (x) => x.examType },
               { label: "Class", cell: (x) => x.className },
-              { label: "File", cell: (x) => x.file?.name ?? "—" },
-              { label: "Added", cell: (x) => fmtDate(x.addedOn) },
+              { label: "Added", cell: (x) => fmtDate(x.createdAt.slice(0, 10)) },
               {
                 label: "",
                 cell: (x) => (
-                  <GhostBtn tone="danger" onClick={() => exams.removeSchedule(x.id)}>
+                  <GhostBtn tone="danger" onClick={() => void remove(x.id)}>
                     <Trash2 className="inline size-4" />
                   </GhostBtn>
                 ),
@@ -108,8 +132,8 @@ function Schedule() {
             ]}
           />
           <p className="mt-3 text-xs text-muted-foreground">
-            Files are stored on the school's server once it is connected; this demo keeps only the
-            file name.
+            The timetable entry is saved on the school's server. The routine file itself is not yet
+            stored on the server; only the entry is kept.
           </p>
         </Card>
       </div>

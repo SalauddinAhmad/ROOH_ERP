@@ -82,7 +82,8 @@ export function MarkEntry({
   cls: string;
   sec: string;
   initial: Record<string, number>;
-  onSave: (m: Record<string, number>) => void;
+  /** Returns an error message to show, or null when saved. */
+  onSave: (m: Record<string, number>) => string | null | Promise<string | null>;
 }) {
   const students = useClassStudents(cls, sec);
   const [marks, setMarks] = useState<Record<string, string>>(() =>
@@ -95,7 +96,7 @@ export function MarkEntry({
   const avg = vals.length
     ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10
     : 0;
-  const save = () => {
+  const save = async () => {
     const out: Record<string, number> = {};
     for (const [id, raw] of Object.entries(marks)) {
       if (raw.trim() === "") continue;
@@ -104,7 +105,8 @@ export function MarkEntry({
         return void toast.error(`Marks must be between 0 and ${outOf}`);
       out[id] = Math.round(n * 10) / 10;
     }
-    onSave(out);
+    const error = await onSave(out);
+    if (error) return void toast.error(error);
     toast.success("Marks saved");
   };
   if (!students.length) return <PickFirst what="a class with active students" />;

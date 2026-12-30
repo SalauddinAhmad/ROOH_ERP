@@ -12,17 +12,10 @@ import {
 import { DateField } from "@/components/app/DateField";
 import { FilterSelect, GhostBtn } from "@/components/app/forms";
 import { fullName } from "@/lib/student-store";
+import { fetchRegister, saveRegister } from "@/lib/academic-records-client";
 import { autoComplete } from "@/lib/workflow-store";
-import {
-  TERMS,
-  academics,
-  attendanceStats,
-  classKey,
-  dayOf,
-  getAcademics,
-  useAcademics,
-  type Mark,
-} from "@/lib/academic-store";
+import { TERMS, attendanceStats, classKey, useAcademics, type Mark } from "@/lib/academic-store";
+import { dayOf } from "@/lib/academic-rules";
 import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/academics/attendance")({
@@ -49,19 +42,19 @@ function AttendancePage() {
   const [special, setSpecial] = useState(false);
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   useEffect(() => {
-    setMarks(getAcademics().attendance[key] ?? {});
-  }, [key]);
+    let alive = true;
+    void fetchRegister(pick.cls, pick.sec, date).then((m) => {
+      if (alive) setMarks(m ?? {});
+    });
+    return () => {
+      alive = false;
+    };
+  }, [key, pick.cls, pick.sec, date]);
   const st = attendanceStats(marks);
   const all = (m: Mark) => setMarks(Object.fromEntries(students.map((s) => [s.id, m])));
-  const save = () => {
-    if (date > today()) return void toast.error("Attendance can’t be taken for a future date");
-    if (!dayOf(date) && !special)
-      return void toast.error(
-        "That day is a weekend (Fri/Sat) — tick “Special class day” to take attendance",
-      );
-    const missing = students.filter((s) => !marks[s.id]).length;
-    if (missing) return void toast.error(`${missing} student(s) not marked yet`);
-    academics.saveAttendance(key, marks);
+  const save = async () => {
+    const res = await saveRegister(pick.cls, pick.sec, date, special, marks);
+    if (!res.ok) return void toast.error(res.message);
     const n = autoComplete(date, { attendanceTaken: true });
     toast.success(`Attendance saved — ${st.pct}% present${n ? " · My Day task done" : ""}`);
   };

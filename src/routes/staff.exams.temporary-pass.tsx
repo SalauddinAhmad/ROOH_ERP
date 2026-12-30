@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { useEmployeeCtx } from "@/components/app/context";
 import { z } from "zod";
 import { Card, Pill } from "@/components/app/ui";
 import { ExamsPage, useTermClass } from "@/components/app/exams-ui";
@@ -20,8 +19,8 @@ import {
 import { StudentIdLink } from "@/components/app/StudentId";
 import { fullName, useStudents } from "@/lib/student-store";
 import { type Term } from "@/lib/academic-store";
-import { exams, useExams } from "@/lib/exam-store";
 import { approvalTone } from "@/components/app/fees-ui";
+import { decidePass, fetchPasses, requestPass } from "@/lib/exam-config-client";
 import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/exams/temporary-pass")({
@@ -39,35 +38,55 @@ const schema = z.object({
   confirm: confirmSchema,
 });
 
+type PassView = {
+  id: string;
+  term: string;
+  studentId: string;
+  exam: string;
+  startDate: string;
+  endDate: string;
+  status: "Pending" | "Approved" | "Rejected";
+};
+
 function TempPass() {
-  const me = useEmployeeCtx();
-  const decide = (id: string, status: "Approved" | "Rejected") => {
-    const error = exams.decidePass(id, status, me.id);
-    if (error) toast.error(error);
-    else toast.success(`Pass ${status.toLowerCase()}`);
-  };
   const f = useTermClass();
   const students = useClassStudents(f.cls, f.sec);
   const all = useStudents((s) => s.students);
-  const passes = useExams((s) => s.passes);
+  // Passes come from the server, so an approver on another device sees the same decisions.
+  const [passes, setPasses] = useState<PassView[] | null>(null);
+  const reload = async () => {
+    const rows = await fetchPasses();
+    setPasses(rows ?? []);
+  };
+  useEffect(() => {
+    void reload();
+  }, []);
+  const decide = async (id: string, status: "Approved" | "Rejected") => {
+    const r = await decidePass(id, status);
+    if (!r.ok) return void toast.error(r.message);
+    toast.success(`Pass ${status.toLowerCase()}`);
+    void reload();
+  };
   const [key, setKey] = useState(0);
-  const save = (e: FormEvent<HTMLFormElement>) => {
+  const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
     if (!students.some((s) => s.id === d.studentId))
       return void toast.error("Pick a student of this class");
-    const err = exams.addPass({
+    const r = await requestPass({
       term: f.term as Term,
       studentId: d.studentId,
       exam: d.exam,
       start: d.start,
       end: d.end,
     });
-    if (err) return void toast.error(err);
+    if (!r.ok) return void toast.error(r.message);
     toast.success("Temporary pass created — awaiting approval");
     setKey((k) => k + 1);
+    void reload();
   };
+  const shown = passes ?? [];
   const st = (id: string) => all.find((s) => s.id === id);
   return (
     <ExamsPage
@@ -95,10 +114,10 @@ function TempPass() {
             </form>
           )}
         </Card>
-        <Card title={`Passes (${passes.length})`} className="lg:col-span-2">
+        <Card title={`Passes (${shown.length})`} className="lg:col-span-2">
           <DataTable
             rowKey={(p) => p.id}
-            rows={passes}
+            rows={shown}
             empty="No temporary pass yet"
             cols={[
               { label: "St. ID", cell: (p) => <StudentIdLink id={p.studentId} /> },

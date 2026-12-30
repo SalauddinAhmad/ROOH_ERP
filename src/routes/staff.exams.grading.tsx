@@ -6,7 +6,8 @@ import { Card, Pill } from "@/components/app/ui";
 import { ModulePage } from "@/components/app/ModulePage";
 import { GhostBtn, inputCls } from "@/components/app/forms";
 import { CLASSES } from "@/lib/student-store";
-import { DEFAULT_GRADES, exams, useExams, type GradeBand } from "@/lib/exam-store";
+import { DEFAULT_GRADES, useExams, type GradeBand } from "@/lib/exam-store";
+import { clearClassGrades, saveGrades } from "@/lib/exam-config-client";
 
 export const Route = createFileRoute("/staff/exams/grading")({
   head: () => ({
@@ -35,10 +36,10 @@ function Grading() {
     const i = sorted.indexOf(b);
     return i <= 0 ? 100 : sorted[i - 1]!.min - 1;
   };
-  const save = () => {
+  const save = async () => {
     if (rows.some((r) => !r.grade.trim())) return void toast.error("Every row needs a grade name");
-    const err = exams.saveGrades(rows, scope === ALL ? undefined : scope);
-    if (err) toast.error(err);
+    const r = await saveGrades(rows, scope === ALL ? undefined : scope);
+    if (!r.ok) toast.error(r.message);
     else toast.success(scope === ALL ? "Default grading saved" : `Grading saved for ${scope}`);
   };
 
@@ -156,8 +157,9 @@ function Grading() {
           {scope !== ALL && own && (
             <GhostBtn
               tone="danger"
-              onClick={() => {
-                exams.clearClassGrades(scope);
+              onClick={async () => {
+                const r = await clearClassGrades(scope);
+                if (!r.ok) return void toast.error(r.message);
                 toast.success(`${scope} now uses the default scale`);
               }}
             >

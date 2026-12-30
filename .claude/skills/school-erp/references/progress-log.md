@@ -8,6 +8,18 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-30 — B6: exam config UI (weights, grading, class performance, behaviour, publish, eligibility, passes, schedule) now saves through exam-config server functions; passes and schedules and eligibility read from the server
+- Pending: Monthly report, promotion, admit card, term report data, attendance-device flow, schedule routine file storage, publish state read from server (no load fn yet)
+- Checks: vitest 67 files / 625 passed; tsc clean; eslint clean
+
+## 2026-12-30 — B6 part 2: exam configuration moved to server (weights, grade scales, class performance, behaviour, publication, term eligibility, temporary passes with maker≠checker, timetable). Migrations 0023 (new exam tables) and 0024 (archived_at). Browser UI not yet rewired to these server calls.
+- Pending: B6 still open: rewire exam UI to exam-config.functions.ts; monthly report, promotion, admit card, term report, report parameters, performance summary, attendance-device flow; B7 for promotion student-record writes.
+- Checks: bunx vitest run: 67 files / 623 tests pass; tsc clean; eslint clean on changed files; exam-config tests 17 pass
+
+## 2026-12-30 — B6 part 1: attendance register and term exam marks moved to the server (requireStaff, module.academics / module.exams, audited, transactional). Migration 0022: NULL-safe exam_marks uniqueness (coalesce session), value checks on attendance status and marks range. Pure academic rules moved to academic-rules.ts.
+- Pending: B6 rest: class performance, behaviour, monthly report, promotion, eligibility, temporary pass, schedules, grading/weights config, admit card, term report. Behaviour, monthly and promotion are still browser-only. Migrations 0019-0022 not applied to any DB.
+- Checks: bunx tsc --noEmit clean; bunx vitest run 66 files / 606 tests pass (new academic-records.server.test.ts 12 pass); eslint clean on changed files; NITRO_PRESET=node-server bun run build exit 0
+
 ## 2026-12-30 — B5 (first slice): fee_payments maker≠checker check; finance_ledger direction and amount checks; updated_at set by the database on 35 tables (migration 0021, NOT VALID checks)
 - Pending: B5 left: VALIDATE CONSTRAINT on live data after checks; ledger/fee writers already append-only (0008); remaining B5 decisions with school
 - Checks: vitest 65 files / 594 tests pass; tsc clean; build node-server ok; new finance-db-guards test 7 pass

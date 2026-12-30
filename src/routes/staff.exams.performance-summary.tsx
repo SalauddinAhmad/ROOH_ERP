@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Card } from "@/components/app/ui";
 import { ExamsPage, useTermClass } from "@/components/app/exams-ui";
 import { PickFirst, useClassStudents } from "@/components/app/academics-ui";
 import { inputCls } from "@/components/app/forms";
 import { fullName } from "@/lib/student-store";
-import { RATINGS, exams, rKey, useExams, type Behaviour } from "@/lib/exam-store";
+import { RATINGS, rKey, type Behaviour } from "@/lib/exam-store";
+import { fetchBehaviour, saveBehaviour } from "@/lib/exam-config-client";
+import type { Term } from "@/lib/academic-rules";
 
 export const Route = createFileRoute("/staff/exams/performance-summary")({
   head: () => ({
@@ -38,23 +40,53 @@ function Summary() {
       subtitle="Behaviour ratings and teacher comments printed on the report card."
     >
       {f.ui}
-      {!f.ready ? <PickFirst /> : <Sheet key={key} k={key} cls={f.cls} sec={f.sec} />}
+      {!f.ready ? <PickFirst /> : <Sheet key={key} term={f.term as Term} cls={f.cls} sec={f.sec} />}
     </ExamsPage>
   );
 }
 
-function Sheet({ k, cls, sec }: { k: string; cls: string; sec: string }) {
+type SheetState =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; saved: Record<string, Behaviour> };
+
+function Sheet({ term, cls, sec }: { term: Term; cls: string; sec: string }) {
   const students = useClassStudents(cls, sec);
-  const saved = useExams((s) => s.behaviour[k]) ?? {};
-  const [rows, setRows] = useState<Record<string, Behaviour>>(saved);
+  // The sheet opens only once the saved ratings arrive from the server. A failed load shows an error,
+  // never an empty sheet that a submit could overwrite.
+  const [state, setState] = useState<SheetState>({ status: "loading" });
+  const [rows, setRows] = useState<Record<string, Behaviour>>({});
   const [sure, setSure] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    setState({ status: "loading" });
+    void fetchBehaviour(term, cls, sec).then((m) => {
+      if (!alive) return;
+      if (!m) return setState({ status: "error" });
+      const saved = m as Record<string, Behaviour>;
+      setRows(saved);
+      setState({ status: "ready", saved });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [term, cls, sec]);
   const upd = (id: string, patch: Partial<Behaviour>) =>
     setRows((r) => ({ ...r, [id]: { ...EMPTY, ...r[id], ...patch } }));
-  const submit = () => {
+  const submit = async () => {
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    exams.setBehaviour(k, rows);
+    const r = await saveBehaviour(term, cls, sec, rows);
+    if (!r.ok) return void toast.error(r.message);
     toast.success("Performance summary saved");
   };
+  if (state.status === "loading")
+    return <p className="text-sm text-muted-foreground">Loading saved ratings…</p>;
+  if (state.status === "error")
+    return (
+      <p className="text-sm text-destructive">
+        Could not load the saved ratings. Check your connection and reload the page.
+      </p>
+    );
   return (
     <Card title={`${cls} - ${sec}`}>
       <div className="space-y-3">

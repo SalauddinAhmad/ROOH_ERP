@@ -155,6 +155,27 @@
       "when": 1798639277375,
       "tag": "0021_many_gideon",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798639987590,
+      "tag": "0022_overconfident_mongoose",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798640745702,
+      "tag": "0023_remarkable_hiroim",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798640806305,
+      "tag": "0024_unknown_bastion",
+      "breakpoints": true
     }
   ]
 }

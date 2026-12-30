@@ -1,0 +1,1 @@
+ALTER TABLE "exam_schedules" ADD COLUMN "archived_at" timestamp with time zone;

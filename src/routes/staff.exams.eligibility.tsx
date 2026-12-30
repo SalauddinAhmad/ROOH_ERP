@@ -1,15 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
 import { ExamsPage, useTermClass } from "@/components/app/exams-ui";
 import { PickFirst, useClassStudents } from "@/components/app/academics-ui";
 import { DataTable, GhostBtn, SearchBar, matches } from "@/components/app/forms";
 import { StudentIdLink } from "@/components/app/StudentId";
-import { useEmployeeCtx } from "@/components/app/context";
 import { fullName } from "@/lib/student-store";
 import { studentDues, useFees } from "@/lib/fee-store";
-import { exams, rKey, useExams } from "@/lib/exam-store";
+import type { Approval } from "@/lib/exam-store";
+import { fetchEligibility, setEligibility } from "@/lib/exam-config-client";
+import type { Term } from "@/lib/academic-rules";
 import { taka } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/exams/eligibility")({
@@ -20,16 +21,35 @@ export const Route = createFileRoute("/staff/exams/eligibility")({
 });
 
 function Eligibility() {
-  const me = useEmployeeCtx();
   const f = useTermClass();
   const [q, setQ] = useState("");
+  // Decisions come from the server; the list shows nothing as decided until they arrive.
+  const [el, setEl] = useState<{ term: string; map: Record<string, Approval> } | null>(null);
+  useEffect(() => {
+    if (!f.ready) return;
+    let alive = true;
+    void fetchEligibility(f.term as Term).then((m) => {
+      if (alive) setEl({ term: f.term, map: (m ?? {}) as Record<string, Approval> });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [f.ready, f.term]);
+  const decisions = el?.term === f.term ? el.map : {};
   const students = useClassStudents(f.cls, f.sec).filter((s) => matches(q, s.id, fullName(s)));
   const fees = useFees((s) => s);
-  const el = useExams((s) => s.eligibility);
   const clear = students.filter((s) => studentDues(s.id, fees).due === 0).map((s) => s.id);
-  const decide = (ids: string[], status: "Approved" | "Rejected") => {
+  const decide = async (ids: string[], status: "Approved" | "Rejected") => {
     if (!ids.length) return void toast.error("Nobody to update");
-    exams.setEligibility(f.term, ids, status, me.name);
+    const r = await setEligibility(f.term as Term, ids, status);
+    if (!r.ok) return void toast.error(r.message);
+    setEl((cur) => ({
+      term: f.term,
+      map: {
+        ...(cur?.term === f.term ? cur.map : {}),
+        ...Object.fromEntries(ids.map((id) => [id, status])),
+      },
+    }));
     toast.success(`${ids.length} updated`);
   };
   return (
@@ -73,7 +93,7 @@ function Eligibility() {
               {
                 label: "Status",
                 cell: (s) => {
-                  const e = el[rKey(f.term, s.id)];
+                  const e = decisions[s.id] ? { status: decisions[s.id] } : undefined;
                   return (
                     <Pill
                       tone={

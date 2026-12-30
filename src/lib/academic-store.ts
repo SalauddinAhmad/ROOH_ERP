@@ -1,10 +1,11 @@
 // Demo Academics store kept in this browser (localStorage), same pattern as fee-store.
 // Replace with the school's own API; the server must re-validate input and enforce `module.academics`.
 import { createBrowserStore } from "./browser-store";
+import { DAYS, TERMS, dayOf, type Day, type Mark } from "./academic-rules";
+export { DAYS, TERMS, dayOf, type Day, type Mark } from "./academic-rules";
 import { archiveRow, type WithArchive } from "./archive";
 import { CLASSES, CURRENT_SESSION, getStudents } from "./student-store";
 
-export const TERMS = ["Mid Term", "Final Term"] as const;
 export const SCHOOL_TYPES = ["Early Years", "Primary School"] as const;
 export const DEPARTMENTS = [
   "School Administration",
@@ -13,14 +14,11 @@ export const DEPARTMENTS = [
   "Human Resources & Administration",
   "Finance & Parent Relations",
 ] as const;
-export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"] as const;
 export const WEEKS = ["Week - 1", "Week - 2", "Week - 3", "Week - 4", "Week - 5"] as const;
 export const CT_TITLES = ["CT - 1", "CT - 2", "CT - 3"] as const;
 export const TASK_KINDS = ["Home Work", "Class Work", "Class Test", "Term Project"] as const;
 export type Term = (typeof TERMS)[number];
-export type Day = (typeof DAYS)[number];
 export type TaskKind = (typeof TASK_KINDS)[number];
-export type Mark = "P" | "A" | "L";
 
 /** Early Years = PG/Nursery/KG; everything else is Primary School. */
 export const schoolTypeOf = (cls: string) =>
@@ -184,10 +182,6 @@ interface State extends WithArchive {
 
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
 export const classKey = (c: string, s: string) => `${c}|${s}`;
-export const dayOf = (date: string): Day | null => {
-  const d = new Date(date + "T00:00:00").getDay();
-  return d >= 0 && d <= 4 ? DAYS[d]! : null;
-};
 
 const BASE_SUBJECTS: Record<string, string[]> = {
   "Early Years": ["English", "Mathematics", "Bangla", "Quran & Arabic", "Art & Craft"],

@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { ExamsPage, MarkEntry, useTermClass } from "@/components/app/exams-ui";
 import { PickFirst } from "@/components/app/academics-ui";
-import { exams, rKey, useExams } from "@/lib/exam-store";
+import { rKey } from "@/lib/exam-store";
+import { fetchMarks, saveMarks } from "@/lib/academic-records-client";
+import type { Term } from "@/lib/academic-rules";
 
 export const Route = createFileRoute("/staff/exams/make-result")({
   head: () => ({
@@ -13,7 +16,19 @@ export const Route = createFileRoute("/staff/exams/make-result")({
 function MakeResult() {
   const f = useTermClass(true);
   const key = rKey(f.term, f.cls, f.sec, f.subject);
-  const initial = useExams((s) => s.examMarks[key]) ?? {};
+  // Marks come from the server. The entry form mounts only once the saved marks for this exact key arrive.
+  const [loaded, setLoaded] = useState<{ key: string; marks: Record<string, number> } | null>(null);
+  useEffect(() => {
+    if (!f.ready) return;
+    let alive = true;
+    void fetchMarks(f.term as Term, f.cls, f.sec, f.subject).then((m) => {
+      if (alive) setLoaded({ key, marks: m ?? {} });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [key, f.ready, f.term, f.cls, f.sec, f.subject]);
+  const current = loaded?.key === key ? loaded.marks : null;
   return (
     <ExamsPage
       title="Make Term Result"
@@ -22,6 +37,8 @@ function MakeResult() {
       {f.ui}
       {!f.ready ? (
         <PickFirst what="term, class, section and subject" />
+      ) : current === null ? (
+        <p className="text-sm text-muted-foreground">Loading saved marks…</p>
       ) : (
         <MarkEntry
           key={key}
@@ -29,8 +46,11 @@ function MakeResult() {
           outOf={100}
           cls={f.cls}
           sec={f.sec}
-          initial={initial}
-          onSave={(m) => exams.setExamMarks(key, m)}
+          initial={current}
+          onSave={async (m) => {
+            const r = await saveMarks(f.term as Term, f.cls, f.sec, f.subject, m);
+            return r.ok ? null : r.message;
+          }}
         />
       )}
     </ExamsPage>

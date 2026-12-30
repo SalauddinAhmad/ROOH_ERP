@@ -6,7 +6,8 @@ import { ExamsPage, useExamSubjects } from "@/components/app/exams-ui";
 import { PickFirst } from "@/components/app/academics-ui";
 import { FilterSelect, inputCls } from "@/components/app/forms";
 import { SCHOOL_TYPES, classesOfType } from "@/lib/academic-store";
-import { exams, useExams, weightsOf, type Weights } from "@/lib/exam-store";
+import { useExams, weightsOf, type Weights } from "@/lib/exam-store";
+import { saveWeights } from "@/lib/exam-config-client";
 
 export const Route = createFileRoute("/staff/exams/report-parameter")({
   head: () => ({
@@ -79,9 +80,9 @@ function ParamPage() {
 function Row({ cls, subject, init }: { cls: string; subject: string; init: Weights }) {
   const [w, setW] = useState(init);
   const total = w.exam + w.ct + w.cw + w.hw;
-  const save = () => {
-    const err = exams.saveWeights(cls, subject, w);
-    if (err) toast.error(err);
+  const save = async () => {
+    const r = await saveWeights(cls, subject, w);
+    if (!r.ok) toast.error(r.message);
     else toast.success(`${subject} saved`);
   };
   return (

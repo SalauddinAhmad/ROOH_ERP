@@ -7,7 +7,9 @@ import { DataTable, PrintBtn } from "@/components/app/forms";
 import { StudentIdLink } from "@/components/app/StudentId";
 import { fullName } from "@/lib/student-store";
 import { useAcademics } from "@/lib/academic-store";
-import { exams, rKey, termResult, useExams } from "@/lib/exam-store";
+import { rKey, termResult, useExams } from "@/lib/exam-store";
+import { setPublished } from "@/lib/exam-config-client";
+import type { Term } from "@/lib/academic-rules";
 
 export const Route = createFileRoute("/staff/exams/term-report")({
   head: () => ({
@@ -27,10 +29,11 @@ function TermReport() {
   const ranked = students
     .map((s) => ({ s, r: termResult(f.term, s.id, f.cls, f.sec, subs, ex) }))
     .sort((a, b) => b.r.gpa - a.r.gpa || b.r.avg - a.r.avg);
-  const toggle = () => {
+  const toggle = async () => {
     if (!published && ranked.some((x) => !x.r.complete))
       return void toast.error("Some term exam marks are missing — complete Make Term Result first");
-    exams.publish(key, !published);
+    const r = await setPublished(f.term as Term, f.cls, f.sec, !published);
+    if (!r.ok) return void toast.error(r.message);
     toast.success(published ? "Result unpublished" : "Result published to guardians");
   };
   return (
