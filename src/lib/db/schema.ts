@@ -272,6 +272,10 @@ export const feePayments = pgTable(
   (t) => [
     uniqueIndex("fee_payments_receipt_uq").on(t.receiptNo),
     index("fee_payments_student_idx").on(t.studentId),
+    check(
+      "fee_payments_maker_not_checker_ck",
+      sql`${t.decidedBy} is null or ${t.decidedBy} <> ${t.collectedBy}`,
+    ),
   ],
 );
 
@@ -312,7 +316,11 @@ export const financeLedger = pgTable(
     approvedBy: text("approved_by").references(() => employees.employeeId),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("finance_ledger_day_idx").on(t.day)],
+  (t) => [
+    index("finance_ledger_day_idx").on(t.day),
+    check("finance_ledger_direction_ck", sql`${t.direction} in ('in','out')`),
+    check("finance_ledger_amount_ck", sql`${t.amount} > 0`),
+  ],
 );
 
 /**

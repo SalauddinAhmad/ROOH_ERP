@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-30 — B5 (first slice): fee_payments maker≠checker check; finance_ledger direction and amount checks; updated_at set by the database on 35 tables (migration 0021, NOT VALID checks)
+- Pending: B5 left: VALIDATE CONSTRAINT on live data after checks; ledger/fee writers already append-only (0008); remaining B5 decisions with school
+- Checks: vitest 65 files / 594 tests pass; tsc clean; build node-server ok; new finance-db-guards test 7 pass
+
 ## 2026-12-30 — B4: student desk (exits, TC, incidents, houses, sold forms, certificate wording) moved to server tables 0020 with permission and maker-checker checks; UI rewired
 - Pending: Apply migrations 0019 and 0020 on deploy; SMS provider and SMS_API_KEY from school/IT; promotion and exam moves still cache-only until B7
 - Checks: vitest 64 files / 587 tests pass; tsc clean; build node-server ok
