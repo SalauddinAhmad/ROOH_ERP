@@ -53,14 +53,14 @@ function FeeInfoPage() {
     (r) => (!cls || r.className === cls || r.scope === "Global") && (!type || r.typeName === type),
   );
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
     if (d.scope === "Specific" && !d.className)
       return void toast.error("Select a class for a specific fee");
     if (d.amount <= 0) return void toast.error("Amount must be more than 0");
-    fees.saveFeeInfo({
+    const err = await fees.saveFeeInfo({
       id: edit?.id,
       scope: d.scope,
       branchId: d.branchId,
@@ -71,6 +71,7 @@ function FeeInfoPage() {
       recurring: d.recurring === "Yes",
       active: edit?.active ?? true,
     });
+    if (err) return void toast.error(err);
     toast.success(edit ? "Fee updated" : "Fee added");
     setEdit(null);
     setKey((k) => k + 1);
@@ -195,7 +196,11 @@ function FeeInfoPage() {
               cell: (r) => (
                 <div className="flex gap-2">
                   <GhostBtn onClick={() => start(r)}>Edit</GhostBtn>
-                  <GhostBtn onClick={() => fees.toggleFeeInfo(r.id)}>
+                  <GhostBtn
+                    onClick={() =>
+                      void fees.toggleFeeInfo(r.id).then((err) => err && toast.error(err))
+                    }
+                  >
                     {r.active ? "Deactivate" : "Activate"}
                   </GhostBtn>
                 </div>

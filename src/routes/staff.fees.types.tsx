@@ -42,11 +42,11 @@ function FeeTypesPage() {
   const removable = !!me && !deletionCheck(me.id);
   const rows = useFees((s) => s.feeTypes);
   const [key, setKey] = useState(0);
-  const add = (e: FormEvent<HTMLFormElement>) => {
+  const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
-    const err = fees.addFeeType(d.name, me?.id ?? "");
+    const err = await fees.addFeeType(d.name);
     if (err) return void toast.error(err);
     toast.success("Fee type added — waiting for approval");
     setKey((k) => k + 1);
@@ -87,8 +87,9 @@ function FeeTypesPage() {
                       <GhostBtn
                         tone="success"
                         onClick={() => {
-                          const err = fees.approveFeeType(r.id, me.id);
-                          if (err) toast.error(err);
+                          void fees.approveFeeType(r.id).then((err) => {
+                            if (err) toast.error(err);
+                          });
                         }}
                       >
                         Approve
@@ -98,8 +99,9 @@ function FeeTypesPage() {
                       <GhostBtn
                         tone="danger"
                         onClick={() => {
-                          const e = fees.removeFeeType(r.id, me?.id ?? "");
-                          if (e) toast.error(e);
+                          void fees.removeFeeType(r.id).then((e) => {
+                            if (e) toast.error(e);
+                          });
                         }}
                       >
                         Remove

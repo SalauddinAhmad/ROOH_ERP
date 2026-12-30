@@ -8,6 +8,14 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-30 — Fee types and fee amounts moved to the server (migration 0018, fee-config.server.ts, fee-config.functions.ts); maker != checker for fee type approval
+- Pending: Fee facilities, members, discount types, fee settings and invoice removal still browser-only; then academic, exam, SPR, calendar, HR, payroll, talent, ops, canteen, front, lead, workflow, settings
+- Checks: bunx vitest run 62 files / 568 tests pass; tsc clean; build node-server ok
+
+## 2026-12-30 — Guardian account-delete requests moved to the server (guardian_delete_requests, migration 0017): guardian session files the request, one pending per student, office decides with module.settings, approval closes login and ends portal sessions with audit row
+- Pending: 14 browser-only modules: fee, academic, exam, SPR, calendar, HR, payroll, talent, ops, canteen, front, lead, workflow, settings
+- Checks: bunx vitest run: 61 files, 559 tests passed; bunx tsc --noEmit clean; eslint clean on changed files
+
 ## 2026-12-30 — Guardian sign-in IP limit kept in the database (ip_attempts, migration 0016) so it is shared across processes and survives restarts.
 - Pending: Migration 0016 runs on the next deploy (deploy.sh applies it). Old rows are pruned now and then.
 - Checks: vitest: 60 files, 555 tests pass; tsc clean; eslint clean; production build passes

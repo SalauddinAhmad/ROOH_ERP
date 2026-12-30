@@ -6,6 +6,14 @@ import { getStudents } from "./student-store";
 import { approvalCheck, deletionCheck, can, getEmployee } from "./hr-store";
 import { closedDate, entryDateError, keyFor, releaseKey } from "./finance-store";
 import {
+  addFeeTypeFn,
+  approveFeeTypeFn,
+  loadFeeConfigFn,
+  removeFeeTypeFn,
+  saveFeeAmountFn,
+  toggleFeeAmountFn,
+} from "./fee-config.functions";
+import {
   addChargesFn,
   collectFeeFn,
   decideFeeReceiptFn,
@@ -368,52 +376,61 @@ export function priceApprovalCheck(row: FeeType | Facility | undefined, byId: st
   if (row.addedBy === byId) return "You added this — another person must approve it";
   return approvalCheck(employee, 0);
 }
+const serverBusy = () => ({
+  ok: false as const,
+  message: "The school server is busy. Please try again.",
+});
+
+/** Re-reads the fee types and fee amounts from the server. The server is the source of truth. */
+export async function refreshFeeConfig(): Promise<void> {
+  const res = await loadFeeConfigFn().catch(() => null);
+  if (!res || !res.ok) return;
+  store.set((s) => ({
+    ...s,
+    feeTypes: res.types.map((t): FeeType => ({
+      id: t.id,
+      name: t.name,
+      approved: t.approved,
+      addedBy: t.addedBy,
+      approvedBy: t.approvedBy ?? undefined,
+    })),
+    feeInfos: res.amounts.map((a): FeeInfo => ({ ...a })),
+  }));
+}
+
 export const fees = {
-  addFeeType(name: string, byId: string) {
-    if (store.get().feeTypes.some((t) => t.name.toLowerCase() === name.toLowerCase()))
-      return "This fee type already exists";
-    store.set((s) => ({
-      ...s,
-      feeTypes: [...s.feeTypes, { id: uid("FT-"), name, approved: false, addedBy: byId }],
-    }));
+  /** Adds a fee type as Pending. The server checks the name and records who added it. */
+  async addFeeType(name: string): Promise<string | null> {
+    const res = await addFeeTypeFn({ data: { name } }).catch(serverBusy);
+    if (!res.ok) return res.message;
+    await refreshFeeConfig();
     return null;
   },
-  approveFeeType(id: string, byId: string) {
-    const denied = priceApprovalCheck(
-      store.get().feeTypes.find((t) => t.id === id),
-      byId,
-    );
-    if (denied) return denied;
-    store.set((s) => ({
-      ...s,
-      feeTypes: s.feeTypes.map((t) =>
-        t.id === id ? { ...t, approved: true, approvedBy: byId } : t,
-      ),
-    }));
+  /** Approval is by another person; the server refuses the person who added the type. */
+  async approveFeeType(id: string): Promise<string | null> {
+    const res = await approveFeeTypeFn({ data: { id } }).catch(serverBusy);
+    if (!res.ok) return res.message;
+    await refreshFeeConfig();
     return null;
   },
-  removeFeeType(id: string, byId: string) {
-    const denied = deletionCheck(byId);
-    if (denied) return denied;
-    const t = store.get().feeTypes.find((x) => x.id === id);
-    if (t && store.get().feeInfos.some((f) => f.typeName === t.name))
-      return "Fee amounts still use this type";
-    store.set((s) => archiveRow(s, "feeTypes", id));
+  /** Archives the type. The server refuses while any fee amount still uses it. */
+  async removeFeeType(id: string): Promise<string | null> {
+    const res = await removeFeeTypeFn({ data: { id } }).catch(serverBusy);
+    if (!res.ok) return res.message;
+    await refreshFeeConfig();
     return null;
   },
-  saveFeeInfo(f: Omit<FeeInfo, "id"> & { id?: string | undefined }) {
-    store.set((s) => ({
-      ...s,
-      feeInfos: f.id
-        ? s.feeInfos.map((x) => (x.id === f.id ? { ...x, ...f, id: x.id } : x))
-        : [...s.feeInfos, { ...f, id: uid("FI-") }],
-    }));
+  async saveFeeInfo(f: Omit<FeeInfo, "id"> & { id?: string | undefined }): Promise<string | null> {
+    const res = await saveFeeAmountFn({ data: { ...f, id: f.id } }).catch(serverBusy);
+    if (!res.ok) return res.message;
+    await refreshFeeConfig();
+    return null;
   },
-  toggleFeeInfo(id: string) {
-    store.set((s) => ({
-      ...s,
-      feeInfos: s.feeInfos.map((x) => (x.id === id ? { ...x, active: !x.active } : x)),
-    }));
+  async toggleFeeInfo(id: string): Promise<string | null> {
+    const res = await toggleFeeAmountFn({ data: { id } }).catch(serverBusy);
+    if (!res.ok) return res.message;
+    await refreshFeeConfig();
+    return null;
   },
   /** A changed amount is a new price, so another person has to approve it again. */
   saveFacility(
@@ -703,6 +720,7 @@ type CollectMode = "Cash" | "Bank" | "bKash" | "Nagad" | "Other";
  * truth; this only caches it for the screens. Local-only rows from before the server was used are dropped.
  */
 export async function refreshFees(): Promise<void> {
+  await refreshFeeConfig();
   const res = await loadFeeStateFn().catch(() => null);
   if (!res || !res.ok) return;
   store.set((s) => ({

@@ -591,6 +591,48 @@ export const karzRepayments = pgTable(
  * A fee charged to one student for one month. Created once; voiding sets status Removed (never
  * deleted), and the partial unique index allows a voided fee to be charged again.
  */
+/** Fee kinds. A new type needs approval by another person before it can be charged. Archived, never erased. */
+export const feeTypes = pgTable(
+  "fee_types",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    approved: boolean("approved").notNull().default(false),
+    addedBy: text("added_by").notNull(),
+    approvedBy: text("approved_by"),
+    archived: boolean("archived").notNull().default(false),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("fee_types_name_uq")
+      .on(sql`lower(${t.name})`)
+      .where(sql`${t.archived} = false`),
+    check("fee_types_approver_ck", sql`${t.approvedBy} is null or ${t.approvedBy} <> ${t.addedBy}`),
+  ],
+);
+
+/** The amount of one fee type for every class or one class. Amounts are money: numeric(12,2). */
+export const feeAmounts = pgTable(
+  "fee_amounts",
+  {
+    id: text("id").primaryKey(),
+    scope: text("scope").notNull(),
+    branchId: text("branch_id").notNull().default(""),
+    typeName: text("type_name").notNull(),
+    className: text("class_name").notNull().default(""),
+    description: text("description").notNull().default(""),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    recurring: boolean("recurring").notNull().default(false),
+    active: boolean("active").notNull().default(true),
+    ...stamps,
+  },
+  (t) => [
+    check("fee_amounts_scope_ck", sql`${t.scope} in ('Global','Specific')`),
+    check("fee_amounts_amount_ck", sql`${t.amount} >= 0`),
+    check("fee_amounts_class_ck", sql`${t.scope} = 'Global' or length(${t.className}) > 0`),
+  ],
+);
+
 export const feeCharges = pgTable(
   "fee_charges",
   {

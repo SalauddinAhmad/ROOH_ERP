@@ -14,7 +14,9 @@ The ERP runs on the school's Hostinger VPS, every module is connected to the oth
 - Demo login fallback with seeded passwords is still active (removal only with approval, after all staff are in the DB).
 - The staff layout asks `serverMe` on opening. Only a server login is ended by the answer; a demo login stays signed in.
 - `requireStaff(perm)` is ready, but no module data is on the server yet, so it protects nothing so far.
-- Guardian hashing/OTP in browser; no real SMS.
+- Guardian passwords, lockout, login codes and account-delete requests are on the server (`guardian_delete_requests`, migration 0017); the browser keeps only copies. Real SMS provider and `SMS_API_KEY` on the VPS are still pending.
+- Fee types and fee amounts (price list) are on the server (migration 0018, `fee-config.server.ts`; approval is maker ≠ checker). Fee facilities, members, discount types, fee settings and invoice removal are still browser-only.
+- Browser-only modules still pending on the server: fee (remaining parts above), academic, exam, SPR, calendar, HR, payroll, talent, ops, canteen, front, lead, workflow, settings.
 - DB: no CHECK that approver ≠ collector (schema comment claims it); ledger/audit append-only not enforced; `updated_at` not automatic; NULL `session_id` weakens exam marks uniqueness; restore never tested.
 - Rules that wait for the owner's decision: section "Waiting for the owner's decision" in `docs/KNOWN_ISSUES.md`.
 
