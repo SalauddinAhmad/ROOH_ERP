@@ -9,7 +9,7 @@ import { StudentIdLink } from "./StudentId";
 import { PickFirst, useClassPicker, useClassStudents } from "./academics-ui";
 import { TERMS, useAcademics } from "@/lib/academic-store";
 import { fullName, type StudentRec } from "@/lib/student-store";
-import { rKey, termResult, useExams } from "@/lib/exam-store";
+import { rKey, termResult, useExams, type CourseTask } from "@/lib/exam-store";
 
 export function ExamsPage(props: {
   title: string;
@@ -158,11 +158,18 @@ export function MarkEntry({
 const fmt = (n: number | null) => (n === null ? "—" : String(Math.round(n * 10) / 10));
 
 /** Printable term report card for one student (used by Term Report and the student record). */
-export function ReportCard({ student, term }: { student: StudentRec; term: string }) {
+export function ReportCard({
+  student,
+  term,
+  tasks,
+}: {
+  student: StudentRec;
+  term: string;
+  tasks: readonly CourseTask[];
+}) {
   const subs = useExamSubjects(student.className);
   const ex = useExams((s) => s);
-  useAcademics((s) => s.tasks); // re-render when CT/CW/HW marks change
-  const r = termResult(term, student.id, student.className, student.section, subs, ex);
+  const r = termResult(term, student.id, student.className, student.section, subs, tasks, ex);
   const beh = ex.behaviour[rKey(term, student.className, student.section)]?.[student.id];
   const published = ex.published[rKey(term, student.className, student.section)];
   return (

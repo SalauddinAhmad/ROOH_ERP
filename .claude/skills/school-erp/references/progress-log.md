@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-31 — B6 rest: coursework readers (diary, term report, promotion, student record, portal results and tasks) moved to server; termResult takes tasks as input; guardian coursework read added
+- Pending: B7 HR/payroll, ops, canteen, rest; apply migrations 0019-0025 on deploy; VALIDATE NOT VALID checks; push branch to main (blocked earlier)
+- Checks: vitest 68 files / 641 tests pass; tsc clean; eslint clean on changed files
+
 ## 2026-12-31 — B6 completed in code: coursework, monthly reports, promotion, publish flag, routine file and eligibility moved to server; UI rewired
 - Pending: B7 HR/payroll, ops, canteen, rest; B8; apply migrations 0019-0025 only via deploy with approval; switch coursework readers off browser cache
 - Checks: vitest 68 files / 639 tests pass; tsc clean; eslint clean on changed files

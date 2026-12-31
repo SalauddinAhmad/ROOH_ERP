@@ -14,6 +14,7 @@ import { CLASSES, SECTIONS_LIST, SESSIONS } from "@/lib/student-store";
 import { TERMS } from "@/lib/academic-store";
 import { PROMOTION_TYPES, termResult, useExams } from "@/lib/exam-store";
 import { promoteStudents } from "@/lib/exam-config-client";
+import { useClassTasks } from "@/lib/academic-tasks-client";
 
 export const Route = createFileRoute("/staff/exams/promotion")({
   head: () => ({
@@ -27,6 +28,7 @@ function Promotion() {
   const students = useClassStudents(pick.cls, pick.sec);
   const subs = useExamSubjects(pick.cls);
   const ex = useExams((s) => s);
+  const tasks = useClassTasks(pick.cls, pick.sec, pick.ready);
   const next = CLASSES[CLASSES.indexOf(pick.cls as (typeof CLASSES)[number]) + 1] ?? "";
   const [toSession, setToSession] = useState(""),
     [toClass, setToClass] = useState(""),
@@ -44,7 +46,7 @@ function Promotion() {
     setSel(
       students
         .filter((s) => {
-          const r = termResult(final, s.id, pick.cls, pick.sec, subs, ex);
+          const r = termResult(final, s.id, pick.cls, pick.sec, subs, tasks, ex);
           return r.complete && !r.failed;
         })
         .map((s) => s.id),

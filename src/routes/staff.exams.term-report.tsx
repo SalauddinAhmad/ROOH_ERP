@@ -7,9 +7,9 @@ import { PickFirst, useClassStudents } from "@/components/app/academics-ui";
 import { DataTable, PrintBtn } from "@/components/app/forms";
 import { StudentIdLink } from "@/components/app/StudentId";
 import { fullName } from "@/lib/student-store";
-import { useAcademics } from "@/lib/academic-store";
 import { rKey, termResult, useExams } from "@/lib/exam-store";
 import { fetchPublished, setPublished } from "@/lib/exam-config-client";
+import { useClassTasks } from "@/lib/academic-tasks-client";
 import type { Term } from "@/lib/academic-rules";
 
 export const Route = createFileRoute("/staff/exams/term-report")({
@@ -24,7 +24,7 @@ function TermReport() {
   const students = useClassStudents(f.cls, f.sec);
   const subs = useExamSubjects(f.cls);
   const ex = useExams((s) => s);
-  useAcademics((s) => s.tasks);
+  const tasks = useClassTasks(f.cls, f.sec, f.ready);
   const key = rKey(f.term, f.cls, f.sec);
   // Publish state is read from the server for this class and section; the cache is only a mirror.
   const [pub, setPub] = useState<{ key: string; on: boolean } | null>(null);
@@ -40,7 +40,7 @@ function TermReport() {
   }, [f.ready, f.term, f.cls, f.sec, key]);
   const published = pub?.key === key ? pub.on : false;
   const ranked = students
-    .map((s) => ({ s, r: termResult(f.term, s.id, f.cls, f.sec, subs, ex) }))
+    .map((s) => ({ s, r: termResult(f.term, s.id, f.cls, f.sec, subs, tasks, ex) }))
     .sort((a, b) => b.r.gpa - a.r.gpa || b.r.avg - a.r.avg);
   const toggle = async () => {
     if (!published && ranked.some((x) => !x.r.complete))
@@ -105,7 +105,7 @@ function TermReport() {
           </Card>
           <div className="space-y-4">
             {ranked.map((x) => (
-              <ReportCard key={x.s.id} student={x.s} term={f.term} />
+              <ReportCard key={x.s.id} student={x.s} term={f.term} tasks={tasks} />
             ))}
           </div>
         </>

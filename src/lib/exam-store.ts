@@ -3,7 +3,7 @@
 // eligibility and promotion rules. Every record is keyed by Student ID.
 import { createBrowserStore } from "./browser-store";
 import { archiveRow, type WithArchive } from "./archive";
-import { getAcademics, type Term } from "./academic-store";
+import type { Task, Term } from "./academic-store";
 import { getStudents, students as studentActions, type FileMeta } from "./student-store";
 import { today } from "./dates";
 
@@ -148,6 +148,12 @@ export const gradeOf = (pct: number, s: State = store.get(), cls?: string) => {
   );
 };
 
+/** The coursework fields result maths reads. Load them from the server (fetchTasks / listMyCoursework). */
+export type CourseTask = Pick<
+  Task,
+  "kind" | "term" | "className" | "section" | "subject" | "marks" | "fullMarks"
+>;
+
 /** Average % a student scored in the term's tasks of one kind for a subject (null when none marked). */
 function taskPct(
   kind: string,
@@ -156,8 +162,9 @@ function taskPct(
   sec: string,
   subject: string,
   id: string,
+  tasks: readonly CourseTask[],
 ) {
-  const ts = getAcademics().tasks.filter(
+  const ts = tasks.filter(
     (t) =>
       t.kind === kind &&
       t.term === term &&
@@ -188,14 +195,15 @@ export function termResult(
   cls: string,
   sec: string,
   subjects: string[],
+  tasks: readonly CourseTask[],
   s: State = store.get(),
 ) {
   const rows: SubjectResult[] = subjects.map((subject) => {
     const w = weightsOf(cls, subject, s);
     const exam = s.examMarks[rKey(term, cls, sec, subject)]?.[studentId] ?? null;
-    const ct = taskPct("Class Test", term, cls, sec, subject, studentId);
-    const cw = taskPct("Class Work", term, cls, sec, subject, studentId);
-    const hw = taskPct("Home Work", term, cls, sec, subject, studentId);
+    const ct = taskPct("Class Test", term, cls, sec, subject, studentId, tasks);
+    const cw = taskPct("Class Work", term, cls, sec, subject, studentId, tasks);
+    const hw = taskPct("Home Work", term, cls, sec, subject, studentId, tasks);
     // Parts with no marks yet are left out and the rest re-weighted, so missing coursework never counts as zero.
     const parts: [number | null, number][] = [
       [exam, w.exam],

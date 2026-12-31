@@ -144,6 +144,17 @@ export const guardianSignOutFn = createServerFn({ method: "POST" }).handler(asyn
 });
 
 /** The guardian asks the office to close the app login. Only the signed-in guardian's own student is used. */
+/** Guardian portal: class coursework for the signed-in student, with only that student's marks. */
+export const guardianCourseworkFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { dbConfigured } = await import("./db/client.server");
+  if (!dbConfigured()) return null;
+  const { guardianFromToken, GUARDIAN_COOKIE } = await import("./guardian-session.server");
+  const g = await guardianFromToken(getCookie(GUARDIAN_COOKIE));
+  if (!g) return null;
+  const { listCourseworkForStudent } = await import("./academic-tasks.server");
+  return listCourseworkForStudent(g.studentId);
+});
+
 export const requestGuardianDeleteFn = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ reason: z.string().max(500) }).parse(d))
   .handler(async ({ data }) => {

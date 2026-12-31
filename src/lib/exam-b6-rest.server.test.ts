@@ -97,6 +97,23 @@ describe("coursework tasks", () => {
   });
 });
 
+describe("guardian coursework read", () => {
+  it("gives a student the class tasks with only their own marks", async () => {
+    const rows = await tasks.listCourseworkForStudent("S-100");
+    expect(rows.length).toBeGreaterThan(0);
+    for (const t of rows) {
+      expect(Object.keys(t.marks).every((k) => k === "S-100")).toBe(true);
+      expect(t.marks["S-101"]).toBeUndefined();
+    }
+    const withMark = rows.find((t) => t.marks["S-100"] === 40);
+    expect(withMark?.title).toBe("CT - 1");
+  });
+
+  it("returns nothing for a Student ID that is not on the roster", async () => {
+    expect(await tasks.listCourseworkForStudent("S-999")).toEqual([]);
+  });
+});
+
 describe("promotion", () => {
   it("moves a Passed student to the next class and records it", async () => {
     const r = await promo.promoteStudents(admin, {

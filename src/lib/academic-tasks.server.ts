@@ -205,3 +205,45 @@ export async function listTasks(
     by: r.addedBy ?? "",
   }));
 }
+
+/**
+ * Guardian side: the class tasks of one student's class & section, carrying only that student's
+ * marks. No staff session; the caller must already have verified the guardian session.
+ */
+export async function listCourseworkForStudent(studentId: string): Promise<TaskOut[]> {
+  const { db } = getDb();
+  const [st] = await db
+    .select({ className: students.className, section: students.section })
+    .from(students)
+    .where(eq(students.studentId, studentId))
+    .limit(1);
+  if (!st?.className || !st.section) return [];
+  const rows = await db
+    .select()
+    .from(academicTasks)
+    .where(
+      and(
+        eq(academicTasks.className, st.className),
+        eq(academicTasks.section, st.section),
+        isNull(academicTasks.archivedAt),
+      ),
+    );
+  return rows.map((r) => {
+    const all = (r.marks ?? {}) as Record<string, number>;
+    const mine = all[studentId];
+    return {
+      id: r.id,
+      kind: r.kind as TaskKind,
+      term: r.term as Term,
+      date: r.taskDate,
+      className: r.className,
+      section: r.section,
+      subject: r.subject,
+      title: r.title,
+      details: r.details,
+      fullMarks: r.fullMarks,
+      marks: mine === undefined ? {} : { [studentId]: mine },
+      by: "",
+    };
+  });
+}

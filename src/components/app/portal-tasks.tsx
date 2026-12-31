@@ -1,6 +1,7 @@
 import { usePortalStudent } from "./context";
 import { Empty, ListCard, PortalPage, dmy } from "./portal-ui";
-import { useAcademics, type TaskKind } from "@/lib/academic-store";
+import type { TaskKind } from "@/lib/academic-store";
+import { useMyCoursework } from "@/lib/academic-tasks-client";
 
 /** Shared list for Class Work / Homework / Class Test — teacher-entered tasks for the student's class. */
 export function TaskList({
@@ -13,11 +14,9 @@ export function TaskList({
   fallback?: { subject: string; title: string; due: string; done: boolean }[];
 }) {
   const s = usePortalStudent();
-  const tasks = useAcademics((a) =>
-    a.tasks
-      .filter((t) => t.kind === kind && t.className === s.className && t.section === s.section)
-      .sort((x, y) => y.date.localeCompare(x.date)),
-  );
+  const tasks = useMyCoursework()
+    .filter((t) => t.kind === kind && t.className === s.className && t.section === s.section)
+    .sort((x, y) => y.date.localeCompare(x.date));
   return (
     <PortalPage title={title} subtitle={`${s.className} · Section ${s.section}`}>
       {tasks.length ? (

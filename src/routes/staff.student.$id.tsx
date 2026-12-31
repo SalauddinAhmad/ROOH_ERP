@@ -26,6 +26,7 @@ import { useFinance } from "@/lib/finance-store";
 import { useOps } from "@/lib/ops-store";
 import { useLeads } from "@/lib/lead-store";
 import { DAYS, TERMS, classKey, useAcademics } from "@/lib/academic-store";
+import { useClassTasks } from "@/lib/academic-tasks-client";
 import { useSpr } from "@/lib/spr-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { ReportCard } from "@/components/app/exams-ui";
@@ -82,6 +83,7 @@ function StudentRecordPage() {
   const teacherName = (teacherId: string) =>
     hr.employees.find((e) => e.id === teacherId)?.name || "Not assigned";
   const s = sst.students.find((x) => x.id === id);
+  const classTasks = useClassTasks(s?.className ?? "", s?.section ?? "", !!s);
   // Record access: full (module.students) or class-only for a teacher; money hidden from class access.
   const emp = useEmployeeCtx();
   const perms = permsOf(emp, hr);
@@ -116,7 +118,7 @@ function StudentRecordPage() {
     })
     .sort((a, b) => b.date.localeCompare(a.date));
   const present = att.filter((a) => a.mark !== "A").length;
-  const marks = ast.tasks
+  const marks = classTasks
     .filter((t) => t.marks[id] !== undefined)
     .map((t) => ({ t, got: t.marks[id] ?? 0 }))
     .sort((a, b) => b.t.date.localeCompare(a.t.date));
@@ -154,7 +156,7 @@ function StudentRecordPage() {
   const flags = profile ?? applicant;
   const groups = ast.groups.filter((g) => g.members.includes(id));
   const extras = ast.extras.filter((e) => e.students.includes(id));
-  const assignments = ast.tasks.filter(
+  const assignments = classTasks.filter(
     (t) => t.marks[id] !== undefined || (t.className === s.className && t.section === s.section),
   );
   const targets = pst.targets.filter((t) => t.studentId === id);
@@ -874,7 +876,7 @@ function StudentRecordPage() {
           {tab === "Exams & Results" && (
             <>
               {TERMS.map((t) => (
-                <ReportCard key={t} student={s} term={t} />
+                <ReportCard key={t} student={s} term={t} tasks={classTasks} />
               ))}
               <div className="grid gap-5 lg:grid-cols-2">
                 <Card title="Promotions">

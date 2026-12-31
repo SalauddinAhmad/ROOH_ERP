@@ -4,6 +4,7 @@ import { Empty, PortalPage } from "@/components/app/portal-ui";
 import { Card } from "@/components/app/ui";
 import { TERMS, useAcademics } from "@/lib/academic-store";
 import { getExams, rKey, termResult, useExams } from "@/lib/exam-store";
+import { useMyCoursework } from "@/lib/academic-tasks-client";
 
 export const Route = createFileRoute("/portal/results")({
   head: () => ({
@@ -19,7 +20,7 @@ function Results() {
   const s = usePortalStudent();
   const published = useExams((x) => x.published);
   useExams((x) => x.examMarks); // re-render when marks change
-  useAcademics((a) => a.tasks);
+  const tasks = useMyCoursework();
   const subjects = useAcademics((a) =>
     a.subjects
       .filter((x) => x.className === s.className && x.approved && x.examEligible)
@@ -34,7 +35,7 @@ function Results() {
     >
       {!terms.length && <Empty text="Results will appear here once the school publishes them" />}
       {terms.map((t) => {
-        const r = termResult(t, s.id, s.className, s.section, subjects, getExams());
+        const r = termResult(t, s.id, s.className, s.section, subjects, tasks, getExams());
         return (
           <div key={t} className="space-y-3">
             <Card>

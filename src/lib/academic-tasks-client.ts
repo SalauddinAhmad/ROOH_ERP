@@ -1,7 +1,9 @@
 // Browser side of coursework (class tests, homework, classwork, term projects) and their marks.
 // The server is the source of truth: every write goes to the server first, and only a confirmed
 // save is mirrored into the local academics cache that other pages still read (removed in B7).
+import { useEffect, useState } from "react";
 import { archiveTaskFn, listTasksFn, saveTaskFn, setTaskMarksFn } from "./academic-tasks.functions";
+import { guardianCourseworkFn } from "./guardian-login.functions";
 import { academics, getAcademics, type Task } from "./academic-store";
 import type { Term, TaskKind } from "./academic-rules";
 
@@ -91,6 +93,51 @@ export async function archiveTask(id: string): Promise<TaskOutcome> {
 }
 
 /** Live (non-archived) coursework for one class and section, or null when refused or offline. */
+/** Guardian portal: the signed-in student's class coursework (their own marks only). Null when not signed in. */
+export async function fetchMyCoursework(): Promise<Task[] | null> {
+  try {
+    const rows = await guardianCourseworkFn();
+    return rows ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Guardian portal: the signed-in student's coursework, loaded once from the server. */
+export function useMyCoursework(): Task[] {
+  const [rows, setRows] = useState<Task[]>([]);
+  useEffect(() => {
+    let live = true;
+    void fetchMyCoursework().then((r) => {
+      if (live && r) setRows(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return rows;
+}
+
+/**
+ * Staff pages: a class & section's coursework, read from the server. Empty until the first load.
+ * Result maths and report pages use this instead of the browser cache.
+ */
+export function useClassTasks(cls: string, sec: string, ready = true): Task[] {
+  const key = `${cls}|${sec}`;
+  const [got, setGot] = useState<{ key: string; rows: Task[] } | null>(null);
+  useEffect(() => {
+    if (!ready || !cls || !sec) return;
+    let live = true;
+    void fetchTasks(cls, sec).then((rows) => {
+      if (live && rows) setGot({ key, rows });
+    });
+    return () => {
+      live = false;
+    };
+  }, [ready, cls, sec, key]);
+  return got?.key === key ? got.rows : [];
+}
+
 export async function fetchTasks(className: string, section: string): Promise<Task[] | null> {
   try {
     const rows = await listTasksFn({ data: { className, section } });

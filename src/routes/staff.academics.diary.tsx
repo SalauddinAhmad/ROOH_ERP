@@ -27,6 +27,7 @@ import {
 import { fullName } from "@/lib/student-store";
 import { TERMS, academics, useAcademics, type Term } from "@/lib/academic-store";
 import { fmtDate } from "@/lib/portal-data";
+import { useClassTasks } from "@/lib/academic-tasks-client";
 import { autoComplete } from "@/lib/workflow-store";
 import { today } from "@/lib/dates";
 
@@ -52,9 +53,7 @@ function DiaryPage() {
     [key, setKey] = useState(0);
   const students = useClassStudents(pick.cls, pick.sec);
   const subjects = useSubjects(pick.cls);
-  const tasks = useAcademics((s) =>
-    s.tasks.filter((t) => t.className === pick.cls && t.section === pick.sec && t.term === term),
-  );
+  const tasks = useClassTasks(pick.cls, pick.sec, pick.ready).filter((t) => t.term === term);
   const entries = useAcademics((s) =>
     s.diary.filter((d) => d.className === pick.cls && d.section === pick.sec),
   ).sort((a, b) => b.date.localeCompare(a.date));
