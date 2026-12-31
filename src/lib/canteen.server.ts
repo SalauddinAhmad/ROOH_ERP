@@ -1,0 +1,578 @@
+// Server-only: canteen wallet and stock (Batch 2). Sales, top-ups, wallet controls, stock moves and
+// refunds each run in one transaction. The rows they change are locked first (SELECT ... FOR UPDATE),
+// so two clicks or two tills cannot both spend the same wallet or the last item. Every write takes an
+// advisory lock on its idempotency key, so a double click or a retry returns the first result and
+// never creates a second sale, top-up, receipt or refund. Callers must already be signed in
+// (canteen.functions.ts). Maker ≠ checker is enforced here and by a database CHECK.
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { getDb } from "./db/client.server";
+import {
+  auditLog,
+  canteenItems,
+  canteenRefunds,
+  canteenSaleLines,
+  canteenSales,
+  canteenStockMoves,
+  canteenWalletEntries,
+  canteenWallets,
+  closedPeriods,
+  employees,
+  financeSettings,
+  students,
+} from "./db/schema";
+import type { StaffIdentity } from "./auth.server";
+import { serverPermsOf, type Permission } from "./hr-store";
+import { approvalProblem } from "./finance-controls-rules";
+import { today } from "./dates";
+import {
+  blockedItemProblem,
+  cartProblem,
+  dailyLimitProblem,
+  money,
+  refundDecisionProblem,
+  stockDelta,
+  topUpProblem,
+  walletProblem,
+  type StockKind,
+} from "./canteen-rules";
+
+export type CanteenResult =
+  { ok: true; id?: string; replayed?: boolean } | { ok: false; message: string };
+
+type Tx = Parameters<Parameters<ReturnType<typeof getDb>["db"]["transaction"]>[0]>[0];
+type Cart = { itemId: string; qty: number }[];
+const fail = (message: string): CanteenResult => ({ ok: false, message });
+const newId = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
+const num = (v: string | number) => Number(v);
+
+/** The actor must be active, have module.canteen and the specific permission (from the server role table). */
+async function loadActor(tx: Tx, identity: StaffIdentity, permission: Permission) {
+  const [row] = await tx
+    .select({ role: employees.role, loginActive: employees.loginActive })
+    .from(employees)
+    .where(eq(employees.employeeId, identity.employeeId));
+  if (!row || !row.loginActive) return null;
+  const perms = serverPermsOf(row.role);
+  if (!perms.includes("module.canteen") || !perms.includes(permission)) return null;
+  return { employeeId: identity.employeeId, role: row.role, perms };
+}
+
+/** Serialises every request that carries the same idempotency key. */
+async function lockKey(tx: Tx, scope: string, key: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${scope}:${key}`}))`);
+}
+
+async function periodClosed(tx: Tx, day: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ month: closedPeriods.month })
+    .from(closedPeriods)
+    .where(eq(closedPeriods.month, day.slice(0, 7)));
+  return Boolean(row);
+}
+
+/** Student ID (active students) or Employee ID (active logins). Case-insensitive, as issued. */
+async function resolvePerson(tx: Tx, id: string) {
+  const key = id.trim();
+  if (!key) return null;
+  const [s] = await tx
+    .select({ studentId: students.studentId })
+    .from(students)
+    .where(
+      and(
+        sql`lower(${students.studentId}) = lower(${key})`,
+        sql`lower(${students.status}) = 'active'`,
+      ),
+    );
+  if (s) return { personId: s.studentId, studentId: s.studentId as string | null };
+  const [e] = await tx
+    .select({ id: employees.employeeId })
+    .from(employees)
+    .where(
+      and(sql`lower(${employees.employeeId}) = lower(${key})`, eq(employees.loginActive, true)),
+    );
+  return e ? { personId: e.id, studentId: null } : null;
+}
+
+/** Creates the wallet if needed, then locks it. Every balance change goes through this lock. */
+async function lockWallet(tx: Tx, personId: string, studentId: string | null) {
+  await tx
+    .insert(canteenWallets)
+    .values({ personId, studentId })
+    .onConflictDoNothing({ target: canteenWallets.personId });
+  const [w] = await tx
+    .select()
+    .from(canteenWallets)
+    .where(eq(canteenWallets.personId, personId))
+    .for("update");
+  if (!w) throw new Error("wallet row missing after insert");
+  return w;
+}
+
+async function audit(
+  tx: Tx,
+  actorId: string,
+  action: string,
+  entity: string,
+  entityId: string,
+  details: Record<string, unknown>,
+) {
+  await tx.insert(auditLog).values({ actorId, action, entity, entityId, details });
+}
+
+/** Adds a top-up to a person's wallet. A repeat of the same key returns the first receipt. */
+export async function recordTopUp(
+  input: { personId: string; amount: number; reference: string; idempotencyKey: string },
+  identity: StaffIdentity,
+): Promise<CanteenResult> {
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const actor = await loadActor(tx, identity, "canteen.wallet");
+    if (!actor) return fail("You do not have permission for this canteen action");
+    if (await periodClosed(tx, today())) return fail("This accounting period is closed");
+    const key = `topup:${input.idempotencyKey}`;
+    await lockKey(tx, "canteen", key);
+    const [prior] = await tx
+      .select({
+        id: canteenWalletEntries.id,
+        personId: canteenWalletEntries.personId,
+        amount: canteenWalletEntries.amount,
+      })
+      .from(canteenWalletEntries)
+      .where(eq(canteenWalletEntries.idempotencyKey, key));
+    if (prior) {
+      if (prior.personId !== input.personId || num(prior.amount) !== money(input.amount))
+        return fail("This request key was already used for a different top-up");
+      return { ok: true, id: prior.id, replayed: true };
+    }
+    const problem = topUpProblem(input.amount, input.reference);
+    if (problem) return fail(problem);
+    const person = await resolvePerson(tx, input.personId);
+    if (!person) return fail("Student / Employee ID was not found");
+    const [dup] = await tx
+      .select({ id: canteenWalletEntries.id })
+      .from(canteenWalletEntries)
+      .where(
+        and(
+          eq(canteenWalletEntries.kind, "Recharge"),
+          sql`lower(${canteenWalletEntries.ref}) = lower(${input.reference.trim()})`,
+        ),
+      );
+    if (dup) return fail("This recharge reference is already recorded");
+    await lockWallet(tx, person.personId, person.studentId);
+    const id = newId("TOPUP");
+    const amount = money(input.amount);
+    await tx.insert(canteenWalletEntries).values({
+      id,
+      personId: person.personId,
+      kind: "Recharge",
+      amount: amount.toFixed(2),
+      ref: input.reference.trim(),
+      idempotencyKey: key,
+      byId: actor.employeeId,
+    });
+    await tx
+      .update(canteenWallets)
+      .set({ balance: sql`${canteenWallets.balance} + ${amount.toFixed(2)}` })
+      .where(eq(canteenWallets.personId, person.personId));
+    await audit(tx, actor.employeeId, "canteen.topup", "canteen_wallet_entries", id, {
+      personId: person.personId,
+      amount,
+    });
+    return { ok: true, id };
+  });
+}
+
+/** Freezes a wallet, sets a daily limit (0 = none) and blocks menu items for one person. */
+export async function setWalletControl(
+  input: { personId: string; frozen: boolean; dailyLimit: number; blockedItems: string[] },
+  identity: StaffIdentity,
+): Promise<CanteenResult> {
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const actor = await loadActor(tx, identity, "canteen.wallet");
+    if (!actor) return fail("You do not have permission for this canteen action");
+    const person = await resolvePerson(tx, input.personId);
+    if (!person) return fail("Student / Employee ID was not found");
+    if (!Number.isFinite(input.dailyLimit) || input.dailyLimit < 0 || input.dailyLimit > 10_000_000)
+      return fail("Enter a valid daily limit");
+    const blocked = [...new Set(input.blockedItems)];
+    if (blocked.length) {
+      const found = await tx
+        .select({ id: canteenItems.id })
+        .from(canteenItems)
+        .where(inArray(canteenItems.id, blocked));
+      if (found.length !== blocked.length)
+        return fail("Enter a valid person, limit and menu items");
+    }
+    await lockWallet(tx, person.personId, person.studentId);
+    const limit = money(input.dailyLimit);
+    await tx
+      .update(canteenWallets)
+      .set({ frozen: input.frozen, dailyLimit: limit.toFixed(2), blockedItems: blocked })
+      .where(eq(canteenWallets.personId, person.personId));
+    await audit(
+      tx,
+      actor.employeeId,
+      "canteen.wallet_control",
+      "canteen_wallets",
+      person.personId,
+      {
+        frozen: input.frozen,
+        dailyLimit: limit,
+        blockedItems: blocked,
+      },
+    );
+    return { ok: true, id: person.personId };
+  });
+}
+
+/**
+ * Sells a cart. Cash sales need no wallet. Wallet sales debit the wallet under lock. Stock is locked
+ * per item in a fixed order (by id) so two sales cannot deadlock. The sale key is checked first, so a
+ * retry after a lost reply returns the same sale.
+ */
+export async function checkout(
+  input: {
+    idempotencyKey: string;
+    cart: Cart;
+    mode: "Cash" | "Wallet";
+    personId: string;
+    tendered: number;
+  },
+  identity: StaffIdentity,
+): Promise<CanteenResult> {
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const actor = await loadActor(tx, identity, "canteen.sell");
+    if (!actor) return fail("You do not have permission for this canteen action");
+    if (await periodClosed(tx, today())) return fail("This accounting period is closed");
+    const key = `sale:${input.idempotencyKey}`;
+    await lockKey(tx, "canteen", key);
+    const [prior] = await tx
+      .select({ id: canteenSales.id, personId: canteenSales.personId, mode: canteenSales.mode })
+      .from(canteenSales)
+      .where(eq(canteenSales.idempotencyKey, key));
+    if (prior) {
+      if (prior.mode !== input.mode || prior.personId !== input.personId.trim())
+        return fail("This request key was already used for a different sale");
+      return { ok: true, id: prior.id, replayed: true };
+    }
+    const problem = cartProblem(input.cart);
+    if (problem) return fail(problem);
+    if (input.mode === "Wallet" && !input.personId.trim())
+      return fail("Student / Employee ID was not found");
+    const person = input.personId.trim() ? await resolvePerson(tx, input.personId) : null;
+    if (input.personId.trim() && !person) return fail("Student / Employee ID was not found");
+    const items = await tx
+      .select()
+      .from(canteenItems)
+      .where(
+        inArray(
+          canteenItems.id,
+          input.cart.map((c) => c.itemId),
+        ),
+      )
+      .orderBy(canteenItems.id)
+      .for("update");
+    const byId = new Map(items.map((i) => [i.id, i]));
+    const lines = [];
+    for (const c of input.cart) {
+      const item = byId.get(c.itemId);
+      if (!item || !item.active || c.qty > item.stock)
+        return fail("An item is unavailable or has insufficient stock");
+      lines.push({
+        itemId: item.id,
+        name: item.name,
+        qty: c.qty,
+        price: num(item.price),
+        cost: num(item.cost),
+      });
+    }
+    const total = money(lines.reduce((n, l) => n + l.qty * l.price, 0));
+    if (!(total > 0)) return fail("Invalid sale total");
+    let wallet: Awaited<ReturnType<typeof lockWallet>> | null = null;
+    if (person) {
+      wallet = await lockWallet(tx, person.personId, person.studentId);
+      const blocked = blockedItemProblem(
+        (wallet.blockedItems as string[]) ?? [],
+        input.cart.map((c) => c.itemId),
+      );
+      if (blocked) return fail(blocked);
+    }
+    if (input.mode === "Wallet" && person && wallet) {
+      const balance = num(wallet.balance);
+      const frozenProblem = walletProblem(balance, total, wallet.frozen);
+      if (frozenProblem) return fail(frozenProblem);
+      const [spent] = await tx
+        .select({ n: sql<string>`coalesce(sum(${canteenSales.total}), 0)` })
+        .from(canteenSales)
+        .where(
+          and(
+            eq(canteenSales.personId, person.personId),
+            eq(canteenSales.day, today()),
+            eq(canteenSales.refunded, false),
+          ),
+        );
+      const limit = dailyLimitProblem(num(spent?.n ?? 0), total, num(wallet.dailyLimit));
+      if (limit) return fail(limit);
+    }
+    if (input.mode === "Cash" && (!Number.isFinite(input.tendered) || input.tendered < total))
+      return fail("Cash received must cover the total");
+
+    const saleId = newId("POS");
+    const tendered = input.mode === "Cash" ? money(input.tendered) : total;
+    await tx.insert(canteenSales).values({
+      id: saleId,
+      idempotencyKey: key,
+      day: today(),
+      personId: person?.personId ?? "",
+      studentId: person?.studentId ?? null,
+      mode: input.mode,
+      total: total.toFixed(2),
+      tendered: tendered.toFixed(2),
+      change: input.mode === "Cash" ? money(tendered - total).toFixed(2) : "0",
+      byId: actor.employeeId,
+    });
+    await tx.insert(canteenSaleLines).values(
+      lines.map((l) => ({
+        saleId,
+        itemId: l.itemId,
+        name: l.name,
+        qty: l.qty,
+        price: l.price.toFixed(2),
+        cost: l.cost.toFixed(2),
+      })),
+    );
+    for (const l of lines) {
+      await tx
+        .update(canteenItems)
+        .set({ stock: sql`${canteenItems.stock} - ${l.qty}` })
+        .where(eq(canteenItems.id, l.itemId));
+      await tx.insert(canteenStockMoves).values({
+        id: `${saleId}-${l.itemId}`,
+        itemId: l.itemId,
+        qty: -l.qty,
+        kind: "Sale",
+        ref: saleId,
+        idempotencyKey: `sale-move:${saleId}:${l.itemId}`,
+        byId: actor.employeeId,
+      });
+    }
+    if (input.mode === "Wallet" && person) {
+      await tx.insert(canteenWalletEntries).values({
+        id: saleId,
+        personId: person.personId,
+        kind: "Purchase",
+        amount: (-total).toFixed(2),
+        ref: saleId,
+        idempotencyKey: `purchase:${saleId}`,
+        byId: actor.employeeId,
+      });
+      await tx
+        .update(canteenWallets)
+        .set({ balance: sql`${canteenWallets.balance} - ${total.toFixed(2)}` })
+        .where(eq(canteenWallets.personId, person.personId));
+    }
+    await audit(tx, actor.employeeId, "canteen.sale", "canteen_sales", saleId, {
+      mode: input.mode,
+      total,
+      lines: lines.length,
+      personId: person?.personId ?? "",
+    });
+    return { ok: true, id: saleId };
+  });
+}
+
+/** Receives, wastes or counts stock. Stock can never go below zero. A repeat key is a no-op. */
+export async function recordStockMove(
+  input: { itemId: string; kind: StockKind; qty: number; ref: string; idempotencyKey: string },
+  identity: StaffIdentity,
+): Promise<CanteenResult> {
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const actor = await loadActor(tx, identity, "canteen.stock");
+    if (!actor) return fail("You do not have permission for this canteen action");
+    const key = `stock:${input.idempotencyKey}`;
+    await lockKey(tx, "canteen", key);
+    const [prior] = await tx
+      .select({ id: canteenStockMoves.id })
+      .from(canteenStockMoves)
+      .where(eq(canteenStockMoves.idempotencyKey, key));
+    if (prior) return { ok: true, id: prior.id, replayed: true };
+    if (!input.ref.trim())
+      return fail("Select an item, valid whole quantity and store reference / reason");
+    const [item] = await tx
+      .select()
+      .from(canteenItems)
+      .where(eq(canteenItems.id, input.itemId))
+      .for("update");
+    if (!item) return fail("Select an item, valid whole quantity and store reference / reason");
+    const change = stockDelta(item.stock, input.kind, input.qty);
+    if ("problem" in change) return fail(change.problem);
+    const id = newId("STOCK");
+    await tx
+      .update(canteenItems)
+      .set({ stock: sql`${canteenItems.stock} + ${change.delta}` })
+      .where(eq(canteenItems.id, item.id));
+    await tx.insert(canteenStockMoves).values({
+      id,
+      itemId: item.id,
+      qty: change.delta,
+      kind: input.kind,
+      ref: input.ref.trim(),
+      idempotencyKey: key,
+      byId: actor.employeeId,
+    });
+    await audit(tx, actor.employeeId, "canteen.stock_move", "canteen_stock_moves", id, {
+      itemId: item.id,
+      kind: input.kind,
+      delta: change.delta,
+    });
+    return { ok: true, id };
+  });
+}
+
+/** A cashier asks for a refund. One open request per sale; the sale must be in an open period. */
+export async function requestRefund(
+  input: { saleId: string; reason: string; restock: boolean },
+  identity: StaffIdentity,
+): Promise<CanteenResult> {
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const actor = await loadActor(tx, identity, "canteen.sell");
+    if (!actor) return fail("You do not have permission for this canteen action");
+    const [sale] = await tx
+      .select()
+      .from(canteenSales)
+      .where(eq(canteenSales.id, input.saleId))
+      .for("update");
+    if (!sale || sale.refunded) return fail("Sale already refunded or a request is pending");
+    const [open] = await tx
+      .select({ id: canteenRefunds.id })
+      .from(canteenRefunds)
+      .where(and(eq(canteenRefunds.saleId, sale.id), sql`${canteenRefunds.status} <> 'Rejected'`));
+    if (open) return fail("Sale already refunded or a request is pending");
+    if (await periodClosed(tx, sale.day)) return fail("The sale's accounting period is closed");
+    if (!input.reason.trim()) return fail("Refund reason is required");
+    const id = newId("REFUND");
+    await tx.insert(canteenRefunds).values({
+      id,
+      saleId: sale.id,
+      reason: input.reason.trim(),
+      restock: input.restock,
+      requestedBy: actor.employeeId,
+    });
+    await audit(tx, actor.employeeId, "canteen.refund_request", "canteen_refunds", id, {
+      saleId: sale.id,
+      restock: input.restock,
+    });
+    return { ok: true, id };
+  });
+}
+
+/**
+ * Another authorised employee approves or rejects. Approval needs finance.approve and the school
+ * approval limit. Wallet sales are credited back in the same transaction, and stock is restored
+ * only when the request asked for it.
+ */
+export async function decideRefund(
+  input: { refundId: string; decision: "Approve" | "Reject" },
+  identity: StaffIdentity,
+): Promise<CanteenResult> {
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const actor = await loadActor(tx, identity, "canteen.refund");
+    if (!actor) return fail("You do not have permission for this canteen action");
+    const [refund] = await tx
+      .select()
+      .from(canteenRefunds)
+      .where(eq(canteenRefunds.id, input.refundId))
+      .for("update");
+    if (!refund || refund.status !== "Pending") return fail("Refund is no longer pending");
+    const [sale] = await tx
+      .select()
+      .from(canteenSales)
+      .where(eq(canteenSales.id, refund.saleId))
+      .for("update");
+    if (!sale || sale.refunded) return fail("Refund is no longer pending");
+    const separation = refundDecisionProblem(refund.requestedBy, sale.byId, actor.employeeId);
+    if (separation) return fail(separation);
+    if (await periodClosed(tx, sale.day)) return fail("The sale's accounting period is closed");
+    const approve = input.decision === "Approve";
+    if (approve) {
+      const [limit] = await tx.select().from(financeSettings).where(eq(financeSettings.id, 1));
+      if (!limit) return fail("The finance approval limit is not set");
+      const problem = approvalProblem(
+        { role: actor.role, perms: actor.perms },
+        num(sale.total),
+        num(limit.approvalLimit),
+      );
+      if (problem) return fail(problem);
+    }
+    const [decided] = await tx
+      .update(canteenRefunds)
+      .set({
+        status: approve ? "Approved" : "Rejected",
+        decidedBy: actor.employeeId,
+        decidedAt: new Date(),
+      })
+      .where(and(eq(canteenRefunds.id, refund.id), eq(canteenRefunds.status, "Pending")))
+      .returning({ id: canteenRefunds.id });
+    if (!decided) return fail("Refund is no longer pending");
+    if (approve) {
+      await tx
+        .update(canteenSales)
+        .set({ refunded: true })
+        .where(and(eq(canteenSales.id, sale.id), eq(canteenSales.refunded, false)));
+      if (refund.restock) {
+        const lines = await tx
+          .select()
+          .from(canteenSaleLines)
+          .where(eq(canteenSaleLines.saleId, sale.id));
+        for (const l of lines) {
+          await tx
+            .update(canteenItems)
+            .set({ stock: sql`${canteenItems.stock} + ${l.qty}` })
+            .where(eq(canteenItems.id, l.itemId));
+          await tx.insert(canteenStockMoves).values({
+            id: `${refund.id}-${l.itemId}`,
+            itemId: l.itemId,
+            qty: l.qty,
+            kind: "Refund",
+            ref: refund.id,
+            idempotencyKey: `refund-move:${refund.id}:${l.itemId}`,
+            byId: actor.employeeId,
+          });
+        }
+      }
+      if (sale.mode === "Wallet" && sale.personId) {
+        await lockWallet(tx, sale.personId, sale.studentId);
+        await tx.insert(canteenWalletEntries).values({
+          id: refund.id,
+          personId: sale.personId,
+          kind: "Refund",
+          amount: sale.total,
+          ref: sale.id,
+          idempotencyKey: `refund:${refund.id}`,
+          byId: actor.employeeId,
+        });
+        await tx
+          .update(canteenWallets)
+          .set({ balance: sql`${canteenWallets.balance} + ${sale.total}` })
+          .where(eq(canteenWallets.personId, sale.personId));
+      }
+    }
+    await audit(
+      tx,
+      actor.employeeId,
+      `canteen.refund_${approve ? "approve" : "reject"}`,
+      "canteen_refunds",
+      refund.id,
+      {
+        saleId: sale.id,
+        total: num(sale.total),
+      },
+    );
+    return { ok: true, id: refund.id };
+  });
+}

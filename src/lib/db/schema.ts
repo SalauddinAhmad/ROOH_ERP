@@ -1628,3 +1628,189 @@ export const exitInterviews = pgTable(
     check("exit_interviews_reasons_ck", sql`jsonb_typeof(${t.reasons}) = 'array'`),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Canteen wallet and stock (Batch 2). Money is numeric(12,2). Stock and wallet balance may never go
+// negative: each is checked by the database, and the server locks the row before changing it.
+// Ledger, stock moves and sale lines are append-only (guards in drizzle/0029_b7_canteen.sql).
+// ---------------------------------------------------------------------------
+
+/** Menu item and its on-hand stock. `stock` only changes through canteen_stock_moves. */
+export const canteenItems = pgTable(
+  "canteen_items",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    category: text("category").notNull(),
+    price: numeric("price", { precision: 12, scale: 2 }).notNull(),
+    cost: numeric("cost", { precision: 12, scale: 2 }).notNull(),
+    stock: integer("stock").notNull().default(0),
+    reorder: integer("reorder").notNull().default(0),
+    allergens: text("allergens").notNull().default(""),
+    active: boolean("active").notNull().default(true),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("canteen_items_name_uq").on(sql`lower(${t.name})`),
+    check("canteen_items_price_ck", sql`${t.price} > 0`),
+    check("canteen_items_cost_ck", sql`${t.cost} >= 0`),
+    check("canteen_items_stock_ck", sql`${t.stock} >= 0`),
+    check("canteen_items_reorder_ck", sql`${t.reorder} >= 0`),
+  ],
+);
+
+/** Prepaid wallet per person (Student ID or Employee ID). `balance` is a liability, never food revenue. */
+export const canteenWallets = pgTable(
+  "canteen_wallets",
+  {
+    personId: text("person_id").primaryKey(),
+    studentId: text("student_id"),
+    balance: numeric("balance", { precision: 12, scale: 2 }).notNull().default("0"),
+    frozen: boolean("frozen").notNull().default(false),
+    dailyLimit: numeric("daily_limit", { precision: 12, scale: 2 }).notNull().default("0"),
+    blockedItems: jsonb("blocked_items").notNull().default([]),
+    ...stamps,
+  },
+  (t) => [
+    check("canteen_wallets_balance_ck", sql`${t.balance} >= 0`),
+    check("canteen_wallets_limit_ck", sql`${t.dailyLimit} >= 0`),
+  ],
+);
+
+/** Wallet ledger. Recharge adds, Purchase subtracts, Refund adds back. Append-only. */
+export const canteenWalletEntries = pgTable(
+  "canteen_wallet_entries",
+  {
+    id: text("id").primaryKey(),
+    personId: text("person_id").notNull(),
+    kind: text("kind").notNull(),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    ref: text("ref").notNull(),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("canteen_wallet_entries_person_idx").on(t.personId),
+    check("canteen_wallet_entries_kind_ck", sql`${t.kind} in ('Recharge','Purchase','Refund')`),
+    check(
+      "canteen_wallet_entries_sign_ck",
+      sql`(${t.kind} = 'Purchase' and ${t.amount} < 0) or (${t.kind} <> 'Purchase' and ${t.amount} > 0)`,
+    ),
+    uniqueIndex("canteen_wallet_recharge_ref_uq")
+      .on(sql`lower(${t.ref})`)
+      .where(sql`${t.kind} = 'Recharge'`),
+  ],
+);
+
+/** A checkout. `idempotencyKey` is unique, so a double click or retry cannot create a second sale. */
+export const canteenSales = pgTable(
+  "canteen_sales",
+  {
+    id: text("id").primaryKey(),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+    day: date("day").notNull(),
+    personId: text("person_id").notNull().default(""),
+    studentId: text("student_id"),
+    mode: text("mode").notNull(),
+    total: numeric("total", { precision: 12, scale: 2 }).notNull(),
+    tendered: numeric("tendered", { precision: 12, scale: 2 }).notNull(),
+    change: numeric("change", { precision: 12, scale: 2 }).notNull().default("0"),
+    refunded: boolean("refunded").notNull().default(false),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("canteen_sales_person_day_idx").on(t.personId, t.day),
+    check("canteen_sales_mode_ck", sql`${t.mode} in ('Cash','Wallet')`),
+    check("canteen_sales_total_ck", sql`${t.total} > 0`),
+    check("canteen_sales_tendered_ck", sql`${t.tendered} >= ${t.total} and ${t.change} >= 0`),
+  ],
+);
+
+/** The items of one sale, with the price and cost at the moment of sale. Append-only. */
+export const canteenSaleLines = pgTable(
+  "canteen_sale_lines",
+  {
+    saleId: text("sale_id")
+      .notNull()
+      .references(() => canteenSales.id),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => canteenItems.id),
+    name: text("name").notNull(),
+    qty: integer("qty").notNull(),
+    price: numeric("price", { precision: 12, scale: 2 }).notNull(),
+    cost: numeric("cost", { precision: 12, scale: 2 }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.saleId, t.itemId] }),
+    check("canteen_sale_lines_qty_ck", sql`${t.qty} > 0`),
+  ],
+);
+
+/** Every change to stock, with its reason. Append-only; stock on canteen_items must equal the sum. */
+export const canteenStockMoves = pgTable(
+  "canteen_stock_moves",
+  {
+    id: text("id").primaryKey(),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => canteenItems.id),
+    qty: integer("qty").notNull(),
+    kind: text("kind").notNull(),
+    ref: text("ref").notNull(),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "canteen_stock_moves_kind_ck",
+      sql`${t.kind} in ('Receive','Waste','Count','Sale','Refund')`,
+    ),
+  ],
+);
+
+/**
+ * A refund request on one sale. The requester can never decide it (maker ≠ checker, also checked
+ * by the database). Only one open or approved refund per sale.
+ */
+export const canteenRefunds = pgTable(
+  "canteen_refunds",
+  {
+    id: text("id").primaryKey(),
+    saleId: text("sale_id")
+      .notNull()
+      .references(() => canteenSales.id),
+    reason: text("reason").notNull(),
+    restock: boolean("restock").notNull(),
+    status: text("status").notNull().default("Pending"),
+    requestedBy: text("requested_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    decidedBy: text("decided_by").references(() => employees.employeeId),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("canteen_refunds_open_sale_uq")
+      .on(t.saleId)
+      .where(sql`${t.status} <> 'Rejected'`),
+    check("canteen_refunds_status_ck", sql`${t.status} in ('Pending','Approved','Rejected')`),
+    check(
+      "canteen_refunds_decided_ck",
+      sql`(${t.status} = 'Pending' and ${t.decidedBy} is null) or (${t.status} <> 'Pending' and ${t.decidedBy} is not null)`,
+    ),
+    check(
+      "canteen_refunds_maker_checker_ck",
+      sql`${t.decidedBy} is null or ${t.decidedBy} <> ${t.requestedBy}`,
+    ),
+  ],
+);
