@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-31 — B7 Batch 0: academic class-section and subject removal/rename now check lesson plans, diary and project groups on the server (academic-usage.server.ts, functions, client); commit 25e01ef
+- Pending: Subject/section tasks, routine, extras, weekly, substitutes still browser-only; exam fresh-read on reopen not separately verified; Batches 1-6 not started
+- Checks: bunx vitest run: 75 files, 699 tests pass; tsc --noEmit clean; eslint clean on changed files
+
 ## 2026-12-31 — Exams & Results: server snapshot (staff: module.exams or module.students; guardian: own child's class, rows and timetable) hydrates the browser copy on every exam page open; result maths unchanged; 15 route loaders; tests exam-snapshot.server.test.ts (9) and exam-store-hydrate.test.ts (5)
 - Pending: Writes still mirror to the browser copy; result maths still runs in the browser; monthly report and admit-card pages still read the copy; migrations 0019-0027 not applied; nothing committed
 - Checks: vitest 74 files / 694 tests pass; tsc exit 0; eslint exit 0 on changed files
