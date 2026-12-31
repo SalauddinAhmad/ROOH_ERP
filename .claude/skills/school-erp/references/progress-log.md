@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-01 — B7 Batch 5: HR talent, front office and admission leads on the server (migration 0032, shared idempotent write guard, rules and PGlite tests)
+- Pending: Batch 6 final audit; UI rewiring of talent, front and lead pages; student and recruit feedback; request edit/cancel; task edit/delete; migration 0032 not yet applied to the live DB
+- Checks: bunx vitest run: 88 files, 858 tests pass; bunx tsc --noEmit exit 0; eslint on Batch 5 files clean (after --fix)
+
 ## 2027-01-01 — B7 batch 4 on feat/b7-workflow-settings: workflow and school settings on the server (migration 0031 with wf_*/st_* tables and triggers; workflow and settings server modules and wrappers; canSeeRequest restricted_finance rule fixed and tested; PGlite tests for approvals, evidence, maker-checker, visibility, idempotency, settings constraints); IMPLEMENTATION_STATUS updated with the browser-store restricted_finance difference
 - Pending: Batch 4 not on the server: request edit, task cancel, closed-period checks, deletes; UI still on browser stores; migrations 0019-0031 not applied to any database; Batch 5 (talent, front, lead, spr, calendar) and Batch 6 (final audit) not started
 - Checks: bunx vitest run: 84 files, 797 tests pass; bunx tsc --noEmit exit 0; bunx eslint on changed files exit 0 (after eslint --fix autoformat)

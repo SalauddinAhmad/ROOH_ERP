@@ -2537,3 +2537,306 @@ export const stAttPeriods = pgTable(
     uniqueIndex("st_att_periods_session_name_uq").on(t.sessionName, sql`lower(${t.name})`),
   ],
 );
+
+// ---------- Batch 5: HR evaluation, recruitment, daily task, front office, admission leads ----------
+
+/**
+ * Idempotency keys for Batch 5 writes. Same key + same payload fingerprint replays the stored result;
+ * the same key with a different payload is refused. Append-only.
+ */
+export const writeKeys = pgTable("write_keys", {
+  key: text("key").primaryKey(),
+  scope: text("scope").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  resultId: text("result_id").notNull(),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Staff evaluations. Evaluator and target are Employee IDs; one evaluation per (kind, target, evaluator, month). */
+export const hrEvaluations = pgTable(
+  "hr_evaluations",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(),
+    targetId: text("target_id").notNull(),
+    byId: text("by_id").notNull(),
+    month: text("month").notNull(),
+    lines: jsonb("lines").notNull(),
+    score: integer("score").notNull(),
+    band: text("band").notNull(),
+    approval: text("approval").notNull(),
+    decidedBy: text("decided_by"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    ...stamps,
+  },
+  (t) => [
+    check("hr_evals_kind_ck", sql`${t.kind} in ('teacher-hod','teacher-coord','hod-teacher','coord-teacher','admin-hr')`),
+    check("hr_evals_no_self_ck", sql`${t.targetId} <> ${t.byId}`),
+    check("hr_evals_month_ck", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("hr_evals_score_ck", sql`${t.score} between 0 and 100`),
+    check("hr_evals_band_ck", sql`${t.band} in ('Excellent','Good','Fair','Poor')`),
+    check("hr_evals_approval_ck", sql`${t.approval} in ('Pending','Approved','Rejected')`),
+    // Only the admin-hr kind waits for HR; the others are approved on save.
+    check(
+      "hr_evals_approval_kind_ck",
+      sql`(${t.kind} = 'admin-hr') or (${t.approval} = 'Approved')`,
+    ),
+    // A decision exists exactly when the evaluation is no longer Pending, and the decider is neither party.
+    check(
+      "hr_evals_decision_ck",
+      sql`((${t.approval} = 'Pending') = (${t.decidedBy} is null))
+        and (${t.decidedBy} is null or (${t.decidedBy} <> ${t.byId} and ${t.decidedBy} <> ${t.targetId}))`,
+    ),
+    uniqueIndex("hr_evals_once_uq").on(t.kind, t.targetId, t.byId, t.month),
+    index("hr_evals_target_idx").on(t.targetId, t.month),
+  ],
+);
+
+export const recRequests = pgTable(
+  "rec_requests",
+  {
+    id: text("id").primaryKey(),
+    type: text("type").notNull(),
+    count: integer("count").notNull(),
+    deadline: date("deadline").notNull(),
+    status: text("status").notNull().default("Pending"),
+    requestedBy: text("requested_by").notNull(),
+    ...stamps,
+  },
+  (t) => [
+    check("rec_requests_type_ck", sql`${t.type} in ('Academic','Admin','Support Staff')`),
+    check("rec_requests_count_ck", sql`${t.count} between 1 and 100`),
+    check("rec_requests_status_ck", sql`${t.status} in ('Pending','Approved','Rejected','Filled')`),
+  ],
+);
+
+export const recApplicants = pgTable(
+  "rec_applicants",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    applyType: text("apply_type").notNull(),
+    appliedFor: text("applied_for").notNull(),
+    phone: text("phone").notNull().default(""),
+    status: text("status").notNull().default("Pending"),
+    interviewScores: jsonb("interview_scores").notNull().default(sql`'{}'::jsonb`),
+    recommendation: text("recommendation"),
+    ...stamps,
+  },
+  (t) => [
+    check(
+      "rec_applicants_status_ck",
+      sql`${t.status} in ('Pending','Call for Interview','Interview Done','Recruited','Not Recruited')`,
+    ),
+    check("rec_applicants_apply_ck", sql`${t.applyType} in ('Teacher','Staff','Administration')`),
+    check(
+      "rec_applicants_rec_ck",
+      sql`${t.recommendation} is null or ${t.recommendation} in ('Recruit','Hold','Reject')`,
+    ),
+    check("rec_applicants_scores_ck", sql`jsonb_typeof(${t.interviewScores}) = 'object'`),
+  ],
+);
+
+/** Daily task for one staff member. Status Done always carries doneAt. */
+export const hrTasks = pgTable(
+  "hr_tasks",
+  {
+    id: text("id").primaryKey(),
+    due: date("due").notNull(),
+    task: text("task").notNull(),
+    priority: text("priority").notNull().default("Normal"),
+    assigneeId: text("assignee_id").notNull(),
+    status: text("status").notNull().default("To do"),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    createdBy: text("created_by").notNull(),
+    ...stamps,
+  },
+  (t) => [
+    check("hr_tasks_status_ck", sql`${t.status} in ('To do','In progress','Done')`),
+    check("hr_tasks_priority_ck", sql`${t.priority} in ('Normal','High')`),
+    check("hr_tasks_done_ck", sql`(${t.status} = 'Done') = (${t.doneAt} is not null)`),
+    check("hr_tasks_text_ck", sql`length(trim(${t.task})) between 1 and 300`),
+    index("hr_tasks_assignee_idx").on(t.assigneeId, t.due),
+  ],
+);
+
+const fileColumns = {
+  fileName: text("file_name"),
+  fileType: text("file_type"),
+  fileSize: integer("file_size"),
+};
+
+export const foComplaints = pgTable(
+  "fo_complaints",
+  {
+    id: text("id").primaryKey(),
+    date: date("date").notNull(),
+    type: text("type").notNull(),
+    by: text("by").notNull(),
+    mobile: text("mobile").notNull(),
+    details: text("details").notNull(),
+    status: text("status").notNull().default("Open"),
+    resolution: text("resolution").notNull().default(""),
+    ...fileColumns,
+    ...stamps,
+  },
+  (t) => [
+    check("fo_complaints_status_ck", sql`${t.status} in ('Open','In progress','Resolved')`),
+    check(
+      "fo_complaints_resolved_ck",
+      sql`${t.status} <> 'Resolved' or length(trim(${t.resolution})) > 0`,
+    ),
+    check("fo_complaints_mobile_ck", sql`${t.mobile} ~ '^(\\+?880|0)1[3-9][0-9]{8}$'`),
+    check("fo_complaints_file_ck", sql`${t.fileSize} is null or ${t.fileSize} between 1 and 5242880`),
+  ],
+);
+
+export const foPostal = pgTable(
+  "fo_postal",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(),
+    date: date("date").notNull(),
+    fromParty: text("from_party").notNull(),
+    toParty: text("to_party").notNull(),
+    ref: text("ref").notNull(),
+    address: text("address").notNull().default(""),
+    note: text("note").notNull().default(""),
+    ...fileColumns,
+    ...stamps,
+  },
+  (t) => [
+    check("fo_postal_kind_ck", sql`${t.kind} in ('dispatch','receive')`),
+    check("fo_postal_file_ck", sql`${t.fileSize} is null or ${t.fileSize} between 1 and 5242880`),
+    uniqueIndex("fo_postal_ref_uq").on(t.kind, sql`lower(${t.ref})`),
+  ],
+);
+
+export const foVisitors = pgTable(
+  "fo_visitors",
+  {
+    id: text("id").primaryKey(),
+    date: date("date").notNull(),
+    name: text("name").notNull(),
+    purpose: text("purpose").notNull(),
+    mobile: text("mobile").notNull(),
+    meet: text("meet").notNull().default(""),
+    inTime: text("in_time").notNull(),
+    outTime: text("out_time"),
+    ...stamps,
+  },
+  (t) => [
+    check("fo_visitors_times_ck", sql`${t.outTime} is null or ${t.outTime} > ${t.inTime}`),
+    check("fo_visitors_mobile_ck", sql`${t.mobile} ~ '^(\\+?880|0)1[3-9][0-9]{8}$'`),
+  ],
+);
+
+export const foNotices = pgTable(
+  "fo_notices",
+  {
+    id: text("id").primaryKey(),
+    audience: text("audience").notNull(),
+    name: text("name").notNull(),
+    description: text("description").notNull(),
+    fromDate: date("from_date").notNull(),
+    toDate: date("to_date").notNull(),
+    smsStatus: text("sms_status").notNull().default("Not requested"),
+    ...fileColumns,
+    ...stamps,
+  },
+  (t) => [
+    check("fo_notices_audience_ck", sql`${t.audience} in ('Student','Academic','Admin')`),
+    check("fo_notices_sms_ck", sql`${t.smsStatus} in ('Not requested','Waiting for SMS service')`),
+    check("fo_notices_dates_ck", sql`${t.toDate} >= ${t.fromDate}`),
+  ],
+);
+
+export const foEvents = pgTable(
+  "fo_events",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    type: text("type").notNull(),
+    date: date("date").notNull(),
+    startTime: text("start_time").notNull(),
+    endTime: text("end_time").notNull(),
+    venue: text("venue").notNull(),
+    organizer: text("organizer").notNull().default(""),
+    audience: text("audience").notNull().default(""),
+    description: text("description").notNull().default(""),
+    ...stamps,
+  },
+  (t) => [
+    check("fo_events_time_ck", sql`${t.endTime} > ${t.startTime}`),
+    check(
+      "fo_events_type_ck",
+      sql`${t.type} in ('Academic','Cultural','Sports','Religious','Meeting','Holiday','Other')`,
+    ),
+    index("fo_events_venue_date_idx").on(sql`lower(${t.venue})`, t.date),
+  ],
+);
+
+/** Admission leads. Phone is stored as given and normalised; the normalised phone is unique. */
+export const leadLeads = pgTable(
+  "lead_leads",
+  {
+    id: text("id").primaryKey(),
+    source: text("source").notNull(),
+    campaign: text("campaign").notNull().default(""),
+    guardian: text("guardian").notNull(),
+    phone: text("phone").notNull(),
+    phoneNorm: text("phone_norm").notNull(),
+    email: text("email").notNull().default(""),
+    child: text("child").notNull().default(""),
+    classWanted: text("class_wanted").notNull().default(""),
+    area: text("area").notNull().default(""),
+    stage: text("stage").notNull().default("New"),
+    lostReason: text("lost_reason").notNull().default(""),
+    nextFollowUp: date("next_follow_up"),
+    applicantFormNo: text("applicant_form_no"),
+    studentId: text("student_id"),
+    ...stamps,
+  },
+  (t) => [
+    check(
+      "lead_leads_stage_ck",
+      sql`${t.stage} in ('New','Contacted','Interested','Visit scheduled','Visited','Applied','Admitted','Lost')`,
+    ),
+    check("lead_leads_phone_ck", sql`${t.phoneNorm} ~ '^01[3-9][0-9]{8}$'`),
+    check("lead_leads_guardian_ck", sql`length(trim(${t.guardian})) between 1 and 80`),
+    check("lead_leads_lost_ck", sql`${t.stage} <> 'Lost' or length(trim(${t.lostReason})) > 0`),
+    check(
+      "lead_leads_applied_ck",
+      sql`${t.stage} not in ('Applied','Admitted') or ${t.applicantFormNo} is not null`,
+    ),
+    check(
+      "lead_leads_admitted_ck",
+      sql`${t.stage} <> 'Admitted' or ${t.studentId} is not null`,
+    ),
+    uniqueIndex("lead_leads_phone_uq").on(t.phoneNorm),
+  ],
+);
+
+/** Lead contact log. Append-only: each activity is one row. */
+export const leadActivities = pgTable(
+  "lead_activities",
+  {
+    id: text("id").primaryKey(),
+    leadId: text("lead_id")
+      .notNull()
+      .references(() => leadLeads.id),
+    kind: text("kind").notNull(),
+    outcome: text("outcome").notNull().default(""),
+    note: text("note").notNull().default(""),
+    byId: text("by_id").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "lead_activities_kind_ck",
+      sql`${t.kind} in ('Call','SMS','WhatsApp','Email','Meeting / Visit','Note')`,
+    ),
+    check("lead_activities_note_ck", sql`${t.kind} <> 'Note' or length(trim(${t.note})) > 0`),
+    index("lead_activities_lead_idx").on(t.leadId, t.at),
+  ],
+);

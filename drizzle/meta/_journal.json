@@ -225,6 +225,13 @@
       "when": 1798741725386,
       "tag": "0031_b7_workflow_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798743208811,
+      "tag": "0032_b7_talent_front_leads",
+      "breakpoints": true
     }
   ]
 }

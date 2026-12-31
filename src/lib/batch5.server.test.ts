@@ -1,0 +1,527 @@
+import { describe, it, expect, beforeAll, vi } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+import * as schema from "./db/schema";
+import type { StaffIdentity } from "./auth.server";
+import { EVAL_CRITERIA, INTERVIEW_CRITERIA } from "./talent-rules";
+import { LEAD_SOURCES } from "./lead-rules";
+import { COMPLAINT_TYPES } from "./front-rules";
+
+// Batch 5 (talent, front office, leads) on the server, on an in-memory PostgreSQL with every committed
+// migration applied (including 0032). PGlite runs one connection, so the repeat-submit cases are
+// sequential: they prove the replay path, not multi-connection lock contention.
+const pg = new PGlite();
+const testDb = drizzle(pg, { schema });
+
+vi.mock("./db/client.server", () => ({
+  getDb: () => ({ db: testDb }),
+  dbConfigured: () => true,
+  pingDb: async () => ({ ok: true }),
+}));
+
+const DRIZZLE_DIR = join(process.cwd(), "drizzle");
+const who = (employeeId: string, name: string, role: string): StaffIdentity => ({
+  employeeId,
+  name,
+  role,
+});
+const chairman = who("EMP-104", "Chairman", "super_admin");
+const principal = who("EMP-103", "Principal", "hr_admin"); // module.hr + module.front-office
+const teacher = who("EMP-101", "Subject Teacher", "teacher"); // neither
+
+const idOf = (r: { ok: boolean; id?: string }): string => r.id ?? "";
+const replayedOf = (r: object): boolean => (r as { replayed?: boolean }).replayed === true;
+const msgOf = (r: { ok: boolean; message?: string }): string => r.message ?? "";
+const q = async <T>(sql: string) => (await pg.query<T>(sql)).rows;
+
+let talent: typeof import("./talent.server");
+let front: typeof import("./front.server");
+let lead: typeof import("./lead.server");
+
+const adminLines = EVAL_CRITERIA["admin-hr"].map((criterion) => ({
+  criterion,
+  rating: "Excellent" as const,
+}));
+const ivScores = Object.fromEntries(INTERVIEW_CRITERIA.map((c) => [c, 5]));
+
+describe("Batch 5 on the server", () => {
+  beforeAll(async () => {
+    const files = readdirSync(DRIZZLE_DIR)
+      .filter((f) => /^\d{4}_.*\.sql$/.test(f))
+      .sort();
+    for (const f of files) {
+      const sql = readFileSync(join(DRIZZLE_DIR, f), "utf8");
+      await pg.exec(sql.split("--> statement-breakpoint").join("\n"));
+    }
+    await pg.query(`INSERT INTO employees (employee_id, name, username, role, login_active) VALUES
+      ('EMP-000', 'Managing Director', 'md.admin', 'super_admin', true),
+      ('EMP-101', 'Subject Teacher', NULL, 'teacher', true),
+      ('EMP-102', 'Section Head', NULL, 'teacher', true),
+      ('EMP-103', 'Principal', NULL, 'hr_admin', true),
+      ('EMP-104', 'Chairman', NULL, 'super_admin', true),
+      ('EMP-106', 'Accountant', NULL, 'accountant', true),
+      ('EMP-107', 'Outsider', NULL, 'staff', true),
+      ('EMP-108', 'Locked Staff', NULL, 'staff', false)`);
+    await pg.query(`INSERT INTO applicants (form_no, status) VALUES ('FRM-2027-001', 'Applied')`);
+    await pg.query(
+      `INSERT INTO students (student_id, name) VALUES ('RIS-2027-001', 'Admitted Child')`,
+    );
+    talent = await import("./talent.server");
+    front = await import("./front.server");
+    lead = await import("./lead.server");
+  });
+
+  // ---------- HR talent ----------
+
+  it("refuses a self-evaluation", async () => {
+    const r = await talent.submitEvaluation(
+      {
+        kind: "admin-hr",
+        targetId: "EMP-103",
+        month: "2027-01",
+        lines: adminLines,
+        idempotencyKey: "EV-SELF-0001",
+      },
+      principal,
+    );
+    expect(r.ok).toBe(false);
+    expect(msgOf(r)).toBe("You cannot evaluate yourself");
+  });
+
+  it("saves an admin-hr evaluation as Pending with the spec score (all Excellent = 100, Excellent band)", async () => {
+    const r = await talent.submitEvaluation(
+      {
+        kind: "admin-hr",
+        targetId: "EMP-101",
+        month: "2027-01",
+        lines: adminLines,
+        idempotencyKey: "EV-ADMIN-0001",
+      },
+      principal,
+    );
+    expect(r.ok).toBe(true);
+    const [row] = await q<{ score: number; band: string; approval: string }>(
+      `SELECT score, band, approval FROM hr_evaluations WHERE id='${idOf(r)}'`,
+    );
+    expect(row).toEqual({ score: 100, band: "Excellent", approval: "Pending" });
+  });
+
+  it("allows only one evaluation per (kind, target, evaluator, month)", async () => {
+    const r = await talent.submitEvaluation(
+      {
+        kind: "admin-hr",
+        targetId: "EMP-101",
+        month: "2027-01",
+        lines: adminLines,
+        idempotencyKey: "EV-ADMIN-0002",
+      },
+      principal,
+    );
+    expect(r.ok).toBe(false);
+    expect(msgOf(r)).toBe("This person already evaluated that employee for the month");
+  });
+
+  it("refuses an evaluation from a login without module.hr", async () => {
+    const r = await talent.submitEvaluation(
+      {
+        kind: "admin-hr",
+        targetId: "EMP-103",
+        month: "2027-01",
+        lines: adminLines,
+        idempotencyKey: "EV-TEACH-0001",
+      },
+      teacher,
+    );
+    expect(r.ok).toBe(false);
+    expect(msgOf(r)).toBe("You do not have access to this section");
+  });
+
+  it("lets a different manager decide a Pending evaluation, but never the evaluator", async () => {
+    const id = (
+      await q<{ id: string }>(
+        `SELECT id FROM hr_evaluations WHERE by_id='EMP-103' AND target_id='EMP-101'`,
+      )
+    )[0]!.id;
+    const own = await talent.decideEvaluation(
+      { id, decision: "Approved", idempotencyKey: "DEC-OWN-0001" },
+      principal,
+    );
+    expect(own.ok).toBe(false);
+    expect(msgOf(own)).toBe("The evaluator cannot approve their own evaluation");
+
+    const ok = await talent.decideEvaluation(
+      { id, decision: "Approved", idempotencyKey: "DEC-CHK-0001" },
+      chairman,
+    );
+    expect(ok.ok).toBe(true);
+    const [row] = await q<{ approval: string; decided_by: string }>(
+      `SELECT approval, decided_by FROM hr_evaluations WHERE id='${id}'`,
+    );
+    expect(row).toEqual({ approval: "Approved", decided_by: "EMP-104" });
+
+    const again = await talent.decideEvaluation(
+      { id, decision: "Rejected", idempotencyKey: "DEC-AGAIN-0001" },
+      chairman,
+    );
+    expect(again.ok).toBe(false);
+    expect(msgOf(again)).toBe("This evaluation is already decided");
+  });
+
+  it("replays the same key and payload, and refuses the same key with a different payload", async () => {
+    const first = await talent.createRecRequest(
+      { type: "Academic", count: 2, deadline: "2027-03-01", idempotencyKey: "RR-REPLAY-0001" },
+      principal,
+    );
+    const again = await talent.createRecRequest(
+      { type: "Academic", count: 2, deadline: "2027-03-01", idempotencyKey: "RR-REPLAY-0001" },
+      principal,
+    );
+    expect(first.ok).toBe(true);
+    expect(again.ok).toBe(true);
+    expect(replayedOf(again)).toBe(true);
+    expect(idOf(again)).toBe(idOf(first));
+
+    const changed = await talent.createRecRequest(
+      { type: "Academic", count: 5, deadline: "2027-03-01", idempotencyKey: "RR-REPLAY-0001" },
+      principal,
+    );
+    expect(changed.ok).toBe(false);
+    expect(msgOf(changed)).toBe("This request key was already used for a different entry");
+  });
+
+  it("scores an applicant's interview and moves Pending to Interview Done", async () => {
+    const app = await talent.addApplicant(
+      {
+        name: "Rahim Uddin",
+        applyType: "Teacher",
+        appliedFor: "Maths",
+        phone: "01700000000",
+        idempotencyKey: "AP-ADD-0001",
+      },
+      principal,
+    );
+    expect(app.ok).toBe(true);
+    const save = await talent.saveInterview(
+      {
+        applicantId: idOf(app),
+        scores: ivScores,
+        recommendation: "Recruit",
+        idempotencyKey: "IV-SAVE-0001",
+      },
+      principal,
+    );
+    expect(save.ok).toBe(true);
+    const [row] = await q<{ status: string }>(
+      `SELECT status FROM rec_applicants WHERE id='${idOf(app)}'`,
+    );
+    expect(row?.status).toBe("Interview Done");
+  });
+
+  it("refuses an interview score outside 0 to 5", async () => {
+    const r = await talent.saveInterview(
+      {
+        applicantId: "AP-missing",
+        scores: { [INTERVIEW_CRITERIA[0]!]: 6 },
+        recommendation: "",
+        idempotencyKey: "IV-BAD-0001",
+      },
+      principal,
+    );
+    expect(r.ok).toBe(false);
+    expect(msgOf(r)).toBe("Each interview score must be 0 to 5");
+  });
+
+  it("refuses a task for an inactive login", async () => {
+    const r = await talent.createTask(
+      {
+        assigneeId: "EMP-108",
+        due: "2027-02-01",
+        task: "Check the register",
+        priority: "Normal",
+        idempotencyKey: "TK-LOCK-0001",
+      },
+      principal,
+    );
+    expect(r.ok).toBe(false);
+    expect(msgOf(r)).toBe("Assignee not found or inactive");
+  });
+
+  // ---------- Front office ----------
+
+  it("records an SMS notice as Waiting for SMS service, never sends it", async () => {
+    const r = await front.saveNotice(
+      {
+        audience: "Student",
+        name: "Holiday",
+        description: "School closed",
+        from: "2027-02-21",
+        to: "2027-02-21",
+        sms: true,
+        idempotencyKey: "NT-SMS-0001",
+      },
+      principal,
+    );
+    expect(r.ok).toBe(true);
+    const [row] = await q<{ sms_status: string }>(
+      `SELECT sms_status FROM fo_notices WHERE id='${idOf(r)}'`,
+    );
+    expect(row?.sms_status).toBe("Waiting for SMS service");
+  });
+
+  it("checks a visitor out once, and only after the in time", async () => {
+    const v = await front.saveVisitor(
+      {
+        date: "2026-12-31",
+        name: "Visitor A",
+        purpose: "Admission enquiry",
+        mobile: "01711111111",
+        meet: "Principal",
+        inTime: "10:00",
+        outTime: "",
+        idempotencyKey: "VS-IN-0001",
+      },
+      principal,
+    );
+    expect(v.ok).toBe(true);
+    const early = await front.checkOutVisitor(
+      { id: idOf(v), outTime: "09:00", idempotencyKey: "VS-OUT-EARLY" },
+      principal,
+    );
+    expect(early.ok).toBe(false);
+    expect(msgOf(early)).toBe("Out time must be after in time");
+    const out = await front.checkOutVisitor(
+      { id: idOf(v), outTime: "10:30", idempotencyKey: "VS-OUT-0001" },
+      principal,
+    );
+    expect(out.ok).toBe(true);
+    const twice = await front.checkOutVisitor(
+      { id: idOf(v), outTime: "11:00", idempotencyKey: "VS-OUT-0002" },
+      principal,
+    );
+    expect(twice.ok).toBe(false);
+    expect(msgOf(twice)).toBe("Already checked out");
+  });
+
+  it("refuses a second event on the same venue at an overlapping time", async () => {
+    const base = {
+      type: "Sports" as const,
+      date: "2027-02-10",
+      venue: "Main Field",
+      organizer: "PE",
+      audience: "All",
+      description: "",
+    };
+    const first = await front.saveEvent(
+      { ...base, name: "Sports Day", start: "09:00", end: "11:00", idempotencyKey: "EVT-A-0001" },
+      principal,
+    );
+    expect(first.ok).toBe(true);
+    const clash = await front.saveEvent(
+      { ...base, name: "Prize Giving", start: "10:00", end: "12:00", idempotencyKey: "EVT-B-0001" },
+      principal,
+    );
+    expect(clash.ok).toBe(false);
+    expect(msgOf(clash)).toContain("already booked");
+    const ok = await front.saveEvent(
+      { ...base, name: "Prize Giving", start: "11:00", end: "12:00", idempotencyKey: "EVT-C-0001" },
+      principal,
+    );
+    expect(ok.ok).toBe(true);
+  });
+
+  it("refuses a front office write from a login without module.front-office", async () => {
+    const r = await front.saveComplaint(
+      {
+        date: "2026-12-31",
+        type: COMPLAINT_TYPES[0]!,
+        by: "Parent",
+        mobile: "01722222222",
+        details: "Noise",
+        status: "Open",
+        resolution: "",
+        idempotencyKey: "CP-TEACH-0001",
+      },
+      teacher,
+    );
+    expect(r.ok).toBe(false);
+    expect(msgOf(r)).toBe("You do not have access to this section");
+    expect((await q<{ n: number }>(`SELECT count(*)::int AS n FROM fo_complaints`))[0]?.n).toBe(0);
+  });
+
+  // ---------- Admission leads ----------
+
+  const leadInput = (phone: string, key: string) => ({
+    source: LEAD_SOURCES[0]!,
+    campaign: "",
+    guardian: "Karim",
+    phone,
+    email: "",
+    child: "",
+    classWanted: "",
+    area: "",
+    nextFollowUp: "",
+    idempotencyKey: key,
+  });
+
+  it("dedupes a lead by normalised phone (+880 form matches 017…)", async () => {
+    const first = await lead.createLead(leadInput("01712345678", "LD-ADD-0001"), principal);
+    expect(first.ok).toBe(true);
+    const dupe = await lead.createLead(leadInput("+8801712345678", "LD-ADD-0002"), principal);
+    expect(dupe.ok).toBe(false);
+    expect(msgOf(dupe)).toContain(`already belongs to lead ${idOf(first)}`);
+  });
+
+  it("moves New to Contacted on a call, but a note does not move the stage", async () => {
+    const created = await lead.createLead(leadInput("01812345678", "LD-STAGE-0001"), principal);
+    const id = idOf(created);
+    await lead.logActivity(
+      {
+        leadId: id,
+        kind: "Note",
+        outcome: "",
+        note: "Interested in Class 1",
+        nextFollowUp: "",
+        idempotencyKey: "LA-NOTE-0001",
+      },
+      principal,
+    );
+    expect(
+      (await q<{ stage: string }>(`SELECT stage FROM lead_leads WHERE id='${id}'`))[0]?.stage,
+    ).toBe("New");
+    await lead.logActivity(
+      {
+        leadId: id,
+        kind: "Call",
+        outcome: "",
+        note: "",
+        nextFollowUp: "",
+        idempotencyKey: "LA-CALL-0001",
+      },
+      principal,
+    );
+    expect(
+      (await q<{ stage: string }>(`SELECT stage FROM lead_leads WHERE id='${id}'`))[0]?.stage,
+    ).toBe("Contacted");
+  });
+
+  it("refuses Applied without a valid Form No, and Admitted without a valid Student ID", async () => {
+    const created = await lead.createLead(leadInput("01912345678", "LD-HAND-0001"), principal);
+    const id = idOf(created);
+    const noForm = await lead.moveLead(
+      {
+        leadId: id,
+        target: "Applied",
+        lostReason: "",
+        applicantId: "FRM-NOPE",
+        studentId: "",
+        idempotencyKey: "MV-APP-BAD",
+      },
+      principal,
+    );
+    expect(noForm.ok).toBe(false);
+    expect(msgOf(noForm)).toBe("Enter a valid admission Form No from Admissions");
+
+    const applied = await lead.moveLead(
+      {
+        leadId: id,
+        target: "Applied",
+        lostReason: "",
+        applicantId: "FRM-2027-001",
+        studentId: "",
+        idempotencyKey: "MV-APP-0001",
+      },
+      principal,
+    );
+    expect(applied.ok).toBe(true);
+
+    const noStudent = await lead.moveLead(
+      {
+        leadId: id,
+        target: "Admitted",
+        lostReason: "",
+        applicantId: "",
+        studentId: "RIS-9999-999",
+        idempotencyKey: "MV-ADM-BAD",
+      },
+      principal,
+    );
+    expect(msgOf(noStudent)).toBe("Enter the Student ID given at admission");
+
+    const admitted = await lead.moveLead(
+      {
+        leadId: id,
+        target: "Admitted",
+        lostReason: "",
+        applicantId: "FRM-2027-001",
+        studentId: "RIS-2027-001",
+        idempotencyKey: "MV-ADM-0001",
+      },
+      principal,
+    );
+    expect(admitted.ok).toBe(true);
+  });
+
+  it("keeps an admitted lead closed: no further stage move", async () => {
+    const id = (
+      await q<{ id: string }>(`SELECT id FROM lead_leads WHERE phone_norm='01912345678'`)
+    )[0]!.id;
+    const r = await lead.moveLead(
+      {
+        leadId: id,
+        target: "Lost",
+        lostReason: "changed mind",
+        applicantId: "",
+        studentId: "",
+        idempotencyKey: "MV-CLOSED-0001",
+      },
+      principal,
+    );
+    expect(r.ok).toBe(false);
+    expect(msgOf(r)).toBe("An admitted lead is closed");
+  });
+
+  it("refuses a bulk import with a repeated phone, before any write", async () => {
+    const before = (await q<{ n: number }>(`SELECT count(*)::int AS n FROM lead_leads`))[0]!.n;
+    const { idempotencyKey: _k, ...row } = leadInput("01600000001", "unused");
+    void _k;
+    const r = await lead.importLeads(
+      { rows: [row, row], idempotencyKey: "IMP-DUP-0001" },
+      principal,
+    );
+    expect(r.ok).toBe(false);
+    expect(msgOf(r)).toBe("Row 2: this number appears twice in the file");
+    const after = (await q<{ n: number }>(`SELECT count(*)::int AS n FROM lead_leads`))[0]!.n;
+    expect(after).toBe(before);
+  });
+
+  // ---------- Database guards ----------
+
+  it("the database refuses a self-evaluation even if the server check were skipped", async () => {
+    await expect(
+      pg.query(
+        `INSERT INTO hr_evaluations (id, kind, target_id, by_id, month, lines, score, band, approval)
+         VALUES ('EV-RAW-SELF','teacher-hod','EMP-101','EMP-101','2027-01','[]',50,'Fair','Approved')`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("the database refuses a lead phone duplicate and a non-Bangladesh phone", async () => {
+    await expect(
+      pg.query(
+        `INSERT INTO lead_leads (id, source, guardian, phone, phone_norm) VALUES ('LD-RAW-1','x','G','01712345678','01712345678')`,
+      ),
+    ).rejects.toThrow();
+    await expect(
+      pg.query(
+        `INSERT INTO lead_leads (id, source, guardian, phone, phone_norm) VALUES ('LD-RAW-2','x','G','123','123')`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("write_keys and lead_activities are append-only: no UPDATE or DELETE", async () => {
+    await expect(pg.query(`UPDATE write_keys SET scope='tampered'`)).rejects.toThrow();
+    await expect(pg.query(`DELETE FROM lead_activities`)).rejects.toThrow();
+  });
+});
