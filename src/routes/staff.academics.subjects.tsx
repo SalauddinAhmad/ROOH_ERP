@@ -19,6 +19,7 @@ import {
 } from "@/components/app/forms";
 import { CLASSES, CURRENT_SESSION } from "@/lib/student-store";
 import { academics, useAcademics } from "@/lib/academic-store";
+import { blockedByServerUse } from "@/lib/academic-usage-client";
 import { subjectHasMarks } from "@/lib/exam-store";
 
 export const Route = createFileRoute("/staff/academics/subjects")({
@@ -42,13 +43,28 @@ function SubjectsPage() {
     [editId, setEditId] = useState("");
   const editing = all.find((r) => r.id === editId);
   const rows = all.filter((r) => r.session === CURRENT_SESSION && (!cls || r.className === cls));
-  const add = (e: FormEvent<HTMLFormElement>) => {
+  const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
     const body = { className: d.className, name: d.name, examEligible: d.examEligible === "yes" };
+    // A class or name change is refused when the server holds class work for the old subject.
+    const renamed =
+      !!editing && (editing.className !== body.className || editing.name !== body.name.trim());
+    const serverBlock =
+      editing && renamed
+        ? await blockedByServerUse(
+            { className: editing.className, subject: editing.name },
+            "the class and name cannot change",
+          )
+        : null;
     const err = editing
-      ? academics.editSubject(editing.id, body, subjectHasMarks(editing.className, editing.name))
+      ? academics.editSubject(
+          editing.id,
+          body,
+          subjectHasMarks(editing.className, editing.name),
+          serverBlock,
+        )
       : academics.addSubject({ ...body, session: CURRENT_SESSION });
     if (err) return void toast.error(err);
     toast.success(editing ? "Subject updated" : "Subject added — waiting for approval");
@@ -169,11 +185,16 @@ function SubjectsPage() {
                     </GhostBtn>
                     <GhostBtn
                       tone="danger"
-                      onClick={() => {
+                      onClick={async () => {
                         if (!confirm(`Delete ${r.name} (${r.className})?`)) return;
+                        const serverBlock = await blockedByServerUse(
+                          { className: r.className, subject: r.name },
+                          "cannot delete",
+                        );
                         const err = academics.removeSubject(
                           r.id,
                           subjectHasMarks(r.className, r.name),
+                          serverBlock,
                         );
                         if (err) toast.error(err);
                         else {

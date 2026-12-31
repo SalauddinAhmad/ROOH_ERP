@@ -19,6 +19,7 @@ import {
 } from "@/components/app/forms";
 import { CLASSES, CURRENT_SESSION, SESSIONS } from "@/lib/student-store";
 import { academics, schoolTypeOf, useAcademics } from "@/lib/academic-store";
+import { blockedByServerUse } from "@/lib/academic-usage-client";
 
 export const Route = createFileRoute("/staff/academics/class-sections")({
   head: () => ({
@@ -164,9 +165,13 @@ function ClassSectionsPage() {
                     )}
                     <GhostBtn
                       tone="danger"
-                      onClick={() => {
+                      onClick={async () => {
                         if (!confirm(`Delete ${r.className} - ${r.section}?`)) return;
-                        const err = academics.removeSection(r.id);
+                        const serverBlock = await blockedByServerUse(
+                          { className: r.className, section: r.section },
+                          "cannot delete",
+                        );
+                        const err = academics.removeSection(r.id, serverBlock);
                         if (err) toast.error(err);
                         else toast.success("Class & section deleted");
                       }}

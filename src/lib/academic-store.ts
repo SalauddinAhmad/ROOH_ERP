@@ -336,7 +336,8 @@ export const academics = {
     return null;
   },
   /** A class-section already used in class work, groups, diary, plans, substitutes or attendance is kept for history. */
-  removeSection(id: string): string | null {
+  removeSection(id: string, serverBlock: string | null = null): string | null {
+    if (serverBlock) return serverBlock;
     const s0 = store.get(),
       c = s0.sections.find((x) => x.id === id);
     if (!c) return "Class not found";
@@ -392,6 +393,7 @@ export const academics = {
     id: string,
     d: Pick<Subject, "className" | "name" | "examEligible">,
     hasExamMarks: boolean,
+    serverBlock: string | null = null,
   ): string | null {
     const cur = store.get().subjects.find((x) => x.id === id);
     if (!cur) return "Subject not found";
@@ -408,6 +410,7 @@ export const academics = {
     )
       return "This subject already exists for the class";
     const changed = cur.className !== d.className || cur.name !== d.name.trim();
+    if (changed && serverBlock) return serverBlock;
     const use = changed ? subjectUse(cur, hasExamMarks) : null;
     if (use) return `Used in ${use} — the class and name cannot change`;
     store.set((s) => ({
@@ -421,9 +424,14 @@ export const academics = {
     return null;
   },
   /** A subject already in use is kept for history. */
-  removeSubject(id: string, hasExamMarks: boolean): string | null {
+  removeSubject(
+    id: string,
+    hasExamMarks: boolean,
+    serverBlock: string | null = null,
+  ): string | null {
     const subject = store.get().subjects.find((x) => x.id === id);
     if (!subject) return "Subject not found";
+    if (serverBlock) return serverBlock;
     const use = subjectUse(subject, hasExamMarks);
     if (use) return `Used in ${use} — cannot delete`;
     store.set((s) => archiveRow(s, "subjects", id));
