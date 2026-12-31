@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-31 — B7 batch 1 HR and payroll inputs on the server (branch feat/b7-payroll-hr, commit f282e75): migration 0028 with 8 tables, hr-payroll.server.ts and functions, payroll-maths.ts (aitOf and payslip totals), hr-payroll-rules.ts; UI not rewired yet
+- Pending: Batch 2 canteen wallet and stock on the server; UI rewiring for HR/payroll; payslipOf attendance inputs still browser-only; apply migrations 0019-0028 on live only with owner approval; PR #10 merge is owner's action
+- Checks: vitest run: 78 files / 724 tests pass; tsc --noEmit clean; eslint clean on changed files
+
 ## 2026-12-31 — B7 Batch 0: academic class-section and subject removal/rename now check lesson plans, diary and project groups on the server (academic-usage.server.ts, functions, client); commit 25e01ef
 - Pending: Subject/section tasks, routine, extras, weekly, substitutes still browser-only; exam fresh-read on reopen not separately verified; Batches 1-6 not started
 - Checks: bunx vitest run: 75 files, 699 tests pass; tsc --noEmit clean; eslint clean on changed files
