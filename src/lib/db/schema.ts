@@ -1274,3 +1274,32 @@ export const examPromotions = pgTable(
     ),
   ],
 );
+
+/**
+ * One salary sheet per month ("YYYY-MM"). HR sends the sheet (status Waiting, rows frozen); only the
+ * Managing Director approves (Approved, final) or returns it to HR with a reason (Draft). Maker and
+ * checker are different people by a database check, so a sheet can never be decided by its sender.
+ */
+export const payRuns = pgTable(
+  "pay_runs",
+  {
+    month: text("month").primaryKey(),
+    status: text("status").notNull().default("Draft"),
+    rows: jsonb("rows").notNull().default([]),
+    submittedBy: text("submitted_by").references(() => employees.employeeId),
+    submittedOn: date("submitted_on"),
+    approvedBy: text("approved_by").references(() => employees.employeeId),
+    approvedOn: date("approved_on"),
+    /** Oldest first: { by, on, reason } for every time the Managing Director sent the sheet back. */
+    returns: jsonb("returns").notNull().default([]),
+    ...stamps,
+  },
+  (t) => [
+    check("pay_runs_month_ck", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("pay_runs_status_ck", sql`${t.status} in ('Draft','Waiting','Approved')`),
+    check(
+      "pay_runs_maker_checker_ck",
+      sql`${t.status} <> 'Approved' or (${t.approvedBy} is not null and ${t.approvedBy} <> ${t.submittedBy})`,
+    ),
+  ],
+);

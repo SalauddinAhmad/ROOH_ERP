@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-31 — B7 started: salary sheet workflow (send, approve, return) enforced on the server with pay_runs table; F30 no future month; maker≠checker in DB
+- Pending: B7: salary inputs (attendance, leave), increments, resignations, settlements, AIT/overtime/adjustment writes to the server; sheet list read from server; apply migrations 0019–0026 later
+- Checks: vitest: 70 files, 659 tests pass; tsc clean; eslint clean on changed files
+
 ## 2026-12-31 — B6 rest: coursework readers (diary, term report, promotion, student record, portal results and tasks) moved to server; termResult takes tasks as input; guardian coursework read added
 - Pending: B7 HR/payroll, ops, canteen, rest; apply migrations 0019-0025 on deploy; VALIDATE NOT VALID checks; push branch to main (blocked earlier)
 - Checks: vitest 68 files / 641 tests pass; tsc clean; eslint clean on changed files

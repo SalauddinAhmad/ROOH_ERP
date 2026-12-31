@@ -49,7 +49,7 @@ Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass (27 Dec 2026: 
 | B4 students & guardians on server (login + OTP) | Pending |
 | B5 fees + append-only ledger on server | Pending |
 | B6 attendance, exams/results | Pending |
-| B7 HR/payroll, ops, canteen, rest | Pending |
+| B7 HR/payroll, ops, canteen, rest | In progress: salary sheet workflow on the server (F30–F31); salary inputs, increments and settlements still browser-only |
 | B8 restore drill + offsite encrypted backup | Pending |
 
 

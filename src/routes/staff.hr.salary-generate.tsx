@@ -10,7 +10,6 @@ import {
   grossOf,
   isManagingDirector,
   monthsWithSheet,
-  payroll,
   salarySheet,
   sheetStatus,
   usePayroll,
@@ -20,6 +19,7 @@ import {
 import { monthLabel } from "@/lib/fee-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { thisMonth } from "@/lib/dates";
+import { decideSalarySheet, sendSalarySheet } from "@/lib/payroll-run-client";
 
 export const Route = createFileRoute("/staff/hr/salary-generate")({
   head: () => ({
@@ -128,23 +128,23 @@ function SalaryGenerate() {
     setSure(false);
     setReason("");
   };
-  const submit = () => {
+  const submit = async () => {
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
     finish(
-      payroll.submitRun(month, me.id),
+      await sendSalarySheet(month, sheet, me.id),
       `Salary for ${monthLabel(month)} sent to the Managing Director`,
     );
   };
-  const approve = () => {
+  const approve = async () => {
     if (!sure) return void toast.error("Please tick “I have checked this salary sheet”");
     finish(
-      payroll.approveRun(month, me.id),
+      await decideSalarySheet(month, "Approve", "", me.id),
       `Salary for ${monthLabel(month)} approved — payslips are final`,
     );
   };
-  const sendBack = () =>
+  const sendBack = async () =>
     finish(
-      payroll.returnRun(month, reason, me.id),
+      await decideSalarySheet(month, "Return", reason, me.id),
       `Salary for ${monthLabel(month)} returned to HR`,
     );
   return (
