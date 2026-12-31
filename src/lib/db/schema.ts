@@ -1814,3 +1814,408 @@ export const canteenRefunds = pgTable(
     ),
   ],
 );
+
+// ---------- B7 batch 3: store, deals and procurement (server) ----------
+// Stock never goes below zero (CHECK). Money impacts go to money_entries as Pending only and are
+// approved by Finance. Lines, payments and stock moves are append-only. Rules: src/lib/ops.server.ts.
+
+export const opsParties = pgTable(
+  "ops_parties",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(), // Customer | Vendor
+    name: text("name").notNull(),
+    mobile: text("mobile").notNull(),
+    address: text("address").notNull().default(""),
+    email: text("email").notNull().default(""),
+    ...stamps,
+  },
+  (t) => [
+    check("ops_parties_kind_ck", sql`${t.kind} in ('Customer','Vendor')`),
+    check("ops_parties_mobile_ck", sql`${t.mobile} ~ '^01[0-9]{9}$'`),
+    uniqueIndex("ops_parties_kind_mobile_uq").on(t.kind, t.mobile),
+  ],
+);
+
+export const opsSuppliers = pgTable(
+  "ops_suppliers",
+  {
+    id: text("id").primaryKey(),
+    category: text("category").notNull().default(""),
+    name: text("name").notNull(),
+    phone: text("phone").notNull(),
+    email: text("email").notNull().default(""),
+    location: text("location").notNull().default(""),
+    poc: text("poc").notNull().default(""),
+    pocPhone: text("poc_phone").notNull().default(""),
+    ...stamps,
+  },
+  (t) => [
+    check("ops_suppliers_phone_ck", sql`${t.phone} ~ '^01[0-9]{9}$'`),
+    uniqueIndex("ops_suppliers_name_uq").on(sql`lower(${t.name})`),
+  ],
+);
+
+export const opsProducts = pgTable(
+  "ops_products",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    qty: integer("qty").notNull().default(0),
+    buy: numeric("buy", { precision: 12, scale: 2 }).notNull().default("0"),
+    sell: numeric("sell", { precision: 12, scale: 2 }).notNull().default("0"),
+    reorder: integer("reorder").notNull().default(0),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("ops_products_name_uq").on(sql`lower(${t.name})`),
+    check("ops_products_qty_ck", sql`${t.qty} >= 0`),
+    check("ops_products_buy_ck", sql`${t.buy} >= 0`),
+    check("ops_products_sell_ck", sql`${t.sell} >= 0`),
+    check("ops_products_reorder_ck", sql`${t.reorder} >= 0`),
+  ],
+);
+
+/** A sale or purchase bill. Retries with the same key return the first bill; a changed bill is refused. */
+export const opsDeals = pgTable(
+  "ops_deals",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(), // Sale | Purchase
+    partyId: text("party_id")
+      .notNull()
+      .references(() => opsParties.id),
+    day: date("day").notNull(),
+    extraDiscount: numeric("extra_discount", { precision: 12, scale: 2 }).notNull().default("0"),
+    discType: text("disc_type").notNull().default("৳"), // ৳ | %
+    total: numeric("total", { precision: 14, scale: 2 }).notNull(),
+    account: text("account").notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("ops_deals_kind_ck", sql`${t.kind} in ('Sale','Purchase')`),
+    check("ops_deals_disc_ck", sql`${t.discType} in ('৳','%')`),
+    check("ops_deals_account_ck", sql`${t.account} in ('Cash','Bank','Other')`),
+    check("ops_deals_total_ck", sql`${t.total} >= 0`),
+    check("ops_deals_discount_ck", sql`${t.extraDiscount} >= 0`),
+    index("ops_deals_day_idx").on(t.day),
+  ],
+);
+
+export const opsDealLines = pgTable(
+  "ops_deal_lines",
+  {
+    dealId: text("deal_id")
+      .notNull()
+      .references(() => opsDeals.id),
+    lineNo: integer("line_no").notNull(),
+    productId: text("product_id")
+      .notNull()
+      .references(() => opsProducts.id),
+    description: text("description").notNull().default(""),
+    qty: integer("qty").notNull(),
+    price: numeric("price", { precision: 12, scale: 2 }).notNull(),
+    discount: numeric("discount", { precision: 12, scale: 2 }).notNull().default("0"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.dealId, t.lineNo] }),
+    check("ops_deal_lines_qty_ck", sql`${t.qty} > 0`),
+    check("ops_deal_lines_price_ck", sql`${t.price} >= 0`),
+    check("ops_deal_lines_discount_ck", sql`${t.discount} >= 0`),
+  ],
+);
+
+/** Each payment is one money entry sent to Finance as Pending. Paid so far = sum of these rows. */
+export const opsDealPayments = pgTable(
+  "ops_deal_payments",
+  {
+    id: text("id").primaryKey(),
+    dealId: text("deal_id")
+      .notNull()
+      .references(() => opsDeals.id),
+    day: date("day").notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("ops_deal_payments_amount_ck", sql`${t.amount} > 0`),
+    index("ops_deal_payments_deal_idx").on(t.dealId),
+  ],
+);
+
+/** Every stock change: a sale takes stock out, a purchase puts it in. Never edited or deleted. */
+export const opsStockMoves = pgTable(
+  "ops_stock_moves",
+  {
+    id: text("id").primaryKey(),
+    productId: text("product_id")
+      .notNull()
+      .references(() => opsProducts.id),
+    qty: integer("qty").notNull(), // signed: negative = out
+    kind: text("kind").notNull(), // Sale | Purchase
+    ref: text("ref").notNull(), // the deal id
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("ops_stock_moves_qty_ck", sql`${t.qty} <> 0`),
+    check("ops_stock_moves_kind_ck", sql`${t.kind} in ('Sale','Purchase')`),
+    index("ops_stock_moves_product_idx").on(t.productId),
+  ],
+);
+
+export const opsRequisitions = pgTable(
+  "ops_requisitions",
+  {
+    id: text("id").primaryKey(),
+    type: text("type").notNull(), // Academic | Admin
+    requester: text("requester").notNull(),
+    designation: text("designation").notNull().default(""),
+    campus: text("campus").notNull().default(""),
+    location: text("location").notNull(),
+    priority: text("priority").notNull(), // Urgent | Regular
+    expected: date("expected").notNull(),
+    status: text("status").notNull().default("Pending"),
+    createdOn: date("created_on").notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    checkedBy: text("checked_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("ops_requisitions_type_ck", sql`${t.type} in ('Academic','Admin')`),
+    check("ops_requisitions_priority_ck", sql`${t.priority} in ('Urgent','Regular')`),
+    check(
+      "ops_requisitions_status_ck",
+      sql`${t.status} in ('Pending','Approved','Rejected','CS Done','Ordered','Closed')`,
+    ),
+    check(
+      "ops_requisitions_maker_checker_ck",
+      sql`${t.checkedBy} is null or ${t.checkedBy} <> ${t.byId}`,
+    ),
+  ],
+);
+
+export const opsRequisitionLines = pgTable(
+  "ops_requisition_lines",
+  {
+    reqId: text("req_id")
+      .notNull()
+      .references(() => opsRequisitions.id),
+    lineNo: integer("line_no").notNull(),
+    item: text("item").notNull(),
+    description: text("description").notNull().default(""),
+    qty: integer("qty").notNull(),
+    unit: text("unit").notNull().default(""),
+  },
+  (t) => [
+    primaryKey({ columns: [t.reqId, t.lineNo] }),
+    check("ops_requisition_lines_qty_ck", sql`${t.qty} > 0`),
+  ],
+);
+
+/** Comparative statement. One open CS per requisition; a rejected one lets the requisition be re-quoted. */
+export const opsCs = pgTable(
+  "ops_cs",
+  {
+    id: text("id").primaryKey(),
+    reqId: text("req_id")
+      .notNull()
+      .references(() => opsRequisitions.id),
+    day: date("day").notNull(),
+    status: text("status").notNull().default("Pending"),
+    fingerprint: text("fingerprint").notNull(),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    checkedBy: text("checked_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("ops_cs_open_req_uq")
+      .on(t.reqId)
+      .where(sql`${t.status} <> 'Rejected'`),
+    check("ops_cs_status_ck", sql`${t.status} in ('Pending','Approved','Rejected')`),
+    check("ops_cs_maker_checker_ck", sql`${t.checkedBy} is null or ${t.checkedBy} <> ${t.byId}`),
+  ],
+);
+
+export const opsCsItems = pgTable(
+  "ops_cs_items",
+  {
+    csId: text("cs_id")
+      .notNull()
+      .references(() => opsCs.id),
+    itemNo: integer("item_no").notNull(),
+    item: text("item").notNull(),
+    description: text("description").notNull().default(""),
+    qty: integer("qty").notNull(),
+    unit: text("unit").notNull().default(""),
+    chosenSupplierId: text("chosen_supplier_id")
+      .notNull()
+      .references(() => opsSuppliers.id),
+  },
+  (t) => [
+    primaryKey({ columns: [t.csId, t.itemNo] }),
+    check("ops_cs_items_qty_ck", sql`${t.qty} > 0`),
+  ],
+);
+
+export const opsCsQuotes = pgTable(
+  "ops_cs_quotes",
+  {
+    csId: text("cs_id").notNull(),
+    itemNo: integer("item_no").notNull(),
+    quoteNo: integer("quote_no").notNull(),
+    supplierId: text("supplier_id")
+      .notNull()
+      .references(() => opsSuppliers.id),
+    brand: text("brand").notNull().default(""),
+    price: numeric("price", { precision: 12, scale: 2 }).notNull(),
+    delivery: text("delivery").notNull().default(""),
+  },
+  (t) => [
+    primaryKey({ columns: [t.csId, t.itemNo, t.quoteNo] }),
+    uniqueIndex("ops_cs_quotes_supplier_uq").on(t.csId, t.itemNo, t.supplierId),
+    check("ops_cs_quotes_price_ck", sql`${t.price} > 0`),
+  ],
+);
+
+/** Purchase or work order issued against an approved CS to a supplier chosen in it. */
+export const opsPos = pgTable(
+  "ops_pos",
+  {
+    id: text("id").primaryKey(),
+    type: text("type").notNull(), // Purchase Order | Work Order
+    day: date("day").notNull(),
+    csId: text("cs_id")
+      .notNull()
+      .references(() => opsCs.id),
+    reqId: text("req_id")
+      .notNull()
+      .references(() => opsRequisitions.id),
+    supplierId: text("supplier_id")
+      .notNull()
+      .references(() => opsSuppliers.id),
+    location: text("location").notNull().default(""),
+    contact: text("contact").notNull().default(""),
+    poc: text("poc").notNull().default(""),
+    startDate: date("start_date").notNull(),
+    endDate: date("end_date").notNull(),
+    vatPct: numeric("vat_pct", { precision: 5, scale: 2 }).notNull().default("0"),
+    taxPct: numeric("tax_pct", { precision: 5, scale: 2 }).notNull().default("0"),
+    terms: text("terms").notNull().default(""),
+    status: text("status").notNull().default("Open"), // Open | Received | Closed
+    fingerprint: text("fingerprint").notNull(),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("ops_pos_type_ck", sql`${t.type} in ('Purchase Order','Work Order')`),
+    check("ops_pos_status_ck", sql`${t.status} in ('Open','Received','Closed')`),
+    check("ops_pos_dates_ck", sql`${t.endDate} >= ${t.startDate}`),
+    check("ops_pos_vat_ck", sql`${t.vatPct} between 0 and 50`),
+    check("ops_pos_tax_ck", sql`${t.taxPct} between 0 and 50`),
+  ],
+);
+
+export const opsPoLines = pgTable(
+  "ops_po_lines",
+  {
+    poId: text("po_id")
+      .notNull()
+      .references(() => opsPos.id),
+    lineNo: integer("line_no").notNull(),
+    item: text("item").notNull(),
+    description: text("description").notNull().default(""),
+    brand: text("brand").notNull().default(""),
+    qty: integer("qty").notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.poId, t.lineNo] }),
+    check("ops_po_lines_qty_ck", sql`${t.qty} > 0`),
+    check("ops_po_lines_amount_ck", sql`${t.amount} > 0`),
+  ],
+);
+
+/**
+ * FR = fund requisition (asks Accounts for money against a PO). SP = supplier payment against an
+ * approved FR. Each submission carries an idempotency key; SP approval posts one pending money
+ * entry per line to Finance.
+ */
+export const opsFrs = pgTable(
+  "ops_frs",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(), // FR | SP
+    reqId: text("req_id")
+      .notNull()
+      .references(() => opsRequisitions.id),
+    poId: text("po_id").references(() => opsPos.id),
+    frId: text("fr_id"), // SP only: the approved FR it pays against (checked in the server)
+    day: date("day").notNull(),
+    expected: date("expected").notNull(),
+    status: text("status").notNull().default("Pending"),
+    fingerprint: text("fingerprint").notNull(),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    checkedBy: text("checked_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("ops_frs_kind_ck", sql`${t.kind} in ('FR','SP')`),
+    check("ops_frs_status_ck", sql`${t.status} in ('Pending','Approved','Rejected')`),
+    check(
+      "ops_frs_links_ck",
+      sql`(${t.kind} = 'FR' and ${t.poId} is not null) or (${t.kind} = 'SP' and ${t.frId} is not null)`,
+    ),
+    check("ops_frs_maker_checker_ck", sql`${t.checkedBy} is null or ${t.checkedBy} <> ${t.byId}`),
+  ],
+);
+
+export const opsFrLines = pgTable(
+  "ops_fr_lines",
+  {
+    frId: text("fr_id")
+      .notNull()
+      .references(() => opsFrs.id),
+    lineNo: integer("line_no").notNull(),
+    item: text("item").notNull(),
+    campus: text("campus").notNull().default(""),
+    supplierId: text("supplier_id")
+      .notNull()
+      .references(() => opsSuppliers.id),
+    mop: text("mop").notNull(), // CASH | CHEQUE
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    remark: text("remark").notNull().default(""),
+  },
+  (t) => [
+    primaryKey({ columns: [t.frId, t.lineNo] }),
+    check("ops_fr_lines_mop_ck", sql`${t.mop} in ('CASH','CHEQUE')`),
+    check("ops_fr_lines_amount_ck", sql`${t.amount} > 0`),
+  ],
+);

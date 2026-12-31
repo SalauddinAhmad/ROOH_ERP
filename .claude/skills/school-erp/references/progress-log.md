@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-31 — B7 batch 3: store, deals and procurement chain on the server (ops.server.ts, ops.functions.ts, migration 0030, ops-rules.ts), with idempotency, maker-checker, step order, closed-period and SP limit rules
+- Pending: B7 batch 3 UI rewiring; stock count and adjustments, returns, masters on the server; apply migrations 0019-0030 on the live DB after backup
+- Checks: vitest 82 files / 773 tests pass; tsc exit 0; eslint clean on changed files
+
 ## 2026-12-31 — B7 batch 2: canteen wallet and stock on the server (top-up, checkout, stock moves, refunds, DB guards, tests)
 - Pending: Batch 3 ops-store; canteen cash shifts, settlement, UI rewiring
 - Checks: vitest 80 files / 750 tests pass; tsc clean; eslint clean on changed files

@@ -1,0 +1,162 @@
+// Store & operations rules (Batch 3): pure maths and step-order checks, shared by the server
+// (src/lib/ops.server.ts) and its tests. No database or browser imports here. Each formula is
+// copied from the browser store (src/lib/ops-store.ts) so the two agree, and it is tested with
+// concrete numbers in ops-rules.test.ts.
+
+export const round2 = (n: number) => Math.round(n * 100) / 100;
+
+export interface DealLineInput {
+  productId: string;
+  qty: number;
+  price: number;
+  discount: number;
+}
+
+/** qty × price − line discount, never below zero. */
+export const lineTotal = (l: Pick<DealLineInput, "qty" | "price" | "discount">) =>
+  Math.max(0, l.qty * l.price - l.discount);
+
+/** Bill total: lines minus the bill-level discount (৳ amount, or % capped at 100), rounded, ≥ 0. */
+export function dealTotal(d: {
+  lines: Pick<DealLineInput, "qty" | "price" | "discount">[];
+  extraDiscount: number;
+  discType: "৳" | "%";
+}): number {
+  const sub = d.lines.reduce((a, l) => a + lineTotal(l), 0);
+  const off = d.discType === "%" ? (sub * Math.min(100, d.extraDiscount)) / 100 : d.extraDiscount;
+  return Math.max(0, Math.round(sub - off));
+}
+
+/** Purchase order total: subtotal plus VAT and tax (each a percentage), rounded. */
+export function poTotal(p: {
+  lines: { amount: number }[];
+  vatPct: number;
+  taxPct: number;
+}): number {
+  const sub = p.lines.reduce((a, l) => a + l.amount, 0);
+  return Math.round(sub * (1 + (p.vatPct + p.taxPct) / 100));
+}
+
+/** Fund requisition or supplier payment total: sum of its line amounts. */
+export const frTotal = (f: { lines: { amount: number }[] }) =>
+  round2(f.lines.reduce((a, l) => a + l.amount, 0));
+
+export const isMobile = (m: string) => /^01\d{9}$/.test(m);
+
+/** Maker ≠ checker. A person can never approve what they entered. */
+export function makerCheckerProblem(makerId: string, checkerId: string): string | null {
+  return makerId === checkerId ? "You entered this — another person must approve it" : null;
+}
+
+/** Sale or purchase bill input. Returns the first problem, or null. */
+export function dealInputProblem(input: {
+  kind: "Sale" | "Purchase";
+  partyFound: boolean;
+  lines: DealLineInput[];
+  extraDiscount: number;
+  discType: "৳" | "%";
+  paid: number;
+}): string | null {
+  if (!input.partyFound) return "Choose a customer or vendor";
+  if (!input.lines.length) return "Add at least one item";
+  for (const l of input.lines) {
+    if (!Number.isInteger(l.qty) || l.qty <= 0) return "Quantity must be a whole number above 0";
+    if (!(l.price >= 0) || !Number.isFinite(l.price)) return "Price cannot be negative";
+    if (!(l.discount >= 0) || !Number.isFinite(l.discount)) return "Discount cannot be negative";
+  }
+  if (!(input.extraDiscount >= 0)) return "Discount cannot be negative";
+  if (input.discType === "%" && input.extraDiscount > 100) return "Discount % cannot exceed 100";
+  const total = dealTotal({
+    lines: input.lines,
+    extraDiscount: input.extraDiscount,
+    discType: input.discType,
+  });
+  if (!(input.paid >= 0) || input.paid > total)
+    return "Paid amount must be between 0 and the total";
+  return null;
+}
+
+/** Stock check: every line's qty must fit the stock on hand (summed per product). */
+export function stockProblem(
+  lines: { productId: string; qty: number }[],
+  onHand: Map<string, { name: string; qty: number }>,
+): string | null {
+  const need = new Map<string, number>();
+  for (const l of lines) need.set(l.productId, (need.get(l.productId) ?? 0) + l.qty);
+  for (const [productId, qty] of need) {
+    const p = onHand.get(productId);
+    if (!p) return `Unknown item ${productId}`;
+    if (qty > p.qty) return `Not enough stock for ${p.name}: ${p.qty} in stock, ${qty} needed`;
+  }
+  return null;
+}
+
+/** Requisition status must be Approved before a CS can be raised against it. */
+export function csStepProblem(reqStatus: string | undefined): string | null {
+  if (!reqStatus) return "Requisition not found";
+  if (reqStatus !== "Approved")
+    return "Requisition must be approved before a comparative statement";
+  return null;
+}
+
+/** Each CS item needs ≥ 3 distinct supplier quotes with price > 0, and a chosen supplier. */
+export function csItemsProblem(
+  items: {
+    item: string;
+    quotes: { supplierId: string; price: number }[];
+    chosenSupplierId: string;
+  }[],
+): string | null {
+  if (!items.length) return "Add at least one item";
+  for (const it of items) {
+    const priced = it.quotes.filter((q) => q.price > 0);
+    const distinct = new Set(priced.map((q) => q.supplierId)).size;
+    if (distinct < 3) return `${it.item} needs at least 3 supplier quotes`;
+    if (!it.quotes.some((q) => q.supplierId === it.chosenSupplierId))
+      return `Choose a supplier for ${it.item}`;
+  }
+  return null;
+}
+
+/** A purchase order needs an Approved CS; its supplier must be the one chosen in that CS. */
+export function poStepProblem(input: {
+  csStatus: string | undefined;
+  supplierId: string;
+  chosenSupplierIds: string[];
+}): string | null {
+  if (input.csStatus !== "Approved") return "The comparative statement must be approved first";
+  if (!input.chosenSupplierIds.every((s) => s === input.supplierId))
+    return "Order must go to the supplier chosen in the CS";
+  return null;
+}
+
+/** An FR (fund requisition) needs a PO. Total of all non-rejected FRs must not exceed the PO total. */
+export function frProblem(input: {
+  poFound: boolean;
+  alreadyRequested: number;
+  total: number;
+  poTotal: number;
+}): string | null {
+  if (!input.poFound) return "Create a purchase order before a fund requisition";
+  if (!(input.total > 0)) return "Enter at least one amount";
+  if (round2(input.alreadyRequested + input.total) > round2(input.poTotal))
+    return "Total FRs cannot exceed the PO total";
+  return null;
+}
+
+/** A supplier payment (SP) needs an Approved FR, goods received (PO not Open), and room under the FR. */
+export function spProblem(input: {
+  frKind: string | undefined;
+  frStatus: string | undefined;
+  poStatus: string | undefined;
+  spentOnFr: number;
+  total: number;
+  frTotal: number;
+}): string | null {
+  if (input.frKind !== "FR" || input.frStatus !== "Approved")
+    return "Choose an approved fund requisition";
+  if (input.poStatus === "Open") return "Goods must be received before paying the supplier";
+  if (round2(input.spentOnFr + input.total) > round2(input.frTotal))
+    return "This payment would exceed the approved FR amount";
+  return null;
+}

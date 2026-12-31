@@ -211,6 +211,13 @@
       "when": 1798721946335,
       "tag": "0029_b7_canteen",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798722872944,
+      "tag": "0030_b7_ops_store",
+      "breakpoints": true
     }
   ]
 }
