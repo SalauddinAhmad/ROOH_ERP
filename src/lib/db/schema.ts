@@ -1395,3 +1395,236 @@ export const academicGroups = pgTable(
     check("academic_groups_members_ck", sql`jsonb_typeof(${t.members}) = 'array'`),
   ],
 );
+
+/**
+ * Pay profile per employee. The gross salary is never edited here: it changes only through an approved
+ * salary change (salary_changes), so every change has a maker and a checker.
+ */
+export const payProfiles = pgTable(
+  "pay_profiles",
+  {
+    employeeId: text("employee_id")
+      .primaryKey()
+      .references(() => employees.employeeId),
+    gross: numeric("gross", { precision: 12, scale: 2 }).notNull().default("0"),
+    basicPct: integer("basic_pct").notNull().default(60),
+    allowance: numeric("allowance", { precision: 12, scale: 2 }).notNull().default("0"),
+    lunch: numeric("lunch", { precision: 12, scale: 2 }).notNull().default("0"),
+    loan: numeric("loan", { precision: 12, scale: 2 }).notNull().default("0"),
+    otherDeduction: numeric("other_deduction", { precision: 12, scale: 2 }).notNull().default("0"),
+    payType: text("pay_type").notNull().default("Bank Account"),
+    bankName: text("bank_name").notNull().default(""),
+    accountName: text("account_name").notNull().default(""),
+    accountNo: text("account_no").notNull().default(""),
+    branch: text("branch").notNull().default(""),
+    gender: text("gender").notNull().default("Male"),
+    fileNo: text("file_no").notNull().default(""),
+    title: text("title").notNull().default(""),
+    updatedBy: text("updated_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("pay_profiles_basic_ck", sql`${t.basicPct} between 0 and 100`),
+    check("pay_profiles_gross_ck", sql`${t.gross} >= 0`),
+    check(
+      "pay_profiles_money_ck",
+      sql`${t.allowance} >= 0 and ${t.lunch} >= 0 and ${t.loan} >= 0 and ${t.otherDeduction} >= 0`,
+    ),
+    check("pay_profiles_pay_type_ck", sql`${t.payType} in ('Bank Account','Cash')`),
+    check("pay_profiles_gender_ck", sql`${t.gender} in ('Male','Female')`),
+  ],
+);
+
+/**
+ * A salary change: first salary, raise or cut. The maker proposes it; another staff member decides.
+ * Approving it sets pay_profiles.gross to `next`, inside the same transaction.
+ */
+export const salaryChanges = pgTable(
+  "salary_changes",
+  {
+    id: text("id").primaryKey(),
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    previous: numeric("previous", { precision: 12, scale: 2 }).notNull(),
+    increment: numeric("increment", { precision: 12, scale: 2 }).notNull(),
+    next: numeric("next", { precision: 12, scale: 2 }).notNull(),
+    month: text("month").notNull(),
+    status: text("status").notNull().default("Pending"),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    decidedBy: text("decided_by").references(() => employees.employeeId),
+    decidedOn: date("decided_on"),
+    ...stamps,
+  },
+  (t) => [
+    check("salary_changes_month_ck", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("salary_changes_status_ck", sql`${t.status} in ('Pending','Approved','Rejected')`),
+    check(
+      "salary_changes_next_ck",
+      sql`${t.next} >= 0 and ${t.next} = ${t.previous} + ${t.increment}`,
+    ),
+    check(
+      "salary_changes_maker_checker_ck",
+      sql`${t.status} = 'Pending' or (${t.decidedBy} is not null and ${t.decidedBy} <> ${t.createdBy})`,
+    ),
+    index("salary_changes_employee_idx").on(t.employeeId, t.status),
+  ],
+);
+
+/** Per employee and month: overtime hours, festival bonus and the manual adjustment on the sheet. */
+export const payrollMonthInputs = pgTable(
+  "payroll_month_inputs",
+  {
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    month: text("month").notNull(),
+    overtimeHours: numeric("overtime_hours", { precision: 6, scale: 2 }).notNull().default("0"),
+    festival: numeric("festival", { precision: 12, scale: 2 }).notNull().default("0"),
+    adjustmentAdd: numeric("adjustment_add", { precision: 12, scale: 2 }).notNull().default("0"),
+    adjustmentDeduct: numeric("adjustment_deduct", { precision: 12, scale: 2 })
+      .notNull()
+      .default("0"),
+    adjustmentNote: text("adjustment_note").notNull().default(""),
+    updatedBy: text("updated_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.employeeId, t.month] }),
+    check("payroll_month_inputs_month_ck", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check(
+      "payroll_month_inputs_amounts_ck",
+      sql`${t.overtimeHours} >= 0 and ${t.festival} >= 0 and ${t.adjustmentAdd} >= 0 and ${t.adjustmentDeduct} >= 0`,
+    ),
+  ],
+);
+
+/** Daily check-in and check-out of an employee. One row per employee and day. */
+export const staffCheckins = pgTable(
+  "staff_checkins",
+  {
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    day: date("day").notNull(),
+    inTime: text("in_time"),
+    outTime: text("out_time"),
+    ...stamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.employeeId, t.day] }),
+    check(
+      "staff_checkins_time_ck",
+      sql`(${t.inTime} is null or ${t.inTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$') and (${t.outTime} is null or ${t.outTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')`,
+    ),
+  ],
+);
+
+/**
+ * Leave request. The applicant cannot decide it; the database check keeps the two people different.
+ * Status moves only from Pending.
+ */
+export const leaveRequests = pgTable(
+  "leave_requests",
+  {
+    id: text("id").primaryKey(),
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    type: text("type").notNull(),
+    fromDay: date("from_day").notNull(),
+    toDay: date("to_day").notNull(),
+    days: integer("days").notNull(),
+    reason: text("reason").notNull().default(""),
+    contact: text("contact").notNull().default(""),
+    status: text("status").notNull().default("Pending"),
+    appliedOn: date("applied_on").notNull(),
+    decidedBy: text("decided_by").references(() => employees.employeeId),
+    decidedOn: date("decided_on"),
+    ...stamps,
+  },
+  (t) => [
+    check("leave_requests_days_ck", sql`${t.days} >= 1 and ${t.toDay} >= ${t.fromDay}`),
+    check("leave_requests_status_ck", sql`${t.status} in ('Pending','Approved','Rejected')`),
+    check(
+      "leave_requests_maker_checker_ck",
+      sql`${t.status} = 'Pending' or (${t.decidedBy} is not null and ${t.decidedBy} <> ${t.employeeId})`,
+    ),
+    index("leave_requests_employee_idx").on(t.employeeId, t.fromDay),
+  ],
+);
+
+/** Resignation. The employee cannot approve their own resignation (same rule as leave). */
+export const resignations = pgTable(
+  "resignations",
+  {
+    id: text("id").primaryKey(),
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    lastDay: date("last_day").notNull(),
+    createdOn: date("created_on").notNull(),
+    reason: text("reason").notNull().default(""),
+    approverId: text("approver_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    status: text("status").notNull().default("Pending"),
+    decidedBy: text("decided_by").references(() => employees.employeeId),
+    clearance: jsonb("clearance").notNull().default({}),
+    ...stamps,
+  },
+  (t) => [
+    check("resignations_status_ck", sql`${t.status} in ('Pending','Approved','Rejected')`),
+    check(
+      "resignations_maker_checker_ck",
+      sql`${t.status} = 'Pending' or (${t.decidedBy} is not null and ${t.decidedBy} <> ${t.employeeId})`,
+    ),
+  ],
+);
+
+/** Letters issued to staff (appointment, NOC, experience, and so on). Append-only. */
+export const staffLetters = pgTable(
+  "staff_letters",
+  {
+    id: text("id").primaryKey(),
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    kind: text("kind").notNull(),
+    day: date("day").notNull(),
+    startDay: date("start_day"),
+    body: text("body").notNull().default(""),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [index("staff_letters_employee_idx").on(t.employeeId, t.day)],
+);
+
+/** Exit interview of a leaving employee. Append-only; rating 1 to 5. */
+export const exitInterviews = pgTable(
+  "exit_interviews",
+  {
+    id: text("id").primaryKey(),
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    day: date("day").notNull(),
+    reasons: jsonb("reasons").notNull().default([]),
+    strongest: text("strongest").notNull().default(""),
+    improve: text("improve").notNull().default(""),
+    supervisor: text("supervisor").notNull().default(""),
+    rating: integer("rating").notNull(),
+    recordedBy: text("recorded_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("exit_interviews_rating_ck", sql`${t.rating} between 1 and 5`),
+    check("exit_interviews_reasons_ck", sql`jsonb_typeof(${t.reasons}) = 'array'`),
+  ],
+);

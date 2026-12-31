@@ -197,6 +197,13 @@
       "when": 1798716130091,
       "tag": "0027_b7_academic_class_work",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798721107716,
+      "tag": "0028_b7_hr_payroll",
+      "breakpoints": true
     }
   ]
 }
