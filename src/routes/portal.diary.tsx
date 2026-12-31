@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { usePortalStudent } from "@/components/app/context";
 import { Empty, ListCard, PortalPage, dmy } from "@/components/app/portal-ui";
-import { useAcademics } from "@/lib/academic-store";
+import { useGuardianDiary } from "@/lib/academic-class-work-client";
 
 export const Route = createFileRoute("/portal/diary")({
   head: () => ({
@@ -14,10 +13,10 @@ export const Route = createFileRoute("/portal/diary")({
 });
 
 function Diary() {
-  const s = usePortalStudent();
-  const rows = useAcademics((a) =>
-    a.diary.filter((d) => d.studentId === s.id).sort((x, y) => y.date.localeCompare(x.date)),
-  );
+  // The server returns only this student's own notes (guardian cookie), newest first.
+  const rows = useGuardianDiary()
+    .slice()
+    .sort((x, y) => y.date.localeCompare(x.date));
   return (
     <PortalPage title="eDiary" subtitle="Notes from teachers">
       {rows.length ? (

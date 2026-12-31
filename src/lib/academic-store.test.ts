@@ -62,32 +62,6 @@ describe("classes and subjects", () => {
   });
 });
 
-describe("lesson plans", () => {
-  it("are decided once and remember who decided", async () => {
-    const { academics, getAcademics } = await import("./academic-store");
-    academics.saveLesson({
-      term: "Mid Term",
-      className: "Grade 4",
-      subject: "Mathematics",
-      week: "Week 1",
-      chapter: "1",
-      topic: "Fractions",
-      lesson: "Halves",
-      duration: "40",
-      submittedOn: "2026-10-01",
-      by: "EMP-001",
-      status: "Pending",
-    });
-    const id = getAcademics().lessons.find((l) => l.topic === "Fractions")!.id;
-    expect(academics.decideLesson(id, "Approved", "EMP-000")).toBeNull();
-    expect(academics.decideLesson(id, "Returned", "EMP-000")).toMatch(/already decided/);
-    expect(getAcademics().lessons.find((l) => l.id === id)).toMatchObject({
-      status: "Approved",
-      decidedBy: "EMP-000",
-    });
-  });
-});
-
 describe("substitutes", () => {
   // 2026-10-11 is a Sunday, a school day in Dhaka.
   const cover = {

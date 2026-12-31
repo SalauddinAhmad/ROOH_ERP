@@ -4,7 +4,6 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { Card, Pill } from "@/components/app/ui";
 import { AcademicsPage, useSubjects } from "@/components/app/academics-ui";
-import { useEmployeeCtx } from "@/components/app/context";
 import {
   ConfirmBox,
   DataTable,
@@ -19,9 +18,14 @@ import {
   v,
 } from "@/components/app/forms";
 import { CLASSES } from "@/lib/student-store";
-import { TERMS, WEEKS, academics, useAcademics, type Term } from "@/lib/academic-store";
+import { TERMS, WEEKS, type Term } from "@/lib/academic-store";
+import {
+  decideLessonPlan,
+  removeLessonPlan,
+  sendLessonPlan,
+  useLessonPlans,
+} from "@/lib/academic-class-work-client";
 import { fmtDate } from "@/lib/portal-data";
-import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/academics/lesson-plans")({
   head: () => ({
@@ -41,13 +45,13 @@ const schema = z.object({
 const tone = { Pending: "brand", Approved: "success", Returned: "danger" } as const;
 
 function LessonPlanPage() {
-  const me = useEmployeeCtx();
-  const decide = (id: string, status: "Approved" | "Returned") => {
-    const error = academics.decideLesson(id, status, me.id);
-    if (error) toast.error(error);
-    else toast.success(`Lesson plan ${status.toLowerCase()}`);
+  const { rows: all, reload } = useLessonPlans();
+  const decide = async (id: string, status: "Approved" | "Returned") => {
+    const res = await decideLessonPlan(id, status);
+    if (!res.ok) return void toast.error(res.message);
+    toast.success(`Lesson plan ${status.toLowerCase()}`);
+    reload();
   };
-  const all = useAcademics((s) => s.lessons);
   const [term, setTerm] = useState<string>(TERMS[0]),
     [cls, setCls] = useState(""),
     [subj, setSubj] = useState(""),
@@ -65,20 +69,18 @@ function LessonPlanPage() {
         (!week || l.week === week),
     )
     .sort((a, b) => a.week.localeCompare(b.week));
-  const save = (e: FormEvent<HTMLFormElement>) => {
+  const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!cls) return void toast.error("Choose a class first");
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
-    academics.saveLesson({
+    const res = await sendLessonPlan({
       ...d,
       term: (editing?.term ?? term) as Term,
       className: cls,
-      submittedOn: today(),
-      by: me.name,
-      status: "Pending",
       ...(editing ? { id: editing.id } : {}),
     });
+    if (!res.ok) return void toast.error(res.message);
     toast.success(
       editing
         ? "Lesson plan updated — sent again for approval"
@@ -86,6 +88,7 @@ function LessonPlanPage() {
     );
     setEditId("");
     setKey((k) => k + 1);
+    reload();
   };
   return (
     <AcademicsPage
@@ -193,12 +196,12 @@ function LessonPlanPage() {
                 cell: (r) => (
                   <div className="flex gap-1">
                     {r.status === "Pending" && (
-                      <GhostBtn tone="success" onClick={() => decide(r.id, "Approved")}>
+                      <GhostBtn tone="success" onClick={() => void decide(r.id, "Approved")}>
                         Approve
                       </GhostBtn>
                     )}
                     {r.status === "Pending" && (
-                      <GhostBtn onClick={() => decide(r.id, "Returned")}>Return</GhostBtn>
+                      <GhostBtn onClick={() => void decide(r.id, "Returned")}>Return</GhostBtn>
                     )}
                     {r.status !== "Approved" && (
                       <GhostBtn
@@ -214,14 +217,16 @@ function LessonPlanPage() {
                     {r.status !== "Approved" && (
                       <GhostBtn
                         tone="danger"
-                        onClick={() => {
-                          if (!confirm(`Delete lesson plan "${r.chapter}"?`)) return;
-                          academics.removeLesson(r.id);
+                        onClick={async () => {
+                          if (!confirm(`Remove lesson plan "${r.chapter}"?`)) return;
+                          const res = await removeLessonPlan(r.id);
+                          if (!res.ok) return void toast.error(res.message);
                           if (editId === r.id) setEditId("");
-                          toast.success("Lesson plan deleted");
+                          toast.success("Lesson plan removed");
+                          reload();
                         }}
                       >
-                        Delete
+                        Remove
                       </GhostBtn>
                     )}
                   </div>

@@ -1,10 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { refreshGuardianExams } from "@/lib/exam-snapshot-client";
 import { usePortalStudent } from "@/components/app/context";
 import { Empty, ListCard, PortalPage, dmy } from "@/components/app/portal-ui";
 import { forGuardian, useCalendarItems } from "@/lib/calendar-store";
 import { useExams } from "@/lib/exam-store";
 
 export const Route = createFileRoute("/portal/exams")({
+  loader: () => refreshGuardianExams(),
   head: () => ({
     meta: [
       { title: "Exam Schedule — ROOH Student Portal" },

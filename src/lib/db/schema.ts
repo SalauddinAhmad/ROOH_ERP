@@ -1303,3 +1303,95 @@ export const payRuns = pgTable(
     ),
   ],
 );
+
+/**
+ * Weekly lesson plan per class and subject. A teacher sends it; the approver (another staff member)
+ * approves or returns it. The database check keeps sender and decider different people.
+ */
+export const academicLessonPlans = pgTable(
+  "academic_lesson_plans",
+  {
+    id: text("id").primaryKey(),
+    term: text("term").notNull(),
+    className: text("class_name").notNull(),
+    subject: text("subject").notNull(),
+    week: text("week").notNull(),
+    chapter: text("chapter").notNull(),
+    topic: text("topic").notNull(),
+    lesson: text("lesson").notNull().default(""),
+    duration: text("duration").notNull().default(""),
+    status: text("status").notNull().default("Pending"),
+    submittedBy: text("submitted_by").references(() => employees.employeeId),
+    submittedOn: date("submitted_on").notNull(),
+    decidedBy: text("decided_by").references(() => employees.employeeId),
+    decidedOn: date("decided_on"),
+    /** Removing a plan archives it; it is never hard-deleted. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    ...stamps,
+  },
+  (t) => [
+    index("academic_lesson_plans_class_idx").on(t.term, t.className, t.subject),
+    check("academic_lesson_plans_term_ck", sql`${t.term} in ('Mid Term', 'Final Term')`),
+    check(
+      "academic_lesson_plans_status_ck",
+      sql`${t.status} in ('Pending', 'Approved', 'Returned')`,
+    ),
+    check(
+      "academic_lesson_plans_decided_ck",
+      sql`${t.status} = 'Pending' or ${t.decidedBy} is not null`,
+    ),
+    check(
+      "academic_lesson_plans_maker_checker_ck",
+      sql`${t.decidedBy} is null or ${t.decidedBy} <> ${t.submittedBy}`,
+    ),
+  ],
+);
+
+/**
+ * Daily diary note to guardians. A null student means the whole class. Homework and class work refer
+ * to academic_tasks of the same class, checked by the server before saving.
+ */
+export const academicDiary = pgTable(
+  "academic_diary",
+  {
+    id: text("id").primaryKey(),
+    entryDate: date("entry_date").notNull(),
+    term: text("term").notNull(),
+    className: text("class_name").notNull(),
+    section: text("section").notNull(),
+    studentId: text("student_id").references(() => students.studentId),
+    subject: text("subject").notNull(),
+    homeworkId: text("homework_id").notNull().default(""),
+    classworkId: text("classwork_id").notNull().default(""),
+    note: text("note").notNull().default(""),
+    addedBy: text("added_by").references(() => employees.employeeId),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    ...stamps,
+  },
+  (t) => [
+    index("academic_diary_class_idx").on(t.className, t.section, t.entryDate),
+    index("academic_diary_student_idx").on(t.studentId),
+    check("academic_diary_term_ck", sql`${t.term} in ('Mid Term', 'Final Term')`),
+  ],
+);
+
+/** Project group inside one class and section. A student can be in one group per subject. */
+export const academicGroups = pgTable(
+  "academic_groups",
+  {
+    id: text("id").primaryKey(),
+    className: text("class_name").notNull(),
+    section: text("section").notNull(),
+    name: text("name").notNull(),
+    subject: text("subject").notNull(),
+    topic: text("topic").notNull().default(""),
+    members: jsonb("members").notNull().default([]),
+    addedBy: text("added_by").references(() => employees.employeeId),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    ...stamps,
+  },
+  (t) => [
+    index("academic_groups_class_idx").on(t.className, t.section, t.subject),
+    check("academic_groups_members_ck", sql`jsonb_typeof(${t.members}) = 'array'`),
+  ],
+);

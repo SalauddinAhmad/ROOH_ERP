@@ -11,6 +11,9 @@ export type Mark = "P" | "A" | "L";
 export const TASK_KINDS = ["Home Work", "Class Work", "Class Test", "Term Project"] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 
+/** Lesson-plan weeks of the term. Shared by the browser screens and the server. */
+export const WEEKS = ["Week - 1", "Week - 2", "Week - 3", "Week - 4", "Week - 5"] as const;
+
 export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"] as const;
 export type Day = (typeof DAYS)[number];
 

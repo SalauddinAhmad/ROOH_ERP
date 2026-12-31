@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { refreshStaffExams } from "@/lib/exam-snapshot-client";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Card } from "@/components/app/ui";
@@ -11,6 +12,7 @@ import { fetchBehaviour, saveBehaviour } from "@/lib/exam-config-client";
 import type { Term } from "@/lib/academic-rules";
 
 export const Route = createFileRoute("/staff/exams/performance-summary")({
+  loader: () => refreshStaffExams(),
   head: () => ({
     meta: [{ title: "Performance Summary — ROOH ERP" }, { name: "robots", content: "noindex" }],
   }),

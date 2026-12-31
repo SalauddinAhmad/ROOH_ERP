@@ -6,6 +6,7 @@ import { archiveRow, type WithArchive } from "./archive";
 import type { Task, Term } from "./academic-store";
 import { getStudents, students as studentActions, type FileMeta } from "./student-store";
 import { today } from "./dates";
+import type { ExamSnapshot } from "./exam-snapshot.server";
 
 export const EXAM_TYPES = ["Class Test", "Mid Term", "Final Term"] as const;
 export const RATINGS = ["Excellent", "Very Good", "Good", "Needs Improvement"] as const;
@@ -268,6 +269,27 @@ export function canSit(term: string, studentId: string, on = today(), s: State =
 
 // ---------- Actions ----------
 export const exams = {
+  /**
+   * Replaces the server-owned slices with a fresh snapshot (exam-snapshot.server.ts). The default
+   * grade scale falls back to DEFAULT_GRADES only when the school has none saved yet.
+   */
+  hydrate(snap: ExamSnapshot) {
+    store.set((s) => ({
+      ...s,
+      weights: snap.weights,
+      grades: snap.grades.length ? snap.grades : DEFAULT_GRADES,
+      classGrades: snap.classGrades,
+      examMarks: snap.examMarks,
+      classPerf: snap.classPerf,
+      behaviour: snap.behaviour,
+      published: snap.published,
+      monthly: snap.monthly,
+      promotions: snap.promotions,
+      eligibility: snap.eligibility,
+      passes: snap.passes,
+      schedules: snap.schedules,
+    }));
+  },
   saveWeights(cls: string, subject: string, w: Weights) {
     if (w.exam + w.ct + w.cw + w.hw !== 100) return "The four parts must add up to 100";
     store.set((s) => ({

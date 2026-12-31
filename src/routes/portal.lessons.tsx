@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { usePortalStudent } from "@/components/app/context";
 import { Empty, ListCard, PortalPage } from "@/components/app/portal-ui";
-import { useAcademics } from "@/lib/academic-store";
+import { useGuardianLessons } from "@/lib/academic-class-work-client";
 
 export const Route = createFileRoute("/portal/lessons")({
   head: () => ({
@@ -15,9 +15,8 @@ export const Route = createFileRoute("/portal/lessons")({
 
 function Lessons() {
   const s = usePortalStudent();
-  const rows = useAcademics((a) =>
-    a.lessons.filter((l) => l.className === s.className && l.status === "Approved"),
-  );
+  // The server returns only approved plans of this student's class.
+  const rows = useGuardianLessons();
   return (
     <PortalPage title="Daily Lessons" subtitle={s.className}>
       {rows.length ? (

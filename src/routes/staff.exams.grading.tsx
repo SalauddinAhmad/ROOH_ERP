@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { refreshStaffExams } from "@/lib/exam-snapshot-client";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
@@ -10,6 +11,7 @@ import { DEFAULT_GRADES, useExams, type GradeBand } from "@/lib/exam-store";
 import { clearClassGrades, saveGrades } from "@/lib/exam-config-client";
 
 export const Route = createFileRoute("/staff/exams/grading")({
+  loader: () => refreshStaffExams(),
   head: () => ({
     meta: [{ title: "Grading Settings — ROOH ERP" }, { name: "robots", content: "noindex" }],
   }),

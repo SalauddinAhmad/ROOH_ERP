@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { refreshStaffExams } from "@/lib/exam-snapshot-client";
 import { useState, type ReactNode } from "react";
 import {
   BookOpen,
@@ -31,9 +32,11 @@ import { useSpr } from "@/lib/spr-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { ReportCard } from "@/components/app/exams-ui";
 import { useExams } from "@/lib/exam-store";
+import { useStudentDiary } from "@/lib/academic-class-work-client";
 import { CanteenStudentRecord } from "@/components/app/canteen-ui";
 
 export const Route = createFileRoute("/staff/student/$id")({
+  loader: () => refreshStaffExams(),
   head: ({ params }) => ({
     meta: [
       { title: `${params.id} — Student Record — ROOH ERP` },
@@ -74,6 +77,7 @@ function StudentRecordPage() {
   const sst = useStudents((s) => s);
   const fst = useFees((s) => s);
   const ast = useAcademics((s) => s);
+  const studentDiary = useStudentDiary(id);
   const pst = useSpr((s) => s);
   const est = useExams((s) => s);
   const [tab, setTab] = useState<Tab>("Overview");
@@ -122,11 +126,8 @@ function StudentRecordPage() {
     .filter((t) => t.marks[id] !== undefined)
     .map((t) => ({ t, got: t.marks[id] ?? 0 }))
     .sort((a, b) => b.t.date.localeCompare(a.t.date));
-  const diary = ast.diary.filter(
-    (d) =>
-      d.studentId === id ||
-      (!d.studentId && d.className === s.className && d.section === s.section),
-  );
+  // Notes for this student and whole-class notes, from the server (see academic-class-work.server.ts).
+  const diary = studentDiary?.diary ?? [];
   const halaqas = pst.halaqas.filter((h) => h.students.includes(id));
   const daily = pst.daily.filter((d) => d.rows[id]).sort((a, b) => b.date.localeCompare(a.date));
   const clubs = pst.members
@@ -154,7 +155,7 @@ function StudentRecordPage() {
     (applicant?.previousSchool ? [applicant.previousSchool] : []);
   const currentSchool = profile?.currentSchool ?? applicant?.currentSchool;
   const flags = profile ?? applicant;
-  const groups = ast.groups.filter((g) => g.members.includes(id));
+  const groups = studentDiary?.groups ?? [];
   const extras = ast.extras.filter((e) => e.students.includes(id));
   const assignments = classTasks.filter(
     (t) => t.marks[id] !== undefined || (t.className === s.className && t.section === s.section),

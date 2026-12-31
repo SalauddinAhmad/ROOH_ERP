@@ -48,8 +48,8 @@ Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass (27 Dec 2026: 
 | B3 server permissions + all staff in DB + remove demo login | Gate, session check and import tool done; loading staff and removing the demo login wait for the school's list and approval |
 | B4 students & guardians on server (login + OTP) | Pending |
 | B5 fees + append-only ledger on server | Pending |
-| B6 attendance, exams/results | Pending |
-| B7 HR/payroll, ops, canteen, rest | In progress: salary sheet workflow on the server (F30–F31); salary inputs, increments and settlements still browser-only |
+| B6 attendance, exams/results | Done (server writes); exam reads refreshed from the server snapshot (`exam-snapshot.server.ts`, not committed) |
+| B7 HR/payroll, ops, canteen, rest | In progress: salary sheet workflow on the server (F30–F31); academic lesson plans, diary and project groups on the server (migration 0027, not yet applied); salary inputs, increments and settlements still browser-only |
 | B8 restore drill + offsite encrypted backup | Pending |
 
 

@@ -8,6 +8,14 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2026-12-31 — Exams & Results: server snapshot (staff: module.exams or module.students; guardian: own child's class, rows and timetable) hydrates the browser copy on every exam page open; result maths unchanged; 15 route loaders; tests exam-snapshot.server.test.ts (9) and exam-store-hydrate.test.ts (5)
+- Pending: Writes still mirror to the browser copy; result maths still runs in the browser; monthly report and admit-card pages still read the copy; migrations 0019-0027 not applied; nothing committed
+- Checks: vitest 74 files / 694 tests pass; tsc exit 0; eslint exit 0 on changed files
+
+## 2026-12-31 — B7 academics: lesson plans, diary and project groups moved to the server (migration 0027, not applied); guardian and student-record readers use server reads
+- Pending: Remove browser lessons/diary/groups arrays after subjectUse/removeSection move to server; remaining Academics extras, weekly plans, routine; then modules 4-12
+- Checks: vitest 72 files / 680 tests pass; tsc clean; eslint clean on changed files
+
 ## 2026-12-31 — B7 started: salary sheet workflow (send, approve, return) enforced on the server with pay_runs table; F30 no future month; maker≠checker in DB
 - Pending: B7: salary inputs (attendance, leave), increments, resignations, settlements, AIT/overtime/adjustment writes to the server; sheet list read from server; apply migrations 0019–0026 later
 - Checks: vitest: 70 files, 659 tests pass; tsc clean; eslint clean on changed files

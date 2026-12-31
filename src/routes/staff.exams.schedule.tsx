@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { refreshStaffExams } from "@/lib/exam-snapshot-client";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -67,6 +68,7 @@ function saveBlob(name: string, type: string, data: string) {
 }
 
 export const Route = createFileRoute("/staff/exams/schedule")({
+  loader: () => refreshStaffExams(),
   head: () => ({
     meta: [{ title: "Exam Schedule — ROOH ERP" }, { name: "robots", content: "noindex" }],
   }),

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { refreshStaffExams } from "@/lib/exam-snapshot-client";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Card } from "@/components/app/ui";
@@ -10,6 +11,7 @@ import { useExams, weightsOf, type Weights } from "@/lib/exam-store";
 import { saveWeights } from "@/lib/exam-config-client";
 
 export const Route = createFileRoute("/staff/exams/report-parameter")({
+  loader: () => refreshStaffExams(),
   head: () => ({
     meta: [{ title: "Report Parameter — ROOH ERP" }, { name: "robots", content: "noindex" }],
   }),

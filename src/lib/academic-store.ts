@@ -22,7 +22,7 @@ export const DEPARTMENTS = [
   "Human Resources & Administration",
   "Finance & Parent Relations",
 ] as const;
-export const WEEKS = ["Week - 1", "Week - 2", "Week - 3", "Week - 4", "Week - 5"] as const;
+export { WEEKS } from "./academic-rules";
 export const CT_TITLES = ["CT - 1", "CT - 2", "CT - 3"] as const;
 export type Term = (typeof TERMS)[number];
 
@@ -435,22 +435,6 @@ export const academics = {
   removeMeeting(id: string) {
     store.set((s) => archiveRow(s, "meetings", id));
   },
-  saveLesson(l: New<LessonPlan>) {
-    store.set((s) => ({ ...s, lessons: upsert(s.lessons, { ...l, id: l.id ?? uid("LP-") }) }));
-  },
-  decideLesson(id: string, status: "Approved" | "Returned", byId: string): string | null {
-    const lesson = store.get().lessons.find((x) => x.id === id);
-    if (!lesson) return "Lesson plan not found";
-    if (lesson.status !== "Pending") return "This lesson plan is already decided";
-    store.set((s) => ({
-      ...s,
-      lessons: s.lessons.map((x) => (x.id === id ? { ...x, status, decidedBy: byId } : x)),
-    }));
-    return null;
-  },
-  removeLesson(id: string) {
-    store.set((s) => archiveRow(s, "lessons", id));
-  },
   addPeriod() {
     store.set((s) => {
       const last = s.periods[s.periods.length - 1];
@@ -493,36 +477,11 @@ export const academics = {
   removeTask(id: string) {
     store.set((s) => archiveRow(s, "tasks", id));
   },
-  saveGroup(g: New<Group>) {
-    const taken = store
-      .get()
-      .groups.filter(
-        (x) =>
-          x.id !== g.id &&
-          x.className === g.className &&
-          x.section === g.section &&
-          x.subject === g.subject,
-      )
-      .flatMap((x) => x.members);
-    if (g.members.some((m) => taken.includes(m)))
-      return "A student is already in another group for this subject";
-    store.set((s) => ({ ...s, groups: upsert(s.groups, { ...g, id: g.id ?? uid("GP-") }) }));
-    return null;
-  },
-  removeGroup(id: string) {
-    store.set((s) => archiveRow(s, "groups", id));
-  },
   saveExtra(e: New<ExtraClass>) {
     store.set((s) => ({ ...s, extras: upsert(s.extras, { ...e, id: e.id ?? uid("EX-") }) }));
   },
   removeExtra(id: string) {
     store.set((s) => archiveRow(s, "extras", id));
-  },
-  saveDiary(d: New<DiaryEntry>) {
-    store.set((s) => ({ ...s, diary: upsert(s.diary, { ...d, id: d.id ?? uid("DY-") }) }));
-  },
-  removeDiary(id: string) {
-    store.set((s) => archiveRow(s, "diary", id));
   },
   saveWeekly(w: New<WeeklyPlan>) {
     if (

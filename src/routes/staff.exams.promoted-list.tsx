@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { refreshStaffExams } from "@/lib/exam-snapshot-client";
 import { useState } from "react";
 import { Card, Pill } from "@/components/app/ui";
 import { ExamsPage } from "@/components/app/exams-ui";
@@ -9,6 +10,7 @@ import { useExams } from "@/lib/exam-store";
 import { fmtDate } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/exams/promoted-list")({
+  loader: () => refreshStaffExams(),
   head: () => ({
     meta: [{ title: "Promoted Student List — ROOH ERP" }, { name: "robots", content: "noindex" }],
   }),

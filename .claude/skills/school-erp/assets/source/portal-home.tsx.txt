@@ -18,7 +18,7 @@ import { usePortalStudent } from "@/components/app/context";
 import { Empty, dmy } from "@/components/app/portal-ui";
 import { feeSummary, fmtDate, taka } from "@/lib/portal-data";
 import { forGuardian, useCalendarItems, iso } from "@/lib/calendar-store";
-import { useAcademics } from "@/lib/academic-store";
+import { useGuardianLessons } from "@/lib/academic-class-work-client";
 
 export const Route = createFileRoute("/portal/")({
   head: () => ({
@@ -101,9 +101,7 @@ function PortalHome() {
   const fs = feeSummary(s);
   const today = iso(new Date());
   const items = useCalendarItems().filter((i) => forGuardian(i, s.className));
-  const lessons = useAcademics((a) =>
-    a.lessons.filter((l) => l.className === s.className && l.status === "Approved").slice(0, 3),
-  );
+  const lessons = useGuardianLessons().slice(0, 3);
   const events = items
     .filter((i) => i.kind !== "Exam" && i.to >= today)
     .sort((a, b) => a.from.localeCompare(b.from))

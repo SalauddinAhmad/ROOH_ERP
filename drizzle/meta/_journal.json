@@ -190,6 +190,13 @@
       "when": 1798707710968,
       "tag": "0026_b7_pay_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798716130091,
+      "tag": "0027_b7_academic_class_work",
+      "breakpoints": true
     }
   ]
 }

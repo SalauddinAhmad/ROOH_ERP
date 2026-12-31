@@ -23,7 +23,7 @@ import {
   v,
 } from "@/components/app/forms";
 import { fullName } from "@/lib/student-store";
-import { academics, useAcademics } from "@/lib/academic-store";
+import { removeGroup, sendGroup, useClassGroups } from "@/lib/academic-class-work-client";
 
 export const Route = createFileRoute("/staff/academics/group-project")({
   head: () => ({
@@ -42,9 +42,7 @@ function GroupPage() {
   const pick = useClassPicker();
   const students = useClassStudents(pick.cls, pick.sec);
   const subjects = useSubjects(pick.cls);
-  const groups = useAcademics((s) =>
-    s.groups.filter((g) => g.className === pick.cls && g.section === pick.sec),
-  );
+  const { rows: groups, reload } = useClassGroups(pick.cls, pick.sec);
   const [members, setMembers] = useState<string[]>([]),
     [key, setKey] = useState(0),
     [editId, setEditId] = useState("");
@@ -58,21 +56,22 @@ function GroupPage() {
     const s = students.find((x) => x.id === id);
     return s ? fullName(s) : id;
   };
-  const save = (e: FormEvent<HTMLFormElement>) => {
+  const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
     if (members.length < 2) return void toast.error("Pick at least 2 students");
-    const err = academics.saveGroup({
+    const res = await sendGroup({
       ...d,
       className: pick.cls,
       section: pick.sec,
       members,
       ...(editing ? { id: editing.id } : {}),
     });
-    if (err) return void toast.error(err);
+    if (!res.ok) return void toast.error(res.message);
     toast.success(editing ? "Group updated" : "Group added");
     cancel();
+    reload();
   };
   return (
     <AcademicsPage title="Group Project" subtitle="Make project groups inside a class.">
@@ -138,14 +137,16 @@ function GroupPage() {
                     </GhostBtn>
                     <GhostBtn
                       tone="danger"
-                      onClick={() => {
-                        if (!confirm(`Delete group "${g.name}"?`)) return;
-                        academics.removeGroup(g.id);
+                      onClick={async () => {
+                        if (!confirm(`Remove group "${g.name}"?`)) return;
+                        const res = await removeGroup(g.id);
+                        if (!res.ok) return void toast.error(res.message);
                         if (editId === g.id) cancel();
-                        toast.success("Group deleted");
+                        toast.success("Group removed");
+                        reload();
                       }}
                     >
-                      Delete
+                      Remove
                     </GhostBtn>
                   </div>
                 }

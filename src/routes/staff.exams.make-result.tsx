@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { refreshStaffExams } from "@/lib/exam-snapshot-client";
 import { useEffect, useState } from "react";
 import { ExamsPage, MarkEntry, useTermClass } from "@/components/app/exams-ui";
 import { PickFirst } from "@/components/app/academics-ui";
@@ -7,6 +8,7 @@ import { fetchMarks, saveMarks } from "@/lib/academic-records-client";
 import type { Term } from "@/lib/academic-rules";
 
 export const Route = createFileRoute("/staff/exams/make-result")({
+  loader: () => refreshStaffExams(),
   head: () => ({
     meta: [{ title: "Make Term Result — ROOH ERP" }, { name: "robots", content: "noindex" }],
   }),

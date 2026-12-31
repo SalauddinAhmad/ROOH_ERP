@@ -11,7 +11,6 @@ import {
   useClassStudents,
   useSubjects,
 } from "@/components/app/academics-ui";
-import { useEmployeeCtx } from "@/components/app/context";
 import {
   ConfirmBox,
   Field,
@@ -25,9 +24,10 @@ import {
   v,
 } from "@/components/app/forms";
 import { fullName } from "@/lib/student-store";
-import { TERMS, academics, useAcademics, type Term } from "@/lib/academic-store";
+import { TERMS, type Term } from "@/lib/academic-store";
 import { fmtDate } from "@/lib/portal-data";
 import { useClassTasks } from "@/lib/academic-tasks-client";
+import { removeDiaryEntry, sendDiaryEntry, useClassDiary } from "@/lib/academic-class-work-client";
 import { autoComplete } from "@/lib/workflow-store";
 import { today } from "@/lib/dates";
 
@@ -46,7 +46,6 @@ const schema = z.object({
 });
 
 function DiaryPage() {
-  const me = useEmployeeCtx();
   const pick = useClassPicker();
   const [term, setTerm] = useState<string>(TERMS[0]),
     [scope, setScope] = useState<"All" | "Single">("All"),
@@ -54,26 +53,30 @@ function DiaryPage() {
   const students = useClassStudents(pick.cls, pick.sec);
   const subjects = useSubjects(pick.cls);
   const tasks = useClassTasks(pick.cls, pick.sec, pick.ready).filter((t) => t.term === term);
-  const entries = useAcademics((s) =>
-    s.diary.filter((d) => d.className === pick.cls && d.section === pick.sec),
-  ).sort((a, b) => b.date.localeCompare(a.date));
+  const { rows, reload } = useClassDiary(pick.cls, pick.sec);
+  const entries = rows.slice().sort((a, b) => b.date.localeCompare(a.date));
   const title = (id: string) => tasks.find((t) => t.id === id)?.title;
-  const save = (e: FormEvent<HTMLFormElement>) => {
+  const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
     if (scope === "Single" && !d.studentId) return void toast.error("Choose the student");
-    academics.saveDiary({
-      ...d,
-      studentId: scope === "Single" ? d.studentId : "",
+    const res = await sendDiaryEntry({
+      date: d.date,
       term: term as Term,
       className: pick.cls,
       section: pick.sec,
-      by: me.name,
+      studentId: scope === "Single" ? (d.studentId ?? "") : "",
+      subject: d.subject,
+      homeworkId: d.homeworkId ?? "",
+      classworkId: d.classworkId ?? "",
+      note: d.note,
     });
+    if (!res.ok) return void toast.error(res.message);
     const n = d.date ? autoComplete(d.date, { diaryWritten: true }) : 0;
     toast.success(`Diary entry added — guardians can see it${n ? " · My Day task done" : ""}`);
     setKey((k) => k + 1);
+    reload();
   };
   return (
     <AcademicsPage
@@ -178,7 +181,14 @@ function DiaryPage() {
                 )}
                 <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
                   <span>By {d.by}</span>
-                  <GhostBtn tone="danger" onClick={() => academics.removeDiary(d.id)}>
+                  <GhostBtn
+                    tone="danger"
+                    onClick={async () => {
+                      const res = await removeDiaryEntry(d.id);
+                      if (!res.ok) return void toast.error(res.message);
+                      reload();
+                    }}
+                  >
                     Remove
                   </GhostBtn>
                 </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { refreshStaffExams } from "@/lib/exam-snapshot-client";
 import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
 import { ExamsPage, ReportCard, useExamSubjects, useTermClass } from "@/components/app/exams-ui";
@@ -13,6 +14,7 @@ import { useClassTasks } from "@/lib/academic-tasks-client";
 import type { Term } from "@/lib/academic-rules";
 
 export const Route = createFileRoute("/staff/exams/term-report")({
+  loader: () => refreshStaffExams(),
   head: () => ({
     meta: [{ title: "Term Report — ROOH ERP" }, { name: "robots", content: "noindex" }],
   }),
