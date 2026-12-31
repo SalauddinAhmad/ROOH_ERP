@@ -16,6 +16,16 @@ import {
   primaryKey,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import {
+  ACK_STATUSES,
+  APPROVAL_STATUSES,
+  CONFIDENTIALITIES,
+  EVIDENCE_TYPES,
+  PRIORITIES,
+  REQUEST_TYPES,
+  TASK_STATUSES,
+  WF_ROLE_CODES,
+} from "../workflow-rules";
 
 const stamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -2217,5 +2227,313 @@ export const opsFrLines = pgTable(
     primaryKey({ columns: [t.frId, t.lineNo] }),
     check("ops_fr_lines_mop_ck", sql`${t.mop} in ('CASH','CHEQUE')`),
     check("ops_fr_lines_amount_ck", sql`${t.amount} > 0`),
+  ],
+);
+
+// ---------- B7 batch 4: workflow and settings (server) ----------
+// Workflow rows are never hard-deleted and the audit trail is append-only (DB triggers). A task keeps
+// its work status, approval status and acknowledgement apart: acknowledging never changes approval.
+// Settings keep schools, sessions, ID prefixes and attendance periods. Staff login is not copied here:
+// username, role, active flag and password hash stay on employees, the single source for auth.
+const inList = (vals: readonly string[]) => sql.raw(vals.map((v) => `'${v}'`).join(", "));
+
+export const wfAssignments = pgTable(
+  "wf_assignments",
+  {
+    id: text("id").primaryKey(),
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    role: text("role").notNull(),
+    scope: text("scope").notNull().default("school"),
+    startsOn: date("starts_on").notNull(),
+    endsOn: date("ends_on"),
+    acting: boolean("acting").notNull().default(false),
+    dsl: boolean("dsl").notNull().default(false),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("wf_assignments_role_ck", sql`${t.role} in (${inList(WF_ROLE_CODES)})`),
+    check("wf_assignments_dates_ck", sql`${t.endsOn} is null or ${t.endsOn} >= ${t.startsOn}`),
+    // One permanent holder per role and scope; a vacant post rolls up to the manager.
+    uniqueIndex("wf_assignments_one_holder_uq")
+      .on(t.role, t.scope)
+      .where(sql`${t.endsOn} is null and ${t.acting} = false`),
+  ],
+);
+
+export const wfTemplates = pgTable(
+  "wf_templates",
+  {
+    id: text("id").primaryKey(),
+    role: text("role").notNull(),
+    name: text("name").notNull(),
+    expected: text("expected").notNull(),
+    frequency: text("frequency").notNull().default("daily"),
+    evidenceType: text("evidence_type").notNull().default("note"),
+    evidenceRequired: boolean("evidence_required").notNull().default(true),
+    reviewerRole: text("reviewer_role"),
+    retired: boolean("retired").notNull().default(false),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("wf_templates_role_ck", sql`${t.role} in (${inList(WF_ROLE_CODES)})`),
+    check("wf_templates_frequency_ck", sql`${t.frequency} in ('daily','weekly')`),
+    check("wf_templates_evidence_ck", sql`${t.evidenceType} in (${inList(EVIDENCE_TYPES)})`),
+    check(
+      "wf_templates_reviewer_ck",
+      sql`${t.reviewerRole} is null or ${t.reviewerRole} in (${inList(WF_ROLE_CODES)})`,
+    ),
+  ],
+);
+
+export const wfRequests = pgTable(
+  "wf_requests",
+  {
+    id: text("id").primaryKey(),
+    type: text("type").notNull(),
+    title: text("title").notNull(),
+    payload: jsonb("payload").notNull().default({}),
+    requesterId: text("requester_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    priority: text("priority").notNull().default("routine"),
+    confidentiality: text("confidentiality").notNull().default("normal"),
+    approverRole: text("approver_role"),
+    approvalStatus: text("approval_status").notNull().default("none"),
+    approvalById: text("approval_by_id").references(() => employees.employeeId),
+    approvalAt: timestamp("approval_at", { withTimezone: true }),
+    approvalComment: text("approval_comment"),
+    approvedHash: text("approved_hash"),
+    ackToRole: text("ack_to_role"),
+    ackStatus: text("ack_status").notNull().default("none"),
+    ackSeenAt: timestamp("ack_seen_at", { withTimezone: true }),
+    ackAt: timestamp("ack_at", { withTimezone: true }),
+    ackById: text("ack_by_id").references(() => employees.employeeId),
+    ackComment: text("ack_comment"),
+    closed: boolean("closed").notNull().default(false),
+    fingerprint: text("fingerprint").notNull(),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+    ...stamps,
+  },
+  (t) => [
+    check("wf_requests_type_ck", sql`${t.type} in (${inList(REQUEST_TYPES)})`),
+    check("wf_requests_priority_ck", sql`${t.priority} in (${inList(PRIORITIES)})`),
+    check(
+      "wf_requests_confidentiality_ck",
+      sql`${t.confidentiality} in (${inList(CONFIDENTIALITIES)})`,
+    ),
+    check("wf_requests_approval_ck", sql`${t.approvalStatus} in (${inList(APPROVAL_STATUSES)})`),
+    check("wf_requests_ack_ck", sql`${t.ackStatus} in (${inList(ACK_STATUSES)})`),
+    check(
+      "wf_requests_approver_ck",
+      sql`${t.approverRole} is null or ${t.approverRole} in (${inList(WF_ROLE_CODES)})`,
+    ),
+    // A decided request names who decided and when.
+    check(
+      "wf_requests_decided_ck",
+      sql`${t.approvalStatus} in ('none','pending') or (${t.approvalById} is not null and ${t.approvalAt} is not null)`,
+    ),
+    // An approval carries the hash of the approved payload.
+    check(
+      "wf_requests_approved_hash_ck",
+      sql`${t.approvalStatus} <> 'approved' or ${t.approvedHash} is not null`,
+    ),
+    // Maker ≠ checker: nobody decides a request they raised.
+    check(
+      "wf_requests_maker_checker_ck",
+      sql`${t.approvalById} is null or ${t.approvalById} <> ${t.requesterId}`,
+    ),
+  ],
+);
+
+export const wfTasks = pgTable(
+  "wf_tasks",
+  {
+    id: text("id").primaryKey(),
+    templateId: text("template_id").references(() => wfTemplates.id),
+    requestId: text("request_id").references(() => wfRequests.id),
+    title: text("title").notNull(),
+    expected: text("expected").notNull().default(""),
+    role: text("role").notNull(),
+    assigneeId: text("assignee_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    dueOn: date("due_on").notNull(),
+    priority: text("priority").notNull().default("routine"),
+    confidentiality: text("confidentiality").notNull().default("normal"),
+    taskStatus: text("task_status").notNull().default("open"),
+    ackStatus: text("ack_status").notNull().default("none"),
+    approvalStatus: text("approval_status").notNull().default("none"),
+    reviewerRole: text("reviewer_role"),
+    approvalById: text("approval_by_id").references(() => employees.employeeId),
+    approvalAt: timestamp("approval_at", { withTimezone: true }),
+    reviewComment: text("review_comment"),
+    note: text("note").notNull().default(""),
+    blockedReason: text("blocked_reason"),
+    blockedTold: text("blocked_told"),
+    blockedSince: timestamp("blocked_since", { withTimezone: true }),
+    evidenceType: text("evidence_type").notNull().default("note"),
+    evidenceRequired: boolean("evidence_required").notNull().default(true),
+    source: text("source").notNull().default("template"),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("wf_tasks_role_ck", sql`${t.role} in (${inList(WF_ROLE_CODES)})`),
+    check(
+      "wf_tasks_reviewer_ck",
+      sql`${t.reviewerRole} is null or ${t.reviewerRole} in (${inList(WF_ROLE_CODES)})`,
+    ),
+    check("wf_tasks_status_ck", sql`${t.taskStatus} in (${inList(TASK_STATUSES)})`),
+    check("wf_tasks_ack_ck", sql`${t.ackStatus} in (${inList(ACK_STATUSES)})`),
+    check("wf_tasks_approval_ck", sql`${t.approvalStatus} in (${inList(APPROVAL_STATUSES)})`),
+    check("wf_tasks_priority_ck", sql`${t.priority} in (${inList(PRIORITIES)})`),
+    check(
+      "wf_tasks_confidentiality_ck",
+      sql`${t.confidentiality} in (${inList(CONFIDENTIALITIES)})`,
+    ),
+    check("wf_tasks_evidence_ck", sql`${t.evidenceType} in (${inList(EVIDENCE_TYPES)})`),
+    check("wf_tasks_source_ck", sql`${t.source} in ('template','request')`),
+    // Maker ≠ checker: the assignee never approves their own task.
+    check(
+      "wf_tasks_maker_checker_ck",
+      sql`${t.approvalById} is null or ${t.approvalById} <> ${t.assigneeId}`,
+    ),
+  ],
+);
+
+/** Evidence is appended, never edited. A submit writes one row per evidence value. */
+export const wfEvidence = pgTable(
+  "wf_evidence",
+  {
+    id: text("id").primaryKey(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => wfTasks.id),
+    type: text("type").notNull(),
+    value: text("value").notNull(),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    fingerprint: text("fingerprint").notNull(),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+  },
+  (t) => [
+    check("wf_evidence_type_ck", sql`${t.type} in (${inList(EVIDENCE_TYPES)})`),
+    check("wf_evidence_value_ck", sql`length(${t.value}) > 0`),
+  ],
+);
+
+/** Workflow audit trail: one row per changed field. Append-only (DB triggers). */
+export const wfAudit = pgTable(
+  "wf_audit",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    entity: text("entity").notNull(),
+    entityId: text("entity_id").notNull(),
+    field: text("field").notNull(),
+    oldValue: text("old_value").notNull().default(""),
+    newValue: text("new_value").notNull().default(""),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    reason: text("reason"),
+  },
+  (t) => [index("wf_audit_entity_idx").on(t.entity, t.entityId)],
+);
+
+/**
+ * Idempotency keys for settings writes that can be retried. The same key with the same payload
+ * fingerprint returns the stored result; a different payload under the same key is refused.
+ */
+export const stWriteKeys = pgTable("st_write_keys", {
+  key: text("key").primaryKey(),
+  scope: text("scope").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  resultId: text("result_id").notNull(),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const stSchools = pgTable(
+  "st_schools",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    type: text("type").notNull().default(""),
+    phone: text("phone").notNull().default(""),
+    email: text("email").notNull().default(""),
+    address: text("address").notNull().default(""),
+    active: boolean("active").notNull().default(true),
+    ...stamps,
+  },
+  (t) => [uniqueIndex("st_schools_name_uq").on(sql`lower(${t.name})`)],
+);
+
+export const stSessions = pgTable(
+  "st_sessions",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull().unique(),
+    startsOn: date("starts_on").notNull(),
+    endsOn: date("ends_on").notNull(),
+    active: boolean("active").notNull().default(false),
+    ...stamps,
+  },
+  (t) => [
+    check("st_sessions_dates_ck", sql`${t.endsOn} > ${t.startsOn}`),
+    // Exactly one active session at a time.
+    uniqueIndex("st_sessions_one_active_uq")
+      .on(t.active)
+      .where(sql`${t.active} = true`),
+  ],
+);
+
+export const stIdPrefixes = pgTable(
+  "st_id_prefixes",
+  {
+    id: text("id").primaryKey(),
+    type: text("type").notNull(),
+    prefix: text("prefix").notNull(),
+    sessionName: text("session_name")
+      .notNull()
+      .references(() => stSessions.name),
+    ...stamps,
+  },
+  (t) => [
+    check("st_id_prefixes_type_ck", sql`${t.type} in ('Employee','Student')`),
+    check("st_id_prefixes_prefix_ck", sql`${t.prefix} ~ '^[A-Z0-9-]{2,15}$'`),
+    uniqueIndex("st_id_prefixes_type_session_uq").on(t.type, t.sessionName),
+  ],
+);
+
+export const stAttPeriods = pgTable(
+  "st_att_periods",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    startTime: text("start_time").notNull(),
+    endTime: text("end_time").notNull(),
+    sessionName: text("session_name")
+      .notNull()
+      .references(() => stSessions.name),
+    ...stamps,
+  },
+  (t) => [
+    check(
+      "st_att_periods_time_ck",
+      sql`${t.startTime} ~ '^[0-2][0-9]:[0-5][0-9]$' and ${t.endTime} ~ '^[0-2][0-9]:[0-5][0-9]$' and ${t.endTime} > ${t.startTime}`,
+    ),
+    uniqueIndex("st_att_periods_session_name_uq").on(t.sessionName, sql`lower(${t.name})`),
   ],
 );

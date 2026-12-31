@@ -218,6 +218,13 @@
       "when": 1798722872944,
       "tag": "0030_b7_ops_store",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798741725386,
+      "tag": "0031_b7_workflow_settings",
+      "breakpoints": true
     }
   ]
 }

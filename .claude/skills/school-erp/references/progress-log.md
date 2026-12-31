@@ -8,6 +8,14 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-01 — B7 batch 4 on feat/b7-workflow-settings: workflow and school settings on the server (migration 0031 with wf_*/st_* tables and triggers; workflow and settings server modules and wrappers; canSeeRequest restricted_finance rule fixed and tested; PGlite tests for approvals, evidence, maker-checker, visibility, idempotency, settings constraints); IMPLEMENTATION_STATUS updated with the browser-store restricted_finance difference
+- Pending: Batch 4 not on the server: request edit, task cancel, closed-period checks, deletes; UI still on browser stores; migrations 0019-0031 not applied to any database; Batch 5 (talent, front, lead, spr, calendar) and Batch 6 (final audit) not started
+- Checks: bunx vitest run: 84 files, 797 tests pass; bunx tsc --noEmit exit 0; bunx eslint on changed files exit 0 (after eslint --fix autoformat)
+
+## 2026-12-31 — B7 batch 4 (workflow and settings), partial: added pure rules src/lib/workflow-rules.ts and src/lib/settings-rules.ts, and server module src/lib/workflow.server.ts (requests, approvals, acknowledgements, tasks, evidence-before-submit, reviews, templates, role assignments; audit rows on every write). Not committed. schema.ts edit was blocked by the auto-mode classifier, so the wf_* and st_* tables are not yet defined and workflow.server.ts does not typecheck.
+- Pending: Add Batch 4 tables to src/lib/db/schema.ts (blocked, needs approval); generate migration 0031 and hand-fix breakpoints and triggers; write settings.server.ts and settings.functions.ts; write workflow.functions.ts; PGlite tests; run vitest, tsc, eslint; update docs/IMPLEMENTATION_STATUS.md; commit and push feat/b7-workflow-settings only.
+- Checks: None run in this batch. Read-only checks only: confirmed dates.ts exports today and addDays, and ops.server.ts exports fingerprintOf.
+
 ## 2026-12-31 — B7 batch 3: store, deals and procurement chain on the server (ops.server.ts, ops.functions.ts, migration 0030, ops-rules.ts), with idempotency, maker-checker, step order, closed-period and SP limit rules
 - Pending: B7 batch 3 UI rewiring; stock count and adjustments, returns, masters on the server; apply migrations 0019-0030 on the live DB after backup
 - Checks: vitest 82 files / 773 tests pass; tsc exit 0; eslint clean on changed files
