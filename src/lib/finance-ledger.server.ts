@@ -3,7 +3,14 @@
 // never edited; one row per account per day, with one audit row.
 import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
-import { auditLog, financeLedger, reconciliations } from "./db/schema";
+import {
+  auditLog,
+  feeCharges,
+  feeReceiptLines,
+  feeReceipts,
+  financeLedger,
+  reconciliations,
+} from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
 import { serverPermsOf } from "./hr-store";
 import { getLatestClosedMonth } from "./finance-controls.server";
@@ -94,7 +101,7 @@ export async function saveReconciliation(
  * Every approved money movement, from the append-only finance_ledger, oldest first. Opening balances
  * are ledger rows too, so a running balance from these rows needs no other source.
  */
-export async function listCashBook(): Promise<CashBookRow[]> {
+export async function listCashBook(range?: { from: string; to: string }): Promise<CashBookRow[]> {
   const { db } = getDb();
   const rows = await db
     .select({
@@ -109,6 +116,11 @@ export async function listCashBook(): Promise<CashBookRow[]> {
       approvedBy: financeLedger.approvedBy,
     })
     .from(financeLedger)
+    .where(
+      range
+        ? and(sql`${financeLedger.day} >= ${range.from}`, sql`${financeLedger.day} <= ${range.to}`)
+        : undefined,
+    )
     .orderBy(financeLedger.day, financeLedger.id);
   return rows.map((r) => ({
     ...r,
@@ -145,4 +157,39 @@ export async function listReconciliations(): Promise<ReconciliationRow[]> {
     })
     .from(reconciliations)
     .orderBy(desc(reconciliations.day), desc(reconciliations.createdAt));
+}
+
+export interface FeeLineRow {
+  receiptNo: string;
+  day: string;
+  studentId: string;
+  mode: string;
+  /** The fee type of the charge this line paid; null when the charge is missing. */
+  typeName: string | null;
+  amount: number;
+}
+
+/** Approved fee receipt lines in a date range, one per charge paid, with the fee type of each. */
+export async function listApprovedFeeLines(from: string, to: string): Promise<FeeLineRow[]> {
+  const { db } = getDb();
+  return db
+    .select({
+      receiptNo: feeReceipts.receiptNo,
+      day: sql<string>`${feeReceipts.day}::text`,
+      studentId: feeReceipts.studentId,
+      mode: feeReceipts.mode,
+      typeName: feeCharges.typeName,
+      amount: sql<number>`${feeReceiptLines.amount}::float8`,
+    })
+    .from(feeReceiptLines)
+    .innerJoin(feeReceipts, eq(feeReceiptLines.paymentId, feeReceipts.id))
+    .leftJoin(feeCharges, eq(feeReceiptLines.invoiceId, feeCharges.id))
+    .where(
+      and(
+        eq(feeReceipts.status, "Approved"),
+        sql`${feeReceipts.day} >= ${from}`,
+        sql`${feeReceipts.day} <= ${to}`,
+      ),
+    )
+    .orderBy(feeReceipts.day, feeReceipts.receiptNo, feeReceiptLines.id);
 }

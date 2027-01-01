@@ -19,7 +19,6 @@ import { StudentIdLink } from "./StudentId";
 import { useEmployee } from "@/lib/session";
 import { approvalCheck, can as can_, useEmployeeName, useHR } from "@/lib/hr-store";
 import { CURRENT_SESSION, fullName, useStudents } from "@/lib/student-store";
-import { useFees } from "@/lib/fee-store";
 import { useOps } from "@/lib/ops-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { amountInWords, printPad } from "@/lib/print-pad";
@@ -32,7 +31,6 @@ import {
   isFinalApprover,
   karzPaid,
   karzStatus,
-  ledger,
   pettySpent,
   useFinance,
   type Account,
@@ -65,8 +63,8 @@ import {
   submitServerTransfer,
 } from "@/lib/finance-store";
 import { today } from "@/lib/dates";
-import { loadCashBookFn } from "@/lib/finance-ledger.functions";
-import { cashSourceLabel, type CashBookRow } from "@/lib/finance-ledger-rules";
+import { loadCashBookFn, loadFeeLinesFn, loadLedgerRangeFn } from "@/lib/finance-ledger.functions";
+import { cashSourceLabel, summaryByHead, type CashBookRow } from "@/lib/finance-ledger-rules";
 
 export function FinancePage(props: {
   title: string;
@@ -1052,11 +1050,6 @@ function LedgerTable({ rows, opening }: { rows: LedgerRow[]; opening: number }) 
     </>
   );
 }
-function useLedger() {
-  const f = useFinance((s) => s),
-    pays = useFees((s) => s.payments);
-  return { f, rows: useMemo(() => ledger(f, pays), [f, pays]) };
-}
 
 /** Chairman-only: set each account's one-time opening balance. Shown only to super_admin; the server re-checks. */
 function OpeningBalanceCard({
@@ -1247,19 +1240,48 @@ export function AccountsPage({ daily }: { daily?: boolean }) {
   );
 }
 
+const REPORT_FAILED =
+  "The report could not be loaded from the server. No totals are shown until it loads. Try again.";
+
+/** One server read for a date range. Changing the range clears the old figures before the new ones arrive. */
+function useRangeReport<T>(
+  from: string,
+  to: string,
+  read: (range: { from: string; to: string }) => Promise<T>,
+) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const run = useCallback(async () => {
+    setData(null);
+    try {
+      setData(await read({ from, to }));
+      setError(null);
+    } catch {
+      setData(null);
+      setError(REPORT_FAILED);
+    }
+  }, [from, to, read]);
+  useEffect(() => {
+    void run();
+  }, [run]);
+  return { data, error, reload: run };
+}
+
+const readLedgerRange = (r: { from: string; to: string }) => loadLedgerRangeFn({ data: r });
+const readFeeLines = (r: { from: string; to: string }) => loadFeeLinesFn({ data: r });
+
 export function FeeTransactionsPage() {
-  const pays = useFees((s) => s.payments),
-    invoices = useFees((s) => s.invoices),
-    types = useFees((s) => s.feeTypes);
   const [from, setFrom] = useState(firstOfMonth()),
     [to, setTo] = useState(today()),
     [type, setType] = useState("");
-  const rows = pays
-    .filter((p) => p.status === "Approved" && p.date >= from && p.date <= to)
-    .flatMap((p) =>
-      p.lines.map((l, i) => ({ p, l, i, inv: invoices.find((x) => x.id === l.invoiceId) })),
-    )
-    .filter((r) => !type || r.inv?.typeName === type);
+  const read = useRangeReport(from, to, readFeeLines);
+  const all = read.data?.rows ?? null;
+  const types = useMemo(
+    () => [...new Set((all ?? []).map((r) => r.typeName ?? "Student fees"))].sort(),
+    [all],
+  );
+  const rows = (all ?? []).filter((r) => !type || (r.typeName ?? "Student fees") === type);
+  const total = rows.reduce((a, r) => a + r.amount, 0);
   return (
     <FinancePage
       title="Transaction Reports"
@@ -1274,76 +1296,60 @@ export function FeeTransactionsPage() {
               <FilterSelect
                 value={type}
                 onChange={setType}
-                options={types.map((t) => t.name)}
+                options={types}
                 placeholder="All fee types"
               />
             </label>
           </Range>
         </div>
-        <DataTable
-          rowKey={(r) => `${r.p.id}-${r.i}`}
-          rows={rows}
-          empty="No collection in this period"
-          cols={[
-            { label: "Payment date", cell: (r) => fmtDate(r.p.date) },
-            {
-              label: "Payment ID",
-              cell: (r) => <span className="font-mono text-xs">{r.p.receiptNo}</span>,
-            },
-            {
-              label: "Student ID",
-              cell: (r) => <StudentIdLink id={r.p.studentId} />,
-              primary: true,
-            },
-            { label: "Fee type", cell: (r) => r.inv?.typeName ?? "—" },
-            { label: "Mode", cell: (r) => r.p.mode },
-            { label: "Paid amount", cell: (r) => <b>{taka(r.l.amount)}</b> },
-          ]}
-        />
-        <p className="mt-3 text-right text-sm">
-          Total{" "}
-          <b className="text-lg text-brand">{taka(rows.reduce((a, r) => a + r.l.amount, 0))}</b>
-        </p>
+        {read.error ? (
+          <ServerDataNotice message={read.error} onRetry={read.reload} />
+        ) : all === null ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">Loading collections…</p>
+        ) : (
+          <>
+            <DataTable
+              rowKey={(r) => `${r.receiptNo}-${r.typeName ?? ""}-${r.amount}-${r.studentId}`}
+              rows={rows}
+              empty="No collection in this period"
+              cols={[
+                { label: "Payment date", cell: (r) => fmtDate(r.day) },
+                {
+                  label: "Payment ID",
+                  cell: (r) => <span className="font-mono text-xs">{r.receiptNo}</span>,
+                },
+                {
+                  label: "Student ID",
+                  cell: (r) => <StudentIdLink id={r.studentId} />,
+                  primary: true,
+                },
+                { label: "Fee type", cell: (r) => r.typeName ?? "—" },
+                { label: "Mode", cell: (r) => r.mode },
+                { label: "Paid amount", cell: (r) => <b>{taka(r.amount)}</b> },
+              ]}
+            />
+            <p className="mt-3 text-right text-sm">
+              Total <b className="text-lg text-brand">{taka(total)}</b>
+            </p>
+          </>
+        )}
       </Card>
     </FinancePage>
   );
 }
 
 export function SummaryReportPage() {
-  const { f, rows } = useLedger();
-  const invoices = useFees((s) => s.invoices),
-    pays = useFees((s) => s.payments);
   const [from, setFrom] = useState(firstOfMonth()),
     [to, setTo] = useState(today());
-  const inRange = (d: string) => d >= from && d <= to;
-  const receipts = new Map<string, number>(),
-    payments = new Map<string, number>();
-  const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);
-  pays
-    .filter((p) => p.status === "Approved" && inRange(p.date))
-    .forEach((p) =>
-      p.lines.forEach((l) =>
-        add(
-          receipts,
-          invoices.find((i) => i.id === l.invoiceId)?.typeName ?? "Student fees",
-          l.amount,
-        ),
-      ),
-    );
-  f.incomes
-    .filter((i) => i.status === "Approved" && inRange(i.date))
-    .forEach((i) => add(receipts, i.head, i.amount));
-  f.expenses
-    .filter((e) => e.status === "Approved" && inRange(e.date))
-    .forEach((e) => add(payments, e.head, e.amount));
-  rows
-    .filter((r) => inRange(r.date) && ["Purchase bill", "Petty cash", "Karz"].includes(r.source))
-    .forEach((r) => {
-      if (r.outAmt) add(payments, r.source, r.outAmt);
-      if (r.inAmt) add(receipts, `${r.source} (returned)`, r.inAmt);
-    });
-  const tR = [...receipts.values()].reduce((a, b) => a + b, 0),
-    tP = [...payments.values()].reduce((a, b) => a + b, 0);
+  const ledgerRead = useRangeReport(from, to, readLedgerRange);
+  const feeRead = useRangeReport(from, to, readFeeLines);
+  const error = ledgerRead.error ?? feeRead.error;
+  const totals =
+    ledgerRead.data && feeRead.data ? summaryByHead(feeRead.data.rows, ledgerRead.data.rows) : null;
+  const reload = () => {
+    void ledgerRead.reload();
+    void feeRead.reload();
+  };
   const List = ({ title, m, total }: { title: string; m: Map<string, number>; total: number }) => (
     <Card title={title}>
       <ul className="divide-y text-sm">
@@ -1372,18 +1378,32 @@ export function SummaryReportPage() {
       <Card>
         <Range from={from} to={to} setFrom={setFrom} setTo={setTo} />
       </Card>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <List title="Receipts" m={receipts} total={tR} />
-        <List title="Payments" m={payments} total={tP} />
-      </div>
-      <Card>
-        <p className="flex justify-between text-lg font-bold">
-          <span>{tR >= tP ? "Surplus" : "Deficit"}</span>
-          <span className={tR >= tP ? "text-success" : "text-destructive"}>
-            {taka(Math.abs(tR - tP))}
-          </span>
-        </p>
-      </Card>
+      {error ? (
+        <ServerDataNotice message={error} onRetry={reload} />
+      ) : !totals ? (
+        <Card>
+          <p className="text-sm text-muted-foreground">Loading the summary…</p>
+        </Card>
+      ) : (
+        <>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <List title="Receipts" m={totals.receipts} total={totals.totalReceipts} />
+            <List title="Payments" m={totals.payments} total={totals.totalPayments} />
+          </div>
+          <Card>
+            <p className="flex justify-between text-lg font-bold">
+              <span>{totals.totalReceipts >= totals.totalPayments ? "Surplus" : "Deficit"}</span>
+              <span
+                className={
+                  totals.totalReceipts >= totals.totalPayments ? "text-success" : "text-destructive"
+                }
+              >
+                {taka(Math.abs(totals.totalReceipts - totals.totalPayments))}
+              </span>
+            </p>
+          </Card>
+        </>
+      )}
     </FinancePage>
   );
 }

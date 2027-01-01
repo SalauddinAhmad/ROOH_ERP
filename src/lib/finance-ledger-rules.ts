@@ -280,3 +280,35 @@ export function cashSourceLabel(sourceType: string, direction: "in" | "out"): st
       return sourceType;
   }
 }
+
+export interface FeeLinePoint {
+  typeName: string | null;
+  amount: number;
+}
+
+/**
+ * Receipts and payments by head for the Summary report. Fee lines come from the approved receipt
+ * lines; everything else comes from finance_ledger. Transfers and the opening balance are not
+ * income or expense, so they are left out, as the browser summary always did.
+ */
+export function summaryByHead(fees: readonly FeeLinePoint[], rows: readonly CashBookRow[]) {
+  const receipts = new Map<string, number>(),
+    payments = new Map<string, number>();
+  const add = (m: Map<string, number>, k: string, v: number) =>
+    m.set(k, round2((m.get(k) ?? 0) + v));
+  for (const f of fees) add(receipts, f.typeName || "Student fees", f.amount);
+  const carried = ["Purchase bill", "Petty cash", "Karz"];
+  for (const r of rows) {
+    if (r.sourceType === "entry") {
+      if (r.direction === "in") add(receipts, r.head, r.amount);
+      else add(payments, r.head, r.amount);
+      continue;
+    }
+    const label = cashSourceLabel(r.sourceType, r.direction);
+    if (!carried.includes(label)) continue;
+    if (r.direction === "out") add(payments, label, r.amount);
+    else add(receipts, `${label} (returned)`, r.amount);
+  }
+  const total = (m: Map<string, number>) => round2([...m.values()].reduce((a, b) => a + b, 0));
+  return { receipts, payments, totalReceipts: total(receipts), totalPayments: total(payments) };
+}

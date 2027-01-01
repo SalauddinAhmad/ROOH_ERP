@@ -444,6 +444,7 @@ export function monthBounds(month: string) {
     to: `${month}-${new Date(Date.UTC(year, number, 0)).getUTCDate()}`,
   };
 }
+/** @deprecated Screens read month-end figures from the server (monthEndView). Used only by the deprecated closeMonth. */
 export function monthSummary(
   month: string,
   s: State = store.get(),
@@ -479,6 +480,10 @@ export const postingError = (date: string, amount: number): string | null =>
   entryDateError(date) ?? (money(amount) ? null : "Amount must be more than 0");
 
 export const finance = {
+  /**
+   * @deprecated Not used by any screen. Reconciliations are saved through saveReconciliationFn on the
+   * server. Kept only for the browser-store tests that set up a closed period.
+   */
   reconcile(input: Omit<Reconciliation, "id" | "book" | "difference" | "savedAt">): R {
     const employee = getEmployee(input.byId);
     if (!employee || !can(employee, "finance.close"))
@@ -500,6 +505,10 @@ export const finance = {
     }));
     return { ok: true };
   },
+  /**
+   * @deprecated Not used by any screen. Month close runs on the server (closeMonthFn). Kept only for
+   * the browser-store tests and closeJanuary2020 in test-helpers.ts.
+   */
   closeMonth(month: string, byId: string): R {
     const employee = getEmployee(byId),
       bounds = monthBounds(month),

@@ -61,3 +61,26 @@ export const loadReconciliationViewFn = createServerFn({ method: "POST" })
       history: await listReconciliations(),
     };
   });
+
+const RANGE = z.object({
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+/** Approved ledger rows in a date range, for the Summary report. */
+export const loadLedgerRangeFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("module.finance")])
+  .inputValidator((d: unknown) => RANGE.parse(d))
+  .handler(async ({ data }) => {
+    const { listCashBook } = await import("./finance-ledger.server");
+    return { rows: await listCashBook(data) };
+  });
+
+/** Approved fee receipt lines in a date range, for the Transaction report and the Summary. */
+export const loadFeeLinesFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("module.finance")])
+  .inputValidator((d: unknown) => RANGE.parse(d))
+  .handler(async ({ data }) => {
+    const { listApprovedFeeLines } = await import("./finance-ledger.server");
+    return { rows: await listApprovedFeeLines(data.from, data.to) };
+  });

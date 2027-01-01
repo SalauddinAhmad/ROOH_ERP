@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-01 — Summary and Transaction Reports read from the server (finance_ledger range and approved fee lines joined to charge type); summaryByHead pure helper with concrete totals; Accounts Reports was already server (monthEndView). Browser finance.reconcile and closeMonth kept and marked deprecated: test-only callers remain.
+- Pending: monthSummary and browser closeMonth are deprecated and test-only; remove them with the browser closing tests in a later change; reports not checked in a browser.
+- Checks: vitest 89 files / 878 tests pass; tsc exit 0; eslint clean on changed files
+
 ## 2027-01-01 — Reconciliation save now goes to the server (saveReconciliationFn had no caller before, so reconciliations never reached month-end). Book balance, difference helper and saved history read from the server; fail-closed notice. Transfer balance cards read server cash book rows. Tests: saved reconciliation list, difference values.
 - Pending: Summary, Transactions, Reports and monthSummary still use browser ledger; reconciliation and transfer screens not checked in a browser; browser finance.reconcile/closeMonth code unused but still in the store.
 - Checks: vitest 89 files / 875 tests pass; tsc exit 0; eslint clean on changed files

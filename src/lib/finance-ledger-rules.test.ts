@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  type CashBookRow,
   cashSourceLabel,
+  summaryByHead,
   monthRollup,
   decideEntryProblem,
   entryProblem,
@@ -366,5 +368,55 @@ describe("reconciliation difference", () => {
     expect(reconciliationDifference(1200, -50, 1300)).toBe(-150);
     expect(reconciliationDifference(1250, 50, 1300)).toBe(0);
     expect(reconciliationDifference(0.1, 0.2, 0.3)).toBe(0);
+  });
+});
+
+describe("summary by head", () => {
+  const row = (
+    sourceType: string,
+    direction: "in" | "out",
+    amount: number,
+    head: string,
+  ): CashBookRow => ({
+    account: "Cash",
+    day: "2026-10-10",
+    direction,
+    amount,
+    head,
+    sourceType,
+    sourceId: "X",
+    postedBy: "emp-1",
+    approvedBy: "emp-1",
+  });
+  it("splits receipts and payments by head with concrete totals", () => {
+    const s = summaryByHead(
+      [
+        { typeName: "Tuition", amount: 300 },
+        { typeName: null, amount: 100 },
+      ],
+      [
+        row("entry", "in", 500, "Donation"),
+        row("entry", "out", 80, "Stationery"),
+        row("bill", "out", 200, "Utilities"),
+        row("petty", "out", 50, "Petty cash"),
+        row("petty_settle", "in", 20, "Petty cash"),
+        row("karz", "out", 400, "Karz-e-Hassana"),
+        row("karz_repay", "in", 100, "Karz return"),
+        row("fee", "in", 999, "Student fees · S-1"),
+        row("transfer", "out", 70, "Transfer"),
+        row("opening", "in", 1000, "Opening balance"),
+      ],
+    );
+    expect(s.receipts.get("Tuition")).toBe(300);
+    expect(s.receipts.get("Student fees")).toBe(100);
+    expect(s.receipts.get("Donation")).toBe(500);
+    expect(s.receipts.get("Petty cash (returned)")).toBe(20);
+    expect(s.receipts.get("Karz (returned)")).toBe(100);
+    expect(s.payments.get("Stationery")).toBe(80);
+    expect(s.payments.get("Purchase bill")).toBe(200);
+    expect(s.payments.get("Petty cash")).toBe(50);
+    expect(s.payments.get("Karz")).toBe(400);
+    expect(s.totalReceipts).toBe(1020);
+    expect(s.totalPayments).toBe(730);
   });
 });

@@ -145,4 +145,39 @@ describe("cash book and month-end on the server", () => {
       byId: "emp-1",
     });
   });
+
+  it("reads approved fee lines with their fee type, and leaves out pending receipts", async () => {
+    await pg.query(
+      `INSERT INTO fee_charges (id, student_id, month, type_name, amount, due_date, kind, created_on, status, created_by)
+       VALUES ('CH-F1', 'S-1', '2026-10', 'Tuition', 300.00, '2026-10-10', 'Regular', '2026-10-01', 'Active', 'emp-1')`,
+    );
+    await pg.query(
+      `INSERT INTO fee_receipts (id, receipt_no, student_id, day, mode, reference, total, collected_by, collected_by_name, status, note)
+       VALUES ('FR-F1', 'RC-0001', 'S-1', '2026-10-12', 'Cash', '', 300.00, 'emp-1', 'Chairman', 'Approved', ''),
+              ('FR-F2', 'RC-0002', 'S-1', '2026-10-13', 'Cash', '', 50.00, 'emp-1', 'Chairman', 'Pending', '')`,
+    );
+    await pg.query(
+      `INSERT INTO fee_receipt_lines (payment_id, invoice_id, amount) VALUES ('FR-F1', 'CH-F1', 300.00), ('FR-F2', 'CH-F1', 50.00)`,
+    );
+    const { listApprovedFeeLines } = await import("./finance-ledger.server");
+    const lines = await listApprovedFeeLines("2026-10-01", "2026-10-31");
+    expect(lines).toEqual([
+      {
+        receiptNo: "RC-0001",
+        day: "2026-10-12",
+        studentId: "S-1",
+        mode: "Cash",
+        typeName: "Tuition",
+        amount: 300,
+      },
+    ]);
+  });
+
+  it("limits the cash book to a date range when asked", async () => {
+    const { listCashBook } = await import("./finance-ledger.server");
+    const october = await listCashBook({ from: "2026-10-01", to: "2026-10-31" });
+    expect(october.map((r) => r.sourceType)).toEqual(["fee", "entry"]);
+    expect(october.every((r) => r.day >= "2026-10-01" && r.day <= "2026-10-31")).toBe(true);
+    expect(october.some((r) => r.sourceType === "opening")).toBe(false);
+  });
 });
