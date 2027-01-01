@@ -120,10 +120,13 @@ export async function decideEvaluation(
       if (!row) refuse("Evaluation not found");
       const problem = decideProblem(row, actor, input.decision);
       if (problem) refuse(problem);
-      await tx
+      // Only a row still Pending can be decided: a concurrent decision is refused, not overwritten.
+      const decided = await tx
         .update(hrEvaluations)
         .set({ approval: input.decision, decidedBy: actor, decidedAt: sql`now()` })
-        .where(eq(hrEvaluations.id, input.id));
+        .where(and(eq(hrEvaluations.id, input.id), eq(hrEvaluations.approval, "Pending")))
+        .returning({ id: hrEvaluations.id });
+      if (decided.length === 0) refuse("This evaluation was already decided");
       return {
         id: input.id,
         action: "talent.evaluation.decide",

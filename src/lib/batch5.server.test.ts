@@ -331,6 +331,59 @@ describe("Batch 5 on the server", () => {
     expect(ok.ok).toBe(true);
   });
 
+  it("treats a venue with a trailing space as the same venue (no double booking)", async () => {
+    const base = {
+      type: "Sports" as const,
+      date: "2027-02-11",
+      organizer: "PE",
+      audience: "All",
+      description: "",
+    };
+    const first = await front.saveEvent(
+      {
+        ...base,
+        name: "Trials",
+        venue: "Hall 2",
+        start: "09:00",
+        end: "11:00",
+        idempotencyKey: "EVT-T-0001",
+      },
+      principal,
+    );
+    expect(first.ok).toBe(true);
+    const clash = await front.saveEvent(
+      {
+        ...base,
+        name: "Practice",
+        venue: "Hall 2 ",
+        start: "10:00",
+        end: "12:00",
+        idempotencyKey: "EVT-T-0002",
+      },
+      principal,
+    );
+    expect(clash.ok).toBe(false);
+    expect(msgOf(clash)).toContain("already booked");
+  });
+
+  it("refuses a date that has the right shape but is not a real day", async () => {
+    const r = await front.saveVisitor(
+      {
+        date: "2026-02-30",
+        name: "Visitor B",
+        purpose: "Enquiry",
+        mobile: "01733333333",
+        meet: "Principal",
+        inTime: "10:00",
+        outTime: "",
+        idempotencyKey: "VS-BADDATE-0001",
+      },
+      principal,
+    );
+    expect(r.ok).toBe(false);
+    expect(msgOf(r)).toBe("Enter a valid date");
+  });
+
   it("refuses a front office write from a login without module.front-office", async () => {
     const r = await front.saveComplaint(
       {
@@ -461,6 +514,40 @@ describe("Batch 5 on the server", () => {
       principal,
     );
     expect(admitted.ok).toBe(true);
+  });
+
+  it("keeps the Form No link when an Admitted move leaves the Form No blank", async () => {
+    const created = await lead.createLead(leadInput("01912345690", "LD-KEEP-0001"), principal);
+    const id = idOf(created);
+    const applied = await lead.moveLead(
+      {
+        leadId: id,
+        target: "Applied",
+        lostReason: "",
+        applicantId: "FRM-2027-001",
+        studentId: "",
+        idempotencyKey: "MV-KEEP-APP",
+      },
+      principal,
+    );
+    expect(applied.ok).toBe(true);
+    const admitted = await lead.moveLead(
+      {
+        leadId: id,
+        target: "Admitted",
+        lostReason: "",
+        applicantId: "",
+        studentId: "RIS-2027-001",
+        idempotencyKey: "MV-KEEP-ADM",
+      },
+      principal,
+    );
+    expect(admitted.ok).toBe(true);
+    const row = await q<{ applicant_form_no: string | null; stage: string }>(
+      `SELECT applicant_form_no, stage FROM lead_leads WHERE id='${id}'`,
+    );
+    expect(row[0]?.stage).toBe("Admitted");
+    expect(row[0]?.applicant_form_no).toBe("FRM-2027-001");
   });
 
   it("keeps an admitted lead closed: no further stage move", async () => {

@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-01 — Batch 5 review fixes: lost-race refusals on lead moves, activities, evaluation decisions and visitor check-outs; venue clash lock and trim; Admitted keeps Form No; invalid calendar date refused
+- Pending: Multi-connection race tests (needs a second DB connection); student and recruit feedback; request edit and cancel; task edit and delete
+- Checks: vitest 88 files / 861 tests pass; tsc exit 0; eslint clean on changed files
+
 ## 2027-01-01 — B7 Batch 5: HR talent, front office and admission leads on the server (migration 0032, shared idempotent write guard, rules and PGlite tests)
 - Pending: Batch 6 final audit; UI rewiring of talent, front and lead pages; student and recruit feedback; request edit/cancel; task edit/delete; migration 0032 not yet applied to the live DB
 - Checks: bunx vitest run: 88 files, 858 tests pass; bunx tsc --noEmit exit 0; eslint on Batch 5 files clean (after --fix)

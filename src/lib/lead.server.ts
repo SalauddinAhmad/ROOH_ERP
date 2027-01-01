@@ -101,13 +101,17 @@ export async function logActivity(
         byId: actor,
       });
       const next = stageAfterActivity(lead.stage as Stage, input.kind as Activity);
-      await tx
+      const moved = await tx
         .update(leadLeads)
         .set({
           stage: next,
           nextFollowUp: input.nextFollowUp || lead.nextFollowUp,
         })
-        .where(and(eq(leadLeads.id, input.leadId), eq(leadLeads.stage, lead.stage)));
+        .where(and(eq(leadLeads.id, input.leadId), eq(leadLeads.stage, lead.stage)))
+        .returning({ id: leadLeads.id });
+      // Another write changed the stage after we read it: refuse, so nothing is half-saved.
+      if (moved.length === 0)
+        refuse("This lead was changed by someone else. Reload and try again.");
       return {
         id,
         action: "lead.activity",
@@ -165,18 +169,20 @@ export async function moveLead(input: MoveInput, identity: StaffIdentity): Promi
         entity: "lead_lead",
         details: { noop: true },
       };
-    await tx
+    // An Admitted move may leave the Form No blank: keep the link set at Applied in that case.
+    const formNo = input.applicantId.trim() || lead.applicantFormNo;
+    const moved = await tx
       .update(leadLeads)
       .set({
         stage: input.target,
         lostReason: input.target === "Lost" ? input.lostReason.trim() : lead.lostReason,
         applicantFormNo:
-          input.target === "Applied" || input.target === "Admitted"
-            ? input.applicantId.trim()
-            : lead.applicantFormNo,
+          input.target === "Applied" || input.target === "Admitted" ? formNo : lead.applicantFormNo,
         studentId: input.target === "Admitted" ? input.studentId.trim() : lead.studentId,
       })
-      .where(and(eq(leadLeads.id, input.leadId), eq(leadLeads.stage, lead.stage)));
+      .where(and(eq(leadLeads.id, input.leadId), eq(leadLeads.stage, lead.stage)))
+      .returning({ id: leadLeads.id });
+    if (moved.length === 0) refuse("This lead was changed by someone else. Reload and try again.");
     return {
       id: input.leadId,
       action: "lead.move",

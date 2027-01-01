@@ -217,10 +217,12 @@ export async function checkOutVisitor(
         input.outTime,
       );
       if (problem) refuse(problem);
-      await tx
+      const out = await tx
         .update(foVisitors)
         .set({ outTime: input.outTime })
-        .where(and(eq(foVisitors.id, input.id), isNull(foVisitors.outTime)));
+        .where(and(eq(foVisitors.id, input.id), isNull(foVisitors.outTime)))
+        .returning({ id: foVisitors.id });
+      if (out.length === 0) refuse("Already checked out");
       return {
         id: input.id,
         action: "front.visitor.checkout",
@@ -287,18 +289,18 @@ export async function saveEvent(input: EventInput, identity: StaffIdentity): Pro
   const problem = eventProblem(input);
   if (problem) return { ok: false, message: problem };
   return guardedWrite(identity, PERM, input.idempotencyKey, "front.event", input, async (tx) => {
+    // Serialise bookings of the same venue and day, so two saves cannot both pass the clash check.
+    const venue = input.venue.trim();
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`venue:${input.date}:${venue.toLowerCase()}`}))`,
+    );
     const sameDay = await tx
       .select()
       .from(foEvents)
-      .where(
-        and(
-          eq(foEvents.date, input.date),
-          sql`lower(${foEvents.venue}) = lower(${input.venue.trim()})`,
-        ),
-      );
+      .where(and(eq(foEvents.date, input.date), sql`lower(${foEvents.venue}) = lower(${venue})`));
     const clash = sameDay.find((other) =>
       eventClashes(
-        { date: input.date, venue: input.venue, start: input.start, end: input.end },
+        { date: input.date, venue, start: input.start, end: input.end },
         { date: other.date, venue: other.venue, start: other.startTime, end: other.endTime },
       ),
     );

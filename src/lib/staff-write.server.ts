@@ -106,6 +106,8 @@ export async function guardedWrite(
     if (e instanceof Refuse) return { ok: false, message: e.message };
     if (pgCode(e) === "23505") return { ok: false, message: "This record already exists" };
     if (pgCode(e) === "23514") return { ok: false, message: "The entry breaks a school rule" };
+    // 22008: a date that matches the shape but is not a real calendar day (e.g. 2026-02-30).
+    if (pgCode(e) === "22008") return { ok: false, message: "Enter a valid date" };
     throw e;
   }
 }
