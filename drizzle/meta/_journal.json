@@ -232,6 +232,13 @@
       "when": 1798743208811,
       "tag": "0032_b7_talent_front_leads",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798813641590,
+      "tag": "0033_canteen_shifts",
+      "breakpoints": true
     }
   ]
 }

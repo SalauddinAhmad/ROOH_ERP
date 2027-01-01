@@ -3,14 +3,16 @@ import { ServerDataNotice } from "./finance-ui";
 import { useCanteenWrite, useServerCanteen } from "./canteen-data";
 import {
   checkoutFn,
+  closeShiftFn,
   decideRefundFn,
+  openShiftFn,
   recordStockMoveFn,
   recordTopUpFn,
   requestRefundFn,
   saveMenuItemFn,
   setWalletControlFn,
+  submitSettlementFn,
 } from "@/lib/canteen.functions";
-import { refundDrawerProblem } from "@/lib/canteen-view";
 import { Link } from "@tanstack/react-router";
 import {
   Banknote,
@@ -43,14 +45,12 @@ import { useEmployeeCtx } from "./context";
 import { can, useHR } from "@/lib/hr-store";
 import { fullName, useStudents } from "@/lib/student-store";
 import {
-  canteen,
   walletBalance,
   personOf,
   openShift,
   shiftTotals,
   type MenuItem,
   type Sale,
-  type Result,
   type CanteenState,
 } from "@/lib/canteen-store";
 import { taka, fmtDate } from "@/lib/portal-data";
@@ -58,14 +58,6 @@ import { printPad, amountInWords, type PadDoc } from "@/lib/print-pad";
 import menuPhoto from "@/assets/canteen-menu.jpg";
 import { dateOf, today } from "@/lib/dates";
 
-function notify(r: Result, message: string) {
-  if (!r.ok) {
-    toast.error(r.error);
-    return false;
-  }
-  toast.success(message);
-  return true;
-}
 function Frame({ title, children }: { title: string; children: ReactNode }) {
   return (
     <ModulePage
@@ -703,8 +695,6 @@ export function CanteenWalletsPage() {
                     e.preventDefault();
                     const form = e.currentTarget;
                     const f = new FormData(form);
-                    if (!openShift(emp.id, s))
-                      return void toast.error("Open your cash shift first");
                     const topUp = {
                       personId: p.id,
                       amount: Number(f.get("amount")),
@@ -824,14 +814,7 @@ export function CanteenSalesPage() {
     [refund, setRefund] = useState<Sale | null>(null);
   if (!s)
     return <Loading title="Canteen · Sales & Refunds" error={error} retry={() => void reload()} />;
-  async function decide(id: string, saleId: string, approve: boolean) {
-    if (approve) {
-      // The drawer check uses records read just now, not what was on screen.
-      const fresh = await reload();
-      if (!fresh) return;
-      const problem = refundDrawerProblem(fresh, saleId, emp.id);
-      if (problem) return void toast.error(problem);
-    }
+  async function decide(id: string, approve: boolean) {
     const data = { refundId: id, decision: approve ? ("Approve" as const) : ("Reject" as const) };
     if (await send(data, () => decideRefundFn({ data })))
       toast.success(approve ? "Refund approved" : "Refund rejected");
@@ -915,7 +898,7 @@ export function CanteenSalesPage() {
                     <Button
                       variant="outline"
                       disabled={busy}
-                      onClick={() => void decide(r.id, r.saleId, true)}
+                      onClick={() => void decide(r.id, true)}
                     >
                       <Check />
                       Approve
@@ -923,7 +906,7 @@ export function CanteenSalesPage() {
                     <Button
                       variant="outline"
                       disabled={busy}
-                      onClick={() => void decide(r.id, r.saleId, false)}
+                      onClick={() => void decide(r.id, false)}
                     >
                       <X />
                       Reject
@@ -983,26 +966,47 @@ export function CanteenSalesPage() {
 
 export function CanteenShiftsPage() {
   const emp = useEmployeeCtx(),
-    { s, error, reload } = useServerCanteen();
+    { s, error, reload } = useServerCanteen(),
+    { send, busy, writeError } = useCanteenWrite(reload);
   if (!s)
     return <Loading title="Canteen · Cash Shifts" error={error} retry={() => void reload()} />;
   const shift = openShift(emp.id, s),
     totals = shift ? shiftTotals(shift, s) : null;
   return (
     <Frame title="Canteen · Cash Shifts">
+      <WriteError message={writeError} onReload={() => void reload()} />
       {can(emp, "canteen.sell") && (
         <Card title={shift ? "Close current shift" : "Open cash shift"}>
           <form
             className="grid gap-3 sm:grid-cols-3"
+            key={shift?.id ?? "open"}
             onSubmit={async (e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               const cash = Number(f.get("cash")),
                 note = String(f.get("note"));
-              if (!shift) return void notify(canteen.open(emp.id, cash), "Shift opened");
-              // Close against what the server holds now, including other tills and tabs.
-              const fresh = await reload();
-              if (fresh) notify(canteen.close(emp.id, cash, note, fresh), "Shift closed");
+              if (shift) {
+                const close = {
+                  shiftId: shift.id,
+                  counted: cash,
+                  note,
+                  seenExpected: totals?.expected ?? 0,
+                };
+                if (
+                  await send(close, (idempotencyKey) =>
+                    closeShiftFn({ data: { ...close, idempotencyKey } }),
+                  )
+                )
+                  toast.success("Shift closed");
+              } else {
+                const open = { opening: cash };
+                if (
+                  await send(open, (idempotencyKey) =>
+                    openShiftFn({ data: { ...open, idempotencyKey } }),
+                  )
+                )
+                  toast.success("Shift opened");
+              }
             }}
           >
             {totals && (
@@ -1021,7 +1025,7 @@ export function CanteenShiftsPage() {
               required
             />
             <Field label="Cash difference note" name="note" />
-            <Button type="submit" className="self-end">
+            <Button type="submit" className="self-end" disabled={busy}>
               <Banknote />
               {shift ? "Close shift" : "Open shift"}
             </Button>
@@ -1062,26 +1066,39 @@ export function CanteenShiftsPage() {
             },
             {
               label: "Accounts",
-              cell: (x) =>
-                x.financeRef ? (
-                  "Submitted · pending Accounts approval"
-                ) : x.closedAt && can(emp, "canteen.reports") && can(emp, "finance.entry") ? (
-                  <Button
-                    variant="outline"
-                    onClick={async () => {
-                      const fresh = await reload();
-                      if (fresh)
-                        notify(
-                          await canteen.submitSettlement(x.id, emp.id, fresh),
-                          "Settlement sent to Accounts approval",
-                        );
-                    }}
-                  >
-                    Submit settlement
-                  </Button>
-                ) : (
-                  "Not submitted"
-                ),
+              cell: (x) => {
+                if (x.settlementStatus === "Approved") return "Approved by Accounts";
+                if (x.settlementStatus === "Pending")
+                  return "Submitted · pending Accounts approval";
+                const rejected = x.settlementStatus === "Rejected";
+                // The server refuses these; say why rather than offer a button that cannot work.
+                if (x.closedAt && (x.difference ?? 0) !== 0)
+                  return "Cash difference · take it up with Accounts";
+                if (!x.closedAt || !can(emp, "canteen.reports") || !can(emp, "finance.entry"))
+                  return rejected ? "Rejected by Accounts" : "Not submitted";
+                return (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {rejected && <span>Rejected by Accounts</span>}
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={async () => {
+                        const settlement = { shiftId: x.id };
+                        if (
+                          await send(
+                            { ...settlement, previous: x.financeRef ?? null },
+                            (idempotencyKey) =>
+                              submitSettlementFn({ data: { ...settlement, idempotencyKey } }),
+                          )
+                        )
+                          toast.success("Settlement sent to Accounts approval");
+                      }}
+                    >
+                      Submit settlement
+                    </Button>
+                  </div>
+                );
+              },
             },
           ]}
         />

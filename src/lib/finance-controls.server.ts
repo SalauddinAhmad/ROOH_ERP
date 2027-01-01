@@ -16,8 +16,10 @@ import {
 export type FinanceResult = { ok: true } | { ok: false; message: string };
 
 /** The latest closed month (YYYY-MM), or null when no month is closed yet. */
-export async function getLatestClosedMonth(): Promise<string | null> {
-  const { db } = getDb();
+export async function getLatestClosedMonth(
+  conn?: ReturnType<typeof getDb>["db"],
+): Promise<string | null> {
+  const db = conn ?? getDb().db;
   const [row] = await db
     .select({ month: closedPeriods.month })
     .from(closedPeriods)

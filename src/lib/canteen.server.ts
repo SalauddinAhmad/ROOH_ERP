@@ -4,7 +4,7 @@
 // advisory lock on its idempotency key, so a double click or a retry returns the first result and
 // never creates a second sale, top-up, receipt or refund. Callers must already be signed in
 // (canteen.functions.ts). Maker ≠ checker is enforced here and by a database CHECK.
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import {
   auditLog,
@@ -12,12 +12,14 @@ import {
   canteenRefunds,
   canteenSaleLines,
   canteenSales,
+  canteenShifts,
   canteenStockMoves,
   canteenWalletEntries,
   canteenWallets,
   closedPeriods,
   employees,
   financeSettings,
+  moneyEntries,
   students,
 } from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
@@ -27,7 +29,10 @@ import { today } from "./dates";
 import {
   blockedItemProblem,
   cartProblem,
+  cashAmountProblem,
   dailyLimitProblem,
+  drawerTotals,
+  settlementProblem,
   menuItemProblem,
   money,
   refundDecisionProblem,
@@ -110,6 +115,50 @@ async function lockWallet(tx: Tx, personId: string, studentId: string | null) {
   return w;
 }
 
+/**
+ * The actor's open shift, locked until the transaction ends, so a sale, top-up or refund cannot slip
+ * in while the shift is being closed. Always taken before item and wallet locks.
+ */
+async function lockOpenShift(tx: Tx, employeeId: string) {
+  const [shift] = await tx
+    .select()
+    .from(canteenShifts)
+    .where(and(eq(canteenShifts.cashierId, employeeId), isNull(canteenShifts.closedAt)))
+    .for("update");
+  return shift ?? null;
+}
+
+/** Cash in and out of one shift, from the rows the server wrote against it. */
+async function shiftMoney(tx: Tx, shift: { id: string; opening: string }) {
+  const [sales] = await tx
+    .select({ n: sql<string>`coalesce(sum(${canteenSales.total}), 0)` })
+    .from(canteenSales)
+    .where(and(eq(canteenSales.shiftId, shift.id), eq(canteenSales.mode, "Cash")));
+  const [recharges] = await tx
+    .select({ n: sql<string>`coalesce(sum(${canteenWalletEntries.amount}), 0)` })
+    .from(canteenWalletEntries)
+    .where(
+      and(eq(canteenWalletEntries.shiftId, shift.id), eq(canteenWalletEntries.kind, "Recharge")),
+    );
+  const [refunds] = await tx
+    .select({ n: sql<string>`coalesce(sum(${canteenSales.total}), 0)` })
+    .from(canteenRefunds)
+    .innerJoin(canteenSales, eq(canteenSales.id, canteenRefunds.saleId))
+    .where(
+      and(
+        eq(canteenRefunds.shiftId, shift.id),
+        eq(canteenRefunds.status, "Approved"),
+        eq(canteenSales.mode, "Cash"),
+      ),
+    );
+  return drawerTotals({
+    opening: num(shift.opening),
+    cashSales: num(sales?.n ?? 0),
+    recharges: num(recharges?.n ?? 0),
+    refunds: num(refunds?.n ?? 0),
+  });
+}
+
 async function audit(
   tx: Tx,
   actorId: string,
@@ -160,6 +209,8 @@ export async function recordTopUp(
         ),
       );
     if (dup) return fail("This recharge reference is already recorded");
+    const shift = await lockOpenShift(tx, actor.employeeId);
+    if (!shift) return fail("Open your cash shift first");
     await lockWallet(tx, person.personId, person.studentId);
     const id = newId("TOPUP");
     const amount = money(input.amount);
@@ -171,6 +222,7 @@ export async function recordTopUp(
       ref: input.reference.trim(),
       idempotencyKey: key,
       byId: actor.employeeId,
+      shiftId: shift.id,
     });
     await tx
       .update(canteenWallets)
@@ -261,6 +313,8 @@ export async function checkout(
     }
     const problem = cartProblem(input.cart);
     if (problem) return fail(problem);
+    const shift = await lockOpenShift(tx, actor.employeeId);
+    if (!shift) return fail("Open your cash shift first");
     if (input.mode === "Wallet" && !input.personId.trim())
       return fail("Student / Employee ID was not found");
     const person = input.personId.trim() ? await resolvePerson(tx, input.personId) : null;
@@ -334,6 +388,7 @@ export async function checkout(
       tendered: tendered.toFixed(2),
       change: input.mode === "Cash" ? money(tendered - total).toFixed(2) : "0",
       byId: actor.employeeId,
+      shiftId: shift.id,
     });
     await tx.insert(canteenSaleLines).values(
       lines.map((l) => ({
@@ -369,6 +424,7 @@ export async function checkout(
         ref: saleId,
         idempotencyKey: `purchase:${saleId}`,
         byId: actor.employeeId,
+        shiftId: shift.id,
       });
       await tx
         .update(canteenWallets)
@@ -513,6 +569,7 @@ export async function decideRefund(
     if (separation) return fail(separation);
     if (await periodClosed(tx, sale.day)) return fail("The sale's accounting period is closed");
     const approve = input.decision === "Approve";
+    const shift = approve ? await lockOpenShift(tx, actor.employeeId) : null;
     if (approve) {
       const [limit] = await tx.select().from(financeSettings).where(eq(financeSettings.id, 1));
       if (!limit) return fail("The finance approval limit is not set");
@@ -522,6 +579,9 @@ export async function decideRefund(
         num(limit.approvalLimit),
       );
       if (problem) return fail(problem);
+      if (!shift) return fail("Open your shift to process a refund");
+      if (sale.mode === "Cash" && (await shiftMoney(tx, shift)).expected < num(sale.total))
+        return fail("Not enough cash in the refund shift");
     }
     const [decided] = await tx
       .update(canteenRefunds)
@@ -529,6 +589,7 @@ export async function decideRefund(
         status: approve ? "Approved" : "Rejected",
         decidedBy: actor.employeeId,
         decidedAt: new Date(),
+        shiftId: shift?.id ?? null,
       })
       .where(and(eq(canteenRefunds.id, refund.id), eq(canteenRefunds.status, "Pending")))
       .returning({ id: canteenRefunds.id });
@@ -542,7 +603,8 @@ export async function decideRefund(
         const lines = await tx
           .select()
           .from(canteenSaleLines)
-          .where(eq(canteenSaleLines.saleId, sale.id));
+          .where(eq(canteenSaleLines.saleId, sale.id))
+          .orderBy(canteenSaleLines.itemId);
         for (const l of lines) {
           await tx
             .update(canteenItems)
@@ -569,6 +631,7 @@ export async function decideRefund(
           ref: sale.id,
           idempotencyKey: `refund:${refund.id}`,
           byId: actor.employeeId,
+          shiftId: shift?.id ?? null,
         });
         await tx
           .update(canteenWallets)
@@ -677,10 +740,34 @@ export async function loadCanteen(identity: StaffIdentity) {
   const refunds = moneyView
     ? await db.select().from(canteenRefunds).orderBy(canteenRefunds.requestedAt)
     : [];
+  // A cashier sees their own shifts; canteen.reports sees every drawer.
+  const shifts = moneyView
+    ? await db
+        .select()
+        .from(canteenShifts)
+        .where(
+          perms.includes("canteen.reports")
+            ? undefined
+            : eq(canteenShifts.cashierId, identity.employeeId),
+        )
+        .orderBy(canteenShifts.openedAt)
+    : [];
   return {
     ok: true as const,
     moneyView,
-    serverNow: new Date().toISOString(),
+    shifts: shifts.map((x) => ({
+      id: x.id,
+      cashierId: x.cashierId,
+      opening: num(x.opening),
+      openedAt: x.openedAt.toISOString(),
+      closedAt: x.closedAt ? x.closedAt.toISOString() : null,
+      counted: x.counted === null ? null : num(x.counted),
+      expected: x.expected === null ? null : num(x.expected),
+      difference: x.difference === null ? null : num(x.difference),
+      note: x.note,
+      settlementStatus: x.settlementStatus,
+      settlementRef: x.settlementRef,
+    })),
     items: items.map((i) => ({
       id: i.id,
       name: i.name,
@@ -717,6 +804,7 @@ export async function loadCanteen(identity: StaffIdentity) {
       ref: e.ref,
       byId: e.byId,
       at: e.at.toISOString(),
+      shiftId: e.shiftId,
     })),
     sales: sales.map((x) => ({
       id: x.id,
@@ -730,6 +818,7 @@ export async function loadCanteen(identity: StaffIdentity) {
       refunded: x.refunded,
       byId: x.byId,
       at: x.at.toISOString(),
+      shiftId: x.shiftId,
       lines: lines
         .filter((l) => l.saleId === x.id)
         .map((l) => ({
@@ -749,6 +838,179 @@ export async function loadCanteen(identity: StaffIdentity) {
       requestedBy: r.requestedBy,
       decidedBy: r.decidedBy,
       decidedAt: r.decidedAt ? r.decidedAt.toISOString() : null,
+      shiftId: r.shiftId,
     })),
   };
+}
+
+/** Starts a cashier's drawer with its opening float. One open shift per cashier. */
+export async function openShift(
+  input: { opening: number; idempotencyKey: string },
+  identity: StaffIdentity,
+): Promise<CanteenResult> {
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const actor = await loadActor(tx, identity, "canteen.sell");
+    if (!actor) return fail("You do not have permission for this canteen action");
+    const key = `open:${input.idempotencyKey}`;
+    await lockKey(tx, "canteen", key);
+    // Serialises two opens by the same cashier that carry different keys.
+    await lockKey(tx, "canteen-shift", actor.employeeId);
+    const [prior] = await tx.select().from(canteenShifts).where(eq(canteenShifts.openKey, key));
+    if (prior) {
+      if (prior.cashierId !== actor.employeeId || num(prior.opening) !== money(input.opening))
+        return fail("This request key was already used for a different shift");
+      return { ok: true, id: prior.id, replayed: true };
+    }
+    if (await periodClosed(tx, today())) return fail("This accounting period is closed");
+    const problem = cashAmountProblem(input.opening, "Enter a valid opening cash amount");
+    if (problem) return fail(problem);
+    if (await lockOpenShift(tx, actor.employeeId)) return fail("You already have an open shift");
+    const id = `SHIFT-${crypto.randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()}`;
+    await tx.insert(canteenShifts).values({
+      id,
+      cashierId: actor.employeeId,
+      opening: money(input.opening).toFixed(2),
+      openKey: key,
+    });
+    await audit(tx, actor.employeeId, "canteen.shift_open", "canteen_shifts", id, {
+      opening: money(input.opening),
+    });
+    return { ok: true, id };
+  });
+}
+
+/**
+ * Closes the cashier's own shift. Expected cash comes from the server rows, never from the screen;
+ * a difference from the counted cash needs a note.
+ */
+export async function closeShift(
+  input: {
+    shiftId: string;
+    counted: number;
+    note: string;
+    idempotencyKey: string;
+    /** The expected cash shown on the screen that sent the count. */
+    seenExpected?: number | undefined;
+  },
+  identity: StaffIdentity,
+): Promise<CanteenResult> {
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const actor = await loadActor(tx, identity, "canteen.sell");
+    if (!actor) return fail("You do not have permission for this canteen action");
+    const key = `close:${input.idempotencyKey}`;
+    await lockKey(tx, "canteen", key);
+    const [shift] = await tx
+      .select()
+      .from(canteenShifts)
+      .where(eq(canteenShifts.id, input.shiftId))
+      .for("update");
+    if (!shift || shift.cashierId !== actor.employeeId)
+      return fail("Open shift and valid counted cash are required");
+    if (shift.closedAt) {
+      if (shift.closeKey === key && num(shift.counted ?? 0) === money(input.counted))
+        return { ok: true, id: shift.id, replayed: true };
+      return fail("This shift is already closed");
+    }
+    if (await periodClosed(tx, today())) return fail("This accounting period is closed");
+    const problem = cashAmountProblem(
+      input.counted,
+      "Open shift and valid counted cash are required",
+    );
+    if (problem) return fail(problem);
+    const { expected } = await shiftMoney(tx, shift);
+    if (input.seenExpected !== undefined && money(input.seenExpected) !== expected)
+      return fail(
+        "The drawer changed after this screen was loaded. Check the new expected amount and close again",
+      );
+    const counted = money(input.counted);
+    const difference = money(counted - expected);
+    const note = input.note.trim();
+    if (difference !== 0 && !note) return fail("Explain the cash difference before closing");
+    await tx
+      .update(canteenShifts)
+      .set({
+        closedAt: new Date(),
+        counted: counted.toFixed(2),
+        expected: expected.toFixed(2),
+        difference: difference.toFixed(2),
+        note,
+        closeKey: key,
+      })
+      .where(eq(canteenShifts.id, shift.id));
+    await audit(tx, actor.employeeId, "canteen.shift_close", "canteen_shifts", shift.id, {
+      expected,
+      counted,
+      difference,
+    });
+    return { ok: true, id: shift.id };
+  });
+}
+
+/**
+ * Hands a closed shift's takings to Accounts as a Pending income entry. Nothing posts to the ledger
+ * here: another authorised person approves it in Finance (never the submitter or the cashier).
+ */
+export async function submitSettlement(
+  input: { shiftId: string; idempotencyKey: string },
+  identity: StaffIdentity,
+): Promise<CanteenResult> {
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const actor = await loadActor(tx, identity, "canteen.reports");
+    if (!actor) return fail("You do not have permission for this canteen action");
+    if (!actor.perms.includes("finance.entry")) return fail("Finance entry permission is required");
+    const key = `settlement:${input.idempotencyKey}`;
+    await lockKey(tx, "canteen", key);
+    const [shift] = await tx
+      .select()
+      .from(canteenShifts)
+      .where(eq(canteenShifts.id, input.shiftId))
+      .for("update");
+    if (!shift) return fail("Close the shift first; each settlement can be submitted once");
+    if (shift.settlementKey === key && shift.settlementRef) {
+      if (shift.settlementStatus === "Rejected")
+        return fail("Accounts rejected this submission. Refresh and submit again");
+      return { ok: true, id: shift.settlementRef, replayed: true };
+    }
+    if (await periodClosed(tx, today())) return fail("This accounting period is closed");
+    const totals = await shiftMoney(tx, shift);
+    const problem = settlementProblem({
+      closed: Boolean(shift.closedAt),
+      status: shift.settlementStatus,
+      difference: num(shift.difference ?? 0),
+      net: totals.net,
+    });
+    if (problem) return fail(problem);
+    const [submitter] = await tx
+      .select({ name: employees.name })
+      .from(employees)
+      .where(eq(employees.employeeId, actor.employeeId));
+    const entryId = newId("ME");
+    const note = `${shift.id}: cash sales ${totals.cashSales}; prepaid wallet deposits ${totals.recharges}; refunds ${totals.refunds}. Wallet deposits are liabilities, not food revenue. Opening float excluded.`;
+    await tx.insert(moneyEntries).values({
+      id: entryId,
+      idempotencyKey: `canteen-${key}`,
+      kind: "income",
+      day: today(),
+      account: "Cash",
+      head: "Canteen cash clearing",
+      description: note,
+      note,
+      receivedBy: submitter?.name ?? "",
+      amount: totals.net.toFixed(2),
+      status: "Pending",
+      byId: actor.employeeId,
+    });
+    await tx
+      .update(canteenShifts)
+      .set({ settlementStatus: "Pending", settlementRef: entryId, settlementKey: key })
+      .where(eq(canteenShifts.id, shift.id));
+    await audit(tx, actor.employeeId, "canteen.settlement_submit", "canteen_shifts", shift.id, {
+      entryId,
+      amount: totals.net,
+    });
+    return { ok: true, id: entryId };
+  });
 }

@@ -134,3 +134,39 @@ export const loadCanteenFn = createServerFn({ method: "GET" })
     const { loadCanteen } = await import("./canteen.server");
     return loadCanteen(context.staff);
   });
+
+export const openShiftFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .inputValidator((d: unknown) =>
+    z.object({ opening: z.number().min(0).max(10_000_000), idempotencyKey: KEY }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { openShift } = await import("./canteen.server");
+    return openShift(data, context.staff);
+  });
+
+export const closeShiftFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        shiftId: ID,
+        counted: z.number().min(0).max(10_000_000),
+        note: z.string().max(300),
+        seenExpected: z.number().optional(),
+        idempotencyKey: KEY,
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { closeShift } = await import("./canteen.server");
+    return closeShift(data, context.staff);
+  });
+
+export const submitSettlementFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .inputValidator((d: unknown) => z.object({ shiftId: ID, idempotencyKey: KEY }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { submitSettlement } = await import("./canteen.server");
+    return submitSettlement(data, context.staff);
+  });

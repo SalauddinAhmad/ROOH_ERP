@@ -1,13 +1,10 @@
-// Turns what the server returns into the shape the canteen screens already use. Cash shifts are still
-// kept in the browser, so each server sale, top-up and refund is placed in the shift of the person who
-// handled it, by time. Nothing here is written to browser storage.
-import { shiftTotals, type CanteenState, type Shift } from "./canteen-store";
+// Turns what the server returns into the shape the canteen screens already use. Nothing here is
+// written to browser storage.
+import type { CanteenState } from "./canteen-store";
 import type { loadCanteen } from "./canteen.server";
 
 export type CanteenData = Extract<Awaited<ReturnType<typeof loadCanteen>>, { ok: true }>;
 
-/** A shift's start is stamped just before its first sale; this absorbs the clock-reading delay. */
-const SLACK_MS = 5_000;
 const MENU_PHOTOS: Record<string, number> = {
   "chicken sandwich": 0,
   "chicken rice bowl": 1,
@@ -20,25 +17,31 @@ function photoOf(name: string): number {
   return known ?? [...name].reduce((n, c) => n + c.charCodeAt(0), 0) % 4;
 }
 
-/**
- * @param offsetMs server clock minus this browser's clock, so browser-stamped shift times can be
- * compared with server-stamped transaction times.
- */
-export function canteenView(data: CanteenData, shifts: Shift[], offsetMs: number): CanteenState {
-  const shiftOf = (byId: string, at: string): string => {
-    const t = Date.parse(at) - offsetMs;
-    const hit = shifts.find(
-      (x) =>
-        x.byId === byId &&
-        t >= Date.parse(x.openedAt) - SLACK_MS &&
-        (!x.closedAt || t <= Date.parse(x.closedAt)),
-    );
-    return hit?.id ?? "";
-  };
+export function canteenView(data: CanteenData): CanteenState {
   const student = (id: string | null) => (id ? { studentId: id } : {});
   return {
     seq: 0,
-    shifts,
+    shifts: data.shifts
+      .map((x) => ({
+        id: x.id,
+        byId: x.cashierId,
+        opening: x.opening,
+        openedAt: x.openedAt,
+        ...(x.closedAt
+          ? {
+              closedAt: x.closedAt,
+              counted: x.counted ?? 0,
+              expected: x.expected ?? 0,
+              difference: x.difference ?? 0,
+              note: x.note,
+            }
+          : {}),
+        ...(x.settlementRef ? { financeRef: x.settlementRef } : {}),
+        settlementStatus: x.settlementStatus as NonNullable<
+          CanteenState["shifts"][number]["settlementStatus"]
+        >,
+      }))
+      .reverse(),
     items: data.items.map((i) => ({ ...i, image: photoOf(i.name) })),
     moves: data.moves
       .map((m) => ({
@@ -67,7 +70,7 @@ export function canteenView(data: CanteenData, shifts: Shift[], offsetMs: number
         ref: e.ref,
         byId: e.byId,
         date: e.at,
-        shiftId: shiftOf(e.byId, e.at),
+        shiftId: e.shiftId ?? "",
       }))
       .reverse(),
     sales: data.sales
@@ -83,7 +86,7 @@ export function canteenView(data: CanteenData, shifts: Shift[], offsetMs: number
         change: x.change,
         refunded: x.refunded,
         byId: x.byId,
-        shiftId: shiftOf(x.byId, x.at),
+        shiftId: x.shiftId ?? "",
       }))
       .reverse(),
     refunds: data.refunds
@@ -95,24 +98,9 @@ export function canteenView(data: CanteenData, shifts: Shift[], offsetMs: number
         byId: r.requestedBy,
         status: r.status as CanteenState["refunds"][number]["status"],
         ...(r.decidedBy && r.decidedAt
-          ? {
-              decidedBy: r.decidedBy,
-              date: r.decidedAt,
-              shiftId: shiftOf(r.decidedBy, r.decidedAt),
-            }
+          ? { decidedBy: r.decidedBy, date: r.decidedAt, shiftId: r.shiftId ?? undefined }
           : {}),
       }))
       .reverse(),
   };
-}
-
-/** Why this person cannot pay out an approved refund from their drawer (null when they can). */
-export function refundDrawerProblem(s: CanteenState, saleId: string, byId: string): string | null {
-  const shift = s.shifts.find((x) => x.byId === byId && !x.closedAt);
-  if (!shift) return "Open your shift to process a refund";
-  const sale = s.sales.find((x) => x.id === saleId);
-  if (!sale) return "Sale not found";
-  if (sale.mode === "Cash" && shiftTotals(shift, s).expected < sale.total)
-    return "Not enough cash in the refund shift";
-  return null;
 }

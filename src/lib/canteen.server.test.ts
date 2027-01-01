@@ -58,6 +58,10 @@ describe("canteen wallet and stock on the server", () => {
       ('EMP-014', 'Teacher', 'teacher', true),
       ('EMP-090', 'Staff', 'staff', true)`);
     await pg.query(`INSERT INTO finance_settings (id, approval_limit) VALUES (1, 25000)`);
+    c = await import("./canteen.server");
+    // Every sale, top-up and refund approval needs the handling cashier's drawer to be open.
+    await c.openShift({ opening: 500, idempotencyKey: "open-admin-a" }, adminA);
+    await c.openShift({ opening: 500, idempotencyKey: "open-admin-b" }, adminB);
     await testDb.insert(schema.canteenItems).values([
       {
         id: "FOOD-001",

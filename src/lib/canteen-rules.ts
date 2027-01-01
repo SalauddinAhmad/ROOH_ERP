@@ -71,6 +71,38 @@ export function refundDecisionProblem(
     : null;
 }
 
+/** A valid amount of cash to start or count a drawer. */
+export function cashAmountProblem(amount: number, message: string): string | null {
+  return Number.isFinite(amount) && amount >= 0 && amount <= TOPUP_MAX ? null : message;
+}
+
+export interface DrawerMoney {
+  opening: number;
+  cashSales: number;
+  recharges: number;
+  refunds: number;
+}
+
+/** What should be in the drawer, and what of it is the shift's own takings. */
+export function drawerTotals(m: DrawerMoney) {
+  const net = money(m.cashSales + m.recharges - m.refunds);
+  return { ...m, net, expected: money(m.opening + net) };
+}
+
+/** Why a closed shift's cash cannot be handed to Accounts (null when it can). */
+export function settlementProblem(shift: {
+  closed: boolean;
+  status: string;
+  difference: number;
+  net: number;
+}): string | null {
+  if (!shift.closed || shift.status === "Pending" || shift.status === "Approved")
+    return "Close the shift first; each settlement can be submitted once";
+  if (shift.net <= 0) return "No positive net cash to submit; reconcile refunds with Accounts";
+  if (shift.difference !== 0) return "Reconcile the cash difference before settlement";
+  return null;
+}
+
 export interface MenuItemInput {
   name: string;
   category: string;

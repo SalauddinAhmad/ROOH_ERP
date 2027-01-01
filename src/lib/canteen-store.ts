@@ -87,6 +87,8 @@ export interface Shift {
   difference?: number;
   note?: string;
   financeRef?: string;
+  /** Set on server shifts: where the cash hand-over to Accounts stands. */
+  settlementStatus?: "None" | "Pending" | "Approved" | "Rejected";
 }
 export interface CanteenState {
   items: MenuItem[];
@@ -214,6 +216,10 @@ export function shiftTotals(shift: Shift, s = store.get()) {
     net: round(cashSales + recharges - refunds),
   };
 }
+/**
+ * @deprecated Browser-only writes. No screen calls them: the canteen screens use canteen.functions.ts.
+ * Kept only for the browser-store tests until those are retired.
+ */
 export const canteen = {
   open(byId: string, opening: number): Result {
     const err = access(byId, "canteen.sell");
@@ -561,14 +567,13 @@ export const canteen = {
     });
     return { ok: true };
   },
-  /** `view` holds the server's sales and top-ups; shifts themselves are still stored here. */
-  close(byId: string, counted: number, note: string, view = store.get()): Result {
+  close(byId: string, counted: number, note: string): Result {
     const err = access(byId, "canteen.sell");
     if (err) return fail(err);
     const s = store.get(),
       shift = openShift(byId, s);
     if (!shift || !valid(counted)) return fail("Open shift and valid counted cash are required");
-    const totals = shiftTotals(shift, view),
+    const totals = shiftTotals(shift, s),
       difference = round(counted - totals.expected);
     if (difference !== 0 && !note.trim()) return fail("Explain the cash difference before closing");
     save({
@@ -588,7 +593,7 @@ export const canteen = {
     });
     return { ok: true };
   },
-  async submitSettlement(shiftId: string, byId: string, view = store.get()): Promise<Result> {
+  async submitSettlement(shiftId: string, byId: string): Promise<Result> {
     const err = access(byId, "canteen.reports");
     if (err) return fail(err);
     const e = getEmployee(byId),
@@ -597,7 +602,7 @@ export const canteen = {
     if (!e || !can(e, "finance.entry")) return fail("Finance entry permission is required");
     if (!shift?.closedAt || shift.financeRef)
       return fail("Close the shift first; each settlement can be submitted once");
-    const totals = shiftTotals(shift, view);
+    const totals = shiftTotals(shift, s);
     if (totals.net <= 0)
       return fail("No positive net cash to submit; reconcile refunds with Accounts");
     if (shift.difference !== 0) return fail("Reconcile the cash difference before settlement");

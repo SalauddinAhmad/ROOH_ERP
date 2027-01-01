@@ -1669,6 +1669,51 @@ export const canteenItems = pgTable(
   ],
 );
 
+/**
+ * One cashier's cash drawer, from opening float to counted cash. At most one open shift per cashier.
+ * Expected cash is computed by the server at close. A closed shift's figures never change and no
+ * shift is deleted (guards in the migration); only the settlement columns move afterwards.
+ */
+export const canteenShifts = pgTable(
+  "canteen_shifts",
+  {
+    id: text("id").primaryKey(),
+    cashierId: text("cashier_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    opening: numeric("opening", { precision: 12, scale: 2 }).notNull(),
+    openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+    openKey: text("open_key").notNull().unique(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    counted: numeric("counted", { precision: 12, scale: 2 }),
+    expected: numeric("expected", { precision: 12, scale: 2 }),
+    difference: numeric("difference", { precision: 12, scale: 2 }),
+    note: text("note").notNull().default(""),
+    closeKey: text("close_key").unique(),
+    // None until the cash is handed to Accounts; then follows that money entry's decision.
+    settlementStatus: text("settlement_status").notNull().default("None"),
+    settlementRef: text("settlement_ref").references(() => moneyEntries.id),
+    settlementKey: text("settlement_key"),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("canteen_shifts_one_open_uq")
+      .on(t.cashierId)
+      .where(sql`${t.closedAt} is null`),
+    index("canteen_shifts_settlement_ref_idx").on(t.settlementRef),
+    check("canteen_shifts_opening_ck", sql`${t.opening} >= 0`),
+    check(
+      "canteen_shifts_closed_ck",
+      sql`(${t.closedAt} is null and ${t.counted} is null and ${t.expected} is null and ${t.difference} is null) or (${t.closedAt} is not null and ${t.counted} is not null and ${t.difference} is not null and ${t.counted} >= 0 and ${t.expected} is not null and ${t.difference} = ${t.counted} - ${t.expected})`,
+    ),
+    check("canteen_shifts_note_ck", sql`coalesce(${t.difference}, 0) = 0 or ${t.note} <> ''`),
+    check(
+      "canteen_shifts_settlement_ck",
+      sql`${t.settlementStatus} in ('None','Pending','Approved','Rejected') and ((${t.settlementStatus} = 'None') = (${t.settlementRef} is null)) and (${t.settlementStatus} = 'None' or ${t.closedAt} is not null)`,
+    ),
+  ],
+);
+
 /** Prepaid wallet per person (Student ID or Employee ID). `balance` is a liability, never food revenue. */
 export const canteenWallets = pgTable(
   "canteen_wallets",
@@ -1700,6 +1745,8 @@ export const canteenWalletEntries = pgTable(
     byId: text("by_id")
       .notNull()
       .references(() => employees.employeeId),
+    // The cash drawer this belongs to. Empty only for rows written before shifts were on the server.
+    shiftId: text("shift_id").references(() => canteenShifts.id),
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -1732,6 +1779,8 @@ export const canteenSales = pgTable(
     byId: text("by_id")
       .notNull()
       .references(() => employees.employeeId),
+    // The cash drawer this belongs to. Empty only for rows written before shifts were on the server.
+    shiftId: text("shift_id").references(() => canteenShifts.id),
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -1806,6 +1855,8 @@ export const canteenRefunds = pgTable(
       .notNull()
       .references(() => employees.employeeId),
     decidedBy: text("decided_by").references(() => employees.employeeId),
+    // The cash drawer this belongs to. Empty only for rows written before shifts were on the server.
+    shiftId: text("shift_id").references(() => canteenShifts.id),
     requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
   },
@@ -2570,7 +2621,10 @@ export const hrEvaluations = pgTable(
     ...stamps,
   },
   (t) => [
-    check("hr_evals_kind_ck", sql`${t.kind} in ('teacher-hod','teacher-coord','hod-teacher','coord-teacher','admin-hr')`),
+    check(
+      "hr_evals_kind_ck",
+      sql`${t.kind} in ('teacher-hod','teacher-coord','hod-teacher','coord-teacher','admin-hr')`,
+    ),
     check("hr_evals_no_self_ck", sql`${t.targetId} <> ${t.byId}`),
     check("hr_evals_month_ck", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
     check("hr_evals_score_ck", sql`${t.score} between 0 and 100`),
@@ -2619,7 +2673,9 @@ export const recApplicants = pgTable(
     appliedFor: text("applied_for").notNull(),
     phone: text("phone").notNull().default(""),
     status: text("status").notNull().default("Pending"),
-    interviewScores: jsonb("interview_scores").notNull().default(sql`'{}'::jsonb`),
+    interviewScores: jsonb("interview_scores")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     recommendation: text("recommendation"),
     ...stamps,
   },
@@ -2687,7 +2743,10 @@ export const foComplaints = pgTable(
       sql`${t.status} <> 'Resolved' or length(trim(${t.resolution})) > 0`,
     ),
     check("fo_complaints_mobile_ck", sql`${t.mobile} ~ '^(\\+?880|0)1[3-9][0-9]{8}$'`),
-    check("fo_complaints_file_ck", sql`${t.fileSize} is null or ${t.fileSize} between 1 and 5242880`),
+    check(
+      "fo_complaints_file_ck",
+      sql`${t.fileSize} is null or ${t.fileSize} between 1 and 5242880`,
+    ),
   ],
 );
 
@@ -2809,10 +2868,7 @@ export const leadLeads = pgTable(
       "lead_leads_applied_ck",
       sql`${t.stage} not in ('Applied','Admitted') or ${t.applicantFormNo} is not null`,
     ),
-    check(
-      "lead_leads_admitted_ck",
-      sql`${t.stage} <> 'Admitted' or ${t.studentId} is not null`,
-    ),
+    check("lead_leads_admitted_ck", sql`${t.stage} <> 'Admitted' or ${t.studentId} is not null`),
     uniqueIndex("lead_leads_phone_uq").on(t.phoneNorm),
   ],
 );

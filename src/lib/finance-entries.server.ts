@@ -5,7 +5,7 @@
 // checked (see finance-entries.functions.ts).
 import { desc, eq, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
-import { auditLog, financeLedger, moneyEntries, transferEntries } from "./db/schema";
+import { auditLog, canteenShifts, financeLedger, moneyEntries, transferEntries } from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
 import { serverPermsOf } from "./hr-store";
 import { checkApproval, getLatestClosedMonth } from "./finance-controls.server";
@@ -142,6 +142,17 @@ export async function decideMoneyEntry(
     const amount = Number(entry.amount);
     const account = entry.account as LedgerAccount;
     const day = entry.day;
+    // A canteen settlement is the cashier's own cash, so the cashier cannot decide it either.
+    const [shift] = await tx
+      .select({ id: canteenShifts.id, cashierId: canteenShifts.cashierId })
+      .from(canteenShifts)
+      .where(eq(canteenShifts.settlementRef, id))
+      .for("update");
+    if (shift?.cashierId === actor.employeeId)
+      return {
+        ok: false as const,
+        message: "This is cash from your own shift — another person must approve it",
+      };
 
     if (decision === "Rejected") {
       if (entry.status !== "Pending") return { ok: false as const, message: "Already decided" };
@@ -151,6 +162,11 @@ export async function decideMoneyEntry(
         .update(moneyEntries)
         .set({ status: "Rejected", checkedBy: actor.employeeId, updatedAt: new Date() })
         .where(eq(moneyEntries.id, id));
+      if (shift)
+        await tx
+          .update(canteenShifts)
+          .set({ settlementStatus: "Rejected" })
+          .where(eq(canteenShifts.id, shift.id));
       await tx.insert(auditLog).values({
         actorId: actor.employeeId,
         action: "finance.entry_rejected",
@@ -161,14 +177,14 @@ export async function decideMoneyEntry(
       return { ok: true as const };
     }
 
-    const limitProblem = await checkApproval(actor, amount);
+    const limitProblem = await checkApproval(actor, amount, tx);
     const balance = kind === "expense" ? await balanceOn(tx, account) : null;
     const problem = decideEntryProblem(
       { kind, status: entry.status, byId: entry.byId, account, amount, day: String(day) },
       actor.employeeId,
       limitProblem,
       balance,
-      await getLatestClosedMonth(),
+      await getLatestClosedMonth(tx),
     );
     if (problem) return { ok: false as const, message: problem };
 
@@ -176,6 +192,11 @@ export async function decideMoneyEntry(
       .update(moneyEntries)
       .set({ status: "Approved", checkedBy: actor.employeeId, updatedAt: new Date() })
       .where(eq(moneyEntries.id, id));
+    if (shift)
+      await tx
+        .update(canteenShifts)
+        .set({ settlementStatus: "Approved" })
+        .where(eq(canteenShifts.id, shift.id));
     await tx.insert(financeLedger).values({
       day: String(day),
       account,

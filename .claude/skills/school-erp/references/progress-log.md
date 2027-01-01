@@ -8,6 +8,18 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-01 — Canteen cash shifts on the server (migration 0033, open/close, drawer checks, Pending-only settlement, shift UI), reviewed by agents and fixed; committed on feat/ui-rewire-canteen-shifts.
+- Pending: Owner decisions: shift shortage/overage hand-over, negative net after refunds, force-close, canteen cashier role. Before deploy: back up, run 0033, close browser-held shifts. Check screens in a browser and on PostgreSQL 17.
+- Checks: vitest 92 files / 896 tests pass; tsc exit 0; eslint clean on changed files; db:generate reported no schema changes
+
+## 2027-01-01 — Fixed confirmed canteen-shift review findings: closed-shift NULL check, stale expected at close, replay of a rejected settlement, unconfirmed write keys; added tests for the gaps. Not committed yet.
+- Pending: Recheck of the fixes in progress; then IMPLEMENTATION_STATUS, commit and push feat/ui-rewire-canteen-shifts. Owner decisions: shift shortage/overage, refund-only negative net, force-close, canteen cashier role. Not checked in a browser.
+- Checks: vitest 91 files / 893 tests pass; tsc exit 0; eslint clean on changed files; db:generate reports no schema changes
+
+## 2027-01-01 — Canteen cash shifts moved to the server (migration 0033, open/close, drawer checks, Pending-only settlement, shift UI) on feat/ui-rewire-canteen-shifts; not committed yet.
+- Pending: Multi-agent review in progress; fix confirmed findings, update IMPLEMENTATION_STATUS, commit and push the branch. Screens not checked in a browser.
+- Checks: vitest 91 files / 891 tests pass; tsc exit 0; eslint clean on changed files
+
 ## 2027-01-01 — Canteen screens rewired to the server (menu item, stock, top-up, wallet controls, checkout, refunds), fail closed; added saveMenuItem, loadCanteen and refund replay on the server. Legacy browser canteen data is not shown or migrated; guardian portal canteen shows an unavailable notice.
 - Pending: Server cash shifts and settlement; server-side shift and drawer checks; guardian canteen read; browser check of the canteen screens; add menu items on the server before use.
 - Checks: vitest 90 files / 884 tests pass; tsc exit 0; eslint clean on changed files
