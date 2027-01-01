@@ -14,6 +14,7 @@ import {
   updateStaffProfileFn,
 } from "@/lib/staff-directory.functions";
 import { mergeServerStaff, toStaffRecord } from "@/lib/staff-directory-rules";
+import { assignableRolesFor, holderRoleProblem } from "@/lib/role-grant-rules";
 import { toast } from "sonner";
 import { Card, PageHeader, Pill } from "@/components/app/ui";
 import { RequirePerm } from "@/components/app/RequirePerm";
@@ -226,17 +227,16 @@ function EmployeeDialog({
   const employees = useHR((s) => s.employees);
   const [resp, setResp] = useState(emp.responsibilities.join("\n"));
   const set = <K extends keyof Employee>(k: K, v: Employee[K]) => setE((p) => ({ ...p, [k]: v }));
-  const roles: Role[] = allowSuper
-    ? [
-        "super_admin",
-        "hr_admin",
-        "teacher",
-        "head_accountant",
-        "accountant",
-        "canteen_cashier",
-        "staff",
-      ]
-    : ["hr_admin", "teacher", "head_accountant", "accountant", "staff"];
+  // The selector follows the same rule as the server: only a Super Admin sees Super Admin-only roles.
+  const roles: Role[] = assignableRolesFor(allowSuper ? "super_admin" : "hr_admin", [
+    "super_admin",
+    "hr_admin",
+    "teacher",
+    "head_accountant",
+    "accountant",
+    "canteen_cashier",
+    "staff",
+  ]);
   // Keep the person's own role in the list, so the selector never shows a different one.
   if (!roles.includes(emp.role)) roles.push(emp.role);
   const [start = "08:00", end = "16:00"] = e.workingHours.split("-");
@@ -761,7 +761,10 @@ function ServerLogins({ isSuper, meId }: { isSuper: boolean; meId: string }) {
   const [shown, setShown] = useState<ShownPassword | null>(null);
   const blankForm = { employeeId: "", name: "", role: "teacher", username: "" };
   const [form, setForm] = useState(blankForm);
-  const roles = (Object.keys(ROLE_LABEL) as Role[]).filter((r) => isSuper || r !== "super_admin");
+  const actorRole = isSuper ? "super_admin" : "hr_admin";
+  const roles = assignableRolesFor(actorRole, Object.keys(ROLE_LABEL) as Role[]);
+  /** The server refuses role and password changes on these for anyone but a Super Admin. */
+  const locked = (role: string) => holderRoleProblem(actorRole, role) !== null;
 
   useEffect(() => {
     listStaffAccountsFn()
@@ -951,15 +954,20 @@ function ServerLogins({ isSuper, meId }: { isSuper: boolean; meId: string }) {
               </div>
               <Sel
                 value={a.role}
-                options={roles}
+                options={roles.includes(a.role as Role) ? roles : [...roles, a.role]}
                 labels={ROLE_LABEL}
-                disabled={busy || a.employeeId === meId || (a.role === "super_admin" && !isSuper)}
+                disabled={busy || a.employeeId === meId || locked(a.role)}
                 onChange={(v) => changeRole(a, v)}
                 className="w-44"
               />
               <Button
                 variant="outline"
-                disabled={busy || a.employeeId === meId || (a.role === "super_admin" && !isSuper)}
+                disabled={
+                  busy ||
+                  a.employeeId === meId ||
+                  (a.role === "super_admin" && !isSuper) ||
+                  (!a.loginActive && locked(a.role))
+                }
                 onClick={() => toggleLogin(a)}
                 className="h-9 rounded-xl"
               >
@@ -967,7 +975,7 @@ function ServerLogins({ isSuper, meId }: { isSuper: boolean; meId: string }) {
               </Button>
               <Button
                 variant="outline"
-                disabled={busy || (a.role === "super_admin" && !isSuper)}
+                disabled={busy || locked(a.role)}
                 onClick={() => reset(a)}
                 className="h-9 rounded-xl"
               >

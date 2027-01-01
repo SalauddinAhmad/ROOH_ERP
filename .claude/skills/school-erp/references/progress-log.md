@@ -8,6 +8,14 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-01 — Integrated fix/a17-role-escalation (with S9) into int/erp-server-core; canteen_cashier is Super Admin only; HR can no longer switch a protected login back on; committed on int/erp-server-core.
+- Pending: Browser check and migration rehearsal before any merge to main; password reset after promotion, sign-in ID collision, ignored role selector, and the any-staff workflow/attendance items.
+- Checks: vitest 96 files / 952 tests pass; tsc exit 0; eslint clean on changed files
+
+## 2027-01-01 — Merging fix/a17-role-escalation into int/erp-server-core; canteen_cashier is now Super Admin only; merge not committed yet.
+- Pending: Role-path and merge review running; then docs, commit and push int/erp-server-core only.
+- Checks: vitest 96 files / 951 tests pass; tsc exit 0; eslint clean on edited files
+
 ## 2027-01-01 — Added the canteen_cashier role (canteen.topup, canteen.settle), blocked own-wallet top-up, added the counter customer list; committed on fix/canteen-cashier-perms.
 - Pending: Merge with fix/a17-role-escalation (add canteen_cashier to SUPER_ADMIN_ONLY_ROLES) before deploy; owner decision on canteen history visibility; pre-existing any-staff issues listed in IMPLEMENTATION_STATUS; browser check.
 - Checks: vitest 93 files / 907 tests pass; tsc exit 0; eslint clean on changed files
@@ -51,6 +59,18 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 ## 2027-01-01 — Fees collect and approval: server replay for a repeat receipt decision by the same approver (no second ledger line); approval page ignores a second click while a decision is in flight; tests for decision replay, refused different decision, and maker-checker on own collection; checkApproval mocked in the idempotency test (PGlite single connection).
 - Pending: Fee cache (fee-store.ts) and balanceOf/studentDues still browser-side; finance-store ledger built from browser cache; collected view browser-only; decisions have no client idempotency key (replay is state-based); concession decisions and charge void have no key.
 - Checks: vitest 88 files / 864 tests pass; tsc exit 0; eslint clean on changed files
+
+## 2027-01-01 — A17 role escalation: HR can no longer give or change Super Admin-only roles (super_admin, head_accountant, hr_admin, accountant) in changeStaffRole, createStaffAccount, resetStaffAccountPassword, createStaffDirectory and saveStaffLogin. Role selector in staff.team.tsx now built from the same rule (assignableRolesFor). Commit efc09fe; selector change committed on the same branch.
+- Pending: Server-level DB tests for the write paths not written; staff.team.tsx still shows the current role of a protected holder only if it is in the list; S9 and A17 not merged or deployed; B4 students and guardians on server still to do; UI rewiring step 1 (Fees collect and approval) next on a fresh branch.
+- Checks: bunx vitest run: 90 files, 901 tests, all pass. bunx tsc --noEmit: exit 0. eslint on changed files: exit 0.
+
+## 2027-01-01 — S9 verified: bun install, vitest 89 files / 867 tests pass, tsc exit 0, eslint clean on changed files. Formatting fixed with eslint --fix on the two new files. IMPLEMENTATION_STATUS baseline corrected.
+- Pending: Commit to branch fix/s9-staff-login-fail-closed (not main) and push that branch; deploy not done; A17 role escalation fix next; B4 students and guardians on server still to do.
+- Checks: bunx vitest run: 89 files, 867 tests, all pass. bunx tsc --noEmit: exit 0. eslint on changed files: exit 0.
+
+## 2027-01-01 — S9 fix in login: a server error or database outage on staff sign-in now shows an error and no longer falls through to guardian login. New pure module src/lib/staff-login-outcome.ts (routing rule + unavailable answer), test file staff-login-outcome.test.ts (6 cases), auth.functions.ts catch returns error, index.tsx stops unless no-account.
+- Pending: Run bun install, bunx vitest run, bunx tsc --noEmit; commit when owner allows; dead browser staff login code (findEmployee plaintext branch, saveStaffSession without password) still present; no-DB dev path still goes to guardian login.
+- Checks: NOT RUN: no node_modules, so vitest and tsc were not executed. Change verified by reading the diff only.
 
 ## 2027-01-01 — Batch 5 review fixes: lost-race refusals on lead moves, activities, evaluation decisions and visitor check-outs; venue clash lock and trim; Admitted keeps Form No; invalid calendar date refused
 - Pending: Multi-connection race tests (needs a second DB connection); student and recruit feedback; request edit and cancel; task edit and delete

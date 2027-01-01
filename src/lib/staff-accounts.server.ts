@@ -6,6 +6,7 @@ import { auditLog, employees } from "./db/schema";
 import { hashPassword, type StaffIdentity } from "./auth.server";
 import { randomPassword } from "./employee-import.server";
 import { accountInputProblem, accountRoleProblem } from "./staff-account-rules";
+import { grantRoleProblem } from "./role-grant-rules";
 
 export type StaffAccountInput = {
   employeeId: string;
@@ -37,7 +38,10 @@ export async function createStaffAccount(
   input: StaffAccountInput,
   actor: StaffIdentity,
 ): Promise<StaffAccountResult> {
-  const problem = accountInputProblem(input) ?? accountRoleProblem(actor.role, input.role);
+  const problem =
+    accountInputProblem(input) ??
+    accountRoleProblem(actor.role, input.role) ??
+    grantRoleProblem(actor.role, input.role);
   if (problem) return { ok: false, message: problem };
 
   const { db } = getDb();

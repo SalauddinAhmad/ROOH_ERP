@@ -13,7 +13,7 @@ Severity: **C** critical before real data · **H** high · **M** medium · **L**
 | S6 | H | Browser rate-limits reset on refresh (guardian) | `guardian-store.ts` |
 | S7 | M | `auth_sessions` / `login_attempts` never cleaned; login rate limit per identifier only (no IP throttle) | `auth.server.ts` |
 | S8 | M | Cookie `Secure` depends on `x-forwarded-proto` from Caddy | `auth.functions.ts` |
-| S9 | M | Login errors mapped to `no-account` → silently fall back to demo login if DB fails | `auth.functions.ts` |
+| S9 | M | Login errors mapped to `no-account` → silently fall back to demo login if DB fails **Fixed on `int/erp-server-core` (not merged to `main`, not deployed).** | `auth.functions.ts` |
 | S10 | L | Dependency advisories reported in earlier scan; re-run audit | `package.json` |
 
 ## Database
@@ -95,7 +95,7 @@ The code was left as it is, because `CLAUDE.md` asks for approval for these rule
 |---|---|---|
 | A15 | H | Exam marks have no session in their key, so next year's marks would replace this year's |
 | A16 | M | The result treats a class without subjects, or an exam weight of zero, as a normal result |
-| A17 | H | An HR admin can give themselves the head accountant role; a principal can decide their own warning. An HR admin can also add a second HR admin on the Staff page, sign in as that person and approve their own salary change |
+| A17 | H | An HR admin can give themselves the head accountant role; a principal can decide their own warning. An HR admin can also add a second HR admin on the Staff page, sign in as that person and approve their own salary change **Role-grant part fixed on `int/erp-server-core` (not merged, not deployed); the part about a principal deciding their own warning was not changed or rechecked.** |
 | A18 | M | When two people hold a role, only the first gets the tasks; some tasks are submitted automatically; a returned request cannot be corrected |
 | A19 | M | Decide who approves exits, transfer certificates, lesson plans and exam passes, and whether class teachers may change photos |
 | A20 | M | Student IDs typed in small letters are not recognised everywhere |

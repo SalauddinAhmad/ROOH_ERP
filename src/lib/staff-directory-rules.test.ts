@@ -16,8 +16,40 @@ const superAdmin = { employeeId: "EMP-001", role: "super_admin" };
 const teacher = { employeeId: "EMP-100", role: "teacher" };
 
 describe("roleChangeProblem", () => {
-  it("lets HR Admin move a teacher to accountant", () => {
-    expect(roleChangeProblem(hr, teacher, "accountant")).toBeNull();
+  // A17 (locked 1 Jan 2027): accountant is a finance-approval role, so only a Super Admin may give it.
+  it("stops HR Admin from moving a teacher to accountant", () => {
+    expect(roleChangeProblem(hr, teacher, "accountant")).toBe(
+      "Only a Super Admin can give this role",
+    );
+  });
+
+  it("stops HR Admin from giving Head Accountant", () => {
+    expect(roleChangeProblem(hr, teacher, "head_accountant")).toBe(
+      "Only a Super Admin can give this role",
+    );
+  });
+
+  it("stops HR Admin from changing a Head Accountant's role", () => {
+    expect(roleChangeProblem(hr, { employeeId: "EMP-020", role: "head_accountant" }, "staff")).toBe(
+      "Only a Super Admin can change this person's role or login",
+    );
+  });
+
+  it("lets HR Admin give an ordinary teacher or staff role", () => {
+    expect(roleChangeProblem(hr, teacher, "staff")).toBeNull();
+    expect(roleChangeProblem(hr, { employeeId: "EMP-101", role: "staff" }, "teacher")).toBeNull();
+  });
+
+  it("lets Super Admin give and change Head Accountant and finance roles", () => {
+    expect(roleChangeProblem(superAdmin, teacher, "head_accountant")).toBeNull();
+    expect(roleChangeProblem(superAdmin, teacher, "accountant")).toBeNull();
+    expect(
+      roleChangeProblem(superAdmin, { employeeId: "EMP-020", role: "head_accountant" }, "staff"),
+    ).toBeNull();
+  });
+
+  it("stops HR Admin from promoting themselves (self-edit)", () => {
+    expect(roleChangeProblem(hr, hr, "head_accountant")).toBe("You cannot change your own role");
   });
 
   it("stops HR Admin from granting Super Admin", () => {
@@ -51,15 +83,15 @@ describe("roleChangeProblem", () => {
 
 describe("loginToggleProblem", () => {
   it("lets HR Admin switch off a teacher's login", () => {
-    expect(loginToggleProblem(hr, teacher)).toBeNull();
+    expect(loginToggleProblem(hr, teacher, false)).toBeNull();
   });
 
   it("stops a person from switching off their own login", () => {
-    expect(loginToggleProblem(hr, hr)).toBe("You cannot switch off your own login");
+    expect(loginToggleProblem(hr, hr, false)).toBe("You cannot switch off your own login");
   });
 
   it("stops HR Admin from switching off a Super Admin login", () => {
-    expect(loginToggleProblem(hr, superAdmin)).toBe(
+    expect(loginToggleProblem(hr, superAdmin, false)).toBe(
       "Only a Super Admin can change a Super Admin login",
     );
   });
