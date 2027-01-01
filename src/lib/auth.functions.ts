@@ -9,6 +9,7 @@ import {
   getRequestIP,
 } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { unavailableLogin } from "./staff-login-outcome";
 
 const cookieOpts = () => ({
   httpOnly: true,
@@ -37,7 +38,7 @@ export const serverStaffLogin = createServerFn({ method: "POST" })
       return { status: "ok" as const, employee: r.employee };
     } catch (e) {
       console.error("[auth] login failed", e);
-      return { status: "no-account" as const };
+      return unavailableLogin();
     }
   });
 

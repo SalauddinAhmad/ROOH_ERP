@@ -8,6 +8,14 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-01 — S9 verified: bun install, vitest 89 files / 867 tests pass, tsc exit 0, eslint clean on changed files. Formatting fixed with eslint --fix on the two new files. IMPLEMENTATION_STATUS baseline corrected.
+- Pending: Commit to branch fix/s9-staff-login-fail-closed (not main) and push that branch; deploy not done; A17 role escalation fix next; B4 students and guardians on server still to do.
+- Checks: bunx vitest run: 89 files, 867 tests, all pass. bunx tsc --noEmit: exit 0. eslint on changed files: exit 0.
+
+## 2027-01-01 — S9 fix in login: a server error or database outage on staff sign-in now shows an error and no longer falls through to guardian login. New pure module src/lib/staff-login-outcome.ts (routing rule + unavailable answer), test file staff-login-outcome.test.ts (6 cases), auth.functions.ts catch returns error, index.tsx stops unless no-account.
+- Pending: Run bun install, bunx vitest run, bunx tsc --noEmit; commit when owner allows; dead browser staff login code (findEmployee plaintext branch, saveStaffSession without password) still present; no-DB dev path still goes to guardian login.
+- Checks: NOT RUN: no node_modules, so vitest and tsc were not executed. Change verified by reading the diff only.
+
 ## 2027-01-01 — Batch 5 review fixes: lost-race refusals on lead moves, activities, evaluation decisions and visitor check-outs; venue clash lock and trim; Admitted keeps Form No; invalid calendar date refused
 - Pending: Multi-connection race tests (needs a second DB connection); student and recruit feedback; request edit and cancel; task edit and delete
 - Checks: vitest 88 files / 861 tests pass; tsc exit 0; eslint clean on changed files

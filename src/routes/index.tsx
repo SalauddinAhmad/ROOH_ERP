@@ -6,6 +6,11 @@ import { Input } from "@/components/ui/input";
 import { guardians } from "@/lib/guardian-store";
 import { saveServerStaffSession, saveSession } from "@/lib/session";
 import { serverLogout, serverStaffLogin } from "@/lib/auth.functions";
+import {
+  STAFF_LOGIN_UNAVAILABLE,
+  staffRouteFor,
+  unavailableLogin,
+} from "@/lib/staff-login-outcome";
 import { Brand, PoweredBy } from "@/components/app/Brand";
 import loginArt from "@/assets/login-illustration.png";
 
@@ -62,16 +67,17 @@ function LoginPage() {
         return void navigate({ to: "/portal" });
       }
       // Central server first; IDs not yet moved to the server use the demo login below.
-      const srv = await serverStaffLogin({ data: { id: id.trim(), password: pw } }).catch(() => ({
-        status: "no-account" as const,
-      }));
+      const srv = await serverStaffLogin({ data: { id: id.trim(), password: pw } }).catch(() =>
+        unavailableLogin(),
+      );
       if (srv.status === "error") return setErr(srv.message);
       if (srv.status === "ok") {
         if (saveServerStaffSession(srv.employee)) return void navigate({ to: "/staff" });
         await serverLogout().catch(() => {});
         return setErr("This login is turned off. Please contact HR.");
       }
-      // Staff sign in only through the server. Anything else is a guardian (student) login.
+      // Only a missing staff account goes on to the guardian (student) login. Anything else stops here.
+      if (staffRouteFor(srv.status) !== "guardian") return setErr(STAFF_LOGIN_UNAVAILABLE);
       const r = await guardians.signIn(id.trim(), pw);
       // The server's messages are already generic (no hint whether the ID exists), so show them as they are.
       if ("error" in r) return setErr(r.error);

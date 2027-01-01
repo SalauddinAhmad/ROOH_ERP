@@ -2,7 +2,7 @@
 
 Legend: **V** fully implemented & verified (tests or recorded click-test) · **I** implemented, not fully verified · **P** partial · **D** frontend demo only (browser storage) · **M** backend migration pending · **N** not implemented · **B** blocked by external requirement.
 
-Evidence baseline: `bunx vitest run` → 14 files, 111 tests pass (27 Dec 2026: 34 files, 347 tests). 246 route files. DB health `ok` on VPS (from user screenshots, not re-checked here).
+Evidence baseline: `bunx vitest run` → 89 files, 867 tests pass on `main` at `cbdffe3` plus the S9 fix (checked 1 Jan 2027, local clone; 6 of the 867 are the new S9 tests in `staff-login-outcome.test.ts`). Older counts kept for history: 14 files / 111 tests (10 Nov 2026); 34 files / 347 tests (27 Dec 2026). The commit message of `cbdffe3` claimed 858 tests; this run does not confirm that number. `bunx tsc --noEmit` exit 0 and `eslint` clean on the changed files. 246 route files. DB health `ok` on VPS (from user screenshots, not re-checked here).
 
 | Feature | Status | Evidence / note |
 |---|---|---|
