@@ -42,3 +42,22 @@ export const loadCashBookFn = createServerFn({ method: "GET" })
     const { listCashBook } = await import("./finance-ledger.server");
     return { rows: await listCashBook() };
   });
+
+/** Book balance of one account on one day, and the saved reconciliations, for the reconciliation screen. */
+export const loadReconciliationViewFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("finance.close")])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        account: LEDGER_ACCOUNT,
+        day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { accountBalance, listReconciliations } = await import("./finance-ledger.server");
+    return {
+      book: await accountBalance(data.account, data.day),
+      history: await listReconciliations(),
+    };
+  });

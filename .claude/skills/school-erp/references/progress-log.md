@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-01 — Reconciliation save now goes to the server (saveReconciliationFn had no caller before, so reconciliations never reached month-end). Book balance, difference helper and saved history read from the server; fail-closed notice. Transfer balance cards read server cash book rows. Tests: saved reconciliation list, difference values.
+- Pending: Summary, Transactions, Reports and monthSummary still use browser ledger; reconciliation and transfer screens not checked in a browser; browser finance.reconcile/closeMonth code unused but still in the store.
+- Checks: vitest 89 files / 875 tests pass; tsc exit 0; eslint clean on changed files
+
 ## 2027-01-01 — Finance cash book, Daily report and month-end read from the server: loadCashBookFn (finance_ledger rows) and loadMonthEndFn (monthEndView, same checks as closeMonth via monthEndFacts). Fail-closed notices replace old numbers. Pure monthRollup and cashSourceLabel with tests; PGlite test for cash book and month close.
 - Pending: ReconciliationPage, Summary, Transactions, Reports and BalanceCards on other pages still use browser ledger(); browser check of error states not done.
 - Checks: vitest 89 files / 873 tests pass; tsc exit 0; eslint clean on changed files

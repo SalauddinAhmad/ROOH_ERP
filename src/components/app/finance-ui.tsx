@@ -226,12 +226,28 @@ export function useCampuses() {
 }
 
 /** Balance cards for Cash / Bank / Other. */
+/** Cash book rows in the shape the ledger table and balances use. Built only from server rows. */
+export function cashBookRows(book: CashBookRow[]): LedgerRow[] {
+  return book.map((r) => ({
+    date: r.day,
+    ref: r.sourceId,
+    particular: r.head,
+    account: r.account as Account,
+    inAmt: r.direction === "in" ? r.amount : 0,
+    outAmt: r.direction === "out" ? r.amount : 0,
+    source: cashSourceLabel(r.sourceType, r.direction),
+  }));
+}
+
+/** Account balances from the server's ledger. Shows "—" until the server answers; never an old figure. */
 export function BalanceCards() {
-  const f = useFinance((s) => s),
-    pays = useFees((s) => s.payments);
-  const rows = useMemo(() => ledger(f, pays), [f, pays]);
+  const { rows: book, error, load } = useCashBook();
+  const all = useMemo(() => cashBookRows(book ?? []), [book]);
+  if (error) return <ServerDataNotice message={error} onRetry={load} />;
   const bal = (a: Account) =>
-    rows.filter((r) => r.account === a).reduce((b, r) => b + r.inAmt - r.outAmt, f.opening[a]);
+    book === null
+      ? "—"
+      : taka(all.filter((r) => r.account === a).reduce((b, r) => b + r.inAmt - r.outAmt, 0));
   const icons = { Cash: Wallet, Bank: Landmark, Other: Banknote } as const;
   return (
     <div className="grid gap-3 sm:grid-cols-3">
@@ -240,7 +256,7 @@ export function BalanceCards() {
           key={a}
           icon={icons[a]}
           label={`${a} balance`}
-          value={taka(bal(a))}
+          value={bal(a)}
           tone={a === "Cash" ? "brand" : "default"}
         />
       ))}
@@ -1155,19 +1171,7 @@ export function AccountsPage({ daily }: { daily?: boolean }) {
   const [acc, setAcc] = useState<Account>("Cash"),
     [from, setFrom] = useState(daily ? today() : firstOfMonth()),
     [to, setTo] = useState(today());
-  const all: LedgerRow[] = useMemo(
-    () =>
-      (book ?? []).map((r) => ({
-        date: r.day,
-        ref: r.sourceId,
-        particular: r.head,
-        account: r.account as Account,
-        inAmt: r.direction === "in" ? r.amount : 0,
-        outAmt: r.direction === "out" ? r.amount : 0,
-        source: cashSourceLabel(r.sourceType, r.direction),
-      })),
-    [book],
-  );
+  const all: LedgerRow[] = useMemo(() => cashBookRows(book ?? []), [book]);
   const balanceOf = (a: Account) =>
     all.filter((r) => r.account === a).reduce((b, r) => b + r.inAmt - r.outAmt, 0);
   const openedOf = (a: Account) =>

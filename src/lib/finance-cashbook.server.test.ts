@@ -130,4 +130,19 @@ describe("cash book and month-end on the server", () => {
     );
     expect(closes.rows[0]?.n).toBe(0);
   });
+
+  it("lists saved reconciliations with the server book balance and a zero difference", async () => {
+    const { listReconciliations } = await import("./finance-ledger.server");
+    const rows = await listReconciliations();
+    const oct = rows.filter((r) => r.day === "2026-10-31");
+    expect(oct.map((r) => r.account).sort()).toEqual(["Bank", "Cash", "Other"]);
+    const cash = oct.find((r) => r.account === "Cash");
+    expect(cash).toMatchObject({
+      book: 1300,
+      statement: 1300,
+      adjustment: 0,
+      difference: 0,
+      byId: "emp-1",
+    });
+  });
 });

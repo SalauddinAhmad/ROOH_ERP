@@ -6,18 +6,13 @@ import { ModulePage } from "./ModulePage";
 import { Card, Pill, StatCard } from "./ui";
 import { DataTable, inputCls } from "./forms";
 import { DateField } from "./DateField";
-import { Sel, Txt, ok } from "./finance-ui";
-import {
-  ACCOUNTS,
-  balanceOfAccount,
-  finance,
-  monthBounds,
-  useFinance,
-  type Account,
-} from "@/lib/finance-store";
+import { Sel, ServerDataNotice, Txt } from "./finance-ui";
+import { ACCOUNTS, monthBounds, type Account } from "@/lib/finance-store";
 import { closeMonthFn, loadMonthEndFn } from "@/lib/finance-month-close.functions";
+import { loadReconciliationViewFn, saveReconciliationFn } from "@/lib/finance-ledger.functions";
+import type { ReconciliationRow } from "@/lib/finance-ledger.server";
+import { reconciliationDifference } from "@/lib/finance-ledger-rules";
 import type { MonthEndView } from "@/lib/finance-month-close.server";
-import { useFees } from "@/lib/fee-store";
 import { useEmployeeName } from "@/lib/hr-store";
 import { useEmployee } from "@/lib/session";
 import { fmtDate, taka } from "@/lib/portal-data";
@@ -28,37 +23,61 @@ const MONTH_END_FAILED =
   "The month-end position could not be loaded from the server. No balances or checks are shown until it loads. Try again.";
 const actionClass = "h-11 rounded-xl bg-brand text-brand-foreground hover:bg-brand/90";
 
+const RECON_FAILED =
+  "The book balance could not be loaded from the server. No book balance or difference is shown until it loads. Try again.";
+
 export function ReconciliationPage() {
-  const me = useEmployee(),
-    state = useFinance((s) => s);
-  useFees((s) => s.payments);
+  const me = useEmployee();
   const [account, setAccount] = useState<Account>("Cash"),
     [date, setDate] = useState(today());
   const [statement, setStatement] = useState(""),
     [adjustment, setAdjustment] = useState("0"),
     [note, setNote] = useState("");
-  const book = balanceOfAccount(account, date, state);
+  const [view, setView] = useState<{ book: number; history: ReconciliationRow[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const load = useCallback(async (a: Account, d: string) => {
+    try {
+      setView(await loadReconciliationViewFn({ data: { account: a, day: d } }));
+      setError(null);
+    } catch {
+      setView(null);
+      setError(RECON_FAILED);
+    }
+  }, []);
+  useEffect(() => {
+    void load(account, date);
+  }, [account, date, load]);
+  const book = view ? view.book : null;
+  // Same rule the server uses to save; the server still decides on the write.
   const difference =
-    statement === ""
+    book === null || statement === ""
       ? null
-      : Math.round((Number(statement) + Number(adjustment) - book) * 100) / 100;
-  const save = () => {
-    if (!me || !statement.trim() || !adjustment.trim())
+      : reconciliationDifference(Number(statement), Number(adjustment), book);
+  const save = async () => {
+    if (!me || saving || !view) return;
+    if (!statement.trim() || !adjustment.trim())
       return void toast.error("Enter the statement balance and adjustment");
-    if (
-      ok(
-        finance.reconcile({
+    setSaving(true);
+    try {
+      const r = await saveReconciliationFn({
+        data: {
           account,
-          date,
+          day: date,
           statement: Number(statement),
           adjustment: Number(adjustment),
           note: note.trim(),
-          byId: me.id,
-        }),
-        "Reconciliation saved",
-      )
-    )
+        },
+      });
+      if (!r.ok) return void toast.error(r.message);
+      toast.success("Reconciliation saved");
       setNote("");
+      await load(account, date);
+    } catch {
+      toast.error("Could not reach the server. Reload this page to see whether it was saved.");
+    } finally {
+      setSaving(false);
+    }
   };
   return (
     <ModulePage
@@ -67,8 +86,9 @@ export function ReconciliationPage() {
       sectionLabel="Finance & Accounts"
       title="Cash & Bank Reconciliation"
     >
+      {error && <ServerDataNotice message={error} onRetry={() => void load(account, date)} />}
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatCard icon={Wallet} label="Book balance" value={taka(book)} />
+        <StatCard icon={Wallet} label="Book balance" value={book === null ? "—" : taka(book)} />
         <StatCard
           icon={ClipboardCheck}
           label="Adjusted statement"
@@ -116,7 +136,7 @@ export function ReconciliationPage() {
           />
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Button onClick={save} className={actionClass}>
+          <Button onClick={save} disabled={!view || saving} className={actionClass}>
             <ClipboardCheck />
             Save reconciliation
           </Button>
@@ -130,11 +150,12 @@ export function ReconciliationPage() {
       <Card title="Reconciliation history">
         <DataTable
           rowKey={(r) => r.id}
-          rows={state.reconciliations}
+          rows={view?.history ?? []}
+          empty={error ? "Could not load the reconciliation history" : "No reconciliations yet"}
           cols={[
             { label: "Reference", cell: (r) => r.id, primary: true },
             { label: "Account", cell: (r) => r.account },
-            { label: "As of", cell: (r) => fmtDate(r.date) },
+            { label: "As of", cell: (r) => fmtDate(r.day) },
             { label: "Book", cell: (r) => taka(r.book) },
             { label: "Statement", cell: (r) => taka(r.statement) },
             { label: "Adjustment", cell: (r) => taka(r.adjustment) },

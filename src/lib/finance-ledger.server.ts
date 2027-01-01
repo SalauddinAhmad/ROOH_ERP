@@ -1,7 +1,7 @@
 // Server-only: ledger balances and reconciliations in the central database. Callers must already be
 // signed in with the permission checked (see finance-ledger.functions.ts). A saved reconciliation is
 // never edited; one row per account per day, with one audit row.
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import { auditLog, financeLedger, reconciliations } from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
@@ -114,4 +114,35 @@ export async function listCashBook(): Promise<CashBookRow[]> {
     ...r,
     direction: r.direction === "in" ? "in" : "out",
   }));
+}
+
+export interface ReconciliationRow {
+  id: string;
+  account: string;
+  day: string;
+  statement: number;
+  adjustment: number;
+  book: number;
+  difference: number;
+  note: string;
+  byId: string;
+}
+
+/** Saved reconciliations, newest first. Read only: a saved row is never edited. */
+export async function listReconciliations(): Promise<ReconciliationRow[]> {
+  const { db } = getDb();
+  return db
+    .select({
+      id: reconciliations.id,
+      account: reconciliations.account,
+      day: sql<string>`${reconciliations.day}::text`,
+      statement: sql<number>`${reconciliations.statement}::float8`,
+      adjustment: sql<number>`${reconciliations.adjustment}::float8`,
+      book: sql<number>`${reconciliations.book}::float8`,
+      difference: sql<number>`${reconciliations.difference}::float8`,
+      note: reconciliations.note,
+      byId: reconciliations.byId,
+    })
+    .from(reconciliations)
+    .orderBy(desc(reconciliations.day), desc(reconciliations.createdAt));
 }

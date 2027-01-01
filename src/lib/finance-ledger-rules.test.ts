@@ -360,3 +360,11 @@ describe("cash book source labels", () => {
     expect(cashSourceLabel("mystery", "in")).toBe("mystery");
   });
 });
+
+describe("reconciliation difference", () => {
+  it("is statement plus adjustment minus the server book, to the paisa", () => {
+    expect(reconciliationDifference(1200, -50, 1300)).toBe(-150);
+    expect(reconciliationDifference(1250, 50, 1300)).toBe(0);
+    expect(reconciliationDifference(0.1, 0.2, 0.3)).toBe(0);
+  });
+});
