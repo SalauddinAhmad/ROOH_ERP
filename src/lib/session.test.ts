@@ -61,12 +61,32 @@ describe("staff login made by the central server", () => {
     saveServerStaffSession({ employeeId: "EMP-001", name: "x", role: "boss" });
     expect(permsOf(getEmployee("EMP-001")!)).toEqual([]);
   });
-  it("keeps a login that was turned off in this browser off", () => {
-    expect(settings.toggleUser("EMP-001")).toBeNull();
+  it("lets the server's answer replace an off flag this browser remembered", () => {
+    // Turned off, seen by this browser, then turned on again on the server.
+    hr.upsertEmployee({ ...getEmployee("EMP-001")!, loginActive: false });
+    expect(saveStaffSession("EMP-001")).toBe(false);
     expect(saveServerStaffSession({ employeeId: "EMP-001", name: "x", role: "teacher" })).toBe(
-      false,
+      true,
     );
-    expect(isServerSession()).toBe(false);
+    expect(getEmployee("EMP-001")!.loginActive).toBe(true);
+    expect(staffSessionValid("EMP-001")).toBe(true);
+    expect(permsOf(getEmployee("EMP-001")!).length).toBeGreaterThan(0);
+  });
+  it("does not let the browser-only user list block a server login", () => {
+    expect(settings.toggleUser("EMP-001")).toBeNull();
+    expect(saveStaffSession("EMP-001")).toBe(false);
+    expect(saveServerStaffSession({ employeeId: "EMP-001", name: "x", role: "teacher" })).toBe(
+      true,
+    );
+    expect(staffSessionValid("EMP-001")).toBe(true);
+    // Only the server ends this session.
+    expect(applyServerCheck({ status: "signed-out" }, "EMP-001")).toBe(false);
+    expect(ownsStaffSession("EMP-001")).toBe(false);
+  });
+  it("keeps the remembered off flag when only a name or role is copied from the server", () => {
+    hr.upsertEmployee({ ...getEmployee("EMP-001")!, loginActive: false });
+    hr.syncServerStaff({ employeeId: "EMP-001", name: "y", role: "staff" });
+    expect(getEmployee("EMP-001")).toMatchObject({ name: "y", loginActive: false });
   });
   it("demo login and sign out drop the server mark", () => {
     const me = { employeeId: "EMP-001", name: "x", role: "teacher" };

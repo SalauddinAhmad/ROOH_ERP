@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-01 — fix/pg-smoke-bugs: 11 finance pool-deadlock sites pass tx, guard test db-tx-guard; Staff logins row layout; server login replaces stale browser off flag
+- Pending: not merged or deployed; Settings > Users actions do not affect server logins; deploy.sh still hides a failed migration
+- Checks: vitest 97 files/957 pass, tsc and eslint clean; PostgreSQL 17.12 14x concurrency on 11 functions: old hung, fixed passed; browser check of staff rows and re-enabled login
+
 ## 2027-01-01 — Integrated fix/a17-role-escalation (with S9) into int/erp-server-core; canteen_cashier is Super Admin only; HR can no longer switch a protected login back on; committed on int/erp-server-core.
 - Pending: Browser check and migration rehearsal before any merge to main; password reset after promotion, sign-in ID collision, ignored role selector, and the any-staff workflow/attendance items.
 - Checks: vitest 96 files / 952 tests pass; tsc exit 0; eslint clean on changed files

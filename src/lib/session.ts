@@ -37,16 +37,24 @@ export function saveStaffSession(id: string): boolean {
     getSettings().users.find((u) => u.empId === id)?.active === false
   )
     return false;
+  writeStaffKeys(id, employee);
+  return true;
+}
+function writeStaffKeys(id: string, employee: Employee) {
   localStorage.removeItem(KEY);
   localStorage.setItem(STAFF_KEY, id);
   localStorage.setItem(STAFF_VERSION_KEY, String(employee.authVersion ?? 0));
   localStorage.removeItem(STAFF_SERVER_KEY);
-  return true;
 }
-/** Login made by the central server: also covers staff this browser has never seen. */
+/**
+ * Login made by the central server: also covers staff this browser has never seen. The server has
+ * checked that the login is on, so this browser's own on/off flags are not consulted.
+ */
 export function saveServerStaffSession(employee: StaffIdentity): boolean {
-  hr.syncServerStaff(employee);
-  if (!saveStaffSession(employee.employeeId)) return false;
+  hr.syncServerStaff(employee, { signedIn: true });
+  const known = getEmployee(employee.employeeId);
+  if (!known) return false;
+  writeStaffKeys(employee.employeeId, known);
   localStorage.setItem(STAFF_SERVER_KEY, "1");
   return true;
 }
@@ -74,7 +82,7 @@ export function applyServerCheck(me: ServerSession, id: string): boolean {
     endStaffSession(id);
     return false;
   }
-  if (me.status === "ok") hr.syncServerStaff(me.employee);
+  if (me.status === "ok") hr.syncServerStaff(me.employee, { signedIn: true });
   return true;
 }
 export function clearSession() {
@@ -173,13 +181,17 @@ export function useStudent(): Student | null | undefined {
   }, [id, allowed, all, attendance, classStaff, employees, fees]);
 }
 
-/** The rule for an open staff login: the account is on, and its password has not changed since signing in. */
+/**
+ * The rule for an open staff login. A server login is ended by the server (applyServerCheck). A
+ * browser login needs the account on, and its password unchanged since signing in.
+ */
 function loginStillValid(
   employee: Employee | null | undefined,
   account: { active: boolean } | undefined,
 ): boolean {
+  if (!employee) return false;
+  if (isServerSession()) return true;
   return (
-    !!employee &&
     account?.active !== false &&
     employee.loginActive !== false &&
     Number(localStorage.getItem(STAFF_VERSION_KEY) ?? 0) === (employee.authVersion ?? 0)

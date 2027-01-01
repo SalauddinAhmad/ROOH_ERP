@@ -459,14 +459,23 @@ export const hr = {
     });
   },
   /** After a central-server login: add a member of staff this browser does not know yet, and let the server's name and role win.
-   *  An unknown role gets the lowest access. A login turned off in this browser stays off. */
-  syncServerStaff(srv: { employeeId: string; name: string; role: string }) {
+   *  An unknown role gets the lowest access. `signedIn` means the server has just accepted this
+   *  person's login or session, so an "off" flag remembered by this browser is out of date. */
+  syncServerStaff(
+    srv: { employeeId: string; name: string; role: string },
+    { signedIn = false }: { signedIn?: boolean } = {},
+  ) {
     const role: Role = isRole(srv.role) ? srv.role : "staff";
     store.reload();
     const known = getEmployee(srv.employeeId);
     if (known) {
-      if (known.role !== role || known.name !== srv.name)
-        hr.upsertEmployee({ ...known, role, name: srv.name });
+      const loginActive = signedIn || known.loginActive !== false;
+      if (
+        known.role !== role ||
+        known.name !== srv.name ||
+        loginActive !== (known.loginActive !== false)
+      )
+        hr.upsertEmployee({ ...known, role, name: srv.name, loginActive });
       return;
     }
     hr.upsertEmployee({

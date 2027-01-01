@@ -69,7 +69,7 @@ export async function assignPetty(
       open.length > 0,
       cash,
       today(),
-      await getLatestClosedMonth(),
+      await getLatestClosedMonth(tx),
     );
     if (problem) return { ok: false as const, message: problem };
     const amount = String(round2(input.assigned));
@@ -201,7 +201,7 @@ export async function settlePetty(
     const assigned = Number(advance.assigned);
     const day = today();
     const cash = await balanceOn(tx, "Cash");
-    const problem = pettySettleProblem(spent, assigned, cash, await getLatestClosedMonth(), day);
+    const problem = pettySettleProblem(spent, assigned, cash, await getLatestClosedMonth(tx), day);
     if (problem) return { ok: false as const, message: problem };
 
     const diff = round2(assigned - spent);
@@ -329,7 +329,7 @@ export async function payBill(
       balance,
     );
     if (problem) return { ok: false as const, message: problem };
-    const approvalProblem = await checkApproval(actor, amount);
+    const approvalProblem = await checkApproval(actor, amount, tx);
     if (approvalProblem) return { ok: false as const, message: approvalProblem };
     await tx.insert(financeLedger).values({
       day,

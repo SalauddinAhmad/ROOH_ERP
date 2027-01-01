@@ -68,6 +68,15 @@ Severity: **C** critical before real data · **H** high · **M** medium · **L**
 | F32 | The same fee could be billed twice to a student in one month when the description was different (was A9) | Decided by the owner on 27 Dec 2026. `fees.forward` skips a student who already has the same fee type for the month, whatever the description or kind (`dupKey`), and the forward form lists the students it skipped. The check is in the browser store; the server must repeat it (B4–B8) |
 | F33 | A new discount also changed old, paid invoices (was A10) | Decided by the owner on 27 Dec 2026. An approved discount applies only to bills made on or after the day the Chairman approved it (`decidedOn`, `discountOn`). Older bills keep their amount, paid or not; a correction is a separate adjustment entry, not built yet. Same-day bills count as new, because bill dates are days only. The check is in the browser store; the server must repeat it (B4–B8) |
 
+## Found by the PostgreSQL smoke test, fixed on `fix/pg-smoke-bugs` (1 Jan 2027, not merged to `main`, not deployed)
+| # | Was | Now |
+|---|---|---|
+| F34 | Ten finance writes at the same moment (fee collection or approval, entry, transfer, petty cash, bill, Karz, opening balance, fee removal) stopped the whole server until restart. Also on `main` | Reads inside a transaction use that transaction. `db-tx-guard.server.test.ts` |
+| F35 | Staff logins rows showed no name or ID. Also on `main` | The name has its own space; on phones and small screens the controls sit under it |
+| F36 | A login turned off and on again stayed "turned off" in a browser that had seen it off. Also on `main` | The server's answer wins. The browser-only user list (Settings) no longer blocks or ends a server login; switch a server login off from Staff logins |
+
+Still open after F36: the Settings → Users page (browser only) still offers Disable, Remove and password reset and reports success, but these do not change a server login. Point those actions at the server or mark them as browser only. | M
+
 ## Waiting for the owner's decision (found 25 Dec 2026)
 The code was left as it is, because `CLAUDE.md` asks for approval for these rules and files.
 

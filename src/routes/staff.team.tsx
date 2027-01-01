@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 import { ROLE_LABEL, attendanceLog, can, getEmployee, hr, useHR } from "@/lib/hr-store";
 import {
@@ -943,8 +944,8 @@ function ServerLogins({ isSuper, meId }: { isSuper: boolean; meId: string }) {
       ) : (
         <div className="divide-y">
           {rows.map((a) => (
-            <div key={a.employeeId} className="flex items-center gap-3 py-3">
-              <div className="min-w-0 flex-1">
+            <div key={a.employeeId} className="flex flex-wrap items-center gap-3 py-3">
+              <div className="min-w-0 grow basis-full xl:basis-48">
                 <p className="truncate font-medium">{a.name}</p>
                 <p className="truncate text-xs text-muted-foreground">
                   {a.employeeId} · {ROLE_LABEL[a.role as Role] ?? a.role}
@@ -958,7 +959,7 @@ function ServerLogins({ isSuper, meId }: { isSuper: boolean; meId: string }) {
                 labels={ROLE_LABEL}
                 disabled={busy || a.employeeId === meId || locked(a.role)}
                 onChange={(v) => changeRole(a, v)}
-                className="w-44"
+                className="sm:w-52"
               />
               <Button
                 variant="outline"
@@ -1017,7 +1018,7 @@ function Sel({
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
-      className={`h-11 w-full rounded-xl border bg-background px-3 text-sm ${className}`}
+      className={cn("h-11 w-full rounded-xl border bg-background px-3 text-sm", className)}
     >
       {options.map((o) => (
         <option key={o} value={o}>

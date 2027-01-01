@@ -17,12 +17,6 @@ vi.mock("./db/client.server", () => ({
   pingDb: async () => ({ ok: true }),
 }));
 
-// One PGlite connection: the real closed-month lookup would wait on the open transaction, so it is replaced.
-vi.mock("./finance-controls.server", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./finance-controls.server")>()),
-  getLatestClosedMonth: async () => null,
-}));
-
 const DRIZZLE_DIR = join(process.cwd(), "drizzle");
 
 const maker: StaffIdentity = { employeeId: "emp-2", name: "Accountant", role: "head_accountant" };

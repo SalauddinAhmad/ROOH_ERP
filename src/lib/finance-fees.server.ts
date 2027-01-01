@@ -239,7 +239,7 @@ export async function voidCharge(id: string, actor: StaffIdentity): Promise<FeeR
       .where(and(eq(feeReceiptLines.invoiceId, id), ne(feeReceipts.status, "Rejected")));
     const problem = voidInvoiceProblem({
       month: charge.month,
-      latestClosedMonth: await getLatestClosedMonth(),
+      latestClosedMonth: await getLatestClosedMonth(tx),
       collectedNotRejected: num(sum?.total ?? 0),
     });
     if (problem) return deny(problem);
@@ -302,7 +302,7 @@ export async function collectFee(
     const problem = collectProblem({
       day: input.day,
       today: today(),
-      latestClosedMonth: await getLatestClosedMonth(),
+      latestClosedMonth: await getLatestClosedMonth(tx),
       lines: input.lines.map((l) => ({
         amount: l.amount,
         available: byId.get(l.chargeId)?.collectible ?? null,
@@ -382,7 +382,7 @@ export async function decideFeeReceipt(
       actorId: actor.employeeId,
       collectorId: receipt.collectedBy,
       approvalDenied: approving ? await checkApproval(actor, total, tx) : null,
-      closed: isDateLocked(String(receipt.day), await getLatestClosedMonth()),
+      closed: isDateLocked(String(receipt.day), await getLatestClosedMonth(tx)),
       approving,
       lines: lines.map((l) => ({
         amount: num(l.amount),

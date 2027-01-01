@@ -195,7 +195,7 @@ export async function disburseKarz(
       },
       balance,
       day,
-      await getLatestClosedMonth(),
+      await getLatestClosedMonth(tx),
     );
     if (problem) return { ok: false as const, message: problem };
     await tx.insert(financeLedger).values({
@@ -274,7 +274,7 @@ export async function repayKarz(
     const problem = karzRepayProblem(
       { amount, paidOut: state.paidOut, remaining },
       day,
-      await getLatestClosedMonth(),
+      await getLatestClosedMonth(tx),
     );
     if (problem) return { ok: false as const, message: problem };
     await tx.insert(karzRepayments).values({

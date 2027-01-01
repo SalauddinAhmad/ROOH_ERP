@@ -85,7 +85,7 @@ export async function createMoneyEntry(
         .limit(1);
       if (first) return { ok: true };
     }
-    const problem = entryProblem(input, today(), await getLatestClosedMonth());
+    const problem = entryProblem(input, today(), await getLatestClosedMonth(tx));
     if (problem) return { ok: false, message: problem };
     if (!input.head.trim()) return { ok: false, message: "Choose a head" };
     await tx.insert(moneyEntries).values({
@@ -234,7 +234,7 @@ export async function createTransfer(
       { from: input.from, to: input.to, day: input.day, amount: input.amount },
       balanceFrom,
       today(),
-      await getLatestClosedMonth(),
+      await getLatestClosedMonth(tx),
     );
     if (problem) return { ok: false as const, message: problem };
     const amount = String(round2(input.amount));

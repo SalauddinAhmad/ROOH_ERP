@@ -35,7 +35,7 @@ export async function setOpeningBalance(
       isChairman: actor.role === "super_admin",
       alreadySet: Boolean(existing),
       firstActivityDay: first?.day ?? null,
-      latestClosedMonth: await getLatestClosedMonth(),
+      latestClosedMonth: await getLatestClosedMonth(tx),
     });
     if (problem) return { ok: false as const, message: problem };
 

@@ -16,11 +16,6 @@ vi.mock("./db/client.server", () => ({
   pingDb: async () => ({ ok: true }),
 }));
 
-vi.mock("./finance-controls.server", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./finance-controls.server")>()),
-  getLatestClosedMonth: async () => null,
-}));
-
 const DRIZZLE_DIR = join(process.cwd(), "drizzle");
 const chairman: StaffIdentity = { employeeId: "emp-1", name: "Chairman", role: "super_admin" };
 const accountant: StaffIdentity = {
