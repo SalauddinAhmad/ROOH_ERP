@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ClipboardCheck, LockKeyhole, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -12,11 +12,11 @@ import {
   balanceOfAccount,
   finance,
   monthBounds,
-  monthSummary,
   useFinance,
   type Account,
 } from "@/lib/finance-store";
-import { closeMonthFn } from "@/lib/finance-month-close.functions";
+import { closeMonthFn, loadMonthEndFn } from "@/lib/finance-month-close.functions";
+import type { MonthEndView } from "@/lib/finance-month-close.server";
 import { useFees } from "@/lib/fee-store";
 import { useEmployeeName } from "@/lib/hr-store";
 import { useEmployee } from "@/lib/session";
@@ -24,6 +24,8 @@ import { fmtDate, taka } from "@/lib/portal-data";
 import { addMonths, dateTimeOf, thisMonth, today } from "@/lib/dates";
 
 const previousMonth = () => addMonths(thisMonth(), -1);
+const MONTH_END_FAILED =
+  "The month-end position could not be loaded from the server. No balances or checks are shown until it loads. Try again.";
 const actionClass = "h-11 rounded-xl bg-brand text-brand-foreground hover:bg-brand/90";
 
 export function ReconciliationPage() {
@@ -152,30 +154,29 @@ export function ReconciliationPage() {
 }
 
 export function MonthEndPage({ report = false }: { report?: boolean }) {
-  const me = useEmployee(),
-    state = useFinance((s) => s),
-    payments = useFees((s) => s.payments);
+  const me = useEmployee();
   const nameOf = useEmployeeName();
   const [month, setMonth] = useState(previousMonth()),
     [confirmed, setConfirmed] = useState(false);
-  const bounds = monthBounds(month),
-    saved = state.closes.find((c) => c.month === month);
-  const rows = saved?.accounts ?? monthSummary(month, state, payments);
-  const pending = bounds
-    ? [...state.incomes, ...state.expenses, ...payments].filter(
-        (r) => r.status === "Pending" && r.date <= bounds.to,
-      ).length
-    : 0;
-  const ready =
-    !!bounds &&
-    bounds.to < today() &&
-    !saved &&
-    pending === 0 &&
-    ACCOUNTS.every((account) => {
-      const rec = state.reconciliations.find((r) => r.account === account && r.date === bounds.to);
-      return rec?.difference === 0 && rec.book === balanceOfAccount(account, bounds.to, state);
-    });
-  // The server decides: date rule, pending items, month-end reconciliation and finance.close.
+  const [view, setView] = useState<MonthEndView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async (m: string) => {
+    try {
+      const v = await loadMonthEndFn({ data: { month: m } });
+      setView(v);
+      setError(null);
+    } catch {
+      setView(null);
+      setError(MONTH_END_FAILED);
+    }
+  }, []);
+  useEffect(() => {
+    void load(month);
+  }, [month, load]);
+  const bounds = monthBounds(month);
+  const saved = view?.closed ?? false;
+  // The server decides what can be closed; nothing here is worked out from the browser copy.
+  const ready = !!view && !saved && view.closeProblem === null;
   const close = async () => {
     if (!me || !confirmed) return;
     try {
@@ -186,10 +187,9 @@ export function MonthEndPage({ report = false }: { report?: boolean }) {
       }
       toast.success("Accounting month closed");
       setConfirmed(false);
-    } catch (e) {
-      toast.error(
-        e instanceof Error && !e.message.startsWith("[") ? e.message : "Could not close the month",
-      );
+      void load(month);
+    } catch {
+      toast.error("Could not close the month. Nothing was changed.");
     }
   };
   return (
@@ -217,74 +217,97 @@ export function MonthEndPage({ report = false }: { report?: boolean }) {
           {saved ? "Closed · saved report" : "Open · live report"}
         </Pill>
       </div>
-      <Card title="Account balances">
-        <DataTable
-          rowKey={(r) => r.account}
-          rows={rows}
-          cols={[
-            { label: "Account", cell: (r) => r.account, primary: true },
-            { label: "Opening", cell: (r) => taka(r.opening) },
-            { label: "Receipts", cell: (r) => taka(r.inAmt) },
-            { label: "Payments", cell: (r) => taka(r.outAmt) },
-            { label: "Closing", cell: (r) => <b>{taka(r.closing)}</b> },
-          ]}
-        />
-      </Card>
-      {!report && !saved && (
-        <Card title="Closing checklist">
-          <ul className="divide-y text-sm">
-            <li className="flex justify-between py-3">
-              <span>Completed accounting month</span>
-              <Pill tone={bounds && bounds.to < today() ? "success" : "danger"}>
-                {bounds && bounds.to < today() ? "Ready" : "Not ready"}
-              </Pill>
-            </li>
-            <li className="flex justify-between py-3">
-              <span>Pending entries through month-end</span>
-              <Pill tone={pending ? "danger" : "success"}>{pending}</Pill>
-            </li>
-            {ACCOUNTS.map((account) => {
-              const rec = state.reconciliations.find(
-                (r) => r.account === account && r.date === bounds?.to,
-              );
-              const matched =
-                rec?.difference === 0 && rec.book === balanceOfAccount(account, bounds?.to, state);
-              return (
-                <li key={account} className="flex justify-between gap-3 py-3">
-                  <span>
-                    {account} · {bounds?.to ?? "—"}
-                  </span>
-                  <Pill tone={matched ? "success" : "danger"}>
-                    {matched ? "Reconciled" : "Reconciliation required"}
+      {error ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive print:hidden"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void load(month)}
+            className="font-semibold underline"
+          >
+            Try again
+          </button>
+        </div>
+      ) : !view ? (
+        <Card>
+          <p className="text-sm text-muted-foreground">Loading the month-end position…</p>
+        </Card>
+      ) : (
+        <>
+          <Card title="Account balances">
+            <DataTable
+              rowKey={(r) => r.account}
+              rows={view.accounts}
+              cols={[
+                { label: "Account", cell: (r) => r.account, primary: true },
+                { label: "Opening", cell: (r) => taka(r.opening) },
+                { label: "Receipts", cell: (r) => taka(r.inAmt) },
+                { label: "Payments", cell: (r) => taka(r.outAmt) },
+                { label: "Closing", cell: (r) => <b>{taka(r.closing)}</b> },
+              ]}
+            />
+          </Card>
+          {!report && !saved && (
+            <Card title="Closing checklist">
+              <ul className="divide-y text-sm">
+                <li className="flex justify-between py-3">
+                  <span>Completed accounting month</span>
+                  <Pill tone={bounds && bounds.to < today() ? "success" : "danger"}>
+                    {bounds && bounds.to < today() ? "Ready" : "Not ready"}
                   </Pill>
                 </li>
-              );
-            })}
-          </ul>
-          <label className="mt-4 flex items-start gap-3 text-sm">
-            <input
-              type="checkbox"
-              checked={confirmed}
-              onChange={(e) => setConfirmed(e.target.checked)}
-              className="mt-1 size-4"
-            />
-            I confirm these balances. Closing locks entries dated in this month and earlier.
-          </label>
-          <Button disabled={!ready || !confirmed} onClick={close} className={`mt-4 ${actionClass}`}>
-            <LockKeyhole />
-            Close month
-          </Button>
-        </Card>
+                <li className="flex justify-between py-3">
+                  <span>Pending entries through month-end</span>
+                  <Pill tone={view.pendingCount ? "danger" : "success"}>{view.pendingCount}</Pill>
+                </li>
+                {view.accounts.map((a) => (
+                  <li key={a.account} className="flex justify-between gap-3 py-3">
+                    <span>
+                      {a.account} · {bounds?.to ?? "—"}
+                    </span>
+                    <Pill tone={a.reconciled ? "success" : "danger"}>
+                      {a.reconciled ? "Reconciled" : "Reconciliation required"}
+                    </Pill>
+                  </li>
+                ))}
+              </ul>
+              {view.closeProblem && (
+                <p className="mt-4 text-sm text-destructive">{view.closeProblem}</p>
+              )}
+              <label className="mt-4 flex items-start gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={confirmed}
+                  onChange={(e) => setConfirmed(e.target.checked)}
+                  className="mt-1 size-4"
+                />
+                I confirm these balances. Closing locks entries dated in this month and earlier.
+              </label>
+              <Button
+                disabled={!ready || !confirmed}
+                onClick={close}
+                className={`mt-4 ${actionClass}`}
+              >
+                <LockKeyhole />
+                Close month
+              </Button>
+            </Card>
+          )}
+        </>
       )}
       <Card title="Closed periods">
         <DataTable
           rowKey={(r) => r.month}
-          rows={state.closes}
+          rows={view?.closedPeriods ?? []}
+          empty={error ? "Could not load closed periods" : "No closed periods yet"}
           cols={[
             { label: "Month", cell: (r) => r.month, primary: true },
             {
               label: "Closed by",
-              cell: (r) => nameOf(r.byId),
+              cell: (r) => nameOf(r.closedBy),
             },
             { label: "Closed at", cell: (r) => dateTimeOf(r.closedAt) },
             {

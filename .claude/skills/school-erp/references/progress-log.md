@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-01 — Finance cash book, Daily report and month-end read from the server: loadCashBookFn (finance_ledger rows) and loadMonthEndFn (monthEndView, same checks as closeMonth via monthEndFacts). Fail-closed notices replace old numbers. Pure monthRollup and cashSourceLabel with tests; PGlite test for cash book and month close.
+- Pending: ReconciliationPage, Summary, Transactions, Reports and BalanceCards on other pages still use browser ledger(); browser check of error states not done.
+- Checks: vitest 89 files / 873 tests pass; tsc exit 0; eslint clean on changed files
+
 ## 2027-01-01 — Fee refresh surfaces server errors (refreshFees returns the problem, FeeSyncNotice shown on collected and approval pages; collected page loads from the server on open and hides stale totals; approval blocks decisions while not loaded). checkApproval now runs inside the decision transaction (tx passed in); idempotency test runs the real approval-limit path without the mock.
 - Pending: Fee cache still read between refreshes; balanceOf/studentDues and finance ledger run on the browser cache; no client idempotency key on decisions; concession decisions and charge void have no key; no UI test for the error state.
 - Checks: vitest 88 files / 865 tests pass; tsc exit 0; eslint clean on changed files

@@ -1,5 +1,5 @@
 // Finance & Accounts pages (income, expenses, accounts, budget, Karz-e-Hassana). Same blocks as every section.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   ArrowDownLeft,
@@ -65,6 +65,8 @@ import {
   submitServerTransfer,
 } from "@/lib/finance-store";
 import { today } from "@/lib/dates";
+import { loadCashBookFn } from "@/lib/finance-ledger.functions";
+import { cashSourceLabel, type CashBookRow } from "@/lib/finance-ledger-rules";
 
 export function FinancePage(props: {
   title: string;
@@ -1041,7 +1043,13 @@ function useLedger() {
 }
 
 /** Chairman-only: set each account's one-time opening balance. Shown only to super_admin; the server re-checks. */
-function OpeningBalanceCard({ opening }: { opening: Record<Account, number> }) {
+function OpeningBalanceCard({
+  opening,
+  onSaved,
+}: {
+  opening: Record<Account, number>;
+  onSaved?: () => void;
+}) {
   const me = useEmployee();
   const unset = ACCOUNTS.filter((a) => !(opening[a] > 0));
   const [acc, setAcc] = useState<Account | "">(""),
@@ -1060,6 +1068,7 @@ function OpeningBalanceCard({ opening }: { opening: Record<Account, number> }) {
       setAmount("");
       setAcc("");
       setSure(false);
+      onSaved?.();
     }
   };
   return (
@@ -1103,16 +1112,71 @@ function OpeningBalanceCard({ opening }: { opening: Record<Account, number> }) {
   );
 }
 
+/** Shown in place of balances and rows when the server read failed. Nothing old is shown under it. */
+export function ServerDataNotice({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive print:hidden"
+    >
+      <span>{message}</span>
+      <button type="button" onClick={onRetry} className="font-semibold underline">
+        Try again
+      </button>
+    </div>
+  );
+}
+
+export const CASH_BOOK_FAILED =
+  "The cash book could not be loaded from the server. No balances are shown until it loads. Try again.";
+
+/** Every approved ledger row, read from the server each time the cash book opens. */
+export function useCashBook() {
+  const [rows, setRows] = useState<CashBookRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try {
+      const r = await loadCashBookFn();
+      setRows(r.rows);
+      setError(null);
+    } catch {
+      setRows(null);
+      setError(CASH_BOOK_FAILED);
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return { rows, error, load };
+}
+
 export function AccountsPage({ daily }: { daily?: boolean }) {
-  useServerEntries();
-  const { f, rows } = useLedger();
+  const { rows: book, error, load } = useCashBook();
   const [acc, setAcc] = useState<Account>("Cash"),
     [from, setFrom] = useState(daily ? today() : firstOfMonth()),
     [to, setTo] = useState(today());
-  const mine = rows.filter((r) => r.account === acc);
-  const opening = mine
-    .filter((r) => r.date < from)
-    .reduce((b, r) => b + r.inAmt - r.outAmt, f.opening[acc]);
+  const all: LedgerRow[] = useMemo(
+    () =>
+      (book ?? []).map((r) => ({
+        date: r.day,
+        ref: r.sourceId,
+        particular: r.head,
+        account: r.account as Account,
+        inAmt: r.direction === "in" ? r.amount : 0,
+        outAmt: r.direction === "out" ? r.amount : 0,
+        source: cashSourceLabel(r.sourceType, r.direction),
+      })),
+    [book],
+  );
+  const balanceOf = (a: Account) =>
+    all.filter((r) => r.account === a).reduce((b, r) => b + r.inAmt - r.outAmt, 0);
+  const openedOf = (a: Account) =>
+    all
+      .filter((r) => r.account === a && r.source === "Opening balance")
+      .reduce((b, r) => b + r.inAmt, 0);
+  const mine = all.filter((r) => r.account === acc);
+  const opening = mine.filter((r) => r.date < from).reduce((b, r) => b + r.inAmt - r.outAmt, 0);
+  const icons = { Cash: Wallet, Bank: Landmark, Other: Banknote } as const;
   return (
     <FinancePage
       title={daily ? "Daily Transaction Report" : "Transaction Accounts"}
@@ -1123,30 +1187,58 @@ export function AccountsPage({ daily }: { daily?: boolean }) {
       }
       action={<PrintBtn />}
     >
-      <BalanceCards />
-      <div className="print:hidden">
-        <OpeningBalanceCard opening={f.opening} />
-      </div>
-      <Card>
-        <div className="mb-4 flex flex-wrap gap-2 print:hidden" role="tablist">
-          {ACCOUNTS.map((a) => (
-            <button
-              key={a}
-              type="button"
-              role="tab"
-              aria-selected={acc === a}
-              onClick={() => setAcc(a)}
-              className={`h-11 rounded-xl px-5 text-sm font-semibold ${acc === a ? "bg-primary text-primary-foreground" : "border text-primary hover:bg-muted"}`}
-            >
-              {daily ? `${a} Transactions` : a}
-            </button>
-          ))}
-        </div>
-        <div className="mb-4">
-          <Range from={from} to={to} setFrom={setFrom} setTo={setTo} />
-        </div>
-        <LedgerTable rows={mine.filter((r) => r.date >= from && r.date <= to)} opening={opening} />
-      </Card>
+      {error ? (
+        <ServerDataNotice message={error} onRetry={load} />
+      ) : book === null ? (
+        <Card>
+          <p className="text-sm text-muted-foreground">Loading the cash book…</p>
+        </Card>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {ACCOUNTS.map((a) => (
+              <StatCard
+                key={a}
+                icon={icons[a]}
+                label={`${a} balance`}
+                value={taka(balanceOf(a))}
+                tone={a === "Cash" ? "brand" : "default"}
+              />
+            ))}
+          </div>
+          <div className="print:hidden">
+            <OpeningBalanceCard
+              opening={
+                Object.fromEntries(ACCOUNTS.map((a) => [a, openedOf(a)])) as Record<Account, number>
+              }
+              onSaved={load}
+            />
+          </div>
+          <Card>
+            <div className="mb-4 flex flex-wrap gap-2 print:hidden" role="tablist">
+              {ACCOUNTS.map((a) => (
+                <button
+                  key={a}
+                  type="button"
+                  role="tab"
+                  aria-selected={acc === a}
+                  onClick={() => setAcc(a)}
+                  className={`h-11 rounded-xl px-5 text-sm font-semibold ${acc === a ? "bg-primary text-primary-foreground" : "border text-primary hover:bg-muted"}`}
+                >
+                  {daily ? `${a} Transactions` : a}
+                </button>
+              ))}
+            </div>
+            <div className="mb-4">
+              <Range from={from} to={to} setFrom={setFrom} setTo={setTo} />
+            </div>
+            <LedgerTable
+              rows={mine.filter((r) => r.date >= from && r.date <= to)}
+              opening={opening}
+            />
+          </Card>
+        </>
+      )}
     </FinancePage>
   );
 }

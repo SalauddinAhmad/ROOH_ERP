@@ -13,3 +13,16 @@ export const closeMonthFn = createServerFn({ method: "POST" })
     const { closeMonth } = await import("./finance-month-close.server");
     return closeMonth(data.month, context.staff);
   });
+
+/** The month-end position for one accounting month. Read only; the close itself is closeMonthFn. */
+export const loadMonthEndFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("module.finance")])
+  .inputValidator((d: unknown) =>
+    z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { monthEndView } = await import("./finance-month-close.server");
+    const r = await monthEndView(data.month, context.staff);
+    if (!r.ok) throw new Error(r.message);
+    return r.view;
+  });

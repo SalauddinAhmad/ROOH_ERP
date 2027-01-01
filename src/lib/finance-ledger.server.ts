@@ -8,6 +8,7 @@ import type { StaffIdentity } from "./auth.server";
 import { serverPermsOf } from "./hr-store";
 import { getLatestClosedMonth } from "./finance-controls.server";
 import {
+  type CashBookRow,
   type LedgerAccount,
   ledgerBalance,
   type LedgerRow,
@@ -87,4 +88,30 @@ export async function saveReconciliation(
     });
     return { ok: true as const, difference };
   });
+}
+
+/**
+ * Every approved money movement, from the append-only finance_ledger, oldest first. Opening balances
+ * are ledger rows too, so a running balance from these rows needs no other source.
+ */
+export async function listCashBook(): Promise<CashBookRow[]> {
+  const { db } = getDb();
+  const rows = await db
+    .select({
+      day: sql<string>`${financeLedger.day}::text`,
+      account: financeLedger.account,
+      direction: financeLedger.direction,
+      amount: sql<number>`${financeLedger.amount}::float8`,
+      head: financeLedger.head,
+      sourceType: financeLedger.sourceType,
+      sourceId: financeLedger.sourceId,
+      postedBy: financeLedger.postedBy,
+      approvedBy: financeLedger.approvedBy,
+    })
+    .from(financeLedger)
+    .orderBy(financeLedger.day, financeLedger.id);
+  return rows.map((r) => ({
+    ...r,
+    direction: r.direction === "in" ? "in" : "out",
+  }));
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  cashSourceLabel,
+  monthRollup,
   decideEntryProblem,
   entryProblem,
   ledgerBalance,
@@ -317,5 +319,44 @@ describe("karzRepayProblem", () => {
     expect(
       karzRepayProblem({ amount: 100, paidOut: true, remaining: 4000 }, "2026-12-28", "2026-12"),
     ).toBe("This accounting period is closed");
+  });
+});
+
+describe("cash book rollup", () => {
+  const rows: LedgerRow[] = [
+    { account: "Cash", day: "2026-09-01", direction: "in", amount: 1000 }, // opening, before the month
+    { account: "Cash", day: "2026-10-05", direction: "in", amount: 500 },
+    { account: "Cash", day: "2026-10-20", direction: "out", amount: 200 },
+    { account: "Cash", day: "2026-11-02", direction: "in", amount: 999 }, // after the month
+    { account: "Bank", day: "2026-10-05", direction: "in", amount: 70 },
+  ];
+  it("gives opening, in, out and closing for one month with concrete numbers", () => {
+    expect(monthRollup(rows, "Cash", "2026-10-01", "2026-10-31")).toEqual({
+      account: "Cash",
+      opening: 1000,
+      inAmt: 500,
+      outAmt: 200,
+      closing: 1300,
+    });
+  });
+  it("includes the last day of the month and keeps accounts apart", () => {
+    const withEnd: LedgerRow[] = [
+      ...rows,
+      { account: "Cash", day: "2026-10-31", direction: "out", amount: 50 },
+    ];
+    const r = monthRollup(withEnd, "Cash", "2026-10-01", "2026-10-31");
+    expect(r.outAmt).toBe(250);
+    expect(r.closing).toBe(1250);
+    expect(monthRollup(rows, "Bank", "2026-10-01", "2026-10-31").closing).toBe(70);
+  });
+});
+
+describe("cash book source labels", () => {
+  it("names each ledger source in plain words, and keeps an unknown source visible", () => {
+    expect(cashSourceLabel("fee", "in")).toBe("Fees");
+    expect(cashSourceLabel("entry", "in")).toBe("Income");
+    expect(cashSourceLabel("entry", "out")).toBe("Expense");
+    expect(cashSourceLabel("karz_repay", "in")).toBe("Karz");
+    expect(cashSourceLabel("mystery", "in")).toBe("mystery");
   });
 });

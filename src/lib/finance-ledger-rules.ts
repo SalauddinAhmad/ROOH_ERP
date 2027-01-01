@@ -232,3 +232,51 @@ export function karzRepayProblem(
   if (round2(input.amount) > round2(input.remaining)) return "Amount is more than what remains";
   return null;
 }
+
+/** One approved movement as the cash book shows it. Every row comes from finance_ledger. */
+export interface CashBookRow extends LedgerRow {
+  sourceType: string;
+  sourceId: string;
+  head: string;
+  postedBy: string;
+  approvedBy: string | null;
+}
+
+/** Opening, cash in, cash out and closing of one account for a date range (inclusive). */
+export function monthRollup(rows: readonly LedgerRow[], account: string, from: string, to: string) {
+  const mine = rows.filter((r) => r.account === account);
+  const signed = (r: LedgerRow) => (r.direction === "in" ? r.amount : -r.amount);
+  const opening = round2(mine.filter((r) => r.day < from).reduce((b, r) => b + signed(r), 0));
+  const inMonth = mine.filter((r) => r.day >= from && r.day <= to);
+  const inAmt = round2(
+    inMonth.filter((r) => r.direction === "in").reduce((b, r) => b + r.amount, 0),
+  );
+  const outAmt = round2(
+    inMonth.filter((r) => r.direction === "out").reduce((b, r) => b + r.amount, 0),
+  );
+  return { account, opening, inAmt, outAmt, closing: round2(opening + inAmt - outAmt) };
+}
+
+/** The label a cash book row shows in its Source column, from the ledger's source type. */
+export function cashSourceLabel(sourceType: string, direction: "in" | "out"): string {
+  switch (sourceType) {
+    case "fee":
+      return "Fees";
+    case "entry":
+      return direction === "in" ? "Income" : "Expense";
+    case "transfer":
+      return "Transfer";
+    case "petty":
+    case "petty_settle":
+      return "Petty cash";
+    case "bill":
+      return "Purchase bill";
+    case "karz":
+    case "karz_repay":
+      return "Karz";
+    case "opening":
+      return "Opening balance";
+    default:
+      return sourceType;
+  }
+}

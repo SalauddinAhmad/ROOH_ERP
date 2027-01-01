@@ -34,3 +34,11 @@ export const saveReconciliationFn = createServerFn({ method: "POST" })
     const id = `RC-${crypto.randomUUID()}`;
     return saveReconciliation(data, context.staff, id);
   });
+
+/** The cash book: every approved ledger row, read from the server on each open. */
+export const loadCashBookFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff("module.finance")])
+  .handler(async () => {
+    const { listCashBook } = await import("./finance-ledger.server");
+    return { rows: await listCashBook() };
+  });
