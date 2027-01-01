@@ -9,6 +9,8 @@ import type { CanteenResult } from "@/lib/canteen.server";
 export const CANTEEN_FAILED =
   "Canteen records could not be read from the server. Nothing is shown; check the connection and try again.";
 
+const NOBODY: CanteenData["customers"] = [];
+
 export function useServerCanteen() {
   const [data, setData] = useState<CanteenData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +30,13 @@ export function useServerCanteen() {
   }, [reload]);
 
   const s = useMemo(() => (data ? canteenView(data) : null), [data]);
-  return { s, error, reload, moneyView: data?.moneyView ?? false };
+  return {
+    s,
+    error,
+    reload,
+    moneyView: data?.moneyView ?? false,
+    customers: data?.customers ?? NOBODY,
+  };
 }
 
 const keys = sessionKeyStore();

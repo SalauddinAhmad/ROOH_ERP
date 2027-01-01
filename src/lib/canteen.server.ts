@@ -177,7 +177,7 @@ export async function recordTopUp(
 ): Promise<CanteenResult> {
   const { db } = getDb();
   return db.transaction(async (tx) => {
-    const actor = await loadActor(tx, identity, "canteen.wallet");
+    const actor = await loadActor(tx, identity, "canteen.topup");
     if (!actor) return fail("You do not have permission for this canteen action");
     if (await periodClosed(tx, today())) return fail("This accounting period is closed");
     const key = `topup:${input.idempotencyKey}`;
@@ -199,6 +199,9 @@ export async function recordTopUp(
     if (problem) return fail(problem);
     const person = await resolvePerson(tx, input.personId);
     if (!person) return fail("Student / Employee ID was not found");
+    // Maker ≠ checker: nobody credits their own wallet; a colleague takes the cash and records it.
+    if (person.personId === actor.employeeId)
+      return fail("Another person must top up your own wallet");
     const [dup] = await tx
       .select({ id: canteenWalletEntries.id })
       .from(canteenWalletEntries)
@@ -726,7 +729,13 @@ export async function loadCanteen(identity: StaffIdentity) {
   if (!perms.includes("module.canteen"))
     return { ok: false as const, message: "You do not have permission to view the canteen" };
   const moneyView = (
-    ["canteen.sell", "canteen.wallet", "canteen.refund", "canteen.reports"] as const
+    [
+      "canteen.sell",
+      "canteen.topup",
+      "canteen.wallet",
+      "canteen.refund",
+      "canteen.reports",
+    ] as const
   ).some((p) => perms.includes(p));
   const { db } = getDb();
   const items = await db.select().from(canteenItems).orderBy(canteenItems.name);
@@ -752,8 +761,29 @@ export async function loadCanteen(identity: StaffIdentity) {
         )
         .orderBy(canteenShifts.openedAt)
     : [];
+  // Who can be served at the counter: ID, name and kind only, never the rest of a record.
+  const customers =
+    perms.includes("canteen.topup") || perms.includes("canteen.sell")
+      ? [
+          ...(
+            await db
+              .select({ id: students.studentId, name: students.name })
+              .from(students)
+              .where(sql`lower(${students.status}) = 'active'`)
+              .orderBy(students.studentId)
+          ).map((x) => ({ ...x, kind: "Student" as const })),
+          ...(
+            await db
+              .select({ id: employees.employeeId, name: employees.name })
+              .from(employees)
+              .where(eq(employees.loginActive, true))
+              .orderBy(employees.employeeId)
+          ).map((x) => ({ ...x, kind: "Staff" as const })),
+        ]
+      : [];
   return {
     ok: true as const,
+    customers,
     moneyView,
     shifts: shifts.map((x) => ({
       id: x.id,
@@ -958,9 +988,8 @@ export async function submitSettlement(
 ): Promise<CanteenResult> {
   const { db } = getDb();
   return db.transaction(async (tx) => {
-    const actor = await loadActor(tx, identity, "canteen.reports");
+    const actor = await loadActor(tx, identity, "canteen.settle");
     if (!actor) return fail("You do not have permission for this canteen action");
-    if (!actor.perms.includes("finance.entry")) return fail("Finance entry permission is required");
     const key = `settlement:${input.idempotencyKey}`;
     await lockKey(tx, "canteen", key);
     const [shift] = await tx
@@ -969,6 +998,12 @@ export async function submitSettlement(
       .where(eq(canteenShifts.id, input.shiftId))
       .for("update");
     if (!shift) return fail("Close the shift first; each settlement can be submitted once");
+    // Your own takings need only canteen.settle; another cashier's need the office permissions.
+    if (
+      shift.cashierId !== actor.employeeId &&
+      !(actor.perms.includes("canteen.reports") && actor.perms.includes("finance.entry"))
+    )
+      return fail("You can hand over only your own shift");
     if (shift.settlementKey === key && shift.settlementRef) {
       if (shift.settlementStatus === "Rejected")
         return fail("Accounts rejected this submission. Refresh and submit again");

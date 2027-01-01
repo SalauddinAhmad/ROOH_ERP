@@ -22,6 +22,7 @@ const ROLES: Role[] = [
   "teacher",
   "head_accountant",
   "accountant",
+  "canteen_cashier",
   "staff",
 ];
 
@@ -37,7 +38,7 @@ function Roles() {
         title="Roles & access"
         subtitle="Choose what each role can see and do. Super Admin always has full access."
       />
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-7">
         {ROLES.map((r) => (
           <div key={r} className="rounded-2xl border bg-card p-4 shadow-soft">
             <p className="text-xs text-muted-foreground">{ROLE_LABEL[r]}</p>
@@ -91,7 +92,7 @@ function Roles() {
                 <Fragment key={g}>
                   <tr>
                     <td
-                      colSpan={7}
+                      colSpan={8}
                       className="pt-5 pb-1 text-[11px] font-semibold tracking-wide text-brand uppercase"
                     >
                       {g}

@@ -14,7 +14,13 @@ export interface Kpi {
   score: number; // 0–100 this month
 }
 export type Role =
-  "super_admin" | "hr_admin" | "teacher" | "head_accountant" | "accountant" | "staff";
+  | "super_admin"
+  | "hr_admin"
+  | "teacher"
+  | "head_accountant"
+  | "accountant"
+  | "canteen_cashier"
+  | "staff";
 export type LeaveType = "Annual" | "Special" | "Short" | "Early";
 export interface Employee {
   id: string;

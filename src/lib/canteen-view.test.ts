@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { canteenView, type CanteenData } from "./canteen-view";
+import { canteenView, customerOf, type CanteenData } from "./canteen-view";
 import { shiftTotals, walletBalance } from "./canteen-store";
 
 const sale = (id: string, shiftId: string | null, total: number, mode = "Cash") => ({
@@ -21,6 +21,7 @@ const sale = (id: string, shiftId: string | null, total: number, mode = "Cash") 
 const data: CanteenData = {
   ok: true,
   moneyView: true,
+  customers: [{ id: "STU-001", name: "Amina", kind: "Student" }],
   shifts: [
     {
       id: "SHIFT-1",
@@ -61,6 +62,12 @@ const data: CanteenData = {
 };
 
 describe("canteen server view", () => {
+  it("finds a counter customer by ID in any case, and nobody for an unknown ID", () => {
+    expect(customerOf(data.customers, " stu-001 ")?.name).toBe("Amina");
+    expect(customerOf(data.customers, "STU-002")).toBeNull();
+    expect(customerOf(data.customers, "")).toBeNull();
+  });
+
   it("counts only the rows the server wrote against the shift", () => {
     const s = canteenView(data);
     // Opening 100 + cash sale 80 + top-up 200. The sale without a shift, the other shift's sale and

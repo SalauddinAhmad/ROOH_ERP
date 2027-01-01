@@ -262,12 +262,15 @@ describe("canteen cash shifts on the server", () => {
       ),
     );
     expect((await c.submitSettlement(input, teacher)).ok).toBe(false);
-    withheld.add("finance.entry");
-    expect(await c.submitSettlement(input, third)).toEqual({
-      ok: false,
-      message: "Finance entry permission is required",
-    });
-    withheld.clear();
+    // Another cashier's takings need both office permissions, not canteen.settle alone.
+    for (const missing of ["finance.entry", "canteen.reports"]) {
+      withheld.add(missing);
+      expect(await c.submitSettlement(input, third)).toEqual({
+        ok: false,
+        message: "You can hand over only your own shift",
+      });
+      withheld.clear();
+    }
     const entry = idOf(await c.submitSettlement(input, third));
     expect(await c.submitSettlement(input, third)).toEqual({ ok: true, id: entry, replayed: true });
     expect(

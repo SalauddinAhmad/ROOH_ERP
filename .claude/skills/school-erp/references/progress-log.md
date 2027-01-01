@@ -8,6 +8,14 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-01 — Added the canteen_cashier role (canteen.topup, canteen.settle), blocked own-wallet top-up, added the counter customer list; committed on fix/canteen-cashier-perms.
+- Pending: Merge with fix/a17-role-escalation (add canteen_cashier to SUPER_ADMIN_ONLY_ROLES) before deploy; owner decision on canteen history visibility; pre-existing any-staff issues listed in IMPLEMENTATION_STATUS; browser check.
+- Checks: vitest 93 files / 907 tests pass; tsc exit 0; eslint clean on changed files
+
+## 2027-01-01 — Added canteen_cashier role with narrow canteen.topup and canteen.settle permissions, with server tests; not committed yet.
+- Pending: Access and merge review running; then fix findings, IMPLEMENTATION_STATUS, commit and push fix/canteen-cashier-perms.
+- Checks: vitest 93 files / 904 tests pass; tsc exit 0; eslint clean on changed files
+
 ## 2027-01-01 — Canteen cash shifts on the server (migration 0033, open/close, drawer checks, Pending-only settlement, shift UI), reviewed by agents and fixed; committed on feat/ui-rewire-canteen-shifts.
 - Pending: Owner decisions: shift shortage/overage hand-over, negative net after refunds, force-close, canteen cashier role. Before deploy: back up, run 0033, close browser-held shifts. Check screens in a browser and on PostgreSQL 17.
 - Checks: vitest 92 files / 896 tests pass; tsc exit 0; eslint clean on changed files; db:generate reported no schema changes

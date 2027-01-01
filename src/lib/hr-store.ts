@@ -36,7 +36,13 @@ export const PERMISSIONS = [
   { key: "roles.manage", label: "Change roles & permissions", group: "System" },
   { key: "canteen.sell", label: "Canteen POS & cash shifts", group: "Canteen" },
   { key: "canteen.stock", label: "Canteen menu & stock movements", group: "Canteen" },
-  { key: "canteen.wallet", label: "Canteen wallet recharge & controls", group: "Canteen" },
+  { key: "canteen.topup", label: "Top up canteen wallets with cash", group: "Canteen" },
+  {
+    key: "canteen.wallet",
+    label: "Canteen wallet controls (freeze, limit, blocked items)",
+    group: "Canteen",
+  },
+  { key: "canteen.settle", label: "Hand own canteen shift to Accounts", group: "Canteen" },
   { key: "canteen.refund", label: "Approve canteen refunds", group: "Canteen" },
   { key: "canteen.reports", label: "Canteen reports & reconciliation", group: "Canteen" },
   { key: "module.canteen", label: "Canteen & cafeteria", group: "Sections" },
@@ -62,6 +68,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   teacher: "Teacher",
   head_accountant: "Senior Head Accountant",
   accountant: "Accountant",
+  canteen_cashier: "Canteen Cashier",
   staff: "Staff",
 };
 
@@ -99,6 +106,8 @@ const DEFAULT_ROLE_PERMS: Record<Role, Permission[]> = {
     "module.hr",
   ],
   accountant: ["students.view", "fees.collect", "finance.entry", "module.fees", "module.finance"],
+  // Counter work only: no approvals, no finance, no stock or menu changes, no wallet controls.
+  canteen_cashier: ["module.canteen", "canteen.sell", "canteen.topup", "canteen.settle"],
   staff: [],
 };
 

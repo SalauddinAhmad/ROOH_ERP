@@ -42,11 +42,10 @@ import { PageHeader, Card, Pill, StatCard } from "./ui";
 import { Field, SelectField, DataTable, inputCls, matches } from "./forms";
 import { StudentIdLink } from "./StudentId";
 import { useEmployeeCtx } from "./context";
-import { can, useHR } from "@/lib/hr-store";
-import { fullName, useStudents } from "@/lib/student-store";
+import { customerOf } from "@/lib/canteen-view";
+import { can } from "@/lib/hr-store";
 import {
   walletBalance,
-  personOf,
   openShift,
   shiftTotals,
   type MenuItem,
@@ -127,7 +126,7 @@ function receiptDoc(sale: Sale): PadDoc {
 
 export function CanteenPosPage() {
   const emp = useEmployeeCtx(),
-    { s, error, reload } = useServerCanteen(),
+    { s, error, reload, customers } = useServerCanteen(),
     { send, busy, writeError, setWriteError } = useCanteenWrite(reload);
   const [query, setQuery] = useState(""),
     [category, setCategory] = useState("All"),
@@ -141,7 +140,7 @@ export function CanteenPosPage() {
     return <Loading title="Canteen · Point of Sale" error={error} retry={() => void reload()} />;
   const shift = openShift(emp.id, s);
   const categories = ["All", ...new Set(s.items.filter((i) => i.active).map((i) => i.category))];
-  const person = personId.trim() ? personOf(personId) : null;
+  const person = customerOf(customers, personId);
   const lines = Object.entries(cart).flatMap(([id, qty]) => {
     const item = s.items.find((i) => i.id === id);
     return item && qty ? [{ item, qty }] : [];
@@ -643,17 +642,11 @@ export function CanteenStockPage() {
 
 export function CanteenWalletsPage() {
   const emp = useEmployeeCtx(),
-    { s, error, reload } = useServerCanteen(),
+    { s, error, reload, customers: all } = useServerCanteen(),
     { send, busy, writeError } = useCanteenWrite(reload),
-    students = useStudents((x) => x.students),
-    employees = useHR((x) => x.employees),
     [id, setId] = useState("");
   if (!s) return <Loading title="Canteen · ID Wallets" error={error} retry={() => void reload()} />;
-  const all = [
-    ...students.filter((x) => x.status === "Active").map((x) => ({ id: x.id, name: fullName(x) })),
-    ...employees.filter((x) => x.loginActive !== false).map((x) => ({ id: x.id, name: x.name })),
-  ];
-  const p = personOf(id),
+  const p = customerOf(all, id),
     w = s.wallets.find((x) => x.personId === p?.id);
   return (
     <Frame title="Canteen · ID Wallets">
@@ -686,90 +679,96 @@ export function CanteenWalletsPage() {
               value={String(s.sales.filter((x) => x.personId === p.id && !x.refunded).length)}
             />
           </div>
-          {can(emp, "canteen.wallet") && (
+          {(can(emp, "canteen.topup") || can(emp, "canteen.wallet")) && (
             <div className="grid gap-5 lg:grid-cols-2">
-              <Card title="Cash recharge">
-                <form
-                  className="space-y-3"
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const form = e.currentTarget;
-                    const f = new FormData(form);
-                    const topUp = {
-                      personId: p.id,
-                      amount: Number(f.get("amount")),
-                      reference: String(f.get("ref")),
-                    };
-                    if (
-                      await send(topUp, (idempotencyKey) =>
-                        recordTopUpFn({ data: { ...topUp, idempotencyKey } }),
-                      )
-                    ) {
-                      toast.success("Wallet recharged");
-                      form.reset();
-                    }
-                  }}
-                >
-                  <Field
-                    label="Cash received"
-                    name="amount"
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    required
-                  />
-                  <Field label="Recharge receipt reference" name="ref" required />
-                  <Button type="submit" disabled={busy}>
-                    <Plus /> Recharge wallet
-                  </Button>
-                </form>
-              </Card>
-              <Card title="Spending controls">
-                <form
-                  key={p.id}
-                  className="space-y-3"
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const f = new FormData(e.currentTarget);
-                    const controls = {
-                      personId: p.id,
-                      frozen: f.get("frozen") === "on",
-                      dailyLimit: Number(f.get("limit")),
-                      blockedItems: f.getAll("blocked").map(String),
-                    };
-                    if (await send(controls, () => setWalletControlFn({ data: controls })))
-                      toast.success("Wallet controls saved");
-                  }}
-                >
-                  <Field
-                    label="Daily wallet spending limit (0 = no limit)"
-                    name="limit"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    defaultValue={w?.dailyLimit ?? 0}
-                  />
-                  <label className="flex items-center gap-2 text-sm">
-                    <input name="frozen" type="checkbox" defaultChecked={w?.frozen ?? false} />{" "}
-                    Freeze wallet
-                  </label>
-                  <p className="text-xs font-semibold text-muted-foreground">Blocked food items</p>
-                  {s.items.map((i) => (
-                    <label key={i.id} className="flex items-center gap-2 text-sm">
-                      <input
-                        name="blocked"
-                        value={i.id}
-                        type="checkbox"
-                        defaultChecked={w?.blockedItems.includes(i.id) ?? false}
-                      />
-                      {i.name}
+              {can(emp, "canteen.topup") && (
+                <Card title="Cash recharge">
+                  <form
+                    className="space-y-3"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const form = e.currentTarget;
+                      const f = new FormData(form);
+                      const topUp = {
+                        personId: p.id,
+                        amount: Number(f.get("amount")),
+                        reference: String(f.get("ref")),
+                      };
+                      if (
+                        await send(topUp, (idempotencyKey) =>
+                          recordTopUpFn({ data: { ...topUp, idempotencyKey } }),
+                        )
+                      ) {
+                        toast.success("Wallet recharged");
+                        form.reset();
+                      }
+                    }}
+                  >
+                    <Field
+                      label="Cash received"
+                      name="amount"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      required
+                    />
+                    <Field label="Recharge receipt reference" name="ref" required />
+                    <Button type="submit" disabled={busy}>
+                      <Plus /> Recharge wallet
+                    </Button>
+                  </form>
+                </Card>
+              )}
+              {can(emp, "canteen.wallet") && (
+                <Card title="Spending controls">
+                  <form
+                    key={p.id}
+                    className="space-y-3"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const f = new FormData(e.currentTarget);
+                      const controls = {
+                        personId: p.id,
+                        frozen: f.get("frozen") === "on",
+                        dailyLimit: Number(f.get("limit")),
+                        blockedItems: f.getAll("blocked").map(String),
+                      };
+                      if (await send(controls, () => setWalletControlFn({ data: controls })))
+                        toast.success("Wallet controls saved");
+                    }}
+                  >
+                    <Field
+                      label="Daily wallet spending limit (0 = no limit)"
+                      name="limit"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      defaultValue={w?.dailyLimit ?? 0}
+                    />
+                    <label className="flex items-center gap-2 text-sm">
+                      <input name="frozen" type="checkbox" defaultChecked={w?.frozen ?? false} />{" "}
+                      Freeze wallet
                     </label>
-                  ))}
-                  <Button type="submit" disabled={busy}>
-                    <Save /> Save controls
-                  </Button>
-                </form>
-              </Card>
+                    <p className="text-xs font-semibold text-muted-foreground">
+                      Blocked food items
+                    </p>
+                    {s.items.map((i) => (
+                      <label key={i.id} className="flex items-center gap-2 text-sm">
+                        <input
+                          name="blocked"
+                          value={i.id}
+                          type="checkbox"
+                          defaultChecked={w?.blockedItems.includes(i.id) ?? false}
+                        />
+                        {i.name}
+                      </label>
+                    ))}
+                    <Button type="submit" disabled={busy}>
+                      <Save /> Save controls
+                    </Button>
+                  </form>
+                </Card>
+              )}
             </div>
           )}
           <CanteenHistory personId={p.id} s={s} />
@@ -1074,7 +1073,8 @@ export function CanteenShiftsPage() {
                 // The server refuses these; say why rather than offer a button that cannot work.
                 if (x.closedAt && (x.difference ?? 0) !== 0)
                   return "Cash difference · take it up with Accounts";
-                if (!x.closedAt || !can(emp, "canteen.reports") || !can(emp, "finance.entry"))
+                const office = can(emp, "canteen.reports") && can(emp, "finance.entry");
+                if (!x.closedAt || !can(emp, "canteen.settle") || (x.byId !== emp.id && !office))
                   return rejected ? "Rejected by Accounts" : "Not submitted";
                 return (
                   <div className="flex flex-wrap items-center gap-2">

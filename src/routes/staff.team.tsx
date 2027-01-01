@@ -227,8 +227,18 @@ function EmployeeDialog({
   const [resp, setResp] = useState(emp.responsibilities.join("\n"));
   const set = <K extends keyof Employee>(k: K, v: Employee[K]) => setE((p) => ({ ...p, [k]: v }));
   const roles: Role[] = allowSuper
-    ? ["super_admin", "hr_admin", "teacher", "head_accountant", "accountant", "staff"]
+    ? [
+        "super_admin",
+        "hr_admin",
+        "teacher",
+        "head_accountant",
+        "accountant",
+        "canteen_cashier",
+        "staff",
+      ]
     : ["hr_admin", "teacher", "head_accountant", "accountant", "staff"];
+  // Keep the person's own role in the list, so the selector never shows a different one.
+  if (!roles.includes(emp.role)) roles.push(emp.role);
   const [start = "08:00", end = "16:00"] = e.workingHours.split("-");
 
   const [saving, setSaving] = useState(false);

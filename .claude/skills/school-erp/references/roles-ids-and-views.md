@@ -86,3 +86,6 @@ Overdue beyond grace days locks everything except Fees. A guardian sees **only**
 - Teachers with `students.view` can open records of their own class only (`studentRecordAccess` in `student-store.ts`); Fees and Canteen tabs are hidden for them. HR and accountant roles hold `students.view` but still get no record (open question O1 in `docs/KNOWN_ISSUES.md`).
 - `staff.class.tsx` uses a separate demo roster `CLASS_ROSTER` with IDs like `RIS-4A-01`, which do not match real Student IDs, and saves to the HR store. No portal or student page reads it, so attendance and homework entered in My Class never reach guardians. This breaks the "Student ID is the master key" rule. The Academics section pages use real student records.
 - All of the above gating is browser-side only.
+
+## Canteen Cashier (`canteen_cashier`)
+Counter work only: own cash shift, POS sales, wallet top-ups (never their own wallet), refund requests, handing their own shift to Accounts as a Pending entry. No approvals, finance, stock or menu changes, wallet controls, reports or role changes. The server takes permissions from this role, not from the browser Roles page.

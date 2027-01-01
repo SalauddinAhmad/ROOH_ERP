@@ -4,6 +4,13 @@ import type { CanteenState } from "./canteen-store";
 import type { loadCanteen } from "./canteen.server";
 
 export type CanteenData = Extract<Awaited<ReturnType<typeof loadCanteen>>, { ok: true }>;
+export type Customer = CanteenData["customers"][number];
+
+/** The counter customer with this ID, as the server knows them. Case does not matter. */
+export function customerOf(customers: Customer[], id: string): Customer | null {
+  const key = id.trim().toLowerCase();
+  return customers.find((x) => x.id.toLowerCase() === key) ?? null;
+}
 
 const MENU_PHOTOS: Record<string, number> = {
   "chicken sandwich": 0,
