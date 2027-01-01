@@ -4,6 +4,7 @@
 import type { Employee, LeaveType, Role } from "./staff-data";
 import { isRole, ROLE_LABEL } from "./hr-store";
 import { EMPLOYEE_ID_PATTERN } from "./staff-account-rules";
+import { grantRoleProblem, holderRoleProblem } from "./role-grant-rules";
 
 /** What the server holds about one person: only the fields actually saved, never defaults. */
 export type ServerStaffRecord = Partial<StaffRecord> & Pick<StaffRecord, "id" | "role" | "name">;
@@ -141,7 +142,7 @@ export function roleChangeProblem(
   if (actor.employeeId === target.employeeId) return "You cannot change your own role";
   if ((newRole === "super_admin" || target.role === "super_admin") && actor.role !== "super_admin")
     return "Only a Super Admin can change a Super Admin role";
-  return null;
+  return grantRoleProblem(actor.role, newRole) ?? holderRoleProblem(actor.role, target.role);
 }
 
 /** Turning a login off or on. A person cannot switch off their own login. */

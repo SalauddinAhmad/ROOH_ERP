@@ -15,6 +15,7 @@ import {
   type StaffRecord,
 } from "./staff-directory-rules";
 import { isRole } from "./hr-store";
+import { grantRoleProblem } from "./role-grant-rules";
 
 export type DirectoryResult = { ok: true } | { ok: false; message: string };
 
@@ -91,6 +92,9 @@ export async function createStaffDirectory(
   const record = input as StaffRecord;
   const idProblem = directoryIdProblem(record.id);
   if (idProblem) return { ok: false, message: idProblem };
+  // The role in a new record is a grant like any other: HR cannot create a Super Admin-only role.
+  const roleProblem = grantRoleProblem(actor.role, record.role);
+  if (roleProblem) return { ok: false, message: roleProblem };
 
   const { id: _id, role, ...profile } = record;
   const { db } = getDb();

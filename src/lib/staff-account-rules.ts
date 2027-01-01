@@ -1,5 +1,6 @@
 // Pure rules for creating and resetting staff server logins. No database here, so they are tested directly.
 import { isRole } from "./hr-store";
+import { holderRoleProblem } from "./role-grant-rules";
 
 export const EMPLOYEE_ID_PATTERN = /^[A-Za-z0-9-]{3,20}$/;
 export const USERNAME_PATTERN = /^[a-z0-9._-]{3,30}$/;
@@ -24,5 +25,6 @@ export function accountInputProblem(input: {
 export function accountRoleProblem(actorRole: string, targetRole: string): string | null {
   if (targetRole === "super_admin" && actorRole !== "super_admin")
     return "Only a Super Admin can manage a Super Admin login";
-  return null;
+  // Reset (or any change) of a login that already holds a Super Admin-only role.
+  return holderRoleProblem(actorRole, targetRole);
 }

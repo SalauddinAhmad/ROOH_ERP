@@ -17,6 +17,7 @@ import type { StaffIdentity } from "./auth.server";
 import { hashPassword } from "./auth.server";
 import { fingerprintOf } from "./ops.server";
 import { isRole, serverPermsOf } from "./hr-store";
+import { grantRoleProblem, holderRoleProblem } from "./role-grant-rules";
 import {
   mdLoginProblem,
   periodProblem,
@@ -339,6 +340,11 @@ export function saveStaffLogin(
         actor?.role !== "super_admin"
       )
         refuse("Only a Super Admin can change a Super Admin login");
+      // A17: HR may not give or change a Super Admin-only role (Head Accountant, finance approval).
+      const roleProblem =
+        grantRoleProblem(actor?.role ?? "", input.role) ??
+        holderRoleProblem(actor?.role ?? "", target.role);
+      if (roleProblem) refuse(roleProblem);
       const values: Partial<typeof employees.$inferInsert> = {
         username,
         role: input.role,

@@ -36,4 +36,14 @@ describe("who may give a Super Admin login", () => {
     expect(accountRoleProblem("hr_admin", "teacher")).toBeNull();
     expect(accountRoleProblem("hr_admin", "staff")).toBeNull();
   });
+  it("stops an HR admin from resetting a Head Accountant's login", () => {
+    expect(accountRoleProblem("hr_admin", "head_accountant")).toBe(
+      "Only a Super Admin can change this person's role or login",
+    );
+  });
+  it("stops an HR admin from resetting an accountant's login (finance-approval role)", () => {
+    expect(accountRoleProblem("hr_admin", "accountant")).toBe(
+      "Only a Super Admin can change this person's role or login",
+    );
+  });
 });
