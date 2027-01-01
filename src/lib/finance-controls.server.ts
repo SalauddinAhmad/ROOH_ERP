@@ -35,9 +35,12 @@ export async function postingDateProblem(date: string): Promise<string | null> {
   return isDateLocked(date, latest) ? "This period is already closed" : null;
 }
 
+type ApprovalConn = ReturnType<typeof getDb>["db"];
+
 /** The current approval limit. Falls back to the default until the school sets one. */
-export async function getApprovalLimit(): Promise<number> {
-  const { db } = getDb();
+export async function getApprovalLimit(conn?: ApprovalConn): Promise<number> {
+  // A caller inside a transaction passes its tx, so the read does not need a second connection.
+  const db = conn ?? getDb().db;
   const [row] = await db
     .select({ approvalLimit: financeSettings.approvalLimit })
     .from(financeSettings)
@@ -50,8 +53,12 @@ export async function getApprovalLimit(): Promise<number> {
  * Whether `actor` may approve `amount` under the server's limit. Used by every approval that moves
  * to the server; it never trusts the browser's copy of the limit.
  */
-export async function checkApproval(actor: StaffIdentity, amount: number): Promise<string | null> {
-  const limit = await getApprovalLimit();
+export async function checkApproval(
+  actor: StaffIdentity,
+  amount: number,
+  conn?: ApprovalConn,
+): Promise<string | null> {
+  const limit = await getApprovalLimit(conn);
   return approvalProblem({ role: actor.role, perms: serverPermsOf(actor.role) }, amount, limit);
 }
 

@@ -1,6 +1,6 @@
 import { SCHOOL, amountInWords, downloadPadPdf } from "@/lib/print-pad";
 // Shared Fees blocks: page frame, money receipt, collection panel and fee-forward form.
-import { Fragment, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Card, Pill } from "./ui";
@@ -27,8 +27,11 @@ import {
   balanceOf,
   fees,
   getFees,
+  getFeeSync,
   monthLabel,
+  refreshFees,
   studentDues,
+  subscribeFeeSync,
   useFees,
   type InvoiceKind,
   type Payment,
@@ -618,3 +621,28 @@ export function KV({ items }: { items: [string, ReactNode][] }) {
   );
 }
 export { DataTable, balanceOf, getFees };
+
+/**
+ * Shown on fee screens when the last server refresh failed. The table under it must not be read as
+ * current: the browser copy is not trusted until a refresh succeeds.
+ */
+export function FeeSyncNotice() {
+  const sync = useSyncExternalStore(subscribeFeeSync, getFeeSync, getFeeSync);
+  if (!sync.error) return null;
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive print:hidden"
+    >
+      <span>{sync.error}</span>
+      <button
+        type="button"
+        onClick={() => void refreshFees()}
+        disabled={sync.loading}
+        className="font-semibold underline disabled:opacity-50"
+      >
+        {sync.loading ? "Loading…" : "Try again"}
+      </button>
+    </div>
+  );
+}

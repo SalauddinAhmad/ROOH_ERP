@@ -391,9 +391,15 @@ const serverBusy = () => ({
 });
 
 /** Re-reads the fee price list, facilities, discounts and settings from the server. The server is the source of truth. */
-export async function refreshFeeConfig(): Promise<void> {
+/** Shown wherever server fee data failed to load. The browser copy is not trusted after that. */
+export const FEE_SYNC_FAILED =
+  "Fee data could not be loaded from the server. Check the connection and try again; nothing shown here is confirmed until it loads.";
+
+/** Returns the problem, or null when the fee types and settings were loaded from the server. */
+export async function refreshFeeConfig(): Promise<string | null> {
   const res = await loadFeeConfigFn().catch(() => null);
-  if (!res || !res.ok) return;
+  if (!res) return FEE_SYNC_FAILED;
+  if (!res.ok) return res.message;
   store.set((s) => ({
     ...s,
     feeTypes: res.types.map((t): FeeType => ({
@@ -437,6 +443,7 @@ export async function refreshFeeConfig(): Promise<void> {
     })),
     settings: { ...res.settings },
   }));
+  return null;
 }
 
 export const fees = {
@@ -711,10 +718,33 @@ type CollectMode = "Cash" | "Bank" | "bKash" | "Nagad" | "Other";
  * Replace the browser copy of fee charges and receipts with the server's. The server is the source of
  * truth; this only caches it for the screens. Local-only rows from before the server was used are dropped.
  */
-export async function refreshFees(): Promise<void> {
-  await refreshFeeConfig();
+export type FeeSync = { loading: boolean; error: string | null };
+let feeSync: FeeSync = { loading: false, error: null };
+const feeSyncListeners = new Set<() => void>();
+const setFeeSync = (next: FeeSync) => {
+  feeSync = next;
+  feeSyncListeners.forEach((l) => l());
+};
+/** Loading and error state of the last server refresh. Read with useSyncExternalStore. */
+export const subscribeFeeSync = (listener: () => void) => {
+  feeSyncListeners.add(listener);
+  return () => feeSyncListeners.delete(listener);
+};
+export const getFeeSync = () => feeSync;
+
+/**
+ * Reloads fee types, settings, charges and receipts from the server. On any failure the cached copy
+ * is left alone and the problem is returned and kept in getFeeSync(), so no screen silently shows old data.
+ */
+export async function refreshFees(): Promise<string | null> {
+  setFeeSync({ loading: true, error: null });
+  const configError = await refreshFeeConfig();
   const res = await loadFeeStateFn().catch(() => null);
-  if (!res || !res.ok) return;
+  const error = configError ?? (!res ? FEE_SYNC_FAILED : !res.ok ? res.message : null);
+  if (error || !res || !res.ok) {
+    setFeeSync({ loading: false, error: error ?? FEE_SYNC_FAILED });
+    return error ?? FEE_SYNC_FAILED;
+  }
   store.set((s) => ({
     ...s,
     invoices: res.charges.map((c) => ({ ...c })),
@@ -734,4 +764,6 @@ export async function refreshFees(): Promise<void> {
       note: r.note,
     })),
   }));
+  setFeeSync({ loading: false, error: null });
+  return null;
 }

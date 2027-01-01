@@ -381,7 +381,7 @@ export async function decideFeeReceipt(
       status: receipt.status,
       actorId: actor.employeeId,
       collectorId: receipt.collectedBy,
-      approvalDenied: approving ? await checkApproval(actor, total) : null,
+      approvalDenied: approving ? await checkApproval(actor, total, tx) : null,
       closed: isDateLocked(String(receipt.day), await getLatestClosedMonth()),
       approving,
       lines: lines.map((l) => ({

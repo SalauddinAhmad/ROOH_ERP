@@ -1,12 +1,20 @@
 import { StudentIdLink } from "@/components/app/StudentId";
 import { createFileRoute } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
-import { FeesPage, Receipt, approvalTone } from "@/components/app/fees-ui";
+import { FeeSyncNotice, FeesPage, Receipt, approvalTone } from "@/components/app/fees-ui";
 import { DataTable, FilterSelect, GhostBtn } from "@/components/app/forms";
 import { fullName, useStudents } from "@/lib/student-store";
-import { fees, studentDues, useFees, type Payment } from "@/lib/fee-store";
+import {
+  fees,
+  getFeeSync,
+  refreshFees,
+  studentDues,
+  subscribeFeeSync,
+  useFees,
+  type Payment,
+} from "@/lib/fee-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { useEmployeeCtx } from "@/components/app/context";
 import { Button } from "@/components/ui/button";
@@ -38,6 +46,11 @@ function ApprovalPage() {
   const studs = useStudents((s) => s.students);
   const [status, setStatus] = useState("Pending");
   const [view, setView] = useState<Payment | null>(null);
+  const sync = useSyncExternalStore(subscribeFeeSync, getFeeSync, getFeeSync);
+  // Pending decisions are read from the server each time this page opens.
+  useEffect(() => {
+    void refreshFees();
+  }, []);
   // A second click on the same decision while the first is still with the server is ignored.
   // "*" marks a run of Approve Fees (all eligible), so single decisions wait for it to finish.
   const inFlight = useRef(new Set<string>());
@@ -54,6 +67,7 @@ function ApprovalPage() {
   const pending = st.payments.filter((p) => p.status === "Pending");
   const eligible = pending.filter((p) => !fees.paymentDecisionCheck(p.id, me?.id ?? ""));
   const decide = async (id: string, next: "Approved" | "Rejected") => {
+    if (sync.error) return;
     if (inFlight.current.has(id) || inFlight.current.has("*")) return;
     inFlight.current.add(id);
     try {
@@ -65,7 +79,7 @@ function ApprovalPage() {
     }
   };
   const approveAll = async () => {
-    if (inFlight.current.size) return;
+    if (sync.error || inFlight.current.size) return;
     if (!confirm(`Approve ${eligible.length} eligible payments?`)) return;
     inFlight.current.add("*");
     let count = 0;
@@ -90,13 +104,14 @@ function ApprovalPage() {
       action={
         <Button
           onClick={approveAll}
-          disabled={!eligible.length}
+          disabled={!eligible.length || !!sync.error}
           className="h-11 rounded-xl bg-brand px-5 text-sm font-semibold text-brand-foreground"
         >
           Approve Fees ({eligible.length})
         </Button>
       }
     >
+      <FeeSyncNotice />
       <Card title={`${rows.length} payments`}>
         <div className="mb-3">
           <FilterSelect
@@ -131,7 +146,11 @@ function ApprovalPage() {
               label: "Action",
               cell: (r) => {
                 const denied =
-                  r.status === "Pending" ? fees.paymentDecisionCheck(r.id, me?.id ?? "") : null;
+                  r.status !== "Pending"
+                    ? null
+                    : sync.error
+                      ? "Not loaded from the server"
+                      : fees.paymentDecisionCheck(r.id, me?.id ?? "");
                 return (
                   <div className="flex flex-wrap gap-2">
                     <GhostBtn onClick={() => setView(r)}>Receipt</GhostBtn>

@@ -22,9 +22,6 @@ vi.mock("./db/client.server", () => ({
 vi.mock("./finance-controls.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./finance-controls.server")>()),
   getLatestClosedMonth: async () => null,
-  // The approval limit is read outside the transaction, which PGlite's single connection cannot
-  // serve. The limit rule has its own tests; these tests are about keys, replays and maker ≠ checker.
-  checkApproval: async () => null,
 }));
 
 const DRIZZLE_DIR = join(process.cwd(), "drizzle");
@@ -227,5 +224,54 @@ describe("idempotency keys on money-creating server functions", () => {
       const own = await decideFeeReceipt(id, "Approved", actor);
       expect(own.ok).toBe(false);
     });
+  });
+
+  it("applies the approval limit inside the decision transaction (head accountant above the limit is refused, then allowed)", async () => {
+    const { collectFee, decideFeeReceipt } = await import("./finance-fees.server");
+    const day = await todayIso();
+    await pg.query(
+      `INSERT INTO employees (employee_id, name, role) VALUES ('emp-4', 'Head Accountant', 'head_accountant')`,
+    );
+    await pg.query(
+      `INSERT INTO fee_charges (id, student_id, month, type_name, amount, due_date, kind, created_on, status, created_by)
+       VALUES ('CH-3', 'S-1', '2026-10', 'Tuition', 1000.00, '2026-10-10', 'Regular', '2026-10-01', 'Active', 'emp-1')`,
+    );
+    const collected = await collectFee(
+      {
+        studentId: "S-1",
+        day,
+        mode: "Cash",
+        reference: "",
+        note: "",
+        lines: [{ chargeId: "CH-3", amount: 1000 }],
+        idempotencyKey: "key-fee-0003",
+      },
+      actor,
+    );
+    expect(collected.ok).toBe(true);
+    const rows = await pg.query<{ id: string }>(
+      `SELECT id FROM fee_receipts WHERE idempotency_key = 'key-fee-0003'`,
+    );
+    const id = rows.rows[0]?.id ?? "";
+    const headAccountant = {
+      employeeId: "emp-4",
+      name: "Head Accountant",
+      role: "head_accountant",
+    };
+    await pg.query(
+      `INSERT INTO finance_settings (id, approval_limit) VALUES (1, 500.00)
+       ON CONFLICT (id) DO UPDATE SET approval_limit = 500.00`,
+    );
+    const above = await decideFeeReceipt(id, "Approved", headAccountant);
+    expect(above.ok).toBe(false);
+    if (!above.ok) expect(above.message).toMatch(/approval limit/);
+    await pg.query(`UPDATE finance_settings SET approval_limit = 5000.00 WHERE id = 1`);
+    const within = await decideFeeReceipt(id, "Approved", headAccountant);
+    expect(within.ok).toBe(true);
+    const ledger = await pg.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM finance_ledger WHERE source_id = $1`,
+      [id],
+    );
+    expect(ledger.rows[0]?.n).toBe(1);
   });
 });
