@@ -14,6 +14,7 @@ import {
   updateStaffProfileFn,
 } from "@/lib/staff-directory.functions";
 import { mergeServerStaff, toStaffRecord } from "@/lib/staff-directory-rules";
+import { assignableRolesFor } from "@/lib/role-grant-rules";
 import { toast } from "sonner";
 import { Card, PageHeader, Pill } from "@/components/app/ui";
 import { RequirePerm } from "@/components/app/RequirePerm";
@@ -226,9 +227,15 @@ function EmployeeDialog({
   const employees = useHR((s) => s.employees);
   const [resp, setResp] = useState(emp.responsibilities.join("\n"));
   const set = <K extends keyof Employee>(k: K, v: Employee[K]) => setE((p) => ({ ...p, [k]: v }));
-  const roles: Role[] = allowSuper
-    ? ["super_admin", "hr_admin", "teacher", "head_accountant", "accountant", "staff"]
-    : ["hr_admin", "teacher", "head_accountant", "accountant", "staff"];
+  // The selector follows the same rule as the server: only a Super Admin sees Super Admin-only roles.
+  const roles: Role[] = assignableRolesFor(allowSuper ? "super_admin" : "hr_admin", [
+    "super_admin",
+    "hr_admin",
+    "teacher",
+    "head_accountant",
+    "accountant",
+    "staff",
+  ]);
   const [start = "08:00", end = "16:00"] = e.workingHours.split("-");
 
   const [saving, setSaving] = useState(false);

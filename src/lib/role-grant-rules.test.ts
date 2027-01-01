@@ -1,11 +1,40 @@
 import { describe, expect, it } from "vitest";
 import {
+  assignableRolesFor,
   grantRoleProblem,
   holderRoleProblem,
   HR_GRANTABLE_ROLES,
   SUPER_ADMIN_ONLY_ROLES,
 } from "./role-grant-rules";
 import { FINANCE_APP_ROLES } from "./workflow-rules";
+
+// The same list the role selector in staff.team.tsx offers.
+const SELECTOR_ROLES = [
+  "super_admin",
+  "hr_admin",
+  "teacher",
+  "head_accountant",
+  "accountant",
+  "staff",
+] as const;
+
+describe("role selector follows the server rule", () => {
+  it("HR sees only teacher and staff", () => {
+    expect(assignableRolesFor("hr_admin", SELECTOR_ROLES)).toEqual(["teacher", "staff"]);
+  });
+
+  it("Super Admin sees every role", () => {
+    expect(assignableRolesFor("super_admin", SELECTOR_ROLES)).toEqual([...SELECTOR_ROLES]);
+  });
+
+  it("never offers a role that the server would refuse", () => {
+    for (const actor of ["hr_admin", "teacher", "staff"]) {
+      for (const role of assignableRolesFor(actor, SELECTOR_ROLES)) {
+        expect(grantRoleProblem(actor, role)).toBeNull();
+      }
+    }
+  });
+});
 
 const ONLY_SUPER = "Only a Super Admin can give this role";
 const HR_LIMIT = "HR can give only teacher or staff roles";

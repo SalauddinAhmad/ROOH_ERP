@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-01 — A17 role escalation: HR can no longer give or change Super Admin-only roles (super_admin, head_accountant, hr_admin, accountant) in changeStaffRole, createStaffAccount, resetStaffAccountPassword, createStaffDirectory and saveStaffLogin. Role selector in staff.team.tsx now built from the same rule (assignableRolesFor). Commit efc09fe; selector change committed on the same branch.
+- Pending: Server-level DB tests for the write paths not written; staff.team.tsx still shows the current role of a protected holder only if it is in the list; S9 and A17 not merged or deployed; B4 students and guardians on server still to do; UI rewiring step 1 (Fees collect and approval) next on a fresh branch.
+- Checks: bunx vitest run: 90 files, 901 tests, all pass. bunx tsc --noEmit: exit 0. eslint on changed files: exit 0.
+
 ## 2027-01-01 — S9 verified: bun install, vitest 89 files / 867 tests pass, tsc exit 0, eslint clean on changed files. Formatting fixed with eslint --fix on the two new files. IMPLEMENTATION_STATUS baseline corrected.
 - Pending: Commit to branch fix/s9-staff-login-fail-closed (not main) and push that branch; deploy not done; A17 role escalation fix next; B4 students and guardians on server still to do.
 - Checks: bunx vitest run: 89 files, 867 tests, all pass. bunx tsc --noEmit: exit 0. eslint on changed files: exit 0.

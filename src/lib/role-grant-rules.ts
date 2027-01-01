@@ -29,3 +29,14 @@ export function holderRoleProblem(actorRole: string, currentRole: string): strin
     return "Only a Super Admin can change this person's role or login";
   return null;
 }
+
+/**
+ * The roles this actor may pick in a role selector. Derived from grantRoleProblem, so the screen
+ * and the server can never disagree about who may be given which role.
+ */
+export function assignableRolesFor<R extends string>(
+  actorRole: string,
+  allRoles: readonly R[],
+): R[] {
+  return allRoles.filter((role) => grantRoleProblem(actorRole, role) === null);
+}
