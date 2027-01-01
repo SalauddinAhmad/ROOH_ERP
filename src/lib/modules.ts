@@ -500,7 +500,7 @@ export const SECTIONS = [
           { name: "Role", built: "/staff/roles" },
           { name: "Session Settings", built: "/staff/settings/session" },
           { name: "Branches & Buildings", built: "/staff/branches" },
-          { name: "User Settings", built: "/staff/settings/users" },
+          { name: "Staff Logins", built: "/staff/team" },
           { name: "Guardian App Logins", built: "/staff/settings/guardian-logins" },
           { name: "User Id Prefix", built: "/staff/settings/id-prefix" },
           { name: "Employee Attendance Period", built: "/staff/settings/attendance-period" },

@@ -39,6 +39,16 @@ export async function postingDateProblem(date: string): Promise<string | null> {
 
 type ApprovalConn = ReturnType<typeof getDb>["db"];
 
+/** The limit the school has saved, or null when none is saved yet. */
+export async function getSavedApprovalLimit(): Promise<number | null> {
+  const [row] = await getDb()
+    .db.select({ approvalLimit: financeSettings.approvalLimit })
+    .from(financeSettings)
+    .where(eq(financeSettings.id, 1))
+    .limit(1);
+  return row ? Number(row.approvalLimit) : null;
+}
+
 /** The current approval limit. Falls back to the default until the school sets one. */
 export async function getApprovalLimit(conn?: ApprovalConn): Promise<number> {
   // A caller inside a transaction passes its tx, so the read does not need a second connection.
@@ -83,7 +93,8 @@ export async function setApprovalLimit(
       .where(eq(financeSettings.id, 1))
       .for("update")
       .limit(1);
-    const previous = current ? Number(current.approvalLimit) : DEFAULT_APPROVAL_LIMIT;
+    // With no row yet, even the starting figure must be written: some checks require the row.
+    const previous = current ? Number(current.approvalLimit) : null;
     if (previous === next) return { ok: true as const };
 
     await tx

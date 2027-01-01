@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Plus, Search, Pencil, Trash2 } from "lucide-react";
 import {
   createStaffAccountFn,
@@ -762,6 +762,11 @@ function ServerLogins({ isSuper, meId }: { isSuper: boolean; meId: string }) {
   const [shown, setShown] = useState<ShownPassword | null>(null);
   const blankForm = { employeeId: "", name: "", role: "teacher", username: "" };
   const [form, setForm] = useState(blankForm);
+  const anchor = useRef<HTMLDivElement>(null);
+  // Settings → User Settings redirects here: bring the card into view.
+  useEffect(() => {
+    if (window.location.hash === "#staff-logins") anchor.current?.scrollIntoView();
+  }, []);
   const actorRole = isSuper ? "super_admin" : "hr_admin";
   const roles = assignableRolesFor(actorRole, Object.keys(ROLE_LABEL) as Role[]);
   /** The server refuses role and password changes on these for anyone but a Super Admin. */
@@ -857,136 +862,144 @@ function ServerLogins({ isSuper, meId }: { isSuper: boolean; meId: string }) {
   };
 
   return (
-    <Card className="space-y-4 p-5">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="font-semibold text-primary">Staff logins</h2>
-          <p className="text-sm text-muted-foreground">
-            Who can sign in to the staff panel. Stored on the school server.
-          </p>
-        </div>
-        {!adding && (
-          <Button
-            onClick={() => setAdding(true)}
-            disabled={busy}
-            className="h-11 rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"
-          >
-            <Plus className="size-4" /> Create login
-          </Button>
-        )}
-      </div>
-
-      {shown && (
-        <div className="space-y-2 rounded-xl bg-cream/70 p-4 text-sm">
-          <p>
-            New password for <strong>{shown.name}</strong> ({shown.employeeId}):{" "}
-            <code className="font-mono font-semibold select-all">{shown.password}</code>
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Shown only once. Give it to them in person. Write it down now; it cannot be shown again.
-          </p>
-          <Button variant="outline" className="h-9 rounded-xl" onClick={() => setShown(null)}>
-            Done
-          </Button>
-        </div>
-      )}
-
-      {adding && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <F label="Employee ID">
-            <Input
-              value={form.employeeId}
-              onChange={(e) => setForm({ ...form, employeeId: e.target.value })}
-              className="h-11 rounded-xl"
-            />
-          </F>
-          <F label="Full name">
-            <Input
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="h-11 rounded-xl"
-            />
-          </F>
-          <F label="Role">
-            <Sel
-              value={form.role}
-              options={roles}
-              labels={ROLE_LABEL}
-              onChange={(v) => setForm({ ...form, role: v })}
-            />
-          </F>
-          <F label="Username (optional)">
-            <Input
-              value={form.username}
-              onChange={(e) => setForm({ ...form, username: e.target.value })}
-              className="h-11 rounded-xl"
-            />
-          </F>
-          <div className="flex gap-2 sm:col-span-2">
+    <div id="staff-logins" ref={anchor} className="scroll-mt-24">
+      <Card className="space-y-4 p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-primary">Staff logins</h2>
+            <p className="text-sm text-muted-foreground">
+              Stored on the school server. This is the only place to create, turn off or reset a
+              staff login.
+            </p>
+          </div>
+          {!adding && (
             <Button
-              onClick={create}
+              onClick={() => setAdding(true)}
               disabled={busy}
               className="h-11 rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"
             >
-              Create login
+              <Plus className="size-4" /> Create login
             </Button>
-            <Button variant="outline" className="h-11 rounded-xl" onClick={() => setAdding(false)}>
-              Cancel
+          )}
+        </div>
+
+        {shown && (
+          <div className="space-y-2 rounded-xl bg-cream/70 p-4 text-sm">
+            <p>
+              New password for <strong>{shown.name}</strong> ({shown.employeeId}):{" "}
+              <code className="font-mono font-semibold select-all">{shown.password}</code>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Shown only once. Give it to them in person. Write it down now; it cannot be shown
+              again.
+            </p>
+            <Button variant="outline" className="h-9 rounded-xl" onClick={() => setShown(null)}>
+              Done
             </Button>
           </div>
-        </div>
-      )}
+        )}
 
-      {rows === null ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
-      ) : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No server logins yet.</p>
-      ) : (
-        <div className="divide-y">
-          {rows.map((a) => (
-            <div key={a.employeeId} className="flex flex-wrap items-center gap-3 py-3">
-              <div className="min-w-0 grow basis-full xl:basis-48">
-                <p className="truncate font-medium">{a.name}</p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {a.employeeId} · {ROLE_LABEL[a.role as Role] ?? a.role}
-                  {a.username ? ` · ${a.username}` : ""}
-                  {!a.loginActive || a.status !== "active" ? " · turned off" : ""}
-                </p>
-              </div>
-              <Sel
-                value={a.role}
-                options={roles.includes(a.role as Role) ? roles : [...roles, a.role]}
-                labels={ROLE_LABEL}
-                disabled={busy || a.employeeId === meId || locked(a.role)}
-                onChange={(v) => changeRole(a, v)}
-                className="sm:w-52"
+        {adding && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <F label="Employee ID">
+              <Input
+                value={form.employeeId}
+                onChange={(e) => setForm({ ...form, employeeId: e.target.value })}
+                className="h-11 rounded-xl"
               />
+            </F>
+            <F label="Full name">
+              <Input
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                className="h-11 rounded-xl"
+              />
+            </F>
+            <F label="Role">
+              <Sel
+                value={form.role}
+                options={roles}
+                labels={ROLE_LABEL}
+                onChange={(v) => setForm({ ...form, role: v })}
+              />
+            </F>
+            <F label="Username (optional)">
+              <Input
+                value={form.username}
+                onChange={(e) => setForm({ ...form, username: e.target.value })}
+                className="h-11 rounded-xl"
+              />
+            </F>
+            <div className="flex gap-2 sm:col-span-2">
               <Button
-                variant="outline"
-                disabled={
-                  busy ||
-                  a.employeeId === meId ||
-                  (a.role === "super_admin" && !isSuper) ||
-                  (!a.loginActive && locked(a.role))
-                }
-                onClick={() => toggleLogin(a)}
-                className="h-9 rounded-xl"
+                onClick={create}
+                disabled={busy}
+                className="h-11 rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"
               >
-                {a.loginActive ? "Turn off" : "Turn on"}
+                Create login
               </Button>
               <Button
                 variant="outline"
-                disabled={busy || locked(a.role)}
-                onClick={() => reset(a)}
-                className="h-9 rounded-xl"
+                className="h-11 rounded-xl"
+                onClick={() => setAdding(false)}
               >
-                Reset password
+                Cancel
               </Button>
             </div>
-          ))}
-        </div>
-      )}
-    </Card>
+          </div>
+        )}
+
+        {rows === null ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No server logins yet.</p>
+        ) : (
+          <div className="divide-y">
+            {rows.map((a) => (
+              <div key={a.employeeId} className="flex flex-wrap items-center gap-3 py-3">
+                <div className="min-w-0 grow basis-full xl:basis-48">
+                  <p className="truncate font-medium">{a.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {a.employeeId} · {ROLE_LABEL[a.role as Role] ?? a.role}
+                    {a.username ? ` · ${a.username}` : ""}
+                    {!a.loginActive || a.status !== "active" ? " · turned off" : ""}
+                  </p>
+                </div>
+                <Sel
+                  value={a.role}
+                  options={roles.includes(a.role as Role) ? roles : [...roles, a.role]}
+                  labels={ROLE_LABEL}
+                  disabled={busy || a.employeeId === meId || locked(a.role)}
+                  onChange={(v) => changeRole(a, v)}
+                  className="sm:w-52"
+                />
+                <Button
+                  variant="outline"
+                  disabled={
+                    busy ||
+                    a.employeeId === meId ||
+                    (a.role === "super_admin" && !isSuper) ||
+                    (!a.loginActive && locked(a.role))
+                  }
+                  onClick={() => toggleLogin(a)}
+                  className="h-9 rounded-xl"
+                >
+                  {a.loginActive ? "Turn off" : "Turn on"}
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={busy || locked(a.role)}
+                  onClick={() => reset(a)}
+                  className="h-9 rounded-xl"
+                >
+                  Reset password
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+    </div>
   );
 }
 

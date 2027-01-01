@@ -7,8 +7,8 @@ import { requireStaff } from "./require-staff";
 export const getApprovalLimitFn = createServerFn({ method: "GET" })
   .middleware([requireStaff("module.finance")])
   .handler(async () => {
-    const { getApprovalLimit } = await import("./finance-controls.server");
-    return { approvalLimit: await getApprovalLimit() };
+    const { getSavedApprovalLimit } = await import("./finance-controls.server");
+    return { approvalLimit: await getSavedApprovalLimit() };
   });
 
 export const setApprovalLimitFn = createServerFn({ method: "POST" })

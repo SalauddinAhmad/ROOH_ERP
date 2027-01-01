@@ -17,6 +17,7 @@ import {
 } from "@/lib/fee-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { useEmployeeCtx } from "@/components/app/context";
+import { useHR } from "@/lib/hr-store";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/staff/fees/approval")({
@@ -54,6 +55,8 @@ function ApprovalPage() {
   // A second click on the same decision while the first is still with the server is ignored.
   // "*" marks a run of Approve Fees (all eligible), so single decisions wait for it to finish.
   const inFlight = useRef(new Set<string>());
+  // The eligibility check below reads the limit, so redraw when the server figure arrives.
+  useHR((h) => h.financeLimit);
   if (view)
     return (
       <FeesPage title="Receipt">

@@ -1,6 +1,6 @@
 import { UrgentNoticeAlert } from "@/components/app/workflow-ui";
 import { serverLogout, serverMe } from "@/lib/auth.functions";
-import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
 import {
   LayoutDashboard,
@@ -20,6 +20,7 @@ import { StudentIdSearch } from "@/components/app/StudentId";
 import { EmployeeContext } from "@/components/app/context";
 import { applyServerCheck, clearSession, isServerSession, useEmployee } from "@/lib/session";
 import { refreshFees } from "@/lib/fee-store";
+import { refreshApprovalLimit } from "@/lib/approval-limit-sync";
 import { refreshApplicants, refreshStudentDesk, refreshStudents } from "@/lib/student-store";
 import { ROLE_LABEL, permsOf, useHR, type Permission } from "@/lib/hr-store";
 import { SECTIONS, sectionPerm } from "@/lib/modules";
@@ -108,6 +109,16 @@ function StaffLayout() {
   useEffect(() => {
     if (empId) void refreshFees();
   }, [empId]);
+  // The Chairman may change the approval limit while a tab is open: read it again on each page
+  // change and whenever the tab is used again.
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  useEffect(() => {
+    if (!empId) return;
+    const read = () => void refreshApprovalLimit();
+    read();
+    window.addEventListener("focus", read);
+    return () => window.removeEventListener("focus", read);
+  }, [empId, path]);
   // Student records are saved on the server; refresh the cache the same way once signed in.
   useEffect(() => {
     if (empId) {

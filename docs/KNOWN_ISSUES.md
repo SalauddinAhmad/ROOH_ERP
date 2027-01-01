@@ -74,8 +74,9 @@ Severity: **C** critical before real data · **H** high · **M** medium · **L**
 | F34 | Ten finance writes at the same moment (fee collection or approval, entry, transfer, petty cash, bill, Karz, opening balance, fee removal) stopped the whole server until restart. Also on `main` | Reads inside a transaction use that transaction. `db-tx-guard.server.test.ts` |
 | F35 | Staff logins rows showed no name or ID. Also on `main` | The name has its own space; on phones and small screens the controls sit under it |
 | F36 | A login turned off and on again stayed "turned off" in a browser that had seen it off. Also on `main` | The server's answer wins. The browser-only user list (Settings) no longer blocks or ends a server login; switch a server login off from Staff logins |
-
-Still open after F36: the Settings → Users page (browser only) still offers Disable, Remove and password reset and reports success, but these do not change a server login. Point those actions at the server or mark them as browser only. | M
+| F37 | Settings → Users offered Disable, Remove, Create and password reset that changed only this browser, and reported success | The address now opens Staff → Staff logins, the one place that changes server logins. A username cannot be edited and a password cannot be typed there |
+| F38 | A failed database migration was hidden and the deploy went on (was A2) | Approved by the owner on 1 Jan 2027. `deploy.sh` stops before the build and restart. `deploy-script.server.test.ts` |
+| F39 | The server approval limit had no screen, so canteen refunds failed on a server without a saved limit; saving ৳25,000 as the first figure wrote nothing | Roles & Access saves it on the server (Super Admin). The first save is always written |
 
 ## Waiting for the owner's decision (found 25 Dec 2026)
 The code was left as it is, because `CLAUDE.md` asks for approval for these rules and files.
@@ -84,7 +85,6 @@ The code was left as it is, because `CLAUDE.md` asks for approval for these rule
 | # | Sev | Issue |
 |---|---|---|
 | A1 | H | `deploy.sh`: when the build fails, the old version is not put back |
-| A2 | H | `deploy.sh`: a failed database migration is hidden and the deploy goes on |
 | A3 | H | The deploy workflow does not run tests, typecheck or lint first |
 | A4 | M | The retired sync workflow still has its 15-minute schedule in the file. It is switched off on GitHub only |
 | A5 | L | Old asset files pile up on the server; the health check ignores `PORT` from `.env` |
@@ -116,6 +116,13 @@ The code was left as it is, because `CLAUDE.md` asks for approval for these rule
 - O3 | M | The record access check runs in the browser only (same as S1). The school server must check the same rule.
 - O8 | L | A staff member with no KPIs yet is rated "Unsatisfactory" (`kpiRating(0)`). HR should decide what to show before the first KPI is set; scoring rules need approval.
 - O9 | L | The number boxes for exam weights and grade marks also drop the decimal point (12.5 becomes 125). Decide whether decimals are wanted there; if so use `AmountInput`.
+
+- Settings → Staff Logins opens the Staff page, whose back button reads "HR & Payroll". | L
+
+## Check before merging `int/erp-server-core` work to `main` (found 1 Jan 2027)
+- Canteen data kept in browsers (menu, stock, wallet balances, sales, shifts) is not shown by the server screens and has no import. A wallet balance entered again as a top-up counts as new cash in the drawer.
+- Until a limit is saved, finance, fee and store approvals use the built-in ৳25,000, but canteen refunds are refused.
+- `.github/workflows/sync-from-academy.yml` can push to `main` (every 15 minutes, upstream changes win). Whether it is switched off on GitHub must be checked there.
 
 ## Functionality gaps
 Thermal receipt layout; staff CSV import page (the command `scripts/staff-import.ts` exists); biometric attendance; real SMS; multi-computer sync; real data migration; absence reason tracker (partial); fee advance wallet; CSV row-level error report; policy sign-offs.

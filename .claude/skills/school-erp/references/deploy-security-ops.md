@@ -11,7 +11,7 @@ The repository is enough to continue: `docs/NEW_PC_SETUP.md` (owner, Bengali) an
 
 ## Deploy = push to `main`
 `.github/workflows/deploy.yml` → SSH → `deploy.sh`: `git reset --hard origin/main` → install → migrations → build with `NITRO_PRESET=node-server` → verify server/CSS/JS/logo → keep old hashed assets → restart → health check → rollback on failure.
-- The GitHub copy of `deploy.sh` is authoritative (it re-executes itself and tolerates a failed migration). The owner has said: leave it as it is.
+- The GitHub copy of `deploy.sh` is authoritative (it re-executes itself). A failed migration stops the deploy before the build and restart (owner approved that one change on 1 Jan 2027). Do not change anything else in it without asking.
 - Missing node-server preset once broke the live site (unstyled pages).
 - Local edits on the VPS are wiped by the reset.
 

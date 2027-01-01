@@ -8,6 +8,18 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-01 — Approval limit is re-read on page change and tab focus; fee approval page redraws when it arrives.
+- Pending: Draft PR to main; pre-merge VPS steps. Not merged, not deployed.
+- Checks: bunx vitest run 100 files / 963 tests; tsc; eslint; node-server build
+
+## 2027-01-01 — Review follow-up on fix/pg-smoke-bugs: staff panel copies the server approval limit into the browser checks; only the Chairman can edit the limit card; deploy.sh failure message says where to look.
+- Pending: Draft PR to main; pre-merge VPS steps. Not merged, not deployed.
+- Checks: bunx vitest run 100 files / 963 tests; tsc; eslint; node-server build; temporary PostgreSQL 17 check of the approver browser limit
+
+## 2027-01-01 — Pre-merge fixes on fix/pg-smoke-bugs: Settings → Users redirects to Staff logins; deploy.sh stops when a migration fails; Roles & Access saves the approval limit on the server (first save is always written).
+- Pending: Draft PR to main; before merging: VPS backup and migration count, approval limit saved, browser canteen data, sync-from-academy state on GitHub. Not merged, not deployed.
+- Checks: bunx vitest run 99 files / 961 tests; tsc; eslint on changed files; node-server build; temporary PostgreSQL 17 browser check
+
 ## 2027-01-01 — fix/pg-smoke-bugs: 11 finance pool-deadlock sites pass tx, guard test db-tx-guard; Staff logins row layout; server login replaces stale browser off flag
 - Pending: not merged or deployed; Settings > Users actions do not affect server logins; deploy.sh still hides a failed migration
 - Checks: vitest 97 files/957 pass, tsc and eslint clean; PostgreSQL 17.12 14x concurrency on 11 functions: old hung, fixed passed; browser check of staff rows and re-enabled login

@@ -1,9 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Fragment } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Lock } from "lucide-react";
+import { toast } from "sonner";
 import { Card, PageHeader } from "@/components/app/ui";
 import { RequirePerm } from "@/components/app/RequirePerm";
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { approvalLimitProblem } from "@/lib/finance-controls-rules";
+import { getApprovalLimitFn, setApprovalLimitFn } from "@/lib/finance-controls.functions";
+import { applyServerApprovalLimit } from "@/lib/approval-limit-sync";
+import { useEmployee } from "@/lib/session";
 import { PERMISSIONS, ROLE_LABEL, hr, useHR } from "@/lib/hr-store";
 import type { Role } from "@/lib/staff-data";
 
@@ -29,7 +35,6 @@ const ROLES: Role[] = [
 function Roles() {
   const rolePerms = useHR((s) => s.rolePerms);
   const employees = useHR((s) => s.employees);
-  const limit = useHR((s) => s.financeLimit);
   const groups = [...new Set(PERMISSIONS.map((p) => p.group))];
 
   return (
@@ -51,29 +56,7 @@ function Roles() {
           </div>
         ))}
       </section>
-      <Card title="Finance approval limit">
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span className="text-muted-foreground">
-            Anyone with "Approve finance entries" (e.g. Senior Head Accountant) may approve up to
-          </span>
-          <span className="flex items-center gap-1 font-semibold text-primary">
-            ৳
-            <input
-              type="number"
-              min={0}
-              step={1000}
-              value={limit}
-              onChange={(e) => hr.setFinanceLimit(Number(e.target.value))}
-              aria-label="Finance approval limit"
-              className="h-10 w-32 rounded-xl border bg-background px-3 text-sm"
-            />
-          </span>
-          <span className="text-muted-foreground">
-            — larger entries need the Chairman (Super Admin). Entries can never be approved by the
-            person who made them.
-          </span>
-        </div>
-      </Card>
+      <ApprovalLimitCard />
       <Card>
         <div className="-mx-5 overflow-x-auto px-5">
           <table className="w-full min-w-[620px] text-sm">
@@ -123,5 +106,95 @@ function Roles() {
         </div>
       </Card>
     </div>
+  );
+}
+
+/** The finance approval limit held on the school server. Nothing is filled in until it is read. */
+function ApprovalLimitCard() {
+  const isChairman = useEmployee()?.role === "super_admin";
+  const [saved, setSaved] = useState<number | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const { approvalLimit } = await getApprovalLimitFn();
+      setSaved(approvalLimit);
+      setValue(approvalLimit === null ? "" : String(approvalLimit));
+      applyServerApprovalLimit(approvalLimit);
+      setState("ready");
+    } catch {
+      setState("failed");
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const save = async () => {
+    const next = value.trim() === "" ? NaN : Number(value);
+    const problem = approvalLimitProblem(next);
+    if (problem) return void toast.error(problem);
+    setBusy(true);
+    try {
+      const result = await setApprovalLimitFn({ data: { approvalLimit: next } });
+      if (!result.ok) return void toast.error(result.message);
+      toast.success("Approval limit saved on the server");
+      await load();
+    } catch {
+      toast.error("The limit could not be saved. Check the connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card title="Finance approval limit">
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <span className="text-muted-foreground">
+          Anyone with "Approve finance entries" (e.g. Senior Head Accountant) may approve up to
+        </span>
+        <span className="flex items-center gap-1 font-semibold text-primary">
+          ৳
+          <input
+            type="number"
+            min={0}
+            step={1000}
+            value={value}
+            disabled={!isChairman || state !== "ready" || busy}
+            onChange={(e) => setValue(e.target.value)}
+            aria-label="Finance approval limit"
+            className="h-11 w-32 rounded-xl border bg-background px-3 text-sm"
+          />
+        </span>
+        <Button
+          onClick={save}
+          disabled={!isChairman || state !== "ready" || busy || value.trim() === ""}
+          className="h-11 rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"
+        >
+          Save limit
+        </Button>
+        <span className="text-muted-foreground">
+          — larger entries need the Chairman (Super Admin). Entries can never be approved by the
+          person who made them.
+        </span>
+      </div>
+      {!isChairman && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Only the Chairman (Super Admin) can change this.
+        </p>
+      )}
+      {state === "failed" && (
+        <p className="mt-3 text-sm text-destructive">
+          The limit could not be read from the server. Nothing can be changed here.
+        </p>
+      )}
+      {state === "ready" && saved === null && (
+        <p className="mt-3 text-sm text-destructive">
+          Not saved on the server yet. Canteen refunds cannot be approved until it is saved.
+        </p>
+      )}
+    </Card>
   );
 }

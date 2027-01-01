@@ -120,7 +120,7 @@ Total entries: 213 in 10 sections. Section landing route: /staff/m/<id>.
 
 ## Settings
 
-**Settings**: School `/staff/settings/school` · Grading Settings `/staff/exams/grading` · Role `/staff/roles` · Session Settings `/staff/settings/session` · Branches & Buildings `/staff/branches` · User Settings `/staff/settings/users` · Guardian App Logins `/staff/settings/guardian-logins` · User Id Prefix `/staff/settings/id-prefix` · Employee Attendance Period `/staff/settings/attendance-period`
+**Settings**: School `/staff/settings/school` · Grading Settings `/staff/exams/grading` · Role `/staff/roles` · Session Settings `/staff/settings/session` · Branches & Buildings `/staff/branches` · Staff Logins `/staff/team` · Guardian App Logins `/staff/settings/guardian-logins` · User Id Prefix `/staff/settings/id-prefix` · Employee Attendance Period `/staff/settings/attendance-period`
 
 ## Outside the sections
 

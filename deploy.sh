@@ -29,7 +29,9 @@ bun install --frozen-lockfile || bun install
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
 if [ -n "${DATABASE_URL:-}" ]; then
   echo "==> Database migrations"
-  bun run db:migrate || echo "⚠️ Database migration skipped (PostgreSQL not connected yet). Continuing with deployment..."
+  # The new code must never run on an old schema. Nothing is built or restarted yet at this point,
+  # so stopping here leaves the running site as it is.
+  bun run db:migrate || { echo "❌ Database migration failed. Deploy stopped before build and restart."; echo "   If no reason is shown above, check DATABASE_URL in .env and the PostgreSQL container log."; exit 1; }
 fi
 
 echo "==> Building (node-server)"
