@@ -22,6 +22,9 @@ vi.mock("./db/client.server", () => ({
 vi.mock("./finance-controls.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./finance-controls.server")>()),
   getLatestClosedMonth: async () => null,
+  // The approval limit is read outside the transaction, which PGlite's single connection cannot
+  // serve. The limit rule has its own tests; these tests are about keys, replays and maker ≠ checker.
+  checkApproval: async () => null,
 }));
 
 const DRIZZLE_DIR = join(process.cwd(), "drizzle");
@@ -156,5 +159,73 @@ describe("idempotency keys on money-creating server functions", () => {
       actor,
     );
     expect(result.ok).toBe(false);
+  });
+
+  describe("fee receipt decisions", () => {
+    const approver = { employeeId: "emp-2", name: "Second Approver", role: "super_admin" } as const;
+
+    async function receiptId(): Promise<string> {
+      const rows = await pg.query<{ id: string }>(
+        `SELECT id FROM fee_receipts WHERE idempotency_key = 'key-fee-0001'`,
+      );
+      return rows.rows[0]?.id ?? "";
+    }
+
+    it("a second approver's repeat of the same approval writes no second ledger line", async () => {
+      const { decideFeeReceipt } = await import("./finance-fees.server");
+      await pg.query(
+        `INSERT INTO employees (employee_id, name, role) VALUES ('emp-2', 'Second Approver', 'super_admin')`,
+      );
+      const id = await receiptId();
+      const first = await decideFeeReceipt(id, "Approved", approver);
+      const again = await decideFeeReceipt(id, "Approved", approver);
+      expect(first.ok).toBe(true);
+      expect(again.ok).toBe(true);
+      const ledger = await pg.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM finance_ledger WHERE source_id = $1`,
+        [id],
+      );
+      expect(ledger.rows[0]?.n).toBe(1);
+    });
+
+    it("a different decision on a decided receipt is refused", async () => {
+      const { decideFeeReceipt } = await import("./finance-fees.server");
+      const id = await receiptId();
+      const result = await decideFeeReceipt(id, "Rejected", approver);
+      expect(result.ok).toBe(false);
+      const row = await pg.query<{ status: string }>(
+        `SELECT status FROM fee_receipts WHERE id = $1`,
+        [id],
+      );
+      expect(row.rows[0]?.status).toBe("Approved");
+    });
+
+    it("the collector cannot approve their own collection (maker ≠ checker)", async () => {
+      const { collectFee, decideFeeReceipt } = await import("./finance-fees.server");
+      const day = await todayIso();
+      await pg.query(
+        `INSERT INTO fee_charges (id, student_id, month, type_name, amount, due_date, kind, created_on, status, created_by)
+         VALUES ('CH-2', 'S-1', '2026-11', 'Tuition', 500.00, '2026-11-10', 'Regular', '2026-11-01', 'Active', 'emp-1')`,
+      );
+      const collected = await collectFee(
+        {
+          studentId: "S-1",
+          day,
+          mode: "Cash",
+          reference: "",
+          note: "",
+          lines: [{ chargeId: "CH-2", amount: 100 }],
+          idempotencyKey: "key-fee-0002",
+        },
+        actor,
+      );
+      expect(collected.ok).toBe(true);
+      const rows = await pg.query<{ id: string }>(
+        `SELECT id FROM fee_receipts WHERE idempotency_key = 'key-fee-0002'`,
+      );
+      const id = rows.rows[0]?.id ?? "";
+      const own = await decideFeeReceipt(id, "Approved", actor);
+      expect(own.ok).toBe(false);
+    });
   });
 });

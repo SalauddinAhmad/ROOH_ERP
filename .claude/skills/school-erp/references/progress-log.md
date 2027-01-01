@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-01 — Fees collect and approval: server replay for a repeat receipt decision by the same approver (no second ledger line); approval page ignores a second click while a decision is in flight; tests for decision replay, refused different decision, and maker-checker on own collection; checkApproval mocked in the idempotency test (PGlite single connection).
+- Pending: Fee cache (fee-store.ts) and balanceOf/studentDues still browser-side; finance-store ledger built from browser cache; collected view browser-only; decisions have no client idempotency key (replay is state-based); concession decisions and charge void have no key.
+- Checks: vitest 88 files / 864 tests pass; tsc exit 0; eslint clean on changed files
+
 ## 2027-01-01 — Batch 5 review fixes: lost-race refusals on lead moves, activities, evaluation decisions and visitor check-outs; venue clash lock and trim; Admitted keeps Form No; invalid calendar date refused
 - Pending: Multi-connection race tests (needs a second DB connection); student and recruit feedback; request edit and cancel; task edit and delete
 - Checks: vitest 88 files / 861 tests pass; tsc exit 0; eslint clean on changed files

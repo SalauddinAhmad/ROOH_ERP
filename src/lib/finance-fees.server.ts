@@ -362,6 +362,10 @@ export async function decideFeeReceipt(
       .where(eq(feeReceipts.id, id))
       .for("update");
     if (!receipt) return deny("Receipt not found");
+    // The same approver repeating the same decision (double tap, retry): it is already done, so
+    // nothing new is written and no second ledger line is posted.
+    if (receipt.status === decision && receipt.decidedBy === actor.employeeId)
+      return { ok: true as const };
     await tx
       .select({ id: feeCharges.id })
       .from(feeCharges)

@@ -1,6 +1,6 @@
 import { StudentIdLink } from "@/components/app/StudentId";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
 import { FeesPage, Receipt, approvalTone } from "@/components/app/fees-ui";
@@ -38,6 +38,9 @@ function ApprovalPage() {
   const studs = useStudents((s) => s.students);
   const [status, setStatus] = useState("Pending");
   const [view, setView] = useState<Payment | null>(null);
+  // A second click on the same decision while the first is still with the server is ignored.
+  // "*" marks a run of Approve Fees (all eligible), so single decisions wait for it to finish.
+  const inFlight = useRef(new Set<string>());
   if (view)
     return (
       <FeesPage title="Receipt">
@@ -51,18 +54,30 @@ function ApprovalPage() {
   const pending = st.payments.filter((p) => p.status === "Pending");
   const eligible = pending.filter((p) => !fees.paymentDecisionCheck(p.id, me?.id ?? ""));
   const decide = async (id: string, next: "Approved" | "Rejected") => {
-    const error = await fees.decidePayment(id, next, me?.id ?? "");
-    if (error) toast.error(error);
-    else toast.success(`Payment ${next.toLowerCase()}`);
+    if (inFlight.current.has(id) || inFlight.current.has("*")) return;
+    inFlight.current.add(id);
+    try {
+      const error = await fees.decidePayment(id, next, me?.id ?? "");
+      if (error) toast.error(error);
+      else toast.success(`Payment ${next.toLowerCase()}`);
+    } finally {
+      inFlight.current.delete(id);
+    }
   };
   const approveAll = async () => {
+    if (inFlight.current.size) return;
     if (!confirm(`Approve ${eligible.length} eligible payments?`)) return;
+    inFlight.current.add("*");
     let count = 0;
     const errors: string[] = [];
-    for (const p of eligible) {
-      const error = await fees.decidePayment(p.id, "Approved", me?.id ?? "");
-      if (error) errors.push(error);
-      else count++;
+    try {
+      for (const p of eligible) {
+        const error = await fees.decidePayment(p.id, "Approved", me?.id ?? "");
+        if (error) errors.push(error);
+        else count++;
+      }
+    } finally {
+      inFlight.current.delete("*");
     }
     if (count) toast.success(`${count} payments approved`);
     if (errors.length) toast.error(`${errors.length} not approved: ${errors[0]}`);
