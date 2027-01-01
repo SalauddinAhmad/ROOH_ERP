@@ -70,3 +70,29 @@ export function refundDecisionProblem(
     ? "Another authorised employee must decide this refund"
     : null;
 }
+
+export interface MenuItemInput {
+  name: string;
+  category: string;
+  price: number;
+  cost: number;
+  reorder: number;
+  allergens: string;
+  active: boolean;
+}
+
+/** Why a menu item cannot be saved (null when it can). Same rules as the browser menu form. */
+export function menuItemProblem(input: MenuItemInput): string | null {
+  const amount = (n: number) => Number.isFinite(n) && n >= 0 && n <= TOPUP_MAX;
+  if (
+    !input.name.trim() ||
+    !input.category.trim() ||
+    !amount(input.price) ||
+    money(input.price) <= 0 ||
+    !amount(input.cost) ||
+    !Number.isInteger(input.reorder) ||
+    input.reorder < 0
+  )
+    return "Name, category, positive price and valid cost / reorder are required";
+  return null;
+}

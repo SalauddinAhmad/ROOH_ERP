@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-01 — Canteen screens rewired to the server (menu item, stock, top-up, wallet controls, checkout, refunds), fail closed; added saveMenuItem, loadCanteen and refund replay on the server. Legacy browser canteen data is not shown or migrated; guardian portal canteen shows an unavailable notice.
+- Pending: Server cash shifts and settlement; server-side shift and drawer checks; guardian canteen read; browser check of the canteen screens; add menu items on the server before use.
+- Checks: vitest 90 files / 884 tests pass; tsc exit 0; eslint clean on changed files
+
 ## 2027-01-01 — Summary and Transaction Reports read from the server (finance_ledger range and approved fee lines joined to charge type); summaryByHead pure helper with concrete totals; Accounts Reports was already server (monthEndView). Browser finance.reconcile and closeMonth kept and marked deprecated: test-only callers remain.
 - Pending: monthSummary and browser closeMonth are deprecated and test-only; remove them with the browser closing tests in a later change; reports not checked in a browser.
 - Checks: vitest 89 files / 878 tests pass; tsc exit 0; eslint clean on changed files

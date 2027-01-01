@@ -434,11 +434,18 @@ describe("canteen wallet and stock on the server", () => {
     expect((await c.decideRefund({ refundId: req.id, decision: "Approve" }, adminB)).ok).toBe(true);
     expect(await balance()).toBe(before + 20);
     expect(await stock("FOOD-002")).toBe(stockBefore + 1);
+    // The same decider repeating the same decision is answered, and nothing moves a second time.
     expect(await c.decideRefund({ refundId: req.id, decision: "Approve" }, adminB)).toEqual({
+      ok: true,
+      id: req.id,
+      replayed: true,
+    });
+    expect(await c.decideRefund({ refundId: req.id, decision: "Reject" }, adminB)).toEqual({
       ok: false,
       message: "Refund is no longer pending",
     });
     expect(await balance()).toBe(before + 20);
+    expect(await stock("FOOD-002")).toBe(stockBefore + 1);
     expect(
       (await c.requestRefund({ saleId: paid.id, reason: "again", restock: false }, adminA)).ok,
     ).toBe(false);
@@ -520,5 +527,55 @@ describe("canteen wallet and stock on the server", () => {
       adminA,
     );
     expect(topup).toEqual({ ok: false, message: "This accounting period is closed" });
+  });
+
+  // These use their own item and the next month, after the closed-month case above.
+  it("creates a menu item with no stock, and a repeat of it returns the same item", async () => {
+    const input = {
+      name: "Vegetable roll",
+      category: "Snacks",
+      price: 40,
+      cost: 25,
+      reorder: 5,
+      allergens: "",
+      active: true,
+    };
+    const first = await c.saveMenuItem(input, adminA);
+    const again = await c.saveMenuItem(input, adminA);
+    expect(first.ok).toBe(true);
+    expect(again.ok && again.replayed).toBe(true);
+    if (first.ok && again.ok) expect(again.id).toBe(first.id);
+    expect(
+      await count(`SELECT count(*)::int AS n FROM canteen_items WHERE name='Vegetable roll'`),
+    ).toBe(1);
+    expect(await stock(first.ok ? (first.id ?? "") : "")).toBe(0);
+    const clash = await c.saveMenuItem({ ...input, price: 45 }, adminA);
+    expect(clash.ok).toBe(false);
+  });
+
+  it("refuses a menu item from a user without canteen.stock, and a zero price", async () => {
+    const input = {
+      name: "Juice",
+      category: "Drinks",
+      price: 30,
+      cost: 20,
+      reorder: 0,
+      allergens: "",
+      active: true,
+    };
+    expect((await c.saveMenuItem(input, teacher)).ok).toBe(false);
+    expect((await c.saveMenuItem({ ...input, price: 0 }, adminA)).ok).toBe(false);
+    expect(await count(`SELECT count(*)::int AS n FROM canteen_items WHERE name='Juice'`)).toBe(0);
+  });
+
+  it("gives the canteen screens the server's stock and balances, and nothing to a teacher", async () => {
+    const view = await c.loadCanteen(adminA);
+    expect(view.ok).toBe(true);
+    if (!view.ok) return;
+    const item = view.items.find((i) => i.id === "FOOD-001");
+    expect(item?.stock).toBe(await stock("FOOD-001"));
+    const wallet = view.wallets.find((w) => w.personId === CUSTOMER);
+    expect(wallet?.balance).toBe(await balance());
+    expect((await c.loadCanteen(teacher)).ok).toBe(false);
   });
 });

@@ -1,4 +1,16 @@
 import { useState, type ReactNode } from "react";
+import { ServerDataNotice } from "./finance-ui";
+import { useCanteenWrite, useServerCanteen } from "./canteen-data";
+import {
+  checkoutFn,
+  decideRefundFn,
+  recordStockMoveFn,
+  recordTopUpFn,
+  requestRefundFn,
+  saveMenuItemFn,
+  setWalletControlFn,
+} from "@/lib/canteen.functions";
+import { refundDrawerProblem } from "@/lib/canteen-view";
 import { Link } from "@tanstack/react-router";
 import {
   Banknote,
@@ -27,12 +39,11 @@ import { ModulePage } from "./ModulePage";
 import { PageHeader, Card, Pill, StatCard } from "./ui";
 import { Field, SelectField, DataTable, inputCls, matches } from "./forms";
 import { StudentIdLink } from "./StudentId";
-import { useEmployeeCtx, usePortalStudent } from "./context";
+import { useEmployeeCtx } from "./context";
 import { can, useHR } from "@/lib/hr-store";
 import { fullName, useStudents } from "@/lib/student-store";
 import {
   canteen,
-  useCanteen,
   walletBalance,
   personOf,
   openShift,
@@ -40,6 +51,7 @@ import {
   type MenuItem,
   type Sale,
   type Result,
+  type CanteenState,
 } from "@/lib/canteen-store";
 import { taka, fmtDate } from "@/lib/portal-data";
 import { printPad, amountInWords, type PadDoc } from "@/lib/print-pad";
@@ -65,6 +77,30 @@ function Frame({ title, children }: { title: string; children: ReactNode }) {
       {children}
     </ModulePage>
   );
+}
+function Loading({
+  title,
+  error,
+  retry,
+}: {
+  title: string;
+  error: string | null;
+  retry: () => void;
+}) {
+  return (
+    <Frame title={title}>
+      {error ? (
+        <ServerDataNotice message={error} onRetry={retry} />
+      ) : (
+        <p className="text-sm text-muted-foreground">Loading canteen records…</p>
+      )}
+    </Frame>
+  );
+}
+function WriteError({ message, onReload }: { message: string | null; onReload: () => void }) {
+  return message ? (
+    <ServerDataNotice message={message} onRetry={onReload} retryLabel="Refresh records" />
+  ) : null;
 }
 function Customer({ id }: { id: string }) {
   return id.startsWith("EMP-") ? (
@@ -99,14 +135,19 @@ function receiptDoc(sale: Sale): PadDoc {
 
 export function CanteenPosPage() {
   const emp = useEmployeeCtx(),
-    s = useCanteen((x) => x),
-    shift = openShift(emp.id, s);
+    { s, error, reload } = useServerCanteen(),
+    { send, busy, writeError, setWriteError } = useCanteenWrite(reload);
   const [query, setQuery] = useState(""),
     [category, setCategory] = useState("All"),
     [cart, setCart] = useState<Record<string, number>>({});
   const [mode, setMode] = useState<"Cash" | "Wallet">("Cash"),
     [personId, setPersonId] = useState(""),
     [cash, setCash] = useState("");
+  // The completed sale is read back from the server records when its receipt ID arrives.
+  const [receiptId, setReceiptId] = useState<string | null>(null);
+  if (!s)
+    return <Loading title="Canteen · Point of Sale" error={error} retry={() => void reload()} />;
+  const shift = openShift(emp.id, s);
   const categories = ["All", ...new Set(s.items.filter((i) => i.active).map((i) => i.category))];
   const person = personId.trim() ? personOf(personId) : null;
   const lines = Object.entries(cart).flatMap(([id, qty]) => {
@@ -120,17 +161,18 @@ export function CanteenPosPage() {
     if (qty > i.stock) return void toast.error("Not enough stock");
     setCart({ ...cart, [i.id]: qty });
   }
-  // Completed sale is read from the subscribed store when its receipt ID arrives.
-  const [receiptId, setReceiptId] = useState<string | null>(null);
-  function checkout() {
-    const r = canteen.checkout(
-      lines.map((l) => ({ itemId: l.item.id, qty: l.qty })),
+  async function checkout() {
+    const sale = {
+      cart: lines.map((l) => ({ itemId: l.item.id, qty: l.qty })),
       mode,
-      personId,
-      Number(cash),
-      emp.id,
+      personId: personId.trim(),
+      tendered: mode === "Cash" ? Number(cash) || 0 : 0,
+    };
+    const r = await send(sale, (idempotencyKey) =>
+      checkoutFn({ data: { ...sale, idempotencyKey } }),
     );
-    if (notify(r, "Sale completed") && r.ok) {
+    if (r?.ok) {
+      toast.success("Sale completed");
       setReceiptId(r.id ?? null);
       setCart({});
       setCash("");
@@ -158,6 +200,13 @@ export function CanteenPosPage() {
           POS permission has not been assigned to your role.
         </p>
       )}
+      <WriteError
+        message={writeError}
+        onReload={() => {
+          setWriteError(null);
+          void reload();
+        }}
+      />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-4">
           <input
@@ -314,8 +363,8 @@ export function CanteenPosPage() {
             )}
             <Button
               className="h-12 w-full bg-brand text-brand-foreground hover:bg-brand/90"
-              disabled={!permitted || !shift || !lines.length}
-              onClick={checkout}
+              disabled={busy || !permitted || !shift || !lines.length}
+              onClick={() => void checkout()}
             >
               <Check /> Complete sale · {taka(total)}
             </Button>
@@ -370,9 +419,11 @@ export function CanteenPosPage() {
 
 export function CanteenItemsPage() {
   const emp = useEmployeeCtx(),
-    s = useCanteen((x) => x),
+    { s, error, reload } = useServerCanteen(),
+    { send, busy, writeError } = useCanteenWrite(reload),
     [edit, setEdit] = useState<MenuItem | null>(null),
     [show, setShow] = useState(false);
+  if (!s) return <Loading title="Canteen · Menu Items" error={error} retry={() => void reload()} />;
   const allowed = can(emp, "canteen.stock");
   return (
     <Frame title="Canteen · Menu Items">
@@ -443,26 +494,26 @@ export function CanteenItemsPage() {
           <form
             key={edit?.id ?? "new"}
             className="space-y-4"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
-              const r = canteen.saveItem(
-                {
-                  name: String(f.get("name")),
-                  category: String(f.get("category")),
-                  price: Number(f.get("price")),
-                  cost: Number(f.get("cost")),
-                  reorder: Number(f.get("reorder")),
-                  allergens: String(f.get("allergens")),
-                  active: f.get("active") === "on",
-                  image: edit?.image ?? 0,
-                },
-                emp.id,
-                edit?.id,
-              );
-              if (notify(r, "Menu saved")) setShow(false);
+              const item = {
+                ...(edit ? { id: edit.id } : {}),
+                name: String(f.get("name")),
+                category: String(f.get("category")),
+                price: Number(f.get("price")),
+                cost: Number(f.get("cost")),
+                reorder: Number(f.get("reorder")),
+                allergens: String(f.get("allergens")),
+                active: f.get("active") === "on",
+              };
+              if (await send(item, () => saveMenuItemFn({ data: item }))) {
+                toast.success("Menu saved");
+                setShow(false);
+              }
             }}
           >
+            <WriteError message={writeError} onReload={() => void reload()} />
             <Field label="Item name" name="name" required defaultValue={edit?.name} />
             <Field label="Category" name="category" required defaultValue={edit?.category} />
             <div className="grid grid-cols-2 gap-3">
@@ -499,7 +550,7 @@ export function CanteenItemsPage() {
               <input type="checkbox" name="active" defaultChecked={edit?.active ?? true} />{" "}
               Available at counter
             </label>
-            <Button type="submit">
+            <Button type="submit" disabled={busy}>
               <Save /> Save menu item
             </Button>
           </form>
@@ -511,31 +562,37 @@ export function CanteenItemsPage() {
 
 export function CanteenStockPage() {
   const emp = useEmployeeCtx(),
-    s = useCanteen((x) => x);
+    { s, error, reload } = useServerCanteen(),
+    { send, busy, writeError } = useCanteenWrite(reload);
+  if (!s)
+    return <Loading title="Canteen · Stock Movements" error={error} retry={() => void reload()} />;
   return (
     <Frame title="Canteen · Stock Movements">
+      <WriteError message={writeError} onReload={() => void reload()} />
       {can(emp, "canteen.stock") && (
         <Card title="Receive / waste / physical count">
           <form
             className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              const f = new FormData(e.currentTarget);
+              const form = e.currentTarget;
+              const f = new FormData(form);
               const kind = String(f.get("kind"));
               if (kind !== "Receive" && kind !== "Waste" && kind !== "Count") return;
+              const move = {
+                itemId: String(f.get("item")),
+                kind: kind as "Receive" | "Waste" | "Count",
+                qty: Number(f.get("qty")),
+                ref: String(f.get("ref")),
+              };
               if (
-                notify(
-                  canteen.move(
-                    String(f.get("item")),
-                    kind,
-                    Number(f.get("qty")),
-                    String(f.get("ref")),
-                    emp.id,
-                  ),
-                  "Stock updated",
+                await send(move, (idempotencyKey) =>
+                  recordStockMoveFn({ data: { ...move, idempotencyKey } }),
                 )
-              )
-                e.currentTarget.reset();
+              ) {
+                toast.success("Stock updated");
+                form.reset();
+              }
             }}
           >
             <SelectField
@@ -564,7 +621,7 @@ export function CanteenStockPage() {
               required
             />
             <Field label="Store slip / reason" name="ref" required />
-            <Button type="submit">
+            <Button type="submit" disabled={busy}>
               <Package /> Record movement
             </Button>
           </form>
@@ -594,10 +651,12 @@ export function CanteenStockPage() {
 
 export function CanteenWalletsPage() {
   const emp = useEmployeeCtx(),
-    s = useCanteen((x) => x),
+    { s, error, reload } = useServerCanteen(),
+    { send, busy, writeError } = useCanteenWrite(reload),
     students = useStudents((x) => x.students),
     employees = useHR((x) => x.employees),
     [id, setId] = useState("");
+  if (!s) return <Loading title="Canteen · ID Wallets" error={error} retry={() => void reload()} />;
   const all = [
     ...students.filter((x) => x.status === "Active").map((x) => ({ id: x.id, name: fullName(x) })),
     ...employees.filter((x) => x.loginActive !== false).map((x) => ({ id: x.id, name: x.name })),
@@ -606,6 +665,7 @@ export function CanteenWalletsPage() {
     w = s.wallets.find((x) => x.personId === p?.id);
   return (
     <Frame title="Canteen · ID Wallets">
+      <WriteError message={writeError} onReload={() => void reload()} />
       <Card title="Select customer">
         <label className="block space-y-2 text-xs font-semibold text-muted-foreground">
           Student / Employee ID
@@ -639,21 +699,25 @@ export function CanteenWalletsPage() {
               <Card title="Cash recharge">
                 <form
                   className="space-y-3"
-                  onSubmit={(e) => {
+                  onSubmit={async (e) => {
                     e.preventDefault();
-                    const f = new FormData(e.currentTarget);
+                    const form = e.currentTarget;
+                    const f = new FormData(form);
+                    if (!openShift(emp.id, s))
+                      return void toast.error("Open your cash shift first");
+                    const topUp = {
+                      personId: p.id,
+                      amount: Number(f.get("amount")),
+                      reference: String(f.get("ref")),
+                    };
                     if (
-                      notify(
-                        canteen.recharge(
-                          p.id,
-                          Number(f.get("amount")),
-                          String(f.get("ref")),
-                          emp.id,
-                        ),
-                        "Wallet recharged",
+                      await send(topUp, (idempotencyKey) =>
+                        recordTopUpFn({ data: { ...topUp, idempotencyKey } }),
                       )
-                    )
-                      e.currentTarget.reset();
+                    ) {
+                      toast.success("Wallet recharged");
+                      form.reset();
+                    }
                   }}
                 >
                   <Field
@@ -665,7 +729,7 @@ export function CanteenWalletsPage() {
                     required
                   />
                   <Field label="Recharge receipt reference" name="ref" required />
-                  <Button type="submit">
+                  <Button type="submit" disabled={busy}>
                     <Plus /> Recharge wallet
                   </Button>
                 </form>
@@ -674,19 +738,17 @@ export function CanteenWalletsPage() {
                 <form
                   key={p.id}
                   className="space-y-3"
-                  onSubmit={(e) => {
+                  onSubmit={async (e) => {
                     e.preventDefault();
                     const f = new FormData(e.currentTarget);
-                    notify(
-                      canteen.control(
-                        p.id,
-                        f.get("frozen") === "on",
-                        Number(f.get("limit")),
-                        f.getAll("blocked").map(String),
-                        emp.id,
-                      ),
-                      "Wallet controls saved",
-                    );
+                    const controls = {
+                      personId: p.id,
+                      frozen: f.get("frozen") === "on",
+                      dailyLimit: Number(f.get("limit")),
+                      blockedItems: f.getAll("blocked").map(String),
+                    };
+                    if (await send(controls, () => setWalletControlFn({ data: controls })))
+                      toast.success("Wallet controls saved");
                   }}
                 >
                   <Field
@@ -713,14 +775,14 @@ export function CanteenWalletsPage() {
                       {i.name}
                     </label>
                   ))}
-                  <Button type="submit">
+                  <Button type="submit" disabled={busy}>
                     <Save /> Save controls
                   </Button>
                 </form>
               </Card>
             </div>
           )}
-          <CanteenHistory personId={p.id} />
+          <CanteenHistory personId={p.id} s={s} />
         </>
       )}
       <Card title="Wallet register">
@@ -757,10 +819,26 @@ export function CanteenWalletsPage() {
 
 export function CanteenSalesPage() {
   const emp = useEmployeeCtx(),
-    s = useCanteen((x) => x),
+    { s, error, reload } = useServerCanteen(),
+    { send, busy, writeError } = useCanteenWrite(reload),
     [refund, setRefund] = useState<Sale | null>(null);
+  if (!s)
+    return <Loading title="Canteen · Sales & Refunds" error={error} retry={() => void reload()} />;
+  async function decide(id: string, saleId: string, approve: boolean) {
+    if (approve) {
+      // The drawer check uses records read just now, not what was on screen.
+      const fresh = await reload();
+      if (!fresh) return;
+      const problem = refundDrawerProblem(fresh, saleId, emp.id);
+      if (problem) return void toast.error(problem);
+    }
+    const data = { refundId: id, decision: approve ? ("Approve" as const) : ("Reject" as const) };
+    if (await send(data, () => decideRefundFn({ data })))
+      toast.success(approve ? "Refund approved" : "Refund rejected");
+  }
   return (
     <Frame title="Canteen · Sales & Refunds">
+      <WriteError message={writeError} onReload={() => void reload()} />
       <Card title="Sales register">
         <DataTable
           rows={s.sales}
@@ -836,18 +914,16 @@ export function CanteenSalesPage() {
                   <div className="flex flex-wrap gap-2">
                     <Button
                       variant="outline"
-                      onClick={() =>
-                        notify(canteen.decideRefund(r.id, true, emp.id), "Refund approved")
-                      }
+                      disabled={busy}
+                      onClick={() => void decide(r.id, r.saleId, true)}
                     >
                       <Check />
                       Approve
                     </Button>
                     <Button
                       variant="outline"
-                      onClick={() =>
-                        notify(canteen.decideRefund(r.id, false, emp.id), "Refund rejected")
-                      }
+                      disabled={busy}
+                      onClick={() => void decide(r.id, r.saleId, false)}
                     >
                       <X />
                       Reject
@@ -875,29 +951,27 @@ export function CanteenSalesPage() {
           </DialogHeader>
           <form
             className="space-y-4"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               if (!refund) return;
               const f = new FormData(e.currentTarget);
-              if (
-                notify(
-                  canteen.requestRefund(
-                    refund.id,
-                    String(f.get("reason")),
-                    f.get("restock") === "on",
-                    emp.id,
-                  ),
-                  "Refund submitted for independent approval",
-                )
-              )
+              const data = {
+                saleId: refund.id,
+                reason: String(f.get("reason")),
+                restock: f.get("restock") === "on",
+              };
+              if (await send(data, () => requestRefundFn({ data }))) {
+                toast.success("Refund submitted for independent approval");
                 setRefund(null);
+              }
             }}
           >
+            <WriteError message={writeError} onReload={() => void reload()} />
             <Field label="Refund reason" name="reason" required />
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="restock" /> Unopened / safe food returned to stock
             </label>
-            <Button type="submit">
+            <Button type="submit" disabled={busy}>
               <RotateCcw /> Submit refund request
             </Button>
           </form>
@@ -909,8 +983,10 @@ export function CanteenSalesPage() {
 
 export function CanteenShiftsPage() {
   const emp = useEmployeeCtx(),
-    s = useCanteen((x) => x),
-    shift = openShift(emp.id, s),
+    { s, error, reload } = useServerCanteen();
+  if (!s)
+    return <Loading title="Canteen · Cash Shifts" error={error} retry={() => void reload()} />;
+  const shift = openShift(emp.id, s),
     totals = shift ? shiftTotals(shift, s) : null;
   return (
     <Frame title="Canteen · Cash Shifts">
@@ -918,15 +994,15 @@ export function CanteenShiftsPage() {
         <Card title={shift ? "Close current shift" : "Open cash shift"}>
           <form
             className="grid gap-3 sm:grid-cols-3"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
-              notify(
-                shift
-                  ? canteen.close(emp.id, Number(f.get("cash")), String(f.get("note")))
-                  : canteen.open(emp.id, Number(f.get("cash"))),
-                shift ? "Shift closed" : "Shift opened",
-              );
+              const cash = Number(f.get("cash")),
+                note = String(f.get("note"));
+              if (!shift) return void notify(canteen.open(emp.id, cash), "Shift opened");
+              // Close against what the server holds now, including other tills and tabs.
+              const fresh = await reload();
+              if (fresh) notify(canteen.close(emp.id, cash, note, fresh), "Shift closed");
             }}
           >
             {totals && (
@@ -992,12 +1068,14 @@ export function CanteenShiftsPage() {
                 ) : x.closedAt && can(emp, "canteen.reports") && can(emp, "finance.entry") ? (
                   <Button
                     variant="outline"
-                    onClick={async () =>
-                      notify(
-                        await canteen.submitSettlement(x.id, emp.id),
-                        "Settlement sent to Accounts approval",
-                      )
-                    }
+                    onClick={async () => {
+                      const fresh = await reload();
+                      if (fresh)
+                        notify(
+                          await canteen.submitSettlement(x.id, emp.id, fresh),
+                          "Settlement sent to Accounts approval",
+                        );
+                    }}
                   >
                     Submit settlement
                   </Button>
@@ -1014,9 +1092,10 @@ export function CanteenShiftsPage() {
 
 export function CanteenReportsPage() {
   const emp = useEmployeeCtx(),
-    s = useCanteen((x) => x),
+    { s, error, reload } = useServerCanteen(),
     [from, setFrom] = useState(today().slice(0, 7) + "-01"),
     [to, setTo] = useState(today());
+  if (!s) return <Loading title="Canteen · Reports" error={error} retry={() => void reload()} />;
   const sales = s.sales.filter((x) => dateOf(x.date) >= from && dateOf(x.date) <= to);
   const refunds = s.refunds.filter(
     (r) => r.status === "Approved" && dateOf(r.date ?? "") >= from && dateOf(r.date ?? "") <= to,
@@ -1126,8 +1205,7 @@ export function CanteenReportsPage() {
   );
 }
 
-export function CanteenHistory({ personId }: { personId: string }) {
-  const s = useCanteen((x) => x);
+export function CanteenHistory({ personId, s }: { personId: string; s: CanteenState }) {
   return (
     <div className="space-y-5">
       <Card title="Wallet transactions">
@@ -1159,8 +1237,12 @@ export function CanteenHistory({ personId }: { personId: string }) {
   );
 }
 export function CanteenStudentRecord({ id }: { id: string }) {
-  const s = useCanteen((x) => x),
-    w = s.wallets.find((x) => x.personId === id);
+  const { s, error, reload, moneyView } = useServerCanteen();
+  if (error) return <ServerDataNotice message={error} onRetry={() => void reload()} />;
+  if (!s) return <p className="text-sm text-muted-foreground">Loading canteen records…</p>;
+  if (!moneyView)
+    return <p className="text-sm text-muted-foreground">Your role cannot view canteen wallets.</p>;
+  const w = s.wallets.find((x) => x.personId === id);
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3">
@@ -1176,16 +1258,21 @@ export function CanteenStudentRecord({ id }: { id: string }) {
           value={w?.dailyLimit ? taka(w.dailyLimit) : "Not set"}
         />
       </div>
-      <CanteenHistory personId={id} />
+      <CanteenHistory personId={id} s={s} />
     </div>
   );
 }
 export function PortalCanteenPage() {
-  const student = usePortalStudent();
+  // Guardians have no server read yet. Browser figures would be wrong, so none are shown.
   return (
     <div className="space-y-5">
       <PageHeader title="Canteen" />
-      <CanteenStudentRecord id={student.id} />
+      <Card title="Wallet and purchases">
+        <p className="text-sm text-muted-foreground">
+          Canteen balance and purchase history are not available in the portal yet. Please ask the
+          school canteen counter.
+        </p>
+      </Card>
     </div>
   );
 }

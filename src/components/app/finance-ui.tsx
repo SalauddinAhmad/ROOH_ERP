@@ -1122,7 +1122,15 @@ function OpeningBalanceCard({
 }
 
 /** Shown in place of balances and rows when the server read failed. Nothing old is shown under it. */
-export function ServerDataNotice({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function ServerDataNotice({
+  message,
+  onRetry,
+  retryLabel = "Try again",
+}: {
+  message: string;
+  onRetry: () => void;
+  retryLabel?: string;
+}) {
   return (
     <div
       role="alert"
@@ -1130,7 +1138,7 @@ export function ServerDataNotice({ message, onRetry }: { message: string; onRetr
     >
       <span>{message}</span>
       <button type="button" onClick={onRetry} className="font-semibold underline">
-        Try again
+        {retryLabel}
       </button>
     </div>
   );

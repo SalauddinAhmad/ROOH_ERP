@@ -28,11 +28,13 @@ import {
   blockedItemProblem,
   cartProblem,
   dailyLimitProblem,
+  menuItemProblem,
   money,
   refundDecisionProblem,
   stockDelta,
   topUpProblem,
   walletProblem,
+  type MenuItemInput,
   type StockKind,
 } from "./canteen-rules";
 
@@ -448,9 +450,17 @@ export async function requestRefund(
       .for("update");
     if (!sale || sale.refunded) return fail("Sale already refunded or a request is pending");
     const [open] = await tx
-      .select({ id: canteenRefunds.id })
+      .select()
       .from(canteenRefunds)
       .where(and(eq(canteenRefunds.saleId, sale.id), sql`${canteenRefunds.status} <> 'Rejected'`));
+    // The same person sending the same request again (double click, retry) gets the first one back.
+    if (
+      open?.status === "Pending" &&
+      open.requestedBy === actor.employeeId &&
+      open.reason === input.reason.trim() &&
+      open.restock === input.restock
+    )
+      return { ok: true, id: open.id, replayed: true };
     if (open) return fail("Sale already refunded or a request is pending");
     if (await periodClosed(tx, sale.day)) return fail("The sale's accounting period is closed");
     if (!input.reason.trim()) return fail("Refund reason is required");
@@ -488,6 +498,10 @@ export async function decideRefund(
       .from(canteenRefunds)
       .where(eq(canteenRefunds.id, input.refundId))
       .for("update");
+    // The same decider repeating the same decision has nothing left to do: no second credit or restock.
+    const wanted = input.decision === "Approve" ? "Approved" : "Rejected";
+    if (refund?.status === wanted && refund.decidedBy === actor.employeeId)
+      return { ok: true, id: refund.id, replayed: true };
     if (!refund || refund.status !== "Pending") return fail("Refund is no longer pending");
     const [sale] = await tx
       .select()
@@ -575,4 +589,166 @@ export async function decideRefund(
     );
     return { ok: true, id: refund.id };
   });
+}
+
+/**
+ * Creates a menu item, or edits one. Stock is never set here: it changes only through stock moves and
+ * sales. Sending the same new item again returns the first one.
+ */
+export async function saveMenuItem(
+  input: MenuItemInput & { id?: string | undefined },
+  identity: StaffIdentity,
+): Promise<CanteenResult> {
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const actor = await loadActor(tx, identity, "canteen.stock");
+    if (!actor) return fail("You do not have permission for this canteen action");
+    const problem = menuItemProblem(input);
+    if (problem) return fail(problem);
+    const name = input.name.trim();
+    await lockKey(tx, "canteen-item", name.toLowerCase());
+    const [same] = await tx
+      .select()
+      .from(canteenItems)
+      .where(sql`lower(${canteenItems.name}) = lower(${name})`);
+    const values = {
+      name,
+      category: input.category.trim(),
+      price: String(money(input.price)),
+      cost: String(money(input.cost)),
+      reorder: input.reorder,
+      allergens: input.allergens.trim(),
+      active: input.active,
+    };
+    if (same && same.id !== input.id) {
+      const identical =
+        !input.id &&
+        same.category === values.category &&
+        num(same.price) === money(input.price) &&
+        num(same.cost) === money(input.cost) &&
+        same.reorder === values.reorder &&
+        same.allergens === values.allergens &&
+        same.active === values.active;
+      return identical
+        ? { ok: true, id: same.id, replayed: true }
+        : fail("This menu item already exists");
+    }
+    let id = input.id;
+    if (id) {
+      const updated = await tx
+        .update(canteenItems)
+        .set(values)
+        .where(eq(canteenItems.id, id))
+        .returning({ id: canteenItems.id });
+      if (!updated.length) return fail("Menu item not found");
+    } else {
+      id = newId("FOOD");
+      await tx.insert(canteenItems).values({ id, ...values });
+    }
+    await audit(tx, actor.employeeId, "canteen.item_saved", "canteen_items", id, {
+      name,
+      price: money(input.price),
+      active: input.active,
+    });
+    return { ok: true, id };
+  });
+}
+
+/**
+ * Everything the canteen screens show, read from the server. Menu and stock moves need
+ * module.canteen; wallets, sales and refunds also need a canteen money permission.
+ */
+export async function loadCanteen(identity: StaffIdentity) {
+  const perms = serverPermsOf(identity.role);
+  if (!perms.includes("module.canteen"))
+    return { ok: false as const, message: "You do not have permission to view the canteen" };
+  const moneyView = (
+    ["canteen.sell", "canteen.wallet", "canteen.refund", "canteen.reports"] as const
+  ).some((p) => perms.includes(p));
+  const { db } = getDb();
+  const items = await db.select().from(canteenItems).orderBy(canteenItems.name);
+  const moves = await db.select().from(canteenStockMoves).orderBy(canteenStockMoves.at);
+  const wallets = moneyView ? await db.select().from(canteenWallets) : [];
+  const entries = moneyView
+    ? await db.select().from(canteenWalletEntries).orderBy(canteenWalletEntries.at)
+    : [];
+  const sales = moneyView ? await db.select().from(canteenSales).orderBy(canteenSales.at) : [];
+  const lines = moneyView ? await db.select().from(canteenSaleLines) : [];
+  const refunds = moneyView
+    ? await db.select().from(canteenRefunds).orderBy(canteenRefunds.requestedAt)
+    : [];
+  return {
+    ok: true as const,
+    moneyView,
+    serverNow: new Date().toISOString(),
+    items: items.map((i) => ({
+      id: i.id,
+      name: i.name,
+      category: i.category,
+      price: num(i.price),
+      cost: num(i.cost),
+      stock: i.stock,
+      reorder: i.reorder,
+      allergens: i.allergens,
+      active: i.active,
+    })),
+    moves: moves.map((m) => ({
+      id: m.id,
+      itemId: m.itemId,
+      qty: m.qty,
+      kind: m.kind,
+      ref: m.ref,
+      byId: m.byId,
+      at: m.at.toISOString(),
+    })),
+    wallets: wallets.map((w) => ({
+      personId: w.personId,
+      studentId: w.studentId,
+      balance: num(w.balance),
+      frozen: w.frozen,
+      dailyLimit: num(w.dailyLimit),
+      blockedItems: w.blockedItems as string[],
+    })),
+    entries: entries.map((e) => ({
+      id: e.id,
+      personId: e.personId,
+      kind: e.kind,
+      amount: num(e.amount),
+      ref: e.ref,
+      byId: e.byId,
+      at: e.at.toISOString(),
+    })),
+    sales: sales.map((x) => ({
+      id: x.id,
+      day: x.day,
+      personId: x.personId,
+      studentId: x.studentId,
+      mode: x.mode,
+      total: num(x.total),
+      tendered: num(x.tendered),
+      change: num(x.change),
+      refunded: x.refunded,
+      byId: x.byId,
+      at: x.at.toISOString(),
+      lines: lines
+        .filter((l) => l.saleId === x.id)
+        .map((l) => ({
+          itemId: l.itemId,
+          name: l.name,
+          qty: l.qty,
+          price: num(l.price),
+          cost: num(l.cost),
+        })),
+    })),
+    refunds: refunds.map((r) => ({
+      id: r.id,
+      saleId: r.saleId,
+      reason: r.reason,
+      restock: r.restock,
+      status: r.status,
+      requestedBy: r.requestedBy,
+      decidedBy: r.decidedBy,
+      decidedAt: r.decidedAt ? r.decidedAt.toISOString() : null,
+    })),
+  };
 }

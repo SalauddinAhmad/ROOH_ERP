@@ -106,3 +106,31 @@ export const decideRefundFn = createServerFn({ method: "POST" })
     const { decideRefund } = await import("./canteen.server");
     return decideRefund(data, context.staff);
   });
+
+export const saveMenuItemFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: ID.optional(),
+        name: z.string().trim().min(1).max(120),
+        category: z.string().trim().min(1).max(80),
+        price: z.number().positive().max(10_000_000),
+        cost: z.number().min(0).max(10_000_000),
+        reorder: z.number().int().min(0).max(1_000_000),
+        allergens: z.string().max(200),
+        active: z.boolean(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { saveMenuItem } = await import("./canteen.server");
+    return saveMenuItem(data, context.staff);
+  });
+
+export const loadCanteenFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff()])
+  .handler(async ({ context }) => {
+    const { loadCanteen } = await import("./canteen.server");
+    return loadCanteen(context.staff);
+  });
