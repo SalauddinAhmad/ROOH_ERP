@@ -147,6 +147,13 @@ Not done or not verified:
 - Server logs for database errors include query values (names, phones, password hashes); the browser never gets them. | M
 - Still browser-only: Settings, Admission Leads, Talent, Store/Ops, Workflow; parts of HR, Payroll, Finance heads. | H
 
+## Wave 3 deployment checks (`feat/erp-server-wave3`; not merged, not deployed)
+- Migration `0037` replaces the unique keys that the live exam behaviour and class-performance saves use. Deploy when nobody is entering exam data. A rollback restores the old build but not the old keys, so fix forward.
+- Migrations `0053` and `0054` add unique indexes with no pre-check. Run these read-only queries on production first; each must return no rows:
+  - `select template_id, due_on from wf_tasks where template_id is not null group by 1,2 having count(*) > 1;`
+  - `select employee_id from resignations where status = 'Pending' group by 1 having count(*) > 1;`
+  - `select employee_id from salary_changes where status = 'Pending' group by 1 having count(*) > 1;`
+
 ## Functionality gaps
 Thermal receipt layout; staff CSV import page (the command `scripts/staff-import.ts` exists); biometric attendance; real SMS; multi-computer sync; real data migration; absence reason tracker (partial); fee advance wallet; CSV row-level error report; policy sign-offs.
 

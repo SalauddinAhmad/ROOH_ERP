@@ -4,7 +4,7 @@ Server addresses, credentials and secrets are deliberately not in this skill. Re
 
 ## Repository and hosting
 - GitHub: `SalauddinAhmad/ROOH_ERP`, branch `main`. Lovable works on a different repository, `academy-anchor-hub`; the two no longer exchange commits (see "Upstream auto-sync"). **Never** force-push or rewrite pushed history.
-- Live: https://portal.roohschool.edu.bd — school VPS, Caddy 2 (auto HTTPS) → Node server on 127.0.0.1:3000 (systemd `rooh-erp`) → PostgreSQL 17 in Docker, firewalled.
+- Live: https://erp.roohschool.edu.bd — school VPS, Caddy 2 (auto HTTPS) → Node server on 127.0.0.1:3000 (systemd `rooh-erp`) → PostgreSQL 17 in Docker, firewalled.
 
 ## New PC or new Claude account
 The repository is enough to continue: `docs/NEW_PC_SETUP.md` (owner, Bengali) and section 0 of `docs/CLAUDE_HANDOVER.md` (Claude). Keep section 0 current when the working branch or next step changes. Anything worth remembering goes into the repository, not into chat or local memory.

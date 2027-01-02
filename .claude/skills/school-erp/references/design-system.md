@@ -142,7 +142,7 @@ Subtle only: `transition`, `active:scale-[0.98]` (buttons) / `active:scale-95` (
 - Address: House 35, Road 05, Sector 13, Uttara, Dhaka-1230
 - Phone: +880 1317-247472
 - Web: www.roohschool.edu.bd
-- Portal: https://portal.roohschool.edu.bd
+- Portal: https://erp.roohschool.edu.bd
 - Office hours (portal data): Sun–Thu, 8:00 AM – 2:30 PM
 - Accounts helpline in `portal-data.ts` is still a placeholder (`+880 1XXX-XXXXXX`); ask the school, never invent a number.
 

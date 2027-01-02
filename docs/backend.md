@@ -17,7 +17,7 @@ PostgreSQL listens on 127.0.0.1 only — never open port 5432 to the internet.
 `deploy.sh` loads `.env` and runs `drizzle-kit migrate` (files in `drizzle/`) before building.
 
 ## Check
-`curl https://portal.roohschool.edu.bd/api/health` → `{"app":"ok","database":"ok"}`
+`curl https://erp.roohschool.edu.bd/api/health` → `{"app":"ok","database":"ok"}`
 
 ## Nightly backup
 ```bash

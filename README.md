@@ -1,6 +1,6 @@
 # ROOH School ERP
 
-School ERP for ROOH International School (Uttara, Dhaka): a staff panel (`/staff`) and a guardian/student portal (`/portal`). Self-hosted on the school's own VPS. Live: https://portal.roohschool.edu.bd
+School ERP for ROOH International School (Uttara, Dhaka): a staff panel (`/staff`) and a guardian/student portal (`/portal`). Self-hosted on the school's own VPS. Live: https://erp.roohschool.edu.bd
 
 This repository is the master copy. A new PC or a new Claude account needs only this repository to continue the work.
 

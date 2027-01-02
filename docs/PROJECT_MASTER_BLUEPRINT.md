@@ -126,7 +126,7 @@ deploy.sh            atomic build + health check + rollback
 
 | Item | Value |
 |---|---|
-| Live URL | https://portal.roohschool.edu.bd |
+| Live URL | https://erp.roohschool.edu.bd |
 | VPS | Hostinger KVM 2, Ubuntu 24.04, `187.77.132.128` |
 | App dir | `/var/www/rooh-erp/app` (`.env` chmod 600, holds `DATABASE_URL`) |
 | Service | `systemctl restart rooh-erp` · logs `journalctl -u rooh-erp` |

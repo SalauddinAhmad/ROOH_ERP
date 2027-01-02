@@ -10,7 +10,7 @@ Browser (React 19 SPA after SSR hydrate)
            │
 Nitro node-server (.output/server/index.mjs) on 127.0.0.1:3000, systemd "rooh-erp"
            │
-Caddy 2 (HTTPS, auto TLS) ← portal.roohschool.edu.bd
+Caddy 2 (HTTPS, auto TLS) ← erp.roohschool.edu.bd
            │
 PostgreSQL 17 (Docker, host port mapped, firewalled) via Drizzle
            │
