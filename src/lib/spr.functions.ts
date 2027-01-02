@@ -145,6 +145,32 @@ export const approveReceiptFn = createServerFn({ method: "POST" })
     return approveReceipt(context.staff, data.id);
   });
 
+export const addItemFn = createServerFn({ method: "POST" })
+  .middleware(ACADEMICS)
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        title: z.string().max(200),
+        category: z.string().max(100),
+        price: z.number(),
+        qty: z.number(),
+        idempotencyKey: KEY,
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { addItem } = await import("./spr.server");
+    return addItem(context.staff, data);
+  });
+
+export const setFinePerDayFn = createServerFn({ method: "POST" })
+  .middleware(ACADEMICS)
+  .inputValidator((d: unknown) => z.object({ rate: z.number().int().min(0).max(1000) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { setFinePerDay } = await import("./spr.server");
+    return setFinePerDay(context.staff, data.rate);
+  });
+
 export const editItemFn = createServerFn({ method: "POST" })
   .middleware(ACADEMICS)
   .inputValidator((d: unknown) =>

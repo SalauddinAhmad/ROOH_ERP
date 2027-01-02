@@ -94,6 +94,8 @@ export interface SprData {
   receipts: StoreReceipt[];
   sales: Sale[];
   issues: Issue[];
+  /** Library late fine in taka per day. */
+  finePerDay: number;
 }
 export const EMPTY_SPR: SprData = {
   halaqas: [],
@@ -105,6 +107,7 @@ export const EMPTY_SPR: SprData = {
   receipts: [],
   sales: [],
   issues: [],
+  finePerDay: 10,
 };
 
 /** Books lent and not yet returned (stock still in hand = qty − these). */
@@ -113,11 +116,15 @@ export const outOnLoan = (
   s: { issues: readonly Pick<Issue, "itemId" | "qty" | "returnedOn">[] },
 ) => s.issues.filter((i) => i.itemId === itemId && !i.returnedOn).reduce((a, i) => a + i.qty, 0);
 
-/** Fine rule: ৳10 per day late. Staff see it as the suggested fine on Item Return. */
+/**
+ * Fine rule: ৳10 per day late unless the Super Admin has set another rate. Staff see it as the
+ * suggested fine on Item Return.
+ */
 export const FINE_PER_DAY = 10;
-export const lateFine = (dueDate: string, returnDate: string) =>
+export const MAX_FINE_PER_DAY = 1000;
+export const lateFine = (dueDate: string, returnDate: string, perDay = FINE_PER_DAY) =>
   Math.max(0, Math.round((new Date(returnDate).getTime() - new Date(dueDate).getTime()) / DAY_MS)) *
-  FINE_PER_DAY;
+  perDay;
 
 export const MAX_FINE = 100_000;
 export const MAX_ISSUE_QTY = 20;

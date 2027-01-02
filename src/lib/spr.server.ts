@@ -15,6 +15,7 @@ import {
   libraryItems,
   libraryReceipts,
   librarySales,
+  librarySettings,
   sprDailyLogs,
   sprHalaqaMembers,
   sprHalaqas,
@@ -28,7 +29,9 @@ import { today } from "./dates";
 import { CURRENT_SESSION, SESSIONS } from "./student-store";
 import {
   EMPTY_SPR,
+  FINE_PER_DAY,
   MAX_FINE,
+  MAX_FINE_PER_DAY,
   MAX_ISSUE_QTY,
   MAX_SALE_QTY,
   PROGRAMS,
@@ -458,6 +461,73 @@ export async function approveReceipt(actor: StaffIdentity, id: string): Promise<
   });
 }
 
+/**
+ * Adds a book typed in on the Library Items page. One active item per title: the catalogue lock is
+ * taken before the title is checked, the same lock an approved Store receipt uses.
+ */
+export async function addItem(
+  actor: StaffIdentity,
+  d: { title: string; category: string; price: number; qty: number; idempotencyKey: string },
+): Promise<SprResult> {
+  const problem = itemProblem(d, 0);
+  if (problem) return deny(problem);
+  return write(actor, async (tx) => {
+    await lock(tx, "library_catalogue");
+    const [before] = await tx
+      .select({ id: libraryItems.id })
+      .from(libraryItems)
+      .where(eq(libraryItems.idempotencyKey, d.idempotencyKey));
+    if (before) return { ok: true as const, id: before.id, replayed: true };
+    const [same] = await tx
+      .select({ id: libraryItems.id })
+      .from(libraryItems)
+      .where(and(sameText(libraryItems.title, d.title), isNull(libraryItems.archivedAt)))
+      .limit(1);
+    if (same) return deny(`This title is already in the library (${same.id})`);
+    const id = newId("LI");
+    const item = {
+      title: d.title.trim(),
+      category: d.category.trim(),
+      price: d.price.toFixed(2),
+      qty: d.qty,
+    };
+    await tx.insert(libraryItems).values({ id, ...item, idempotencyKey: d.idempotencyKey });
+    await audit(tx, actor, "library.item_added", "library_items", id, item);
+    return done(id);
+  });
+}
+
+async function finePerDay(db: Conn): Promise<number> {
+  const [row] = await db
+    .select({ rate: librarySettings.finePerDay })
+    .from(librarySettings)
+    .where(eq(librarySettings.id, 1));
+  return row?.rate ?? FINE_PER_DAY;
+}
+
+/** Changes the library late fine. Super Admin only. */
+export async function setFinePerDay(actor: StaffIdentity, rate: number): Promise<SprResult> {
+  if (actor.role !== "super_admin") return deny("Only the Super Admin can change the late fine");
+  if (!Number.isInteger(rate) || rate < 0 || rate > MAX_FINE_PER_DAY)
+    return deny(`Late fine must be a whole number from 0 to ${MAX_FINE_PER_DAY}`);
+  return write(actor, async (tx) => {
+    await lock(tx, "library_settings");
+    const before = await finePerDay(tx);
+    await tx
+      .insert(librarySettings)
+      .values({ id: 1, finePerDay: rate, updatedBy: actor.employeeId })
+      .onConflictDoUpdate({
+        target: librarySettings.id,
+        set: { finePerDay: rate, updatedBy: actor.employeeId, updatedAt: new Date() },
+      });
+    await audit(tx, actor, "library.fine_rate_set", "library_settings", "1", {
+      before,
+      after: rate,
+    });
+    return done();
+  });
+}
+
 /** Every change of an item's stock, loans or sales goes through this row lock. */
 async function lockItem(tx: Tx, id: string) {
   const [row] = await tx
@@ -668,7 +738,7 @@ export async function returnIssue(
     if (!issue) return deny("Issue ID not found");
     if (issue.returnedOn) return deny("Already returned");
     if (d.returnedOn < issue.issueDate) return deny("Return date can’t be before issue date");
-    const ruleFine = lateFine(issue.dueDate, d.returnedOn);
+    const ruleFine = lateFine(issue.dueDate, d.returnedOn, await finePerDay(tx));
     await tx
       .update(libraryIssues)
       .set({
@@ -830,6 +900,7 @@ export async function sprData(actor: StaffIdentity): Promise<SprData> {
     })),
     sales: sales.map(saleOut),
     issues: issues.map(issueOut),
+    finePerDay: await finePerDay(db),
   };
 }
 

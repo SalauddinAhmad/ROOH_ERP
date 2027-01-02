@@ -3291,12 +3291,29 @@ export const libraryItems = pgTable(
     category: text("category").notNull(),
     qty: integer("qty").notNull(),
     price: numeric("price", { precision: 12, scale: 2 }).notNull(),
+    /** Set for a book added on the Library Items page, so a retried submit adds it once. */
+    idempotencyKey: text("idempotency_key").unique(),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     ...stamps,
   },
   (t) => [
     check("library_items_qty_ck", sql`${t.qty} >= 0`),
     check("library_items_price_ck", sql`${t.price} >= 0`),
+  ],
+);
+
+/** One row only (id = 1). Without a row the late fine is the default in spr-rules.ts. */
+export const librarySettings = pgTable(
+  "library_settings",
+  {
+    id: integer("id").primaryKey(),
+    finePerDay: integer("fine_per_day").notNull().default(10),
+    updatedBy: text("updated_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("library_settings_singleton_ck", sql`${t.id} = 1`),
+    check("library_settings_fine_ck", sql`${t.finePerDay} between 0 and 1000`),
   ],
 );
 

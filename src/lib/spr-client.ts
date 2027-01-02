@@ -7,6 +7,7 @@ import { sessionKeyStore, writeOnce } from "./canteen-write";
 import {
   addClubFn,
   addHalaqaFn,
+  addItemFn,
   approveReceiptFn,
   editItemFn,
   enrollMembersFn,
@@ -18,6 +19,7 @@ import {
   saveDailyFn,
   saveTargetsFn,
   sellItemFn,
+  setFinePerDayFn,
   setHalaqaStudentsFn,
   setMemberActiveFn,
   sprDataFn,
@@ -179,6 +181,9 @@ export const spr = {
   setMemberActive: (d: { clubId: string; studentId: string; session: string; active: boolean }) =>
     send(() => setMemberActiveFn({ data: d })),
   approveReceipt: (id: string) => send(() => approveReceiptFn({ data: { id } })),
+  addItem: (d: { title: string; category: string; price: number; qty: number }) =>
+    sendOnce({ book: d }, (idempotencyKey) => addItemFn({ data: { ...d, idempotencyKey } })),
+  setFinePerDay: (rate: number) => send(() => setFinePerDayFn({ data: { rate } })),
   editItem: (
     id: string,
     d: { title: string; category: string; price: number; qty: number; seenQty: number },

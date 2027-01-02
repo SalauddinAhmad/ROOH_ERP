@@ -287,3 +287,80 @@ describe("Library", () => {
     expect((await server.studentSpr(admin, "S-9"))!.issues).toEqual([]);
   });
 });
+
+describe("Add Book and the late fine rate", () => {
+  const book = { title: "Seerah Stories", category: "Islamic", price: 250, qty: 3 };
+  const chairman: StaffIdentity = { employeeId: "emp-1", name: "Chairman", role: "super_admin" };
+
+  it("adds a title once, also when the same submit is retried", async () => {
+    expect(await server.addItem(hr, { ...book, idempotencyKey: "book-key-0001" })).toMatchObject({
+      ok: false,
+    });
+    expect(
+      await server.addItem(teacher, { ...book, title: "  ", idempotencyKey: "book-key-0002" }),
+    ).toMatchObject({ message: "Title is required (max 120 characters)" });
+    const id = idOf(await server.addItem(teacher, { ...book, idempotencyKey: "book-key-0003" }));
+    expect(await server.addItem(teacher, { ...book, idempotencyKey: "book-key-0003" })).toEqual({
+      ok: true,
+      id,
+      replayed: true,
+    });
+    expect(
+      await server.addItem(teacher, {
+        ...book,
+        title: "seerah stories ",
+        idempotencyKey: "book-key-0004",
+      }),
+    ).toMatchObject({ message: `This title is already in the library (${id})` });
+    expect((await server.sprData(teacher)).items.find((i) => i.id === id)).toEqual({
+      id,
+      ...book,
+    });
+    expect(
+      await count(
+        `SELECT count(*)::int AS n FROM audit_log WHERE action = 'library.item_added' AND entity_id = '${id}'`,
+      ),
+    ).toBe(1);
+  });
+
+  it("charges ৳10 a day until the Super Admin sets another rate", async () => {
+    await pg.query(
+      `INSERT INTO employees (employee_id, name, role, login_active) VALUES ('emp-1', 'Chairman', 'super_admin', true)`,
+    );
+    expect((await server.sprData(teacher)).finePerDay).toBe(10);
+    for (const who of [teacher, accounts, hr])
+      expect(await server.setFinePerDay(who, 5)).toMatchObject({
+        message: "Only the Super Admin can change the late fine",
+      });
+    expect(await server.setFinePerDay(chairman, -1)).toMatchObject({ ok: false });
+    expect(await server.setFinePerDay(chairman, 2.5)).toMatchObject({ ok: false });
+    expect(await server.setFinePerDay(chairman, 25)).toEqual({ ok: true });
+    expect((await server.sprData(teacher)).finePerDay).toBe(25);
+    expect(lateFine("2026-10-08", "2026-10-11", 25)).toBe(75);
+
+    const id = idOf(
+      await server.addItem(teacher, {
+        ...book,
+        title: "Nahw Primer",
+        idempotencyKey: "book-key-0005",
+      }),
+    );
+    const issue = idOf(
+      await server.issueItem(teacher, {
+        kind: "Student",
+        personId: "S-1",
+        itemId: id,
+        qty: 1,
+        issueDate: "2026-10-01",
+        dueDate: "2026-10-08",
+        idempotencyKey: "fine-issue-001",
+      }),
+    );
+    expect(
+      await server.returnIssue(teacher, { id: issue, returnedOn: "2026-10-11", fine: 75 }),
+    ).toMatchObject({ ok: true });
+    expect(
+      await count(`SELECT rule_fine::int AS n FROM library_issues WHERE id = '${issue}'`),
+    ).toBe(75);
+  });
+});
