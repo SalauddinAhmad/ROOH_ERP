@@ -9,7 +9,9 @@ import { ipAttempts } from "./db/schema";
 
 // Real SQL on an in-memory PostgreSQL with every committed migration applied.
 const pg = new PGlite();
-const testDb = drizzle(pg, { schema });
+// What the code hands to the driver. PGlite accepts a Date here; postgres.js, used live, does not.
+const bound: unknown[] = [];
+const testDb = drizzle(pg, { schema, logger: { logQuery: (_q, params) => bound.push(...params) } });
 vi.mock("./db/client.server", () => ({
   getDb: () => ({ db: testDb }),
   dbConfigured: () => true,
@@ -31,6 +33,15 @@ beforeAll(async () => {
 }, 60_000);
 
 describe("per-IP attempt limit", () => {
+  it("never hands the driver a Date object, including when it prunes", async () => {
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    bound.length = 0;
+    await allowAttempt("10.9.0.1", 500_000);
+    random.mockRestore();
+    expect(bound.length).toBeGreaterThan(3);
+    expect(bound.filter((p) => p instanceof Date)).toEqual([]);
+  });
+
   it("allows up to the limit, then refuses until the window passes", async () => {
     const t = 1_000_000;
     const ip = "10.1.0.1";

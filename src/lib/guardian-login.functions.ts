@@ -47,59 +47,76 @@ export const listGuardianLoginsFn = createServerFn({ method: "GET" })
     return { rows: (await listGuardianLogins(context.staff)) ?? [] };
   });
 
+/** These two calls are public: a server fault is logged here and never described to the caller. */
+function signInFailed(e: unknown) {
+  console.error("[guardian] sign-in failed", e);
+  return {
+    ok: false as const,
+    message: "Sign in is not working right now. Please try again later.",
+  };
+}
+
 export const guardianSignInFn = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z.object({ studentId: sid, password: z.string().min(1).max(200) }).parse(d),
   )
   .handler(async ({ data }) => {
-    const { allowAttempt } = await import("./ip-limit.server");
-    if (!(await allowAttempt(getRequestIP({ xForwardedFor: true }) ?? null)))
-      return {
-        ok: false as const,
-        message: "Too many attempts from this network. Please wait a few minutes.",
-      };
-    const { guardianSignIn } = await import("./guardian-login.server");
-    const r = await guardianSignIn(data.studentId, data.password);
-    if (!r.ok) return r;
-    // A phone that is not yet verified gets a code first. No portal session is issued until the code is right.
-    if (!r.phoneVerified) {
-      const { startGuardianOtp } = await import("./sms-otp.server");
-      const otp = await startGuardianOtp(r.studentId);
-      if (otp.kind === "failed") return { ok: false as const, message: otp.message };
-      if (otp.kind === "sent")
+    try {
+      const { allowAttempt } = await import("./ip-limit.server");
+      if (!(await allowAttempt(getRequestIP({ xForwardedFor: true }) ?? null)))
         return {
-          ok: true as const,
-          studentId: r.studentId,
-          phoneVerified: false,
-          needCode: true as const,
-          phone: otp.maskedPhone,
+          ok: false as const,
+          message: "Too many attempts from this network. Please wait a few minutes.",
         };
+      const { guardianSignIn } = await import("./guardian-login.server");
+      const r = await guardianSignIn(data.studentId, data.password);
+      if (!r.ok) return r;
+      // A phone that is not yet verified gets a code first. No portal session is issued until the code is right.
+      if (!r.phoneVerified) {
+        const { startGuardianOtp } = await import("./sms-otp.server");
+        const otp = await startGuardianOtp(r.studentId);
+        if (otp.kind === "failed") return { ok: false as const, message: otp.message };
+        if (otp.kind === "sent")
+          return {
+            ok: true as const,
+            studentId: r.studentId,
+            phoneVerified: false,
+            needCode: true as const,
+            phone: otp.maskedPhone,
+          };
+      }
+      await issueGuardianCookie(r.studentId);
+      return {
+        ok: true as const,
+        studentId: r.studentId,
+        phoneVerified: r.phoneVerified,
+        needCode: false as const,
+        phone: "",
+      };
+    } catch (e) {
+      return signInFailed(e);
     }
-    await issueGuardianCookie(r.studentId);
-    return {
-      ok: true as const,
-      studentId: r.studentId,
-      phoneVerified: r.phoneVerified,
-      needCode: false as const,
-      phone: "",
-    };
   });
 
 /** The second step: the guardian types the code. Public, like sign-in; a wrong code counts against the code. */
 export const guardianVerifyCodeFn = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ studentId: sid, code: z.string().max(12) }).parse(d))
   .handler(async ({ data }) => {
-    const { allowAttempt } = await import("./ip-limit.server");
-    if (!(await allowAttempt(getRequestIP({ xForwardedFor: true }) ?? null)))
-      return {
-        ok: false as const,
-        message: "Too many attempts from this network. Please wait a few minutes.",
-      };
-    const { verifyGuardianOtp } = await import("./sms-otp.server");
-    const r = await verifyGuardianOtp(data.studentId, data.code);
-    if (!r.ok) return r;
-    await issueGuardianCookie(data.studentId);
-    return { ok: true as const };
+    try {
+      const { allowAttempt } = await import("./ip-limit.server");
+      if (!(await allowAttempt(getRequestIP({ xForwardedFor: true }) ?? null)))
+        return {
+          ok: false as const,
+          message: "Too many attempts from this network. Please wait a few minutes.",
+        };
+      const { verifyGuardianOtp } = await import("./sms-otp.server");
+      const r = await verifyGuardianOtp(data.studentId, data.code);
+      if (!r.ok) return r;
+      await issueGuardianCookie(data.studentId);
+      return { ok: true as const };
+    } catch (e) {
+      return signInFailed(e);
+    }
   });
 
 async function issueGuardianCookie(studentId: string): Promise<void> {
