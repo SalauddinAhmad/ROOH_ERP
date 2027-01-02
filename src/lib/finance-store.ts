@@ -682,19 +682,22 @@ async function readServerFinance(request: number): Promise<R> {
 
 type WriteResult = { ok: true } | { ok: false; message: string };
 
-/** Run one server write; on success reload the state. A failed reload hides the old figures. */
+/**
+ * Run one server write, then reload the state whatever the answer: a refusal often means the copy here
+ * is behind, and a dropped connection may have written. A failed reload hides the old figures.
+ */
 async function writeThenReload(write: () => Promise<WriteResult>): Promise<R> {
   let result: WriteResult;
   try {
     result = await write();
   } catch (e) {
+    await loadServerFinance();
     return fail(messageOf(e));
   } finally {
     ledgerChanged();
   }
-  if (!result.ok) return fail(result.message);
   await loadServerFinance();
-  return { ok: true };
+  return result.ok ? { ok: true } : fail(result.message);
 }
 
 // Idempotency keys: one key per identical pending request. A retry of the same request after a dropped

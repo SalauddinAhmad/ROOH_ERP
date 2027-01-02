@@ -9,6 +9,10 @@ const answers: Array<() => Promise<unknown>> = [];
 vi.mock("./finance-state.functions", () => ({
   loadFinanceStateFn: () => answers.shift()!(),
 }));
+const signing: Array<() => Promise<unknown>> = [];
+vi.mock("./finance-karz.functions", () => ({
+  signKarzFn: () => signing.shift()!(),
+}));
 
 const stateWith = (id: string) => ({
   opening: { Cash: 0, Bank: 0, Other: 0 },
@@ -44,6 +48,23 @@ describe("reading petty cash, bills, budgets and Karz", () => {
     release(stateWith("BG-old"));
     expect((await older).ok).toBe(true);
     expect(getFinance().budgets.map((b) => b.id)).toEqual(["BG-new"]);
+  });
+
+  it("reads the server again after a refused or dropped write, so old rows do not stay", async () => {
+    const { signKarz, getFinance, financeRead } = await import("./finance-store");
+    signing.push(async () => ({ ok: false, message: "Already decided" }));
+    answers.push(async () => stateWith("BG-after-refusal"));
+    expect(await signKarz("KZ-1", "HR", "Approved")).toMatchObject({ ok: false });
+    expect(getFinance().budgets.map((b) => b.id)).toEqual(["BG-after-refusal"]);
+
+    // The connection drops and the read fails too: the page must not keep showing the old copy.
+    const down = async () => {
+      throw new Error("down");
+    };
+    signing.push(down);
+    answers.push(down);
+    expect(await signKarz("KZ-1", "HR", "Approved")).toMatchObject({ ok: false });
+    expect(financeRead.failed()).toBe(true);
   });
 
   it("each page reads the server when it opens", () => {
