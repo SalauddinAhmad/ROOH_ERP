@@ -8,7 +8,6 @@ import { ServerState } from "./settings-ui";
 import { useEmployee } from "@/lib/session";
 import { deletionCheck, useHR } from "@/lib/hr-store";
 import { refreshOps, useOpsData } from "@/lib/ops-client";
-import { useOps } from "@/lib/ops-store";
 import type { OpsData, Supplier } from "@/lib/ops-rules";
 
 export function OpsPage(props: {
@@ -105,13 +104,8 @@ export function ServerOpsPage({
   );
 }
 
-/**
- * Suppliers for the procurement pages. `list` is what can be chosen now; `all` also holds suppliers
- * saved in this browser before they moved to the server, so older papers still show a name.
- */
-export function useSuppliers(): { list: Supplier[]; all: Supplier[]; failed: boolean } {
+/** Suppliers that can be quoted now, from the school server. */
+export function useSuppliers(): { list: Supplier[]; loaded: boolean; failed: boolean } {
   const { data, failed } = useOpsData();
-  const older = useOps((s) => s.suppliers);
-  const list = data?.suppliers ?? [];
-  return { list, all: [...list, ...older.filter((o) => !list.some((x) => x.id === o.id))], failed };
+  return { list: data?.suppliers ?? [], loaded: data !== null, failed };
 }

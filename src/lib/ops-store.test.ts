@@ -45,11 +45,3 @@ describe("Routes", () => {
     expect(ops.removeRoute(r.id, "EMP-000").ok).toBe(true);
   });
 });
-
-describe("totals", () => {
-  it("adds VAT and tax to an order", async () => {
-    const { poTotal } = await import("./ops-store");
-    const order = { lines: [{ amount: 1000 }], vatPct: 15, taxPct: 5 };
-    expect(poTotal(order as Parameters<typeof poTotal>[0])).toBe(1200);
-  });
-});

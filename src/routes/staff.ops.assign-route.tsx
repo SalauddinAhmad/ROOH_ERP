@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AssignRoutePage } from "@/components/app/ops-ui";
+import { AssignRoutePage } from "@/components/app/ops-transport-ui";
 
 export const Route = createFileRoute("/staff/ops/assign-route")({
   head: () => ({

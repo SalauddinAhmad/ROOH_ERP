@@ -1,120 +1,11 @@
-// Procurement (requisition → CS → PO → FR → SP, with audit trail) and transport routes, still saved in
-// this browser. Customers, vendors, suppliers, products, sales and purchases are on the school server
-// (ops.server.ts, ops-catalog.server.ts, ops-client.ts); the lists saved here earlier are kept, not
-// read for new work. Approval-order and payment-limit rules here must be enforced the same way by the
-// school's server. Money paid is sent to Finance as a pending entry, so it still needs maker–checker.
+// Transport routes and their riders, still saved in this browser. Everything else of Store &
+// Operations is on the school server; the lists saved here earlier are kept, not read for new work.
 import { createBrowserStore } from "./browser-store";
 import { archiveRow, type WithArchive } from "./archive";
 import { createIdMaker, repairIds } from "./record-ids";
-import { postingError, submitServerExpense } from "./finance-store";
-import type { Deal, Party, Product, Supplier } from "./ops-rules";
+import type { Deal, OpsAuditRow, Party, Product, Supplier } from "./ops-rules";
 import { today } from "./dates";
 
-export type Approval = "Pending" | "Approved" | "Rejected";
-export const UNITS = ["Piece", "Kilogram", "Box", "Ream", "Set", "Litre"] as const;
-export const REQ_STATUS = [
-  "Pending",
-  "Approved",
-  "Rejected",
-  "CS Done",
-  "Ordered",
-  "Closed",
-] as const;
-export interface ReqLine {
-  item: string;
-  description: string;
-  qty: number;
-  unit: string;
-}
-export interface Requisition {
-  id: string;
-  type: "Academic" | "Admin";
-  requester: string;
-  designation: string;
-  campus: string;
-  location: string;
-  priority: "Urgent" | "Regular";
-  expected: string;
-  lines: ReqLine[];
-  file?: { name: string; size: number; type: string } | undefined;
-  status: (typeof REQ_STATUS)[number];
-  createdOn: string;
-  byId: string;
-  checkedBy: string;
-}
-export interface Quote {
-  supplierId: string;
-  brand: string;
-  price: number;
-  delivery: string;
-}
-export interface CsItem extends ReqLine {
-  quotes: Quote[];
-  chosen: string;
-}
-export interface CS {
-  id: string;
-  reqId: string;
-  date: string;
-  items: CsItem[];
-  status: Approval;
-  byId: string;
-  checkedBy: string;
-}
-export interface PoLine {
-  item: string;
-  description: string;
-  brand: string;
-  qty: number;
-  amount: number;
-}
-export interface PO {
-  id: string;
-  type: "Purchase Order" | "Work Order";
-  date: string;
-  csId: string;
-  reqId: string;
-  supplierId: string;
-  location: string;
-  contact: string;
-  poc: string;
-  start: string;
-  end: string;
-  lines: PoLine[];
-  vatPct: number;
-  taxPct: number;
-  terms: string;
-  status: "Open" | "Received" | "Closed";
-  byId: string;
-}
-export interface FrLine {
-  item: string;
-  campus: string;
-  supplierId: string;
-  mop: "CHEQUE" | "CASH";
-  amount: number;
-  remark: string;
-}
-/** FR = fund requisition (ask Accounts for money); SP = supplier payment against an approved FR. */
-export interface FR {
-  id: string;
-  kind: "FR" | "SP";
-  reqId: string;
-  poId: string;
-  frId: string;
-  date: string;
-  expected: string;
-  lines: FrLine[];
-  status: Approval;
-  byId: string;
-  checkedBy: string;
-}
-export interface Audit {
-  at: string;
-  byId: string;
-  action: string;
-  ref: string;
-}
 export interface Route {
   id: string;
   name: string;
@@ -140,12 +31,13 @@ interface State extends WithArchive {
   vendors: Party[];
   products: Product[];
   deals: Deal[];
-  requisitions: Requisition[];
+  // Procurement papers saved here before they moved to the server are kept as they are.
+  requisitions: unknown[];
   suppliers: Supplier[];
-  cs: CS[];
-  pos: PO[];
-  frs: FR[];
-  audit: Audit[];
+  cs: unknown[];
+  pos: unknown[];
+  frs: unknown[];
+  audit: OpsAuditRow[];
   routes: Route[];
   members: RouteMember[];
   seq: number;
@@ -173,24 +65,11 @@ const store = createBrowserStore<State>({
   key: "rooh-ops-store-v1",
   seed,
   migrate: (saved) =>
-    repairIds(saved, [
-      "customers",
-      "vendors",
-      "products",
-      "suppliers",
-      "deals",
-      "requisitions",
-      "cs",
-      "pos",
-      "frs",
-      "routes",
-    ]),
+    repairIds(saved, ["customers", "vendors", "products", "suppliers", "deals", "routes"]),
 });
 export const useOps = store.use;
 export const getOps = store.get;
 const nextId = createIdMaker(store);
-// Decisions in flight, so a double click cannot post the same expense twice.
-const busy = new Set<string>();
 type R = { ok: true; id?: string } | { ok: false; error: string };
 const fail = (error: string): R => ({ ok: false, error });
 const log = (byId: string, action: string, ref: string) =>
@@ -198,189 +77,8 @@ const log = (byId: string, action: string, ref: string) =>
     ...s,
     audit: [{ at: new Date().toISOString(), byId, action, ref }, ...s.audit].slice(0, 1000),
   }));
-export const poTotal = (p: Pick<PO, "lines" | "vatPct" | "taxPct">) => {
-  const sub = p.lines.reduce((a, l) => a + l.amount, 0);
-  return Math.round(sub * (1 + (p.vatPct + p.taxPct) / 100));
-};
-export const frTotal = (f: Pick<FR, "lines">) => f.lines.reduce((a, l) => a + l.amount, 0);
-/** Paid so far by SPs against one approved FR. */
-export const spentOnFr = (frId: string, s: State = store.get()) =>
-  s.frs
-    .filter((x) => x.kind === "SP" && x.frId === frId && x.status !== "Rejected")
-    .reduce((a, x) => a + frTotal(x), 0);
-/** Best quote for a CS item = lowest price. */
-export const bestQuote = (it: CsItem) =>
-  [...it.quotes].filter((q) => q.supplierId && q.price > 0).sort((a, b) => a.price - b.price)[0];
 
 export const ops = {
-  // ----- procurement -----
-  addRequisition(r: Omit<Requisition, "id" | "status" | "createdOn" | "checkedBy">): R {
-    if (!r.requester.trim() || !r.location.trim())
-      return fail("Requester and specific location are required");
-    if (!r.lines.length || r.lines.some((l) => !l.item.trim() || !(l.qty > 0)))
-      return fail("Each item needs a name and quantity");
-    if (r.expected < today()) return fail("Expected date cannot be in the past");
-    const id = nextId("MR");
-    store.set((s) => ({
-      ...s,
-      requisitions: [
-        { ...r, id, status: "Pending", createdOn: today(), checkedBy: "" },
-        ...s.requisitions,
-      ],
-    }));
-    log(r.byId, "Requisition submitted", id);
-    return { ok: true, id };
-  },
-  decideRequisition(id: string, status: "Approved" | "Rejected", byId: string): R {
-    const r = store.get().requisitions.find((x) => x.id === id);
-    if (!r || r.status !== "Pending") return fail("Already decided");
-    if (r.byId === byId) return fail("You raised this — another person must approve it");
-    store.set((s) => ({
-      ...s,
-      requisitions: s.requisitions.map((x) =>
-        x.id === id ? { ...x, status, checkedBy: byId } : x,
-      ),
-    }));
-    log(byId, `Requisition ${status.toLowerCase()}`, id);
-    return { ok: true };
-  },
-  addCS(c: Omit<CS, "id" | "status" | "checkedBy">): R {
-    const r = store.get().requisitions.find((x) => x.id === c.reqId);
-    if (!r || r.status !== "Approved") return fail("Choose an approved requisition");
-    for (const it of c.items) {
-      const q = it.quotes.filter((x) => x.supplierId && x.price > 0);
-      if (q.length < 3) return fail(`${it.item}: three supplier quotes are needed`);
-      if (new Set(q.map((x) => x.supplierId)).size !== q.length)
-        return fail(`${it.item}: the three suppliers must be different`);
-      if (!it.chosen) return fail(`${it.item}: choose a supplier`);
-    }
-    const id = nextId("CS");
-    store.set((s) => ({
-      ...s,
-      cs: [{ ...c, id, status: "Pending", checkedBy: "" }, ...s.cs],
-      requisitions: s.requisitions.map((x) => (x.id === c.reqId ? { ...x, status: "CS Done" } : x)),
-    }));
-    log(c.byId, "CS generated", id);
-    return { ok: true, id };
-  },
-  decideCS(id: string, status: "Approved" | "Rejected", byId: string): R {
-    const c = store.get().cs.find((x) => x.id === id);
-    if (!c || c.status !== "Pending") return fail("Already decided");
-    if (c.byId === byId) return fail("You made this CS — another person must approve it");
-    store.set((s) => ({
-      ...s,
-      cs: s.cs.map((x) => (x.id === id ? { ...x, status, checkedBy: byId } : x)),
-      requisitions:
-        status === "Rejected"
-          ? s.requisitions.map((r) => (r.id === c.reqId ? { ...r, status: "Approved" } : r))
-          : s.requisitions,
-    }));
-    log(byId, `CS ${status.toLowerCase()}`, id);
-    return { ok: true };
-  },
-  addPO(p: Omit<PO, "id" | "status">): R {
-    const s = store.get(),
-      c = s.cs.find((x) => x.id === p.csId);
-    if (!c || c.status !== "Approved") return fail("Choose an approved CS");
-    if (!c.items.some((it) => it.chosen === p.supplierId))
-      return fail("This supplier was not chosen in the CS");
-    if (!p.lines.length || p.lines.some((l) => !l.item || !(l.qty > 0) || !(l.amount > 0)))
-      return fail("Each line needs item, quantity and amount");
-    if (p.end < p.start) return fail("End date cannot be before start date");
-    if (p.vatPct < 0 || p.taxPct < 0 || p.vatPct > 50 || p.taxPct > 50)
-      return fail("VAT and tax must be 0–50%");
-    const id = nextId("PO");
-    store.set((x) => ({
-      ...x,
-      pos: [{ ...p, id, status: "Open" }, ...x.pos],
-      requisitions: x.requisitions.map((r) => (r.id === p.reqId ? { ...r, status: "Ordered" } : r)),
-    }));
-    log(p.byId, `${p.type} issued · ৳${poTotal(p)}`, id);
-    return { ok: true, id };
-  },
-  receivePO(id: string, byId: string) {
-    store.set((s) => ({
-      ...s,
-      pos: s.pos.map((p) => (p.id === id ? { ...p, status: "Received" } : p)),
-    }));
-    log(byId, "Goods / work received", id);
-  },
-  addFR(f: Omit<FR, "id" | "status" | "checkedBy">): R {
-    const s = store.get();
-    if (!f.lines.length || f.lines.some((l) => !l.item || !l.supplierId || !(l.amount > 0)))
-      return fail("Each line needs item, vendor and amount");
-    const total = frTotal(f);
-    if (f.kind === "FR") {
-      const po = s.pos.find((p) => p.id === f.poId);
-      if (!po) return fail("Choose the purchase/work order");
-      const asked = s.frs
-        .filter((x) => x.kind === "FR" && x.poId === f.poId && x.status !== "Rejected")
-        .reduce((a, x) => a + frTotal(x), 0);
-      if (asked + total > poTotal(po))
-        return fail(`FR cannot exceed the order total (৳${poTotal(po) - asked} left)`);
-    } else {
-      const fr = s.frs.find((x) => x.id === f.frId);
-      if (!fr || fr.kind !== "FR" || fr.status !== "Approved") return fail("Choose an approved FR");
-      const po = s.pos.find((p) => p.id === fr.poId);
-      if (po && po.status === "Open")
-        return fail("Mark the order as received before paying the supplier");
-      if (spentOnFr(fr.id) + total > frTotal(fr))
-        return fail(
-          `Payment cannot exceed the approved FR (৳${frTotal(fr) - spentOnFr(fr.id)} left)`,
-        );
-    }
-    const id = nextId(f.kind);
-    store.set((x) => ({ ...x, frs: [{ ...f, id, status: "Pending", checkedBy: "" }, ...x.frs] }));
-    log(f.byId, `${f.kind} submitted · ৳${total}`, id);
-    return { ok: true, id };
-  },
-  async decideFR(id: string, status: "Approved" | "Rejected", byId: string): Promise<R> {
-    const f = store.get().frs.find((x) => x.id === id);
-    if (!f || f.status !== "Pending") return fail("Already decided");
-    if (f.byId === byId) return fail("You submitted this — another person must approve it");
-    if (busy.has(`fr:${id}`)) return fail("This request is already being decided");
-    if (f.kind === "SP" && status === "Approved")
-      for (const l of f.lines) {
-        const refused = postingError(today(), l.amount);
-        if (refused) return fail(refused);
-      }
-    busy.add(`fr:${id}`);
-    try {
-      if (f.kind === "SP" && status === "Approved") {
-        const sup = store.get().suppliers;
-        for (const [i, l] of f.lines.entries()) {
-          // The key is fixed per line, so a retry does not post the lines that already reached Finance.
-          const posted = await submitServerExpense(
-            {
-              date: today(),
-              head: "Procurement",
-              subHead: "",
-              type: f.poId || "Supplier payment",
-              to: sup.find((x) => x.id === l.supplierId)?.name ?? l.supplierId,
-              campus: l.campus,
-              account: l.mop === "CASH" ? "Cash" : "Bank",
-              description: `${id} · ${l.item}`,
-              amount: l.amount,
-            },
-            `fr:${id}:${i}`,
-          );
-          if (!posted.ok)
-            return fail(
-              `Finance refused line ${i + 1}: ${posted.error}. Nothing is approved yet; press Approve again to retry.`,
-            );
-        }
-      }
-      store.set((s) => ({
-        ...s,
-        frs: s.frs.map((x) => (x.id === id ? { ...x, status, checkedBy: byId } : x)),
-      }));
-      log(byId, `${f.kind} ${status.toLowerCase()}`, id);
-      return { ok: true };
-    } finally {
-      busy.delete(`fr:${id}`);
-    }
-  },
-
   // ----- transport -----
   saveRoute(r: Omit<Route, "id"> & { id?: string }, byId: string): R {
     if (!r.name.trim() || !r.start.trim() || !r.end.trim())
