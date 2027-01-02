@@ -2,8 +2,17 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { Pencil, School as SchoolIcon, Trash2 } from "lucide-react";
 import { Card, PageHeader, Pill, StatCard } from "@/components/app/ui";
-import { Field, SettingsGate, Table, report, sBtn, sInput } from "@/components/app/settings-ui";
-import { settings, useSettings, type School } from "@/lib/settings-store";
+import {
+  Field,
+  ServerState,
+  SettingsGate,
+  Table,
+  report,
+  sBtn,
+  sInput,
+} from "@/components/app/settings-ui";
+import { refreshSettings, settingsApi, useServerSettings } from "@/lib/settings-client";
+import type { School } from "@/lib/settings-rules";
 
 export const Route = createFileRoute("/staff/settings/school")({
   head: () => ({
@@ -16,22 +25,44 @@ export const Route = createFileRoute("/staff/settings/school")({
   ),
 });
 
-const blank = { name: "", type: "Primary School", phone: "", email: "", address: "" };
+const blank = {
+  name: "",
+  type: "Primary School",
+  phone: "",
+  email: "",
+  address: "",
+  active: true,
+};
 
 function Page() {
-  const schools = useSettings((s) => s.schools);
+  const { data, failed } = useServerSettings();
+  const schools = data?.schools ?? [];
+  const [saving, setSaving] = useState(false);
   const [f, setF] = useState<Omit<School, "id"> & { id?: string }>(blank);
   const [q, setQ] = useState("");
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (report(settings.saveSchool(f), f.id ? "School updated" : "School added")) setF(blank);
+    setSaving(true);
+    const err = await settingsApi.saveSchool(f);
+    setSaving(false);
+    if (report(err, f.id ? "School updated" : "School added")) setF(blank);
+  };
+  const remove = async (s: School) => {
+    if (!confirm(`Remove ${s.name}?`)) return;
+    report(await settingsApi.remove("school", s.id), "School removed");
   };
   const list = schools.filter((s) => s.name.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="space-y-5">
       <PageHeader title="School" subtitle="Schools / wings run under ROOH" />
+      {!data && <ServerState failed={failed} onRetry={() => void refreshSettings()} />}
       <div className="grid gap-3 sm:grid-cols-2">
-        <StatCard icon={SchoolIcon} label="Schools" value={String(schools.length)} tone="brand" />
+        <StatCard
+          icon={SchoolIcon}
+          label="Schools"
+          value={data ? String(schools.length) : "—"}
+          tone="brand"
+        />
       </div>
       <div className="grid gap-5 lg:grid-cols-3">
         <Card
@@ -46,7 +77,7 @@ function Page() {
             />
           }
         >
-          <Table head={["ID", "School", "Type", "Contact", ""]} empty={!list.length}>
+          <Table head={["ID", "School", "Type", "Contact", ""]} empty={!!data && !list.length}>
             {list.map((s) => (
               <tr key={s.id}>
                 <td className="py-3 pr-3 font-mono text-xs">{s.id}</td>
@@ -71,10 +102,7 @@ function Page() {
                     <Pencil className="size-4" />
                   </button>
                   <button
-                    onClick={() =>
-                      confirm(`Remove ${s.name}?`) &&
-                      report(settings.removeSchool(s.id), "School removed")
-                    }
+                    onClick={() => void remove(s)}
                     className="rounded-full p-2 text-destructive hover:bg-destructive/10"
                     aria-label={`Remove ${s.name}`}
                   >
@@ -131,7 +159,9 @@ function Page() {
                 onChange={(e) => setF({ ...f, address: e.target.value })}
               />
             </Field>
-            <button className={sBtn}>{f.id ? "Save changes" : "Add school"}</button>
+            <button className={sBtn} disabled={saving || !data}>
+              {f.id ? "Save changes" : "Add school"}
+            </button>
             {f.id && (
               <button
                 type="button"

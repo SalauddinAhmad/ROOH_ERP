@@ -61,3 +61,62 @@ export function mdLoginProblem(empId: string, role: string, active: boolean): st
     ? "The Managing Director must remain an active Super Admin"
     : null;
 }
+
+export function emailProblem(email: string): string | null {
+  const e = email.trim();
+  return !e || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? null : "Enter a valid email";
+}
+
+// ---------- What the settings screens read from the server ----------
+
+export interface School {
+  id: string;
+  name: string;
+  type: string;
+  phone: string;
+  email: string;
+  address: string;
+  active: boolean;
+}
+export interface Session {
+  id: string;
+  name: string;
+  start: string;
+  end: string;
+  active: boolean;
+}
+export interface IdPrefix {
+  id: string;
+  type: "Employee" | "Student";
+  prefix: string;
+  /** Session name, such as "2026-2027". */
+  session: string;
+}
+export interface AttPeriod {
+  id: string;
+  name: string;
+  start: string;
+  end: string;
+  session: string;
+}
+export interface SettingsData {
+  schools: School[];
+  sessions: Session[];
+  prefixes: IdPrefix[];
+  periods: AttPeriod[];
+}
+export const SETTINGS_LISTS = ["school", "session", "prefix", "period"] as const;
+export type SettingsList = (typeof SETTINGS_LISTS)[number];
+
+export interface BuildingRow {
+  id: string;
+  name: string;
+  archived: boolean;
+}
+export interface BranchRow {
+  id: string;
+  name: string;
+  address: string;
+  archived: boolean;
+  buildings: BuildingRow[];
+}

@@ -2,8 +2,21 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { Clock, Pencil, Trash2 } from "lucide-react";
 import { Card, PageHeader } from "@/components/app/ui";
-import { Field, SettingsGate, Table, report, sBtn, sInput } from "@/components/app/settings-ui";
-import { activeSessionName, settings, useSettings } from "@/lib/settings-store";
+import {
+  Field,
+  ServerState,
+  SettingsGate,
+  Table,
+  report,
+  sBtn,
+  sInput,
+} from "@/components/app/settings-ui";
+import {
+  activeSessionName,
+  refreshSettings,
+  settingsApi,
+  useServerSettings,
+} from "@/lib/settings-client";
 
 export const Route = createFileRoute("/staff/settings/attendance-period")({
   head: () => ({
@@ -26,7 +39,10 @@ const hours = (a: string, b: string) => {
 };
 
 function Page() {
-  const st = useSettings((s) => s);
+  const { data, failed } = useServerSettings();
+  const periods = data?.periods ?? [];
+  const active = activeSessionName(data?.sessions);
+  const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
   const [start, setStart] = useState("08:00");
   const [end, setEnd] = useState("16:00");
@@ -37,29 +53,38 @@ function Page() {
     setStart("08:00");
     setEnd("16:00");
   };
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (
-      report(
-        settings.savePeriod(name, start, end, edit ?? undefined),
-        edit ? "Period updated" : "Period saved",
-      )
-    )
-      reset();
+    setSaving(true);
+    const err = await settingsApi.savePeriod({
+      id: edit ?? undefined,
+      name,
+      start,
+      end,
+      // An edited period stays in its own session.
+      session: periods.find((p) => p.id === edit)?.session ?? active,
+    });
+    setSaving(false);
+    if (report(err, edit ? "Period updated" : "Period saved")) reset();
+  };
+  const remove = async (id: string, label: string) => {
+    if (!confirm(`Remove ${label}?`)) return;
+    report(await settingsApi.remove("period", id), "Period removed");
   };
   return (
     <div className="space-y-5">
       <PageHeader
         title="Employee Attendance Period"
-        subtitle={`Office shifts used for late / early checks · session ${activeSessionName(st)}. Saved for the school server; attendance uses each employee’s working hours for now.`}
+        subtitle={`Office shifts used for late / early checks · session ${active || "—"}. Saved on the school server; attendance uses each employee’s working hours for now.`}
       />
+      {!data && <ServerState failed={failed} onRetry={() => void refreshSettings()} />}
       <div className="grid gap-5 lg:grid-cols-3">
         <Card title="Periods" className="lg:col-span-2">
           <Table
             head={["#", "Period", "Start", "End", "Length", "Session", ""]}
-            empty={!st.periods.length}
+            empty={!!data && !periods.length}
           >
-            {st.periods.map((p, i) => (
+            {periods.map((p, i) => (
               <tr key={p.id}>
                 <td className="py-3 pr-3 text-muted-foreground">{i + 1}</td>
                 <td className="pr-3 font-medium">
@@ -86,7 +111,7 @@ function Page() {
                     <Pencil className="size-4" />
                   </button>
                   <button
-                    onClick={() => confirm(`Remove ${p.name}?`) && settings.removePeriod(p.id)}
+                    onClick={() => void remove(p.id, p.name)}
                     className="rounded-full p-2 text-destructive hover:bg-destructive/10"
                     aria-label="Remove"
                   >
@@ -126,7 +151,9 @@ function Page() {
                 />
               </Field>
             </div>
-            <button className={sBtn}>{edit ? "Save changes" : "Submit"}</button>
+            <button className={sBtn} disabled={saving || !data}>
+              {edit ? "Save changes" : "Submit"}
+            </button>
             {edit && (
               <button
                 type="button"

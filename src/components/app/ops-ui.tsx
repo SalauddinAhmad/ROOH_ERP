@@ -20,7 +20,7 @@ import { DataTable, FilterSelect, GhostBtn, PrintBtn, inputCls } from "./forms";
 import { DateField } from "./DateField";
 import { EmpCell, empOptions } from "./hr-ui";
 import { StudentIdLink } from "./StudentId";
-import { Sel, Sure, Txt, btn, lbl, ok, tone, useCampuses } from "./finance-ui";
+import { Sel, Sure, Txt, btn, lbl, ok, tone, useCampusChoice, useCampuses } from "./finance-ui";
 import { useEmployee } from "@/lib/session";
 import { deletionCheck, useHR } from "@/lib/hr-store";
 import { fullName, useStudents } from "@/lib/student-store";
@@ -927,7 +927,7 @@ export function MakeRequisitionPage() {
   const me = useEmployee(),
     campuses = useCampuses();
   const [type, setType] = useState(""),
-    [campus, setCampus] = useState(campuses[0] ?? ""),
+    { campus, setCampus } = useCampusChoice(),
     [loc, setLoc] = useState(""),
     [prio, setPrio] = useState(""),
     [exp, setExp] = useState(today());

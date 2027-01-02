@@ -2,8 +2,22 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { Hash, Pencil, Trash2 } from "lucide-react";
 import { Card, PageHeader, Pill } from "@/components/app/ui";
-import { Field, SettingsGate, Table, report, sBtn, sInput } from "@/components/app/settings-ui";
-import { activeSessionName, settings, useSettings, type IdPrefix } from "@/lib/settings-store";
+import {
+  Field,
+  ServerState,
+  SettingsGate,
+  Table,
+  report,
+  sBtn,
+  sInput,
+} from "@/components/app/settings-ui";
+import {
+  activeSessionName,
+  refreshSettings,
+  settingsApi,
+  useServerSettings,
+} from "@/lib/settings-client";
+import type { IdPrefix } from "@/lib/settings-rules";
 
 export const Route = createFileRoute("/staff/settings/id-prefix")({
   head: () => ({
@@ -17,7 +31,10 @@ export const Route = createFileRoute("/staff/settings/id-prefix")({
 });
 
 function Page() {
-  const st = useSettings((s) => s);
+  const { data, failed } = useServerSettings();
+  const prefixes = data?.prefixes ?? [];
+  const active = activeSessionName(data?.sessions);
+  const [saving, setSaving] = useState(false);
   const [type, setType] = useState<IdPrefix["type"]>("Student");
   const [prefix, setPrefix] = useState("");
   const [edit, setEdit] = useState<string | null>(null);
@@ -25,26 +42,37 @@ function Page() {
     setEdit(null);
     setPrefix("");
   };
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (
-      report(
-        settings.savePrefix(type, prefix, edit ?? undefined),
-        edit ? "Prefix updated" : "Prefix saved",
-      )
-    )
-      reset();
+    setSaving(true);
+    const err = await settingsApi.savePrefix({
+      id: edit ?? undefined,
+      type,
+      prefix,
+      // An edited prefix stays in its own session.
+      session: prefixes.find((p) => p.id === edit)?.session ?? active,
+    });
+    setSaving(false);
+    if (report(err, edit ? "Prefix updated" : "Prefix saved")) reset();
+  };
+  const remove = async (id: string) => {
+    if (!confirm("Remove this prefix?")) return;
+    report(await settingsApi.remove("prefix", id), "Prefix removed");
   };
   return (
     <div className="space-y-5">
       <PageHeader
         title="User Id Prefix"
-        subtitle={`How new Student and Employee IDs start · session ${activeSessionName(st)}. Saved for the school server; new IDs do not use it yet.`}
+        subtitle={`How new Student and Employee IDs start · session ${active || "—"}. Saved on the school server; new IDs do not use it yet.`}
       />
+      {!data && <ServerState failed={failed} onRetry={() => void refreshSettings()} />}
       <div className="grid gap-5 lg:grid-cols-3">
         <Card title="Prefixes" className="lg:col-span-2">
-          <Table head={["Type", "Prefix", "Example", "Session", ""]} empty={!st.prefixes.length}>
-            {st.prefixes.map((p) => (
+          <Table
+            head={["Type", "Prefix", "Example", "Session", ""]}
+            empty={!!data && !prefixes.length}
+          >
+            {prefixes.map((p) => (
               <tr key={p.id}>
                 <td className="py-3 pr-3">
                   <Pill tone={p.type === "Student" ? "brand" : "info"}>{p.type}</Pill>
@@ -65,7 +93,7 @@ function Page() {
                     <Pencil className="size-4" />
                   </button>
                   <button
-                    onClick={() => confirm("Remove this prefix?") && settings.removePrefix(p.id)}
+                    onClick={() => void remove(p.id)}
                     className="rounded-full p-2 text-destructive hover:bg-destructive/10"
                     aria-label="Remove"
                   >
@@ -103,7 +131,9 @@ function Page() {
                 <b className="font-mono">{prefix.toUpperCase()}001</b>
               </p>
             )}
-            <button className={sBtn}>{edit ? "Save changes" : "Add prefix"}</button>
+            <button className={sBtn} disabled={saving || !data}>
+              {edit ? "Save changes" : "Add prefix"}
+            </button>
             {edit && (
               <button
                 type="button"

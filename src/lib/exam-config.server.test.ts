@@ -35,7 +35,9 @@ beforeAll(async () => {
     `INSERT INTO employees (employee_id, name, role) VALUES
       ('EMP-TE','Teacher','teacher'),('EMP-T2','Checker','teacher'),('EMP-AC','Accounts','accountant'),('EMP-SA','Admin','super_admin')`,
   );
-  await pg.query(`INSERT INTO branches (id, name) VALUES ('BR-1','Uttara')`);
+  await pg.query(
+    `INSERT INTO branches (id, name) VALUES ('BR-1','Uttara') ON CONFLICT (id) DO NOTHING`,
+  );
   await pg.query(
     `INSERT INTO students (student_id, name, class_name, section, branch_id, status, profile) VALUES
       ('S-100','Rahim','Class 4','A','BR-1','Active','{}'),

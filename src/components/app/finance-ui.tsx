@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { useBranches } from "@/lib/branches-client";
 import { toast } from "sonner";
 import {
   ArrowDownLeft,
@@ -303,10 +304,16 @@ function Range({
   );
 }
 export function useCampuses() {
-  const b = useHR((s) => s.branches);
-  return b.flatMap((x) =>
+  const { branches } = useBranches();
+  return branches.flatMap((x) =>
     x.buildings.length > 1 ? x.buildings.map((bl) => `${x.name} · ${bl.name}`) : [x.name],
   );
+}
+/** The chosen campus: the first one until another is picked (the list arrives from the server). */
+export function useCampusChoice() {
+  const campuses = useCampuses();
+  const [picked, setCampus] = useState("");
+  return { campuses, campus: picked || (campuses[0] ?? ""), setCampus };
 }
 
 /** Balance cards for Cash / Bank / Other. */
@@ -553,7 +560,7 @@ export function IncomeEntryPage({ kind }: { kind: "Student" | "General" }) {
     [qty, setQty] = useState("1"),
     [amount, setAmount] = useState("");
   const [account, setAccount] = useState<string>("Cash"),
-    [campus, setCampus] = useState(campuses[0] ?? ""),
+    { campus, setCampus } = useCampusChoice(),
     [note, setNote] = useState(""),
     [by, setBy] = useState(""),
     [sure, setSure] = useState(false),
@@ -869,7 +876,7 @@ export function AddExpensePage() {
     [sub, setSub] = useState(""),
     [type, setType] = useState(""),
     [to, setTo] = useState("");
-  const [campus, setCampus] = useState(campuses[0] ?? ""),
+  const { campus, setCampus } = useCampusChoice(),
     [account, setAccount] = useState(""),
     [desc, setDesc] = useState(""),
     [amount, setAmount] = useState(""),
@@ -1990,7 +1997,7 @@ export function MakeBudgetPage() {
     server = useServerFinance();
   const [program, setProgram] = useState(""),
     [guests, setGuests] = useState(""),
-    [campus, setCampus] = useState(campuses[0] ?? ""),
+    { campus, setCampus } = useCampusChoice(),
     [date, setDate] = useState(today());
   const [lines, setLines] = useState<BudgetLine[]>([blank()]),
     [sure, setSure] = useState(false),

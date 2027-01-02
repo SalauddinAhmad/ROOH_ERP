@@ -11,6 +11,27 @@ export const SettingsGate = ({ children }: { children: ReactNode }) => (
   <RequirePerm perm="module.settings">{children}</RequirePerm>
 );
 
+/** Shown while a list from the school server is loading, or when it could not be loaded. */
+export function ServerState({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
+  if (!failed)
+    return (
+      <p role="status" className="py-6 text-center text-sm text-muted-foreground">
+        Loading from the school server…
+      </p>
+    );
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+    >
+      <span>Could not load this from the school server. Nothing is shown until it loads.</span>
+      <button type="button" onClick={onRetry} className="font-semibold underline">
+        Try again
+      </button>
+    </div>
+  );
+}
+
 /** Shows a toast for a store result; returns true on success. */
 export function report(err: string | null, ok: string) {
   if (err) {

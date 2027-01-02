@@ -47,15 +47,7 @@ describe("leave", () => {
   });
 });
 
-describe("branches and permissions", () => {
-  it("keeps a branch with students and the last branch", async () => {
-    const { hr, getHR } = await setup();
-    hr.addBranch("Second campus", "Uttara");
-    const [first, ...others] = getHR().branches;
-    expect(hr.removeBranch(first!.id, 3)).toMatch(/3 student/);
-    for (const branch of others) expect(hr.removeBranch(branch.id, 0)).toBeNull();
-    expect(hr.removeBranch(first!.id, 0)).toMatch(/at least one/);
-  });
+describe("permissions", () => {
   it("a permission taken from accountants stays off after reopening the page", async () => {
     const memory = freshStorage();
     const { hr } = await import("./hr-store");

@@ -4,8 +4,9 @@ import { Building, MapPin, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Card, IconTile, PageHeader, Pill } from "@/components/app/ui";
 import { RequirePerm } from "@/components/app/RequirePerm";
-import { hr, useHR, type Branch } from "@/lib/hr-store";
-import { studentsInBranch } from "@/lib/student-store";
+import { ServerState } from "@/components/app/settings-ui";
+import { branchApi, refreshBranches, useBranches } from "@/lib/branches-client";
+import type { BranchRow } from "@/lib/settings-rules";
 
 export const Route = createFileRoute("/staff/branches")({
   head: () => ({
@@ -22,25 +23,33 @@ const input =
   "h-11 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:border-brand";
 
 function BranchesPage() {
-  const branches = useHR((s) => s.branches);
+  const { branches, loaded, failed } = useBranches();
+  const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
 
-  const add = (e: FormEvent) => {
+  const add = async (e: FormEvent) => {
     e.preventDefault();
-    if (hr.addBranch(name, address)) {
-      toast.success("Branch added");
-      setName("");
-      setAddress("");
-    } else toast.error("Enter a branch name");
+    setSaving(true);
+    const error = await branchApi.addBranch(name, address);
+    setSaving(false);
+    if (error) return void toast.error(error);
+    toast.success("Branch added");
+    setName("");
+    setAddress("");
   };
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="Branches & Buildings"
-        subtitle={`${branches.length} branch · ${branches.reduce((a, b) => a + b.buildings.length, 0)} building`}
+        subtitle={
+          loaded
+            ? `${branches.length} branch · ${branches.reduce((a, b) => a + b.buildings.length, 0)} building`
+            : "Campuses of the school"
+        }
       />
+      {!loaded && <ServerState failed={failed} onRetry={() => void refreshBranches()} />}
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           {branches.map((b) => (
@@ -63,7 +72,10 @@ function BranchesPage() {
               maxLength={160}
               onChange={(e) => setAddress(e.target.value)}
             />
-            <button className="h-11 w-full rounded-xl bg-brand text-sm font-semibold text-brand-foreground">
+            <button
+              disabled={saving || !loaded}
+              className="h-11 w-full rounded-xl bg-brand text-sm font-semibold text-brand-foreground disabled:opacity-50"
+            >
               Add branch
             </button>
           </form>
@@ -73,14 +85,29 @@ function BranchesPage() {
   );
 }
 
-function BranchCard({ b, canRemove }: { b: Branch; canRemove: boolean }) {
+function BranchCard({ b, canRemove }: { b: BranchRow; canRemove: boolean }) {
   const [bName, setBName] = useState("");
-  const add = (e: FormEvent) => {
+  const [saving, setSaving] = useState(false);
+  const add = async (e: FormEvent) => {
     e.preventDefault();
-    if (hr.addBuilding(b.id, bName)) {
-      toast.success("Building added");
-      setBName("");
-    } else toast.error("Enter a building name");
+    setSaving(true);
+    const error = await branchApi.addBuilding(b.id, bName);
+    setSaving(false);
+    if (error) return void toast.error(error);
+    toast.success("Building added");
+    setBName("");
+  };
+  const remove = async () => {
+    if (!confirm(`Remove ${b.name}?`)) return;
+    const error = await branchApi.removeBranch(b.id);
+    if (error) toast.error(error);
+    else toast.success("Branch removed");
+  };
+  const removeBuilding = async (id: string, label: string) => {
+    if (!confirm(`Remove ${label}?`)) return;
+    const error = await branchApi.removeBuilding(id);
+    if (error) toast.error(error);
+    else toast.success("Building removed");
   };
   return (
     <Card
@@ -88,11 +115,7 @@ function BranchCard({ b, canRemove }: { b: Branch; canRemove: boolean }) {
       action={
         canRemove ? (
           <button
-            onClick={() => {
-              if (!confirm(`Remove ${b.name}?`)) return;
-              const error = hr.removeBranch(b.id, studentsInBranch(b.id));
-              if (error) toast.error(error);
-            }}
+            onClick={() => void remove()}
             className="rounded-full p-2 text-destructive hover:bg-destructive/10"
             aria-label={`Remove ${b.name}`}
           >
@@ -112,7 +135,7 @@ function BranchCard({ b, canRemove }: { b: Branch; canRemove: boolean }) {
             <IconTile icon={Building} tone="info" />
             <span className="flex-1 text-sm font-medium">{x.name}</span>
             <button
-              onClick={() => hr.removeBuilding(b.id, x.id)}
+              onClick={() => void removeBuilding(x.id, x.name)}
               className="rounded-full p-2 text-muted-foreground hover:bg-muted"
               aria-label={`Remove ${x.name}`}
             >
@@ -133,6 +156,7 @@ function BranchCard({ b, canRemove }: { b: Branch; canRemove: boolean }) {
           onChange={(e) => setBName(e.target.value)}
         />
         <button
+          disabled={saving}
           className="grid h-11 shrink-0 place-items-center rounded-xl bg-brand px-4 text-brand-foreground"
           aria-label="Add building"
         >

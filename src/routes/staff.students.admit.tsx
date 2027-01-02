@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { inUse, refreshBranches } from "@/lib/branches-client";
 import { Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/app/ui";
@@ -8,7 +9,6 @@ import { ConfirmBox, SubmitBtn, confirmSchema, parseForm, readFile } from "@/com
 import { StudentFields, readProfile, studentSchema, toRecord } from "@/components/app/StudentForm";
 import { parseCsv } from "@/lib/csv";
 import { today } from "@/lib/dates";
-import { getHR } from "@/lib/hr-store";
 import { useEmployeeCtx } from "@/components/app/context";
 import { MIN_PASSWORD, guardians } from "@/lib/guardian-store";
 import {
@@ -161,9 +161,11 @@ function AdmitPage() {
     );
     if (idx.some((i) => i < 0))
       return void toast.error(`CSV header must include: ${CSV_COLS.join(", ")}`);
-    const hr = getHR().branches[0],
-      br = hr?.id ?? "",
-      bl = hr?.buildings[0]?.id ?? "";
+    const rows = await refreshBranches();
+    if (!rows) return void toast.error("Could not load the branch list from the school server");
+    const first = inUse(rows)[0],
+      br = first?.id ?? "",
+      bl = first?.buildings[0]?.id ?? "";
     const ok: StudentRec[] = [],
       bad: string[] = [];
     const used = new Set(getStudents().students.map((s) => s.id));

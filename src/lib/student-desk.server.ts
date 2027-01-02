@@ -6,6 +6,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import {
   auditLog,
+  branches,
   certSettings,
   schoolHouses,
   soldForms,
@@ -419,7 +420,14 @@ export async function addSoldForm(
   if (!needsStudents(actor)) return deny("You do not have permission to sell a form");
   const { db } = getDb();
   try {
-    await db.transaction(async (tx) => {
+    const saved = await db.transaction(async (tx) => {
+      // The shared lock keeps the branch from being removed while the form is written.
+      const [branch] = await tx
+        .select({ id: branches.id })
+        .from(branches)
+        .where(and(eq(branches.id, input.branchId), eq(branches.active, true)))
+        .for("share");
+      if (!branch) return false;
       await tx.insert(soldForms).values({
         formNo: input.formNo,
         branchId: input.branchId,
@@ -436,7 +444,9 @@ export async function addSoldForm(
         entityId: input.formNo,
         details: { price: input.price, branchId: input.branchId },
       });
+      return true;
     });
+    if (!saved) return deny("This branch is not on the school server. Choose the branch again");
   } catch (e) {
     if (isDuplicate(e)) return deny("This form number is already used");
     throw e;

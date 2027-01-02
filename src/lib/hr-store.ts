@@ -1,7 +1,7 @@
 // Demo HR store kept in this browser (localStorage). Replace with the school's own API.
 // Holds staff records, role permissions, leave requests, check-ins and teacher class data.
 import { createBrowserStore } from "./browser-store";
-import { archiveRow, type WithArchive } from "./archive";
+import type { WithArchive } from "./archive";
 import type { Employee, LeaveType, Role } from "./staff-data";
 import { today } from "./dates";
 
@@ -146,6 +146,7 @@ export interface Homework {
 }
 
 // ---------- Branches & buildings (multi-branch, multi-building) ----------
+// Now on the school server (branches-client.ts). What this browser saved stays stored but is not read.
 export interface Building {
   id: string;
   name: string;
@@ -351,48 +352,7 @@ export function attendanceLog(e: Employee, checkins: CheckIn[] = []) {
 const nowTime = () => new Date().toTimeString().slice(0, 5);
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
 
-const clean = (v: string, max = 80) => v.replace(/\s+/g, " ").trim().slice(0, max);
-
 export const hr = {
-  addBranch(name: string, address: string) {
-    const n = clean(name);
-    if (!n) return false;
-    store.set((s) => ({
-      ...s,
-      branches: [
-        ...s.branches,
-        { id: uid("BR-"), name: n, address: clean(address, 160), buildings: [] },
-      ],
-    }));
-    return true;
-  },
-  /** `studentCount` comes from the caller, because the student store is a separate module. */
-  removeBranch(id: string, studentCount: number): string | null {
-    if (store.get().branches.length <= 1) return "The school needs at least one branch";
-    if (studentCount > 0)
-      return `${studentCount} student(s) belong to this branch. Move them to another branch first`;
-    store.set((s) => archiveRow(s, "branches", id));
-    return null;
-  },
-  addBuilding(branchId: string, name: string) {
-    const n = clean(name);
-    if (!n) return false;
-    store.set((s) => ({
-      ...s,
-      branches: s.branches.map((b) =>
-        b.id === branchId ? { ...b, buildings: [...b.buildings, { id: uid("BL-"), name: n }] } : b,
-      ),
-    }));
-    return true;
-  },
-  removeBuilding(branchId: string, id: string) {
-    store.set((s) => ({
-      ...s,
-      branches: s.branches.map((b) =>
-        b.id === branchId ? { ...b, buildings: b.buildings.filter((x) => x.id !== id) } : b,
-      ),
-    }));
-  },
   checkIn(empId: string) {
     store.set((s) => ({
       ...s,

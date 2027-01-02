@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { useBranches } from "@/lib/branches-client";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Card, Pill } from "@/components/app/ui";
@@ -18,7 +19,6 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import { useHR } from "@/lib/hr-store";
 import { CLASSES } from "@/lib/student-store";
 import { fees, useFees, type FeeInfo } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
@@ -43,7 +43,7 @@ const schema = z.object({
 function FeeInfoPage() {
   const rows = useFees((s) => s.feeInfos);
   const types = useFees((s) => s.feeTypes.filter((t) => t.approved).map((t) => t.name));
-  const branches = useHR((s) => s.branches);
+  const { branches, loaded: branchesLoaded } = useBranches();
   const [edit, setEdit] = useState<FeeInfo | null>(null);
   const [scope, setScope] = useState<"Global" | "Specific">("Specific");
   const [cls, setCls] = useState(""),
@@ -110,7 +110,12 @@ function FeeInfoPage() {
           <FormGrid>
             <label className="block space-y-1.5">
               <span className="text-xs font-semibold text-muted-foreground">Campus</span>
-              <select name="branchId" defaultValue={edit?.branchId ?? ""} className={inputCls}>
+              <select
+                key={branchesLoaded ? "ready" : "loading"}
+                name="branchId"
+                defaultValue={edit?.branchId ?? ""}
+                className={inputCls}
+              >
                 <option value="">All campuses</option>
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>

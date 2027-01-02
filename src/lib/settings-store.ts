@@ -1,7 +1,7 @@
-// Demo Settings store (localStorage): schools, sessions, user logins, ID prefixes, attendance periods.
-// The real server must enforce: one active session, unique usernames, hashed passwords, non-overlapping periods.
+// Demo user logins (localStorage). Schools, sessions, ID prefixes and attendance periods are on the
+// school server (settings-client.ts); what this browser saved for them stays stored but is not read.
 import { createBrowserStore } from "./browser-store";
-import { archiveRow, type WithArchive } from "./archive";
+import type { WithArchive } from "./archive";
 import { getEmployee, hashStaffPassword, hr, ROLE_LABEL } from "./hr-store";
 import type { Role } from "./staff-data";
 import { today } from "./dates";
@@ -91,63 +91,8 @@ const seed = (): State => {
 const store = createBrowserStore<State>({ key: "rooh-settings-store-v1", seed });
 export const useSettings = store.use;
 export const getSettings = store.get;
-const uid = (p: string) =>
-  `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-const toMin = (t: string) => {
-  const [h, m] = t.split(":").map(Number);
-  return (h ?? 0) * 60 + (m ?? 0);
-};
-export const activeSessionName = (s: State = store.get()) =>
-  s.sessions.find((x) => x.id === s.activeSession)?.name ?? "";
-
 type R = string | null; // error message or null on success
 export const settings = {
-  saveSchool(x: Omit<School, "id"> & { id?: string }): R {
-    const name = x.name.trim();
-    if (!name) return "Enter the school name";
-    if (x.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email.trim())) return "Enter a valid email";
-    const s = store.get();
-    if (s.schools.some((o) => o.name.toLowerCase() === name.toLowerCase() && o.id !== x.id))
-      return "This school already exists";
-    const rec = { ...x, name, id: x.id ?? uid("SC") } as School;
-    store.set((st) => ({
-      ...st,
-      schools: x.id ? st.schools.map((o) => (o.id === x.id ? rec : o)) : [...st.schools, rec],
-    }));
-    return null;
-  },
-  removeSchool(id: string): R {
-    if (store.get().schools.length <= 1) return "At least one school is required";
-    store.set((s) => archiveRow(s, "schools", id));
-    return null;
-  },
-  saveSession(start: string, end: string, id?: string): R {
-    if (!start || !end || end <= start) return "End date must be after start date";
-    const y = Number(start.slice(0, 4)),
-      ey = Number(end.slice(0, 4));
-    const name = `${y}-${ey > y ? ey : y + 1}`;
-    const s = store.get();
-    if (s.sessions.some((o) => o.name === name && o.id !== id))
-      return "This session already exists";
-    if (s.sessions.some((o) => o.id !== id && start <= o.end && o.start <= end))
-      return "Dates overlap another session";
-    const rec = { id: id ?? uid("S"), name, start, end };
-    store.set((st) => ({
-      ...st,
-      sessions: (id ? st.sessions.map((o) => (o.id === id ? rec : o)) : [...st.sessions, rec]).sort(
-        (x, z) => x.start.localeCompare(z.start),
-      ),
-    }));
-    return null;
-  },
-  removeSession(id: string): R {
-    if (store.get().activeSession === id) return "The active session cannot be removed";
-    store.set((s) => archiveRow(s, "sessions", id));
-    return null;
-  },
-  setActive(id: string) {
-    store.set((s) => ({ ...s, activeSession: id }));
-  },
   async saveUser(u: Omit<UserLogin, "createdOn">, password: string, isNew: boolean): Promise<R> {
     const username = u.username.trim().toLowerCase();
     if (!/^[a-z0-9._-]{4,30}$/.test(username)) return "Username: 4–30 letters, numbers, . _ -";
@@ -216,50 +161,6 @@ export const settings = {
       });
     store.set((s) => ({ ...s, users: s.users.filter((o) => o.empId !== empId) }));
     return null;
-  },
-  savePrefix(type: IdPrefix["type"], prefix: string, id?: string): R {
-    const p = prefix.trim().toUpperCase();
-    if (!/^[A-Z0-9-]{2,15}$/.test(p)) return "Prefix: 2–15 letters, numbers or -";
-    const s = store.get();
-    const session = id
-      ? (s.prefixes.find((o) => o.id === id)?.session ?? activeSessionName(s))
-      : activeSessionName(s);
-    if (s.prefixes.some((o) => o.type === type && o.session === session && o.id !== id))
-      return `${type} prefix already set for ${session}`;
-    const rec = { id: id ?? uid("P"), type, prefix: p, session };
-    store.set((st) => ({
-      ...st,
-      prefixes: id ? st.prefixes.map((o) => (o.id === id ? rec : o)) : [...st.prefixes, rec],
-    }));
-    return null;
-  },
-  removePrefix(id: string) {
-    store.set((s) => archiveRow(s, "prefixes", id));
-  },
-  savePeriod(name: string, start: string, end: string, id?: string): R {
-    const n = name.trim();
-    if (!n) return "Enter the period name";
-    if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || toMin(end) <= toMin(start))
-      return "End time must be after start time";
-    const s = store.get();
-    const session = id
-      ? (s.periods.find((o) => o.id === id)?.session ?? activeSessionName(s))
-      : activeSessionName(s);
-    if (
-      s.periods.some(
-        (o) => o.session === session && o.id !== id && o.name.toLowerCase() === n.toLowerCase(),
-      )
-    )
-      return "A period with this name already exists";
-    const rec = { id: id ?? uid("AP"), name: n, start, end, session };
-    store.set((st) => ({
-      ...st,
-      periods: id ? st.periods.map((o) => (o.id === id ? rec : o)) : [...st.periods, rec],
-    }));
-    return null;
-  },
-  removePeriod(id: string) {
-    store.set((s) => archiveRow(s, "periods", id));
   },
 };
 

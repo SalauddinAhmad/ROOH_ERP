@@ -1,17 +1,20 @@
-// School settings on the server (Batch 4): schools, sessions, ID prefixes, attendance periods and
-// staff logins. Every write is one transaction: the caller must hold module.settings in the database,
+// School settings on the server (Batch 4): schools, sessions, ID prefixes, attendance periods,
+// branches and buildings, and staff logins. Nothing is deleted: a removed row is archived. Every write is one transaction: the caller must hold module.settings in the database,
 // the idempotency key is checked, the rule is checked before any write, and an audit_log line is
 // added. A refusal throws Refuse, which rolls the whole transaction back.
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import {
   auditLog,
+  branchBuildings,
+  branches,
   employees,
   stAttPeriods,
   stIdPrefixes,
   stSchools,
   stSessions,
   stWriteKeys,
+  students,
 } from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
 import { hashPassword } from "./auth.server";
@@ -26,6 +29,10 @@ import {
   sessionProblem,
   usernameProblem,
   passwordProblem,
+  emailProblem,
+  type BranchRow,
+  type SettingsData,
+  type SettingsList,
 } from "./settings-rules";
 
 export type SettingsResult =
@@ -48,6 +55,10 @@ function refuse(message: string): never {
 }
 const newId = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 const clean = (s: string) => s.trim();
+
+/** One lock per list, taken before the rows are read, so a check cannot pass on stale rows. */
+const lockList = (tx: Tx, list: SettingsList | "branch") =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"st_list:" + list}))`);
 
 /** Runs one settings write. Refusals roll back; a database unique violation becomes a plain message. */
 async function write(
@@ -104,6 +115,91 @@ async function write(
   }
 }
 
+// ---------- Reads ----------
+
+/** What the four settings screens show: everything not archived. */
+export async function loadSettings(identity: StaffIdentity): Promise<SettingsData | null> {
+  if (!serverPermsOf(identity.role).includes("module.settings")) return null;
+  const { db } = getDb();
+  const [schools, sessions, prefixes, periods] = await Promise.all([
+    db
+      .select()
+      .from(stSchools)
+      .where(isNull(stSchools.archivedAt))
+      .orderBy(asc(stSchools.createdAt)),
+    db
+      .select()
+      .from(stSessions)
+      .where(isNull(stSessions.archivedAt))
+      .orderBy(asc(stSessions.startsOn)),
+    db
+      .select()
+      .from(stIdPrefixes)
+      .where(isNull(stIdPrefixes.archivedAt))
+      .orderBy(asc(stIdPrefixes.createdAt)),
+    db
+      .select()
+      .from(stAttPeriods)
+      .where(isNull(stAttPeriods.archivedAt))
+      .orderBy(asc(stAttPeriods.createdAt)),
+  ]);
+  return {
+    schools: schools.map(({ id, name, type, phone, email, address, active }) => ({
+      id,
+      name,
+      type,
+      phone,
+      email,
+      address,
+      active,
+    })),
+    sessions: sessions.map((r) => ({
+      id: r.id,
+      name: r.name,
+      start: r.startsOn,
+      end: r.endsOn,
+      active: r.active,
+    })),
+    prefixes: prefixes.map((r) => ({
+      id: r.id,
+      type: r.type as "Employee" | "Student",
+      prefix: r.prefix,
+      session: r.sessionName,
+    })),
+    periods: periods.map((r) => ({
+      id: r.id,
+      name: r.name,
+      start: r.startTime,
+      end: r.endTime,
+      session: r.sessionName,
+    })),
+  };
+}
+
+/**
+ * Branches and buildings, archived ones included and marked, so an old record can still be named.
+ * Any signed-in staff member may read them: they are the campus list of the forms.
+ */
+export async function loadBranches(): Promise<BranchRow[]> {
+  const { db } = getDb();
+  const [rows, buildings] = await Promise.all([
+    db.select().from(branches).orderBy(asc(branches.createdAt), asc(branches.id)),
+    db
+      .select()
+      .from(branchBuildings)
+      .orderBy(asc(branchBuildings.createdAt), asc(branchBuildings.id)),
+  ]);
+  return rows.map((b) => ({
+    id: b.id,
+    name: b.name,
+    address: b.address ?? "",
+    archived: !b.active,
+    buildings: buildings
+      .filter((x) => x.branchId === b.id)
+      .map((x) => ({ id: x.id, name: x.name, archived: x.archivedAt !== null })),
+  }));
+}
+
 // ---------- Schools ----------
 
 export interface SchoolInput {
@@ -120,7 +216,10 @@ export interface SchoolInput {
 export function saveSchool(input: SchoolInput, identity: StaffIdentity): Promise<SettingsResult> {
   const name = clean(input.name);
   return write(identity, input.idempotencyKey, "school", input, async (tx) => {
+    await lockList(tx, "school");
     if (!name) refuse("Enter the school name");
+    const badEmail = emailProblem(input.email);
+    if (badEmail) refuse(badEmail);
     const values = {
       name,
       type: clean(input.type),
@@ -133,7 +232,7 @@ export function saveSchool(input: SchoolInput, identity: StaffIdentity): Promise
       const [row] = await tx
         .select({ id: stSchools.id })
         .from(stSchools)
-        .where(eq(stSchools.id, input.id));
+        .where(and(eq(stSchools.id, input.id), isNull(stSchools.archivedAt)));
       if (!row) refuse("School not found");
       await tx.update(stSchools).set(values).where(eq(stSchools.id, input.id));
       return { id: input.id, action: "settings.school.update", details: values };
@@ -157,6 +256,8 @@ export interface SessionInput {
 
 export function saveSession(input: SessionInput, identity: StaffIdentity): Promise<SettingsResult> {
   return write(identity, input.idempotencyKey, "session", input, async (tx) => {
+    // The lock comes first: two requests must not both pass the overlap check on the same rows.
+    await lockList(tx, "session");
     const all = await tx
       .select({
         id: stSessions.id,
@@ -164,26 +265,33 @@ export function saveSession(input: SessionInput, identity: StaffIdentity): Promi
         start: stSessions.startsOn,
         end: stSessions.endsOn,
         active: stSessions.active,
+        archivedAt: stSessions.archivedAt,
       })
       .from(stSessions);
-    // Serialise session changes so two requests cannot both pass the overlap check.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('st_sessions'))`);
-    const problem = sessionProblem(
-      input.startsOn,
-      input.endsOn,
-      all.map((s) => ({ id: s.id, start: s.start, end: s.end })),
-      input.id,
-    );
+    const live = all.filter((s) => !s.archivedAt);
+    const current = input.id ? live.find((s) => s.id === input.id) : undefined;
+    if (input.id && !current) refuse("Session not found");
+    const problem = sessionProblem(input.startsOn, input.endsOn, live, input.id);
     if (problem) refuse(problem);
     const name = sessionNameOf(input.startsOn, input.endsOn);
-    if (all.some((s) => s.name === name && s.id !== input.id))
+    if (live.some((s) => s.name === name && s.id !== input.id))
       refuse(`Session ${name} already exists`);
-    const current = input.id ? all.find((s) => s.id === input.id) : undefined;
-    if (input.id && !current) refuse("Session not found");
+    // A removed session keeps its name (prefixes and periods point at it): adding it again restores it.
+    const removed = all.find((s) => s.archivedAt && s.name === name);
+    if (input.id && removed)
+      refuse(`Session ${name} was removed earlier. Add it again to restore it`);
     if (current?.active && !input.active) refuse("Make another session active first");
-    const id = input.id ?? newId("SES");
-    const values = { name, startsOn: input.startsOn, endsOn: input.endsOn, active: false };
-    if (input.id) await tx.update(stSessions).set(values).where(eq(stSessions.id, id));
+    const id = input.id ?? removed?.id ?? newId("SES");
+    const values = {
+      name,
+      startsOn: input.startsOn,
+      endsOn: input.endsOn,
+      active: false,
+      archivedAt: null,
+      archivedBy: null,
+      updatedAt: new Date(),
+    };
+    if (input.id || removed) await tx.update(stSessions).set(values).where(eq(stSessions.id, id));
     else await tx.insert(stSessions).values({ id, ...values });
     if (input.active) {
       // Clear the old active session first so the one-active index is never violated.
@@ -198,9 +306,21 @@ export function saveSession(input: SessionInput, identity: StaffIdentity): Promi
   });
 }
 
+/** A prefix or a period belongs to a session that has not been removed. */
+async function needSession(tx: Tx, name: string) {
+  await lockList(tx, "session");
+  const [session] = await tx
+    .select({ name: stSessions.name })
+    .from(stSessions)
+    .where(and(eq(stSessions.name, name), isNull(stSessions.archivedAt)));
+  if (!session) refuse("Session not found");
+}
+
 // ---------- ID prefixes ----------
 
 export interface PrefixInput {
+  /** The row being edited. Without it the prefix of that type and session is set or changed. */
+  id?: string | undefined;
   type: "Employee" | "Student";
   prefix: string;
   sessionName: string;
@@ -212,21 +332,30 @@ export function savePrefix(input: PrefixInput, identity: StaffIdentity): Promise
   return write(identity, input.idempotencyKey, "prefix", { ...input, prefix }, async (tx) => {
     const problem = prefixProblem(prefix);
     if (problem) refuse(problem);
-    const [session] = await tx
-      .select({ name: stSessions.name })
-      .from(stSessions)
-      .where(eq(stSessions.name, input.sessionName));
-    if (!session) refuse("Session not found");
-    const [existing] = await tx
-      .select({ id: stIdPrefixes.id })
+    await needSession(tx, input.sessionName);
+    await lockList(tx, "prefix");
+    const live = await tx
+      .select({
+        id: stIdPrefixes.id,
+        type: stIdPrefixes.type,
+        sessionName: stIdPrefixes.sessionName,
+      })
       .from(stIdPrefixes)
-      .where(
-        and(eq(stIdPrefixes.type, input.type), eq(stIdPrefixes.sessionName, input.sessionName)),
-      );
+      .where(isNull(stIdPrefixes.archivedAt));
+    const existing = live.find((p) => p.type === input.type && p.sessionName === input.sessionName);
     const values = { type: input.type, prefix, sessionName: input.sessionName };
-    if (existing) {
-      await tx.update(stIdPrefixes).set({ prefix }).where(eq(stIdPrefixes.id, existing.id));
-      return { id: existing.id, action: "settings.prefix.update", details: values };
+    if (input.id) {
+      if (!live.some((p) => p.id === input.id)) refuse("Prefix not found");
+      if (existing && existing.id !== input.id)
+        refuse(`${input.type} prefix already set for ${input.sessionName}`);
+    }
+    const target = input.id ?? existing?.id;
+    if (target) {
+      await tx
+        .update(stIdPrefixes)
+        .set({ ...values, updatedAt: new Date() })
+        .where(eq(stIdPrefixes.id, target));
+      return { id: target, action: "settings.prefix.update", details: values };
     }
     const id = newId("PFX");
     await tx.insert(stIdPrefixes).values({ id, ...values });
@@ -250,16 +379,25 @@ export function savePeriod(input: PeriodInput, identity: StaffIdentity): Promise
   return write(identity, input.idempotencyKey, "period", { ...input, name }, async (tx) => {
     const problem = periodProblem(name, input.startTime, input.endTime);
     if (problem) refuse(problem);
-    const [session] = await tx
-      .select({ name: stSessions.name })
-      .from(stSessions)
-      .where(eq(stSessions.name, input.sessionName));
-    if (!session) refuse("Session not found");
-    const clash = await tx
-      .select({ id: stAttPeriods.id, name: stAttPeriods.name })
+    await needSession(tx, input.sessionName);
+    await lockList(tx, "period");
+    const live = await tx
+      .select({
+        id: stAttPeriods.id,
+        name: stAttPeriods.name,
+        sessionName: stAttPeriods.sessionName,
+      })
       .from(stAttPeriods)
-      .where(eq(stAttPeriods.sessionName, input.sessionName));
-    if (clash.some((p) => p.name.toLowerCase() === name.toLowerCase() && p.id !== input.id))
+      .where(isNull(stAttPeriods.archivedAt));
+    if (input.id && !live.some((p) => p.id === input.id)) refuse("Period not found");
+    if (
+      live.some(
+        (p) =>
+          p.sessionName === input.sessionName &&
+          p.name.toLowerCase() === name.toLowerCase() &&
+          p.id !== input.id,
+      )
+    )
       refuse("A period with this name already exists in the session");
     const values = {
       name,
@@ -268,13 +406,168 @@ export function savePeriod(input: PeriodInput, identity: StaffIdentity): Promise
       sessionName: input.sessionName,
     };
     if (input.id) {
-      await tx.update(stAttPeriods).set(values).where(eq(stAttPeriods.id, input.id));
+      await tx
+        .update(stAttPeriods)
+        .set({ ...values, updatedAt: new Date() })
+        .where(eq(stAttPeriods.id, input.id));
       return { id: input.id, action: "settings.period.update", details: values };
     }
     const id = newId("PER");
     await tx.insert(stAttPeriods).values({ id, ...values });
     return { id, action: "settings.period.create", details: values };
   });
+}
+
+// ---------- Archive (never delete) ----------
+
+export interface ArchiveSettingInput {
+  list: SettingsList;
+  id: string;
+  idempotencyKey: string;
+}
+
+const LIST_TABLES = {
+  school: stSchools,
+  session: stSessions,
+  prefix: stIdPrefixes,
+  period: stAttPeriods,
+} as const;
+
+export function archiveSetting(
+  input: ArchiveSettingInput,
+  identity: StaffIdentity,
+): Promise<SettingsResult> {
+  const { list, id } = input;
+  return write(identity, input.idempotencyKey, "archive", { list, id }, async (tx, actorId) => {
+    await lockList(tx, list);
+    const table = LIST_TABLES[list];
+    const live = await tx.select({ id: table.id }).from(table).where(isNull(table.archivedAt));
+    if (!live.some((r) => r.id === id)) refuse("This record was not found");
+    if (list === "school" && live.length <= 1) refuse("At least one school is required");
+    if (list === "session") {
+      const [row] = await tx
+        .select({ active: stSessions.active })
+        .from(stSessions)
+        .where(eq(stSessions.id, id));
+      if (row?.active) refuse("The active session cannot be removed");
+    }
+    await tx
+      .update(table)
+      .set({ archivedAt: new Date(), archivedBy: actorId, updatedAt: new Date() })
+      .where(eq(table.id, id));
+    return { id, action: `settings.${list}.archive`, details: {} };
+  });
+}
+
+// ---------- Branches & buildings ----------
+
+export interface BranchInput {
+  id?: string | undefined;
+  name: string;
+  address: string;
+  idempotencyKey: string;
+}
+
+const squash = (s: string) => s.replace(/\s+/g, " ").trim();
+
+export function saveBranch(input: BranchInput, identity: StaffIdentity): Promise<SettingsResult> {
+  const name = squash(input.name);
+  const address = squash(input.address);
+  return write(identity, input.idempotencyKey, "branch", input, async (tx) => {
+    await lockList(tx, "branch");
+    if (!name) refuse("Enter a branch name");
+    const live = await tx
+      .select({ id: branches.id, name: branches.name })
+      .from(branches)
+      .where(eq(branches.active, true));
+    if (input.id && !live.some((b) => b.id === input.id)) refuse("Branch not found");
+    if (live.some((b) => b.id !== input.id && b.name.toLowerCase() === name.toLowerCase()))
+      refuse("A branch with this name already exists");
+    const details = { name, address };
+    if (input.id) {
+      await tx.update(branches).set(details).where(eq(branches.id, input.id));
+      return { id: input.id, action: "settings.branch.update", details };
+    }
+    const id = newId("BR");
+    await tx.insert(branches).values({ id, ...details });
+    return { id, action: "settings.branch.create", details };
+  });
+}
+
+export function archiveBranch(
+  input: { id: string; idempotencyKey: string },
+  identity: StaffIdentity,
+): Promise<SettingsResult> {
+  return write(identity, input.idempotencyKey, "branch.archive", { id: input.id }, async (tx) => {
+    await lockList(tx, "branch");
+    const live = await tx
+      .select({ id: branches.id })
+      .from(branches)
+      .where(eq(branches.active, true));
+    if (!live.some((b) => b.id === input.id)) refuse("Branch not found");
+    if (live.length <= 1) refuse("The school needs at least one branch");
+    // Students name their branch in the saved record; the column is there for later imports.
+    const [count] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(students)
+      .where(
+        sql`${students.branchId} = ${input.id} or ${students.profile}->>'branchId' = ${input.id}`,
+      );
+    if (Number(count?.n) > 0)
+      refuse(`${count?.n} student(s) belong to this branch. Move them to another branch first`);
+    await tx.update(branches).set({ active: false }).where(eq(branches.id, input.id));
+    return { id: input.id, action: "settings.branch.archive", details: {} };
+  });
+}
+
+export function addBuilding(
+  input: { branchId: string; name: string; idempotencyKey: string },
+  identity: StaffIdentity,
+): Promise<SettingsResult> {
+  const name = squash(input.name);
+  return write(identity, input.idempotencyKey, "building", input, async (tx) => {
+    await lockList(tx, "branch");
+    if (!name) refuse("Enter a building name");
+    const [branch] = await tx
+      .select({ id: branches.id })
+      .from(branches)
+      .where(and(eq(branches.id, input.branchId), eq(branches.active, true)));
+    if (!branch) refuse("Branch not found");
+    const live = await tx
+      .select({ name: branchBuildings.name })
+      .from(branchBuildings)
+      .where(and(eq(branchBuildings.branchId, branch.id), isNull(branchBuildings.archivedAt)));
+    if (live.some((b) => b.name.toLowerCase() === name.toLowerCase()))
+      refuse("This branch already has a building with this name");
+    const id = newId("BL");
+    await tx.insert(branchBuildings).values({ id, branchId: branch.id, name });
+    return { id, action: "settings.building.create", details: { branchId: branch.id, name } };
+  });
+}
+
+export function archiveBuilding(
+  input: { id: string; idempotencyKey: string },
+  identity: StaffIdentity,
+): Promise<SettingsResult> {
+  return write(
+    identity,
+    input.idempotencyKey,
+    "building.archive",
+    { id: input.id },
+    async (tx, actorId) => {
+      await lockList(tx, "branch");
+      const [row] = await tx
+        .select({ branchId: branchBuildings.branchId })
+        .from(branchBuildings)
+        .where(and(eq(branchBuildings.id, input.id), isNull(branchBuildings.archivedAt)));
+      if (!row) refuse("Building not found");
+      await tx
+        .update(branchBuildings)
+        .set({ archivedAt: new Date(), archivedBy: actorId, updatedAt: new Date() })
+        .where(eq(branchBuildings.id, input.id));
+      return { id: input.id, action: "settings.building.archive", details: { ...row } };
+    },
+  );
 }
 
 // ---------- Staff logins ----------

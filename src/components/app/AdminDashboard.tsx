@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useBranches } from "@/lib/branches-client";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -141,7 +142,7 @@ export function AdminDashboard() {
   const employees = useHR((s) => s.employees);
   const nameOf = useEmployeeName();
   const leaves = useHR((s) => s.leaves);
-  const branches = useHR((s) => s.branches);
+  const { branches, loaded: branchesLoaded } = useBranches();
   const students = useStudents((s) => s.students);
   const applicants = useStudents((s) => s.applicants);
   const feeState = useFees((s) => s);
@@ -677,6 +678,11 @@ export function AdminDashboard() {
           )}
         </Card>
         <Card title="Branches" link="/staff/branches">
+          {!branchesLoaded && (
+            <p className="py-2.5 text-sm text-muted-foreground">
+              Not loaded from the school server
+            </p>
+          )}
           <ul className="divide-y">
             {branches.map((b) => (
               <li key={b.id} className="flex items-center gap-3 py-2.5 text-sm">

@@ -292,8 +292,6 @@ const childKey = (s: StudentRec) =>
     s.dob,
     s.fatherPhone.replace(/\D/g, ""),
   ].join("|");
-export const studentsInBranch = (branchId: string) =>
-  store.get().students.filter((s) => s.branchId === branchId).length;
 export const findStudentRec = (id: string) => store.get().students.find((s) => s.id === id);
 export function nextStudentId(prefix = "RIS") {
   const y = today().slice(0, 4);

@@ -40,6 +40,26 @@ export const branches = pgTable("branches", {
   ...stamps,
 });
 
+/** Buildings of a branch. Archived, never deleted: students keep the building ID. */
+export const branchBuildings = pgTable(
+  "branch_buildings",
+  {
+    id: text("id").primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    name: text("name").notNull(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    archivedBy: text("archived_by"),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("branch_buildings_name_uq")
+      .on(t.branchId, sql`lower(${t.name})`)
+      .where(sql`${t.archivedAt} is null`),
+  ],
+);
+
 export const academicSessions = pgTable("academic_sessions", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -2527,6 +2547,12 @@ export const stWriteKeys = pgTable("st_write_keys", {
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Settings rows are archived, never deleted. */
+const archive = {
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  archivedBy: text("archived_by"),
+};
+
 export const stSchools = pgTable(
   "st_schools",
   {
@@ -2537,9 +2563,14 @@ export const stSchools = pgTable(
     email: text("email").notNull().default(""),
     address: text("address").notNull().default(""),
     active: boolean("active").notNull().default(true),
+    ...archive,
     ...stamps,
   },
-  (t) => [uniqueIndex("st_schools_name_uq").on(sql`lower(${t.name})`)],
+  (t) => [
+    uniqueIndex("st_schools_name_uq")
+      .on(sql`lower(${t.name})`)
+      .where(sql`${t.archivedAt} is null`),
+  ],
 );
 
 export const stSessions = pgTable(
@@ -2550,6 +2581,7 @@ export const stSessions = pgTable(
     startsOn: date("starts_on").notNull(),
     endsOn: date("ends_on").notNull(),
     active: boolean("active").notNull().default(false),
+    ...archive,
     ...stamps,
   },
   (t) => [
@@ -2569,13 +2601,16 @@ export const stIdPrefixes = pgTable(
     prefix: text("prefix").notNull(),
     sessionName: text("session_name")
       .notNull()
-      .references(() => stSessions.name),
+      .references(() => stSessions.name, { onUpdate: "cascade" }),
+    ...archive,
     ...stamps,
   },
   (t) => [
     check("st_id_prefixes_type_ck", sql`${t.type} in ('Employee','Student')`),
     check("st_id_prefixes_prefix_ck", sql`${t.prefix} ~ '^[A-Z0-9-]{2,15}$'`),
-    uniqueIndex("st_id_prefixes_type_session_uq").on(t.type, t.sessionName),
+    uniqueIndex("st_id_prefixes_type_session_uq")
+      .on(t.type, t.sessionName)
+      .where(sql`${t.archivedAt} is null`),
   ],
 );
 
@@ -2588,7 +2623,8 @@ export const stAttPeriods = pgTable(
     endTime: text("end_time").notNull(),
     sessionName: text("session_name")
       .notNull()
-      .references(() => stSessions.name),
+      .references(() => stSessions.name, { onUpdate: "cascade" }),
+    ...archive,
     ...stamps,
   },
   (t) => [
@@ -2596,7 +2632,9 @@ export const stAttPeriods = pgTable(
       "st_att_periods_time_ck",
       sql`${t.startTime} ~ '^[0-2][0-9]:[0-5][0-9]$' and ${t.endTime} ~ '^[0-2][0-9]:[0-5][0-9]$' and ${t.endTime} > ${t.startTime}`,
     ),
-    uniqueIndex("st_att_periods_session_name_uq").on(t.sessionName, sql`lower(${t.name})`),
+    uniqueIndex("st_att_periods_session_name_uq")
+      .on(t.sessionName, sql`lower(${t.name})`)
+      .where(sql`${t.archivedAt} is null`),
   ],
 );
 
