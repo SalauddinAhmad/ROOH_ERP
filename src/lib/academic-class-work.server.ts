@@ -281,7 +281,8 @@ export async function listApprovedLessonsForStudent(studentId: string): Promise<
     db,
     rows.map((r) => r.submittedBy ?? ""),
   );
-  return rows.map((r) => lessonOut(r, names));
+  // Guardians get no staff Employee IDs: the approver's ID stays on the server.
+  return rows.map((r) => ({ ...lessonOut(r, names), decidedBy: undefined }));
 }
 
 // ---------- Diary ----------

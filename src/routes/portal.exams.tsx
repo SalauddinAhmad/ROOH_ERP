@@ -19,6 +19,8 @@ export const Route = createFileRoute("/portal/exams")({
 
 function Exams() {
   const s = usePortalStudent();
+  // False when the exam records could not be read: an empty list then says nothing about schedules.
+  const loaded = Route.useLoaderData();
   const dates = useCalendarItems()
     .filter((i) => i.kind === "Exam" && forGuardian(i, s.className))
     .sort((a, b) => a.from.localeCompare(b.from));
@@ -50,7 +52,7 @@ function Exams() {
           ))}
         </ListCard>
       ) : (
-        !sched.length && <Empty text="No exam schedule available" />
+        loaded && !sched.length && <Empty text="No exam schedule available" />
       )}
     </PortalPage>
   );

@@ -22,6 +22,7 @@ const { issueGuardianSession } = await import("./guardian-session.server");
 const { guardianCanteen } = await import("./canteen.server");
 const { guardianCanteenView } = await import("./canteen-view");
 const { walletBalance } = await import("./canteen-store");
+const { listApprovedLessonsForStudent } = await import("./academic-class-work.server");
 
 const record = {
   session: "2026-2027",
@@ -229,6 +230,30 @@ describe("guardian portal read", () => {
     expect(got.student).toMatchObject({ name: "Asha Test", classTeacher: "" });
     expect(got.student.attendanceDays).toBeUndefined();
     expect(got.money.invoices).toHaveLength(2);
+  });
+
+  it("sends approved lesson plans with the teacher's name and no staff Employee ID", async () => {
+    await pg.query(
+      `INSERT INTO employees (employee_id, name, role) VALUES ('EMP-2','Test Head','teacher')`,
+    );
+    await testDb.insert(schema.academicLessonPlans).values({
+      id: "LP-1",
+      term: "Mid Term",
+      className: "Grade 4",
+      subject: "English",
+      week: "Week 1",
+      chapter: "Chapter 1",
+      topic: "Test topic",
+      lesson: "Test lesson",
+      duration: "40 min",
+      submittedOn: "2026-12-01",
+      submittedBy: "EMP-1",
+      decidedBy: "EMP-2",
+      status: "Approved",
+    });
+    const got = await listApprovedLessonsForStudent("S-2");
+    expect(got).toMatchObject([{ id: "LP-1", by: "Test Teacher" }]);
+    for (const id of ["EMP-1", "EMP-2"]) expect(JSON.stringify(got)).not.toContain(id);
   });
 
   it("every portal read that the lock covers asks for an unlocked guardian", () => {
