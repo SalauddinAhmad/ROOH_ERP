@@ -614,6 +614,22 @@ export const finance = {
   },
 };
 
+// Counts writes that may have moved money. Balances on screen are read again when it changes.
+let ledgerVersion = 0;
+const ledgerListeners = new Set<() => void>();
+export const ledgerWrites = {
+  count: () => ledgerVersion,
+  subscribe(listener: () => void) {
+    ledgerListeners.add(listener);
+    return () => void ledgerListeners.delete(listener);
+  },
+};
+/** Also after a dropped connection: the server may have written before it was lost. */
+function ledgerChanged() {
+  ledgerVersion += 1;
+  ledgerListeners.forEach((listener) => listener());
+}
+
 // ---------- Server-backed petty cash, bills, budgets, karz and opening balances ----------
 // The server owns these rules and their locks. The browser sends the request, and after the server
 // accepts it reloads the whole finance state from the server, so no row appears that the server did not
@@ -673,6 +689,8 @@ async function writeThenReload(write: () => Promise<WriteResult>): Promise<R> {
     result = await write();
   } catch (e) {
     return fail(messageOf(e));
+  } finally {
+    ledgerChanged();
   }
   if (!result.ok) return fail(result.message);
   await loadServerFinance();
@@ -930,6 +948,8 @@ export async function submitServerIncome(
     return loadServerEntries();
   } catch (e) {
     return fail(messageOf(e));
+  } finally {
+    ledgerChanged();
   }
 }
 
@@ -962,6 +982,8 @@ export async function submitServerExpense(
     return loadServerEntries();
   } catch (err) {
     return fail(messageOf(err));
+  } finally {
+    ledgerChanged();
   }
 }
 
@@ -973,6 +995,8 @@ export async function decideServerEntry(id: string, status: "Approved" | "Reject
     return loadServerEntries();
   } catch (e) {
     return fail(messageOf(e));
+  } finally {
+    ledgerChanged();
   }
 }
 
@@ -988,5 +1012,7 @@ export async function submitServerTransfer(t: Omit<Transfer, "id" | "byId">): Pr
     return loadServerEntries();
   } catch (e) {
     return fail(messageOf(e));
+  } finally {
+    ledgerChanged();
   }
 }

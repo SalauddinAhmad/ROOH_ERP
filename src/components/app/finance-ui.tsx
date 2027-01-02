@@ -62,6 +62,7 @@ import {
   decideServerEntry,
   disburseKarz,
   financeRead,
+  ledgerWrites,
   loadServerEntries,
   loadServerFinance,
   payBill,
@@ -1236,19 +1237,26 @@ export const CASH_BOOK_FAILED =
 export function useCashBook() {
   const [rows, setRows] = useState<CashBookRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const writes = useSyncExternalStore(ledgerWrites.subscribe, ledgerWrites.count, () => 0);
+  const newest = useRef(0);
   const load = useCallback(async () => {
+    const request = ++newest.current;
     try {
       const r = await loadCashBookFn();
+      if (request !== newest.current) return;
       setRows(r.rows);
       setError(null);
     } catch {
+      if (request !== newest.current) return;
       setRows(null);
       setError(CASH_BOOK_FAILED);
     }
   }, []);
+  // After a write the old figures are taken down until the new ones arrive.
   useEffect(() => {
+    setRows(null);
     void load();
-  }, [load]);
+  }, [load, writes]);
   return { rows, error, load };
 }
 
