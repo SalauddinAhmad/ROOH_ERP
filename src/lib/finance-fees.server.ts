@@ -451,41 +451,47 @@ export async function recommendConcession(
     .from(students)
     .where(eq(students.studentId, input.studentId));
   if (!student) return deny("Choose a valid student");
-  const [have] = await db
-    .select({ id: feeConcessions.id })
-    .from(feeConcessions)
-    .where(
-      and(
-        eq(feeConcessions.studentId, input.studentId),
-        eq(feeConcessions.discountType, input.discountType),
-        eq(feeConcessions.applicableFor, input.applicableFor),
-        eq(feeConcessions.archived, false),
-        ne(feeConcessions.status, "Rejected"),
-      ),
-    )
-    .limit(1);
-  if (have) return deny("This student already has this discount");
-  const id = `DS-${randomUUID()}`;
-  await db.insert(feeConcessions).values({
-    id,
-    studentId: input.studentId,
-    discountType: input.discountType,
-    applicableFor: input.applicableFor,
-    mode: input.mode,
-    value: String(round2(input.value)),
-    reason: input.reason,
-    status: "Pending",
-    createdOn: today(),
-    recommendedBy: actor.employeeId,
+  return db.transaction(async (tx) => {
+    // No unique index here, so the same discount for one student is saved one request at a time.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`concession:${input.studentId}|${input.discountType}|${input.applicableFor}`}))`,
+    );
+    const [have] = await tx
+      .select({ id: feeConcessions.id })
+      .from(feeConcessions)
+      .where(
+        and(
+          eq(feeConcessions.studentId, input.studentId),
+          eq(feeConcessions.discountType, input.discountType),
+          eq(feeConcessions.applicableFor, input.applicableFor),
+          eq(feeConcessions.archived, false),
+          ne(feeConcessions.status, "Rejected"),
+        ),
+      )
+      .limit(1);
+    if (have) return deny("This student already has this discount");
+    const id = `DS-${randomUUID()}`;
+    await tx.insert(feeConcessions).values({
+      id,
+      studentId: input.studentId,
+      discountType: input.discountType,
+      applicableFor: input.applicableFor,
+      mode: input.mode,
+      value: String(round2(input.value)),
+      reason: input.reason,
+      status: "Pending",
+      createdOn: today(),
+      recommendedBy: actor.employeeId,
+    });
+    await tx.insert(auditLog).values({
+      actorId: actor.employeeId,
+      action: "fees.concession_recommended",
+      entity: "fee_concessions",
+      entityId: id,
+      details: { studentId: input.studentId, value: round2(input.value), mode: input.mode },
+    });
+    return { ok: true as const, id };
   });
-  await db.insert(auditLog).values({
-    actorId: actor.employeeId,
-    action: "fees.concession_recommended",
-    entity: "fee_concessions",
-    entityId: id,
-    details: { studentId: input.studentId, value: round2(input.value), mode: input.mode },
-  });
-  return { ok: true as const, id };
 }
 
 /** Removes a concession that is not approved. It is archived, never erased. */

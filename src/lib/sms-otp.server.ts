@@ -3,7 +3,7 @@
 // Gateways are added from the dashboard (name, sender ID, https API URL). The API key is read from the
 // server environment (SMS_API_KEY) and is never stored, returned or logged.
 import { randomInt, randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import {
   auditLog,
@@ -249,26 +249,31 @@ export async function startGuardianOtp(studentId: string): Promise<OtpStart> {
       kind: "failed",
       message: "No guardian mobile number on file. Please contact the school office.",
     };
-  const [pending] = await db
-    .select({ sentAt: guardianOtps.sentAt })
-    .from(guardianOtps)
-    .where(eq(guardianOtps.studentId, id));
-  const now = Date.now();
-  // A resend inside the wait time sends nothing: the code already sent is still good.
-  if (pending && now - pending.sentAt.getTime() < cfg.resendSeconds * 1000)
-    return { kind: "sent", maskedPhone: maskPhone(phone) };
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   const codeHash = await sha256(`otp:${id}:${code}`);
-  const row = {
-    codeHash,
-    expiresAt: new Date(now + cfg.otpMinutes * 60_000),
-    tries: 0,
-    sentAt: new Date(now),
-  };
-  await db
-    .insert(guardianOtps)
-    .values({ studentId: id, ...row })
-    .onConflictDoUpdate({ target: guardianOtps.studentId, set: row });
+  // Check and save together, so sign-ins arriving at once send one SMS, not one each.
+  const alreadySent = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"guardian_otp:" + id}))`);
+    const [pending] = await tx
+      .select({ sentAt: guardianOtps.sentAt })
+      .from(guardianOtps)
+      .where(eq(guardianOtps.studentId, id));
+    const now = Date.now();
+    // A resend inside the wait time sends nothing: the code already sent is still good.
+    if (pending && now - pending.sentAt.getTime() < cfg.resendSeconds * 1000) return true;
+    const row = {
+      codeHash,
+      expiresAt: new Date(now + cfg.otpMinutes * 60_000),
+      tries: 0,
+      sentAt: new Date(now),
+    };
+    await tx
+      .insert(guardianOtps)
+      .values({ studentId: id, ...row })
+      .onConflictDoUpdate({ target: guardianOtps.studentId, set: row });
+    return false;
+  });
+  if (alreadySent) return { kind: "sent", maskedPhone: maskPhone(phone) };
   const text = cfg.template
     .replaceAll("{code}", code)
     .replaceAll("{minutes}", String(cfg.otpMinutes));

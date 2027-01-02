@@ -4,7 +4,7 @@
 // The salary maths is still computed in the browser (payroll-store.ts); the server stores the sheet
 // as it was sent and refuses one that does not add up. Callers must already be signed in
 // (see payroll-run.functions.ts).
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import { auditLog, employees, payRuns } from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
@@ -44,6 +44,8 @@ export async function submitPayRun(
   return db.transaction(async (tx) => {
     const actor = await loadActor(tx, identity);
     if (!actor) return { ok: false, message: "Your account is not in the staff list" };
+    // The month has no row before its first submission, so there is nothing to lock FOR UPDATE yet.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"pay_run:" + month}))`);
     const [run] = await tx.select().from(payRuns).where(eq(payRuns.month, month)).for("update");
     const problem =
       submitProblem(

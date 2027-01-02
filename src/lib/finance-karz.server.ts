@@ -91,6 +91,8 @@ export async function requestKarz(
   if (dayProblem) return { ok: false, message: dayProblem };
   const { db } = getDb();
   return db.transaction(async (tx) => {
+    // One request per employee at a time, so the open-loan check sees the one just saved.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"karz_request:" + empId}))`);
     const others = await tx
       .select({ id: karzLoans.id })
       .from(karzLoans)

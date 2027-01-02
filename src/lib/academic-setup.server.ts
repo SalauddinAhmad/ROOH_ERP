@@ -340,6 +340,10 @@ async function subjectTaken(
   return !!hit;
 }
 
+/** Held by add and rename, so two saves of one subject name cannot both pass the duplicate check. */
+const subjectLock = (tx: Tx, q: { className: string; session: string; name: string }) =>
+  lock(tx, `academic_subject:${q.session}|${q.className}|${q.name.toLowerCase()}`);
+
 /** Class work, the routine and exam marks find a subject by class + name, so a used one keeps both. */
 async function subjectUse(tx: Tx, className: string, name: string): Promise<string | null> {
   const records = [
@@ -405,6 +409,7 @@ export async function addSubject(
   if (!name || !d.className) return deny("Class and subject are required");
   const { db } = getDb();
   return db.transaction(async (tx) => {
+    await subjectLock(tx, { className: d.className, session: d.session, name });
     const id = newId("SB");
     const added = await tx
       .insert(academicSubjects)
@@ -443,6 +448,7 @@ export async function editSubject(
   return db.transaction(async (tx) => {
     const cur = await activeSubject(tx, id);
     if (!cur) return deny("Subject not found");
+    await subjectLock(tx, { className: d.className, session: cur.session, name });
     if (await subjectTaken(tx, { id, className: d.className, session: cur.session, name }))
       return deny("This subject already exists for the class");
     const changed = cur.className !== d.className || cur.name !== name;

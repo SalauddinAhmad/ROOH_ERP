@@ -58,6 +58,8 @@ export async function assignPetty(
         return same ? { ok: true as const } : { ok: false as const, message: REPLAY_MISMATCH };
       }
     }
+    // One open advance per person: two requests with different keys queue here.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"petty_open:" + empId}))`);
     const open = await tx
       .select({ id: pettyAdvances.id })
       .from(pettyAdvances)
@@ -262,6 +264,10 @@ export async function addBill(
     return { ok: false, message: "Supplier and bill number are required" };
   const { db } = getDb();
   return db.transaction(async (tx) => {
+    // Same supplier and bill number queue here, so the second one gets the message below.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`bill:${input.supplier.trim()}|${input.billNo.trim()}`.toLowerCase()}))`,
+    );
     const dup = await tx
       .select({ id: bills.id })
       .from(bills)

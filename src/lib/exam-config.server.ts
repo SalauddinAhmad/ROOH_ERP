@@ -513,20 +513,24 @@ export async function requestPass(actor: StaffIdentity, input: PassRequest): Pro
   if (!(await isActiveStudent(input.studentId)))
     return deny(`${input.studentId} is not an active student.`);
   const { db } = getDb();
-  const open = await db
-    .select({ id: tempPasses.id })
-    .from(tempPasses)
-    .where(
-      and(
-        eq(tempPasses.studentId, input.studentId),
-        eq(tempPasses.term, input.term),
-        sql`${tempPasses.status} <> 'Rejected'`,
-      ),
-    )
-    .limit(1);
-  if (open.length) return deny("This student already has a pass for the term");
   const id = `TP-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-  await db.transaction(async (tx) => {
+  const added = await db.transaction(async (tx) => {
+    // One open pass per student and term: a second request waits here, then sees the first.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`temp_pass:${input.studentId}|${input.term}`}))`,
+    );
+    const open = await tx
+      .select({ id: tempPasses.id })
+      .from(tempPasses)
+      .where(
+        and(
+          eq(tempPasses.studentId, input.studentId),
+          eq(tempPasses.term, input.term),
+          sql`${tempPasses.status} <> 'Rejected'`,
+        ),
+      )
+      .limit(1);
+    if (open.length) return false;
     await tx.insert(tempPasses).values({
       id,
       term: input.term,
@@ -544,8 +548,9 @@ export async function requestPass(actor: StaffIdentity, input: PassRequest): Pro
       entityId: id,
       details: { studentId: input.studentId, term: input.term },
     });
+    return true;
   });
-  return ok(id);
+  return added ? ok(id) : deny("This student already has a pass for the term");
 }
 
 export async function decidePass(

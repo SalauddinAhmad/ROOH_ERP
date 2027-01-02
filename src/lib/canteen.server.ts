@@ -202,6 +202,8 @@ export async function recordTopUp(
     // Maker ≠ checker: nobody credits their own wallet; a colleague takes the cash and records it.
     if (person.personId === actor.employeeId)
       return fail("Another person must top up your own wallet");
+    // The same reference typed in two places queues here, so the second one gets the message below.
+    await lockKey(tx, "canteen-ref", input.reference.trim().toLowerCase());
     const [dup] = await tx
       .select({ id: canteenWalletEntries.id })
       .from(canteenWalletEntries)

@@ -2,7 +2,7 @@
 // students.profile as JSON; the indexed columns (name, class, section, status, guardian) are copied from it
 // here, never trusted from the browser. Student ID is the key, exactly as issued.
 // Every call is checked against the signed-in actor. Writes are audited. Records are never hard-deleted.
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "./db/client.server";
 import { applicants, auditLog, students } from "./db/schema";
@@ -65,6 +65,8 @@ export async function saveStudentRecord(
   const id = rec.id;
   const { db } = getDb();
   return db.transaction(async (tx) => {
+    // A new Student ID has no row to lock, so two admissions queue on the ID itself.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"student:" + id}))`);
     const [existing] = await tx
       .select({ studentId: students.studentId })
       .from(students)

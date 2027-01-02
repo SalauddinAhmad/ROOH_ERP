@@ -24,8 +24,13 @@ export type EntryResult = { ok: true } | { ok: false; message: string };
 
 type Conn = ReturnType<typeof getDb>["db"];
 
-/** Balance of one account as of today, read from the ledger on the given connection or transaction. */
+/**
+ * Balance of one account as of today, for a write inside `conn`'s transaction. The account's lock is
+ * held until that transaction ends, so two payments cannot both spend the same money. Take row locks
+ * before calling it.
+ */
 export async function balanceOn(conn: Conn, account: LedgerAccount): Promise<number> {
+  await conn.execute(sql`select pg_advisory_xact_lock(hashtext(${"ledger_account:" + account}))`);
   const day = today();
   const rows: LedgerRow[] = await conn
     .select({

@@ -1,6 +1,6 @@
 // Server-only: monthly report periods per class and section, and their publication to guardians.
 // Every call checks module.exams. Removing a period archives it. Every write is audited.
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import { auditLog, examMonthlyReports } from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
@@ -46,6 +46,9 @@ export async function createMonthly(
   const { db } = getDb();
   const id = `MR-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
   const duplicate = await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`exam_monthly:${input.term}|${input.className}|${input.section}|${input.from}|${input.to}`}))`,
+    );
     const dup = await tx
       .select({ id: examMonthlyReports.id })
       .from(examMonthlyReports)

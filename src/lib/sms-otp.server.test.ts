@@ -98,6 +98,13 @@ describe("guardian login codes (SMS)", () => {
     await testDb.update(guardianLogins).set({ phoneVerified: false });
   });
 
+  it("sends one code when sign-ins for one student arrive together", async () => {
+    await saveSmsSettings(admin, ON);
+    const results = await Promise.all([1, 2, 3, 4].map(() => startGuardianOtp("S-1")));
+    expect(results.every((r) => r.kind === "sent")).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("is off by default, so a password sign-in goes on without a code", async () => {
     const view = await getSmsSettings(admin);
     expect(view?.enabled).toBe(false);

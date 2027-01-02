@@ -47,6 +47,8 @@ export async function saveApplicantRecord(
   const formNo = rec.formNo;
   const { db } = getDb();
   return db.transaction(async (tx) => {
+    // A new form number has no row to lock, so two submissions queue on the number itself.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"applicant:" + formNo}))`);
     const [existing] = await tx
       .select({ status: applicants.status })
       .from(applicants)

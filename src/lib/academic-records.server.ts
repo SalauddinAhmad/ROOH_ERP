@@ -229,6 +229,10 @@ export async function saveExamMarks(
 
   const { db } = getDb();
   await db.transaction(async (tx) => {
+    // One save per term, class and subject at a time: a first entry is a check and then an insert.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`exam_marks:${input.term}|${input.className}|${subject}`}))`,
+    );
     for (const [id, mark] of entries) {
       const sid = byId.get(id)!.sessionId;
       const found = await tx
