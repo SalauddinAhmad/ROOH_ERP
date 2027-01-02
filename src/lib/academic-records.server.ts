@@ -239,6 +239,7 @@ export async function saveExamMarks(
             eq(examMarks.studentId, id),
             eq(examMarks.term, input.term),
             eq(examMarks.subject, subject),
+            eq(examMarks.className, input.className),
             sql`coalesce(${examMarks.sessionId}, '') = coalesce(${sid}, '')`,
           ),
         )
@@ -246,7 +247,7 @@ export async function saveExamMarks(
       if (found[0]) {
         await tx
           .update(examMarks)
-          .set({ marks: mark.toFixed(2), enteredBy: actor.employeeId })
+          .set({ marks: mark.toFixed(2), section: input.section, enteredBy: actor.employeeId })
           .where(eq(examMarks.id, found[0].id));
       } else {
         await tx.insert(examMarks).values({
@@ -254,6 +255,8 @@ export async function saveExamMarks(
           sessionId: sid,
           term: input.term,
           subject,
+          className: input.className,
+          section: input.section,
           marks: mark.toFixed(2),
           fullMarks: FULL_MARKS.toFixed(2),
           enteredBy: actor.employeeId,
@@ -290,6 +293,7 @@ export async function loadExamMarks(
       and(
         eq(examMarks.term, term),
         eq(examMarks.subject, subject),
+        eq(examMarks.className, className),
         inArray(
           examMarks.studentId,
           roster.map((r) => r.id),

@@ -3,7 +3,7 @@
 // unchanged; every page refreshes that copy from this snapshot on load, and every write goes to the
 // server first. Staff get the whole school (module.exams or module.students). A guardian gets only the
 // signed-in student's rows and that student's class scale and timetable.
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import {
   examClassPerf,
@@ -126,15 +126,16 @@ async function readSnapshot(scope: Scope): Promise<ExamSnapshot> {
   }
   for (const list of Object.values(snap.classGrades)) list.sort(bySort);
 
-  // Term marks, with the student's class and section (marks are stored per student, not per class).
+  // Term marks and behaviour are filed under the class and section saved with the record, so a
+  // promotion does not move old results. The student's current class is used only for a row without one.
   const markRows = await db
     .select({
       term: examMarks.term,
       subject: examMarks.subject,
       studentId: examMarks.studentId,
       marks: examMarks.marks,
-      className: students.className,
-      section: students.section,
+      className: sql<string | null>`coalesce(${examMarks.className}, ${students.className})`,
+      section: sql<string | null>`coalesce(${examMarks.section}, ${students.section})`,
     })
     .from(examMarks)
     .innerJoin(students, eq(students.studentId, examMarks.studentId))
@@ -164,8 +165,8 @@ async function readSnapshot(scope: Scope): Promise<ExamSnapshot> {
       cleanliness: studentBehaviour.cleanliness,
       handwriting: studentBehaviour.handwriting,
       comments: studentBehaviour.comments,
-      className: students.className,
-      section: students.section,
+      className: sql<string | null>`coalesce(${studentBehaviour.className}, ${students.className})`,
+      section: sql<string | null>`coalesce(${studentBehaviour.section}, ${students.section})`,
     })
     .from(studentBehaviour)
     .innerJoin(students, eq(students.studentId, studentBehaviour.studentId))

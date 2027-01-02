@@ -305,16 +305,20 @@ export const examMarks = pgTable(
     sessionId: text("session_id").references(() => academicSessions.id),
     term: text("term").notNull(),
     subject: text("subject").notNull(),
+    /** Class and section the student was in when the mark was saved; a later promotion never moves it. */
+    className: text("class_name"),
+    section: text("section"),
     marks: numeric("marks", { precision: 6, scale: 2 }),
     fullMarks: numeric("full_marks", { precision: 6, scale: 2 }).notNull(),
     enteredBy: text("entered_by").references(() => employees.employeeId),
     ...stamps,
   },
   (t) => [
-    // session_id may be NULL: coalesce it so one student has one mark per subject and term, even then.
+    // session_id may be NULL: coalesce it so one student has one mark per class, subject and term.
     uniqueIndex("exam_marks_uq").on(
       t.studentId,
       sql`coalesce(${t.sessionId}, '')`,
+      sql`coalesce(${t.className}, '')`,
       t.term,
       t.subject,
     ),
@@ -1089,7 +1093,7 @@ export const examClassPerf = pgTable(
     ...stamps,
   },
   (t) => [
-    uniqueIndex("exam_class_perf_uq").on(t.term, t.studentId, t.subject),
+    uniqueIndex("exam_class_perf_uq").on(t.term, t.studentId, t.className, t.subject),
     check("exam_class_perf_range_ck", sql`${t.marks} >= 0 and ${t.marks} <= 10`),
   ],
 );
@@ -1103,6 +1107,9 @@ export const studentBehaviour = pgTable(
     studentId: text("student_id")
       .notNull()
       .references(() => students.studentId),
+    /** Class and section the student was in when rated. Null only for rows with no known class. */
+    className: text("class_name"),
+    section: text("section"),
     punctuality: text("punctuality").notNull().default(""),
     behavior: text("behavior").notNull().default(""),
     cleanliness: text("cleanliness").notNull().default(""),
@@ -1115,7 +1122,7 @@ export const studentBehaviour = pgTable(
     const rating = (c: typeof t.punctuality) =>
       sql`${c} in ('', 'Excellent', 'Very Good', 'Good', 'Needs Improvement')`;
     return [
-      uniqueIndex("student_behaviour_uq").on(t.term, t.studentId),
+      uniqueIndex("student_behaviour_uq").on(t.term, t.studentId, t.className),
       check("student_behaviour_punctuality_ck", rating(t.punctuality)),
       check("student_behaviour_behavior_ck", rating(t.behavior)),
       check("student_behaviour_cleanliness_ck", rating(t.cleanliness)),

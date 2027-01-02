@@ -291,8 +291,18 @@ export async function saveClassPerf(
           enteredBy: actor.employeeId,
         })
         .onConflictDoUpdate({
-          target: [examClassPerf.term, examClassPerf.studentId, examClassPerf.subject],
-          set: { marks: String(m), enteredBy: actor.employeeId, updatedAt: new Date() },
+          target: [
+            examClassPerf.term,
+            examClassPerf.studentId,
+            examClassPerf.className,
+            examClassPerf.subject,
+          ],
+          set: {
+            section: input.section,
+            marks: String(m),
+            enteredBy: actor.employeeId,
+            updatedAt: new Date(),
+          },
         });
     }
     await tx.insert(auditLog).values({
@@ -321,6 +331,7 @@ export async function loadClassPerf(
       and(
         eq(examClassPerf.term, input.term),
         eq(examClassPerf.subject, input.subject),
+        eq(examClassPerf.className, input.className),
         inArray(examClassPerf.studentId, roster),
       ),
     );
@@ -358,10 +369,17 @@ export async function saveBehaviour(
     for (const [id, r] of entries) {
       await tx
         .insert(studentBehaviour)
-        .values({ term: input.term, studentId: id, ...r, updatedBy: actor.employeeId })
+        .values({
+          term: input.term,
+          studentId: id,
+          className: input.className,
+          section: input.section,
+          ...r,
+          updatedBy: actor.employeeId,
+        })
         .onConflictDoUpdate({
-          target: [studentBehaviour.term, studentBehaviour.studentId],
-          set: { ...r, updatedBy: actor.employeeId, updatedAt: new Date() },
+          target: [studentBehaviour.term, studentBehaviour.studentId, studentBehaviour.className],
+          set: { ...r, section: input.section, updatedBy: actor.employeeId, updatedAt: new Date() },
         });
     }
     await tx.insert(auditLog).values({
@@ -386,7 +404,13 @@ export async function loadBehaviour(
   const rows = await db
     .select()
     .from(studentBehaviour)
-    .where(and(eq(studentBehaviour.term, input.term), inArray(studentBehaviour.studentId, roster)));
+    .where(
+      and(
+        eq(studentBehaviour.term, input.term),
+        eq(studentBehaviour.className, input.className),
+        inArray(studentBehaviour.studentId, roster),
+      ),
+    );
   return Object.fromEntries(
     rows.map((r) => [
       r.studentId,

@@ -240,6 +240,36 @@ export function termResult(
   };
 }
 
+/**
+ * Term results a student has under an earlier class or section than the current one. The session comes
+ * from the promotion out of that class ("" when the student was never promoted from it).
+ */
+export function pastResults(studentId: string, cls: string, sec: string, s: State = store.get()) {
+  const found = new Map<
+    string,
+    { term: string; className: string; section: string; session: string }
+  >();
+  const add = (key: string, rows: Record<string, unknown>) => {
+    const [term, className, section] = key.split("|") as [string, string, string];
+    if (rows[studentId] === undefined || (className === cls && section === sec)) return;
+    const move = s.promotions.find(
+      (p) =>
+        p.studentId === studentId && p.from.className === className && p.from.section === section,
+    );
+    found.set(rKey(term, className, section), {
+      term,
+      className,
+      section,
+      session: move?.from.session ?? "",
+    });
+  };
+  for (const [key, rows] of Object.entries(s.examMarks)) add(key, rows);
+  for (const [key, rows] of Object.entries(s.behaviour)) add(key, rows);
+  return [...found.values()].sort((a, b) =>
+    rKey(a.className, a.section, a.term).localeCompare(rKey(b.className, b.section, b.term)),
+  );
+}
+
 /** Can sit the exam: eligibility approved, or a valid temporary pass on that date. */
 export function canSit(term: string, studentId: string, on = today(), s: State = store.get()) {
   if (s.eligibility[rKey(term, studentId)]?.status === "Approved") return "Eligible";

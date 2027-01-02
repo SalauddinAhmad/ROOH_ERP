@@ -9,6 +9,7 @@ import { StudentIdLink } from "./StudentId";
 import { PickFirst, useClassPicker, useClassStudents } from "./academics-ui";
 import { TERMS } from "@/lib/academic-store";
 import { useAcademics } from "@/lib/academic-setup-client";
+import { useClassTasks } from "@/lib/academic-tasks-client";
 import { fullName, type StudentRec } from "@/lib/student-store";
 import { rKey, termResult, useExams, type CourseTask } from "@/lib/exam-store";
 
@@ -157,6 +158,12 @@ export function MarkEntry({
 }
 
 const fmt = (n: number | null) => (n === null ? "—" : String(Math.round(n * 10) / 10));
+
+/** Report card of a class the student has since left, with that class's own coursework. */
+export function PastReportCard({ student, term }: { student: StudentRec; term: string }) {
+  const tasks = useClassTasks(student.className, student.section, true);
+  return <ReportCard student={student} term={term} tasks={tasks} />;
+}
 
 /** Printable term report card for one student (used by Term Report and the student record). */
 export function ReportCard({

@@ -32,8 +32,8 @@ import { useAcademics } from "@/lib/academic-setup-client";
 import { useClassTasks } from "@/lib/academic-tasks-client";
 import { useSpr } from "@/lib/spr-store";
 import { fmtDate, taka } from "@/lib/portal-data";
-import { ReportCard } from "@/components/app/exams-ui";
-import { useExams } from "@/lib/exam-store";
+import { PastReportCard, ReportCard } from "@/components/app/exams-ui";
+import { pastResults, useExams } from "@/lib/exam-store";
 import { useStudentDiary } from "@/lib/academic-class-work-client";
 import { CanteenStudentRecord } from "@/components/app/canteen-ui";
 
@@ -875,6 +875,13 @@ function StudentRecordPage() {
             <>
               {TERMS.map((t) => (
                 <ReportCard key={t} student={s} term={t} tasks={classTasks} />
+              ))}
+              {pastResults(id, s.className, s.section, est).map((r) => (
+                <PastReportCard
+                  key={`${r.term}|${r.className}|${r.section}`}
+                  student={{ ...s, ...r }}
+                  term={r.term}
+                />
               ))}
               <div className="grid gap-5 lg:grid-cols-2">
                 <Card title="Promotions">

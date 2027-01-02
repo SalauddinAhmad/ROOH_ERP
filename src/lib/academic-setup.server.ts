@@ -372,10 +372,15 @@ async function subjectUse(tx: Tx, className: string, name: string): Promise<stri
     .select({ id: examMarks.id })
     .from(examMarks)
     .innerJoin(students, eq(students.studentId, examMarks.studentId))
-    .where(and(eq(students.className, className), eq(examMarks.subject, name)))
+    .where(
+      and(
+        sql`coalesce(${examMarks.className}, ${students.className}) = ${className}`,
+        eq(examMarks.subject, name),
+      ),
+    )
     .limit(1);
   if (perf || mark) return "exam marks";
-  // A mark row has no class of its own and the student may have been promoted since, so also read the
+  // A mark row without a class of its own may belong to a promoted student, so also read the
   // class the marks were saved for (entity id: term|class|section|subject).
   const [saved] = await tx
     .select({ id: auditLog.id })

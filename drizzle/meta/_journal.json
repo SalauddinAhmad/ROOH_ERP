@@ -260,6 +260,20 @@
       "when": 1798888611197,
       "tag": "0036_academic_ops",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798889417324,
+      "tag": "0037_exam_record_class",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798889417696,
+      "tag": "0038_exam_record_class_backfill",
+      "breakpoints": true
     }
   ]
 }
