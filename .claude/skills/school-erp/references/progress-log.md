@@ -8,6 +8,10 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-02 — Wave 3 pushed on feat/erp-server-wave3; last change was the settings note in src/lib/AGENTS.md
+- Pending: owner decisions, importer for old browser data before any merge to main, browser test of the remaining flows
+- Checks: vitest 123 files / 1131 tests, tsc, eslint and build passed before the final docs-only commits
+
 ## 2027-01-02 — Wave 3 complete on feat/erp-server-wave3 (not merged, not deployed): review fixes committed, browser smoke test on a temporary local database done and that database removed, final checks re-run after an app restart; status and known-issue docs being written
 - Pending: docs commit, push of feat/erp-server-wave3, owner decisions, importer for old browser data before any merge to main
 - Checks: vitest 123 files / 1131 tests passed, tsc clean, eslint clean, node-server build ok; earlier: real PostgreSQL 17 concurrency and upgrade from main, browser load of 105 staff routes at two widths plus main save flows
