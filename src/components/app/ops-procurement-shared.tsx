@@ -2,7 +2,6 @@
 // decision again (ops-procurement.server.ts).
 import { ServerState, report } from "./settings-ui";
 import { useSuppliers } from "./ops-shared";
-import { serverPermsOf } from "@/lib/hr-store";
 import { useEmployee } from "@/lib/session";
 import { fmtDate } from "@/lib/portal-data";
 import { today } from "@/lib/dates";
@@ -37,15 +36,10 @@ export function useProcurementPage() {
   };
 }
 
-/** Requisitions, comparative statements and fund requisitions are the Chairman's decision. */
+/** Every procurement decision, supplier payments included, is the Super Admin's. */
 export function useMayDecide() {
   const me = useEmployee();
-  return (byId: string, kind: "paper" | "payment" = "paper") =>
-    !!me &&
-    byId !== me.id &&
-    (kind === "paper"
-      ? isFinalApprover(me.role)
-      : serverPermsOf(me.role).includes("finance.approve"));
+  return (byId: string) => !!me && byId !== me.id && isFinalApprover(me.role);
 }
 
 /** Shows the server's answer as a toast. Success is only said after the server saved. */

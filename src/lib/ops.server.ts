@@ -27,6 +27,7 @@ import {
   opsSuppliers,
   transportRoutes,
 } from "./db/schema";
+import { pgCode } from "./staff-write.server";
 import type { StaffIdentity } from "./auth.server";
 import { serverPermsOf, type Permission } from "./hr-store";
 import { isDateLocked } from "./finance-controls-rules";
@@ -234,6 +235,13 @@ export interface DealInput {
 /** A refusal raised after rows were written, so the whole transaction rolls back. */
 export class MoneyRefused extends Error {}
 
+/** A value the checks let through but the database cannot hold: said plainly, without the SQL. */
+export function badValue(e: unknown): OpsResult {
+  if (pgCode(e) === "22008") return fail("Enter a valid date");
+  if (pgCode(e) === "22003") return fail("That amount is too large");
+  throw e;
+}
+
 export function refusedMoney(e: unknown): OpsResult {
   if (e instanceof MoneyRefused) return fail(e.message);
   throw e;
@@ -379,7 +387,7 @@ export async function recordDeal(input: DealInput, identity: StaffIdentity): Pro
     });
     return { ok: true, id: dealId };
   });
-  return run.catch(refusedMoney);
+  return run.catch(refusedMoney).catch(badValue);
 }
 
 /** Pays part of a bill's due amount. Refused above what is still due. */

@@ -37,6 +37,7 @@ import {
   replayOf,
   type OpsResult,
   type Tx,
+  badValue,
 } from "./ops.server";
 import {
   chairmanProblem,
@@ -78,7 +79,7 @@ export async function createRequisition(
   identity: StaffIdentity,
 ): Promise<OpsResult> {
   const { db } = getDb();
-  return db.transaction(async (tx) => {
+  const run = db.transaction(async (tx): Promise<OpsResult> => {
     const actor = await loadActor(tx, identity);
     if (!actor) return fail(NO_ACCESS);
     const key = `mr:${input.idempotencyKey}`;
@@ -136,6 +137,7 @@ export async function createRequisition(
     await audit(tx, actor.employeeId, "ops.requisition_raised", id, { lines: input.lines.length });
     return { ok: true, id };
   });
+  return run.catch(badValue);
 }
 
 /** Approve or reject a requisition. The Chairman decides, and never one they raised. */
@@ -192,7 +194,7 @@ export interface CsInput {
 /** Quotes for an approved requisition, item by item in the requisition's own order. */
 export async function createCs(input: CsInput, identity: StaffIdentity): Promise<OpsResult> {
   const { db } = getDb();
-  return db.transaction(async (tx) => {
+  const run = db.transaction(async (tx): Promise<OpsResult> => {
     const actor = await loadActor(tx, identity);
     if (!actor) return fail(NO_ACCESS);
     const key = `cs:${input.idempotencyKey}`;
@@ -279,6 +281,7 @@ export async function createCs(input: CsInput, identity: StaffIdentity): Promise
     await audit(tx, actor.employeeId, "ops.cs_created", csId, { reqId: input.reqId });
     return { ok: true, id: csId };
   });
+  return run.catch(badValue);
 }
 
 /** Approve or reject a CS. Rejecting returns its requisition to Approved so it can be quoted again. */
@@ -692,9 +695,9 @@ async function postSpMoney(tx: Tx, sp: typeof opsFrs.$inferSelect, approverId: s
 }
 
 /**
- * Decides an FR or SP. An FR moves no money and is the Chairman's decision. An SP needs
- * finance.approve; approving it needs the amount within the person's limit and posts one Pending
- * expense per line for Finance to approve. Nobody decides their own.
+ * Decides an FR or SP, both the Super Admin's decision. An FR moves no money. Approving an SP posts
+ * one Pending expense per line for Finance to approve; neither the person who raised the SP nor its
+ * approver may approve that entry. Nobody decides their own.
  */
 export async function decideFr(
   input: { id: string; decision: Decision },
@@ -715,6 +718,10 @@ export async function decideFr(
     if (fr.status !== "Pending") return fail("Only a pending request can be decided");
     const sod = makerCheckerProblem(fr.byId, actor.employeeId);
     if (sod) return fail(sod);
+    // Supplier payments stay with the Super Admin, as before the server move; widening it is the
+    // owner's decision.
+    if (fr.kind === "SP" && actor.role !== "super_admin")
+      return fail("Only the Super Admin can decide a supplier payment");
 
     if (input.decision === "Approved" && fr.kind === "SP") {
       if (!actor.perms.includes("finance.entry"))

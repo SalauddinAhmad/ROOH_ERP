@@ -256,7 +256,7 @@ export function FrListPage({ kind }: { kind: FR["kind"] }) {
             {
               label: "Action",
               cell: (f) =>
-                f.status === "Pending" && mayDecide(f.byId, kind === "SP" ? "payment" : "paper") ? (
+                f.status === "Pending" && mayDecide(f.byId) ? (
                   <span className="flex gap-1">
                     <GhostBtn
                       tone="success"

@@ -305,7 +305,7 @@ describe("store, deals and procurement on the server", () => {
     expect(r.ok).toBe(false);
   });
 
-  it("refuses a supplier payment above the approval limit for a non-super-admin checker", async () => {
+  it("refuses a supplier payment approval from anyone but the Super Admin", async () => {
     const reqId = await approvedRequisition("mr-sp-limit-1");
     const cs = await o.createCs(
       {
@@ -383,7 +383,7 @@ describe("store, deals and procurement on the server", () => {
     expect(sp.ok).toBe(true);
     if (!sp.ok || !sp.id) return;
 
-    // Head accountant is not a super admin: 30,000 is above the 25,000 limit, so the approval is refused.
+    // A head accountant cannot approve a supplier payment at all, whatever the amount.
     const refused = await o.decideFr({ id: sp.id, decision: "Approved" }, headAcc);
     expect(refused.ok).toBe(false);
     expect(
@@ -465,7 +465,12 @@ describe("store, deals and procurement on the server", () => {
       maker,
     );
     if (!sp.ok || !sp.id) throw new Error("sp");
-    const ok = await o.decideFr({ id: sp.id, decision: "Approved" }, headAcc);
+    // A head accountant cannot decide a supplier payment; the Super Admin can.
+    expect(await o.decideFr({ id: sp.id, decision: "Approved" }, headAcc)).toEqual({
+      ok: false,
+      message: "Only the Super Admin can decide a supplier payment",
+    });
+    const ok = await o.decideFr({ id: sp.id, decision: "Approved" }, checker);
     expect(ok.ok).toBe(true);
     expect(
       await count(
@@ -594,13 +599,43 @@ describe("store, deals and procurement on the server", () => {
     const sp = await pay("SUP-2", "sp-payee-right");
     if (!sp.ok || !sp.id) throw new Error("sp");
     expect((await o.decideFr({ id: sp.id, decision: "Approved" }, maker)).ok).toBe(false);
-    expect((await o.decideFr({ id: sp.id, decision: "Approved" }, headAcc)).ok).toBe(true);
+    expect((await o.decideFr({ id: sp.id, decision: "Approved" }, checker)).ok).toBe(true);
+
+    // Three people: the one who raised it and the one who approved it cannot approve the money.
+    const { decideMoneyEntry } = await import("./finance-entries.server");
+    const [entry] = await q<{ id: string }>(
+      `SELECT id FROM money_entries WHERE idempotency_key='ops-sp:${sp.id}:1'`,
+    );
+    expect(await decideMoneyEntry(entry!.id, "Approved", maker)).toEqual({
+      ok: false,
+      message: "You raised this supplier payment — another person must approve it",
+    });
+    expect((await decideMoneyEntry(entry!.id, "Approved", checker)).ok).toBe(false);
+    const third = await decideMoneyEntry(entry!.id, "Rejected", headAcc);
+    expect(third).toEqual({ ok: true });
     const money = await q<{ payee: string; description: string; expense_type: string }>(
       `SELECT payee, description, expense_type FROM money_entries WHERE idempotency_key='ops-sp:${sp.id}:1'`,
     );
     expect(money).toEqual([
       { payee: "Supplier Two", description: `${sp.id} · Table`, expense_type: po.id },
     ]);
+  });
+
+  it("answers an impossible date plainly, without the database error", async () => {
+    const r = await o.createRequisition(
+      {
+        type: "Admin",
+        designation: "Clerk",
+        campus: "Uttara",
+        location: "Main office",
+        priority: "Regular",
+        expected: "2027-02-30",
+        lines: [{ item: "Chalk", description: "", qty: 1, unit: "box" }],
+        idempotencyKey: "mr-bad-date-1",
+      },
+      maker,
+    );
+    expect(r).toEqual({ ok: false, message: "Enter a valid date" });
   });
 
   it("reads back the whole chain, and gives nothing to someone without operations access", async () => {

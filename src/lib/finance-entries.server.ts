@@ -5,7 +5,14 @@
 // checked (see finance-entries.functions.ts).
 import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
-import { auditLog, canteenShifts, financeLedger, moneyEntries, transferEntries } from "./db/schema";
+import {
+  auditLog,
+  canteenShifts,
+  financeLedger,
+  moneyEntries,
+  transferEntries,
+  opsFrs,
+} from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
 import { serverPermsOf } from "./hr-store";
 import { checkApproval, getLatestClosedMonth } from "./finance-controls.server";
@@ -162,6 +169,21 @@ export async function decideMoneyEntry(
         ok: false as const,
         message: "This is cash from your own shift — another person must approve it",
       };
+
+    // A supplier payment's entry is recorded under its approver; the person who raised it is its
+    // maker too, so they cannot decide it either.
+    const sp = /^ops-sp:(.+):\d+$/.exec(entry.idempotencyKey ?? "");
+    if (sp?.[1]) {
+      const [paper] = await tx
+        .select({ byId: opsFrs.byId })
+        .from(opsFrs)
+        .where(eq(opsFrs.id, sp[1]));
+      if (paper?.byId === actor.employeeId)
+        return {
+          ok: false as const,
+          message: "You raised this supplier payment — another person must approve it",
+        };
+    }
 
     if (decision === "Rejected") {
       if (entry.status !== "Pending") return { ok: false as const, message: "Already decided" };
