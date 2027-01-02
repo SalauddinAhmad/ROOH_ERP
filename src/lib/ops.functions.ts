@@ -1,4 +1,4 @@
-// Server functions for the store, deals and procurement chain (Batch 3). Each passes requireStaff();
+// Server functions for the store lists, deals and procurement chain. Each passes requireStaff();
 // the permission and the rules are checked again in ops.server.ts against the database role.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -92,6 +92,120 @@ export const createRequisitionFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { createRequisition } = await import("./ops.server");
     return createRequisition(data, context.staff);
+  });
+
+// ---------- Reads ----------
+
+export const opsDataFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff("module.operations")])
+  .handler(async ({ context }) => {
+    const { opsData } = await import("./ops-catalog.server");
+    return opsData(context.staff);
+  });
+
+/** Vendor and supplier names for the Finance purchase-bill form. */
+export const listPayeesFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff("module.finance")])
+  .handler(async ({ context }) => {
+    const { listPayees } = await import("./ops-catalog.server");
+    return listPayees(context.staff);
+  });
+
+// ---------- Customers, vendors, suppliers, products ----------
+
+const TEXT = z.string().max(120);
+const LONG = z.string().max(300);
+const PHONE = z.string().max(11);
+const ARCHIVE = z.object({ id: ID, idempotencyKey: KEY });
+
+export const savePartyFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("module.operations")])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        kind: z.enum(["Customer", "Vendor"]),
+        id: ID.optional(),
+        name: TEXT,
+        address: LONG,
+        deliveryAddress: LONG,
+        mobile: PHONE,
+        whatsapp: PHONE,
+        district: TEXT,
+        email: TEXT,
+        policeStation: TEXT,
+        notes: LONG,
+        idempotencyKey: KEY,
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { saveParty } = await import("./ops-catalog.server");
+    return saveParty(data, context.staff);
+  });
+
+export const archivePartyFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("module.operations")])
+  .inputValidator((d: unknown) => ARCHIVE.parse(d))
+  .handler(async ({ data, context }) => {
+    const { archiveParty } = await import("./ops-catalog.server");
+    return archiveParty(data, context.staff);
+  });
+
+export const saveSupplierFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("module.operations")])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: ID.optional(),
+        category: TEXT,
+        name: TEXT,
+        phone: PHONE,
+        email: TEXT,
+        location: TEXT,
+        poc: TEXT,
+        pocPhone: PHONE,
+        idempotencyKey: KEY,
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { saveSupplier } = await import("./ops-catalog.server");
+    return saveSupplier(data, context.staff);
+  });
+
+export const archiveSupplierFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("module.operations")])
+  .inputValidator((d: unknown) => ARCHIVE.parse(d))
+  .handler(async ({ data, context }) => {
+    const { archiveSupplier } = await import("./ops-catalog.server");
+    return archiveSupplier(data, context.staff);
+  });
+
+export const saveProductFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("module.operations")])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: ID.optional(),
+        name: TEXT,
+        description: TEXT,
+        sell: MONEY,
+        reorder: z.number().int().min(0).max(100_000),
+        idempotencyKey: KEY,
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { saveProduct } = await import("./ops-catalog.server");
+    return saveProduct(data, context.staff);
+  });
+
+export const archiveProductFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("module.operations")])
+  .inputValidator((d: unknown) => ARCHIVE.parse(d))
+  .handler(async ({ data, context }) => {
+    const { archiveProduct } = await import("./ops-catalog.server");
+    return archiveProduct(data, context.staff);
   });
 
 const DECISION = z.enum(["Approved", "Rejected"]);

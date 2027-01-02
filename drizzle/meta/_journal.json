@@ -351,6 +351,13 @@
       "when": 1798900599029,
       "tag": "0049_bitter_karen_page",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798901205638,
+      "tag": "0050_mean_bucky",
+      "breakpoints": true
     }
   ]
 }

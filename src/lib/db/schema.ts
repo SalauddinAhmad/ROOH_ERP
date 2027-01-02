@@ -1911,6 +1911,12 @@ export const canteenRefunds = pgTable(
 // Stock never goes below zero (CHECK). Money impacts go to money_entries as Pending only and are
 // approved by Finance. Lines, payments and stock moves are append-only. Rules: src/lib/ops.server.ts.
 
+/** A removed store record is archived, never deleted, so old bills keep their names. */
+const opsArchive = {
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  archivedBy: text("archived_by"),
+};
+
 export const opsParties = pgTable(
   "ops_parties",
   {
@@ -1920,12 +1926,20 @@ export const opsParties = pgTable(
     mobile: text("mobile").notNull(),
     address: text("address").notNull().default(""),
     email: text("email").notNull().default(""),
+    deliveryAddress: text("delivery_address").notNull().default(""),
+    whatsapp: text("whatsapp").notNull().default(""),
+    district: text("district").notNull().default(""),
+    policeStation: text("police_station").notNull().default(""),
+    notes: text("notes").notNull().default(""),
+    ...opsArchive,
     ...stamps,
   },
   (t) => [
     check("ops_parties_kind_ck", sql`${t.kind} in ('Customer','Vendor')`),
     check("ops_parties_mobile_ck", sql`${t.mobile} ~ '^01[0-9]{9}$'`),
-    uniqueIndex("ops_parties_kind_mobile_uq").on(t.kind, t.mobile),
+    uniqueIndex("ops_parties_kind_mobile_uq")
+      .on(t.kind, t.mobile)
+      .where(sql`${t.archivedAt} is null`),
   ],
 );
 
@@ -1940,11 +1954,14 @@ export const opsSuppliers = pgTable(
     location: text("location").notNull().default(""),
     poc: text("poc").notNull().default(""),
     pocPhone: text("poc_phone").notNull().default(""),
+    ...opsArchive,
     ...stamps,
   },
   (t) => [
     check("ops_suppliers_phone_ck", sql`${t.phone} ~ '^01[0-9]{9}$'`),
-    uniqueIndex("ops_suppliers_name_uq").on(sql`lower(${t.name})`),
+    uniqueIndex("ops_suppliers_name_uq")
+      .on(sql`lower(${t.name})`)
+      .where(sql`${t.archivedAt} is null`),
   ],
 );
 
@@ -1958,10 +1975,13 @@ export const opsProducts = pgTable(
     buy: numeric("buy", { precision: 12, scale: 2 }).notNull().default("0"),
     sell: numeric("sell", { precision: 12, scale: 2 }).notNull().default("0"),
     reorder: integer("reorder").notNull().default(0),
+    ...opsArchive,
     ...stamps,
   },
   (t) => [
-    uniqueIndex("ops_products_name_uq").on(sql`lower(${t.name})`),
+    uniqueIndex("ops_products_name_uq")
+      .on(sql`lower(${t.name})`)
+      .where(sql`${t.archivedAt} is null`),
     check("ops_products_qty_ck", sql`${t.qty} >= 0`),
     check("ops_products_buy_ck", sql`${t.buy} >= 0`),
     check("ops_products_sell_ck", sql`${t.sell} >= 0`),

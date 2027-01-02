@@ -6,7 +6,7 @@
 // money entries only; Finance approves them under its own limits. Maker ≠ checker is enforced here
 // and by a DB CHECK. Callers must already be signed in (ops.functions.ts).
 import { createHash } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import {
   auditLog,
@@ -96,6 +96,29 @@ async function lockKey(tx: Tx, key: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`ops:${key}`}))`);
 }
 
+/** The tables whose records carry a running number such as SL-10001. */
+const NUMBERED = {
+  parties: opsParties,
+  suppliers: opsSuppliers,
+  products: opsProducts,
+  deals: opsDeals,
+};
+
+/**
+ * The next running number for one prefix. Records are never deleted, so the highest number plus one
+ * is free; the advisory lock keeps two writers from taking the same one. Numbers start at 10001 so
+ * they never repeat a number an older browser-saved bill used.
+ */
+export async function nextOpsId(tx: Tx, prefix: string, list: keyof typeof NUMBERED) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`ops:no:${prefix}`}))`);
+  const table = NUMBERED[list];
+  const [row] = await tx
+    .select({ n: sql<number>`coalesce(max(substring(${table.id} from '[0-9]+$')::int), 10000)` })
+    .from(table)
+    .where(sql`${table.id} ~ ${`^${prefix}-[0-9]{5,9}$`}`);
+  return `${prefix}-${Number(row?.n ?? 10000) + 1}`;
+}
+
 /** Refuses a request whose day falls inside a closed month. Reads the closed months inside the transaction. */
 async function dayProblem(tx: Tx, day: string): Promise<string | null> {
   if (!DAY_RE.test(day)) return "Choose a valid date";
@@ -142,6 +165,9 @@ async function postPendingMoney(
     amount: number;
     campus?: string;
     payee?: string;
+    note?: string;
+    receivedBy?: string;
+    expenseType?: string;
     byId: string;
   },
 ): Promise<string | null> {
@@ -166,6 +192,9 @@ async function postPendingMoney(
     description: input.description,
     campus: input.campus ?? "",
     payee: input.payee ?? "",
+    note: input.note ?? "",
+    receivedBy: input.receivedBy ?? "",
+    expenseType: input.expenseType ?? "",
     amount: String(round2(input.amount)),
     status: "Pending",
     byId: input.byId,
@@ -174,6 +203,34 @@ async function postPendingMoney(
 }
 
 // ---------- Store: sales and purchases ----------
+
+/** The Finance entry of a bill payment, in the words the Finance screens already use. */
+function dealMoney(
+  kind: string,
+  dealId: string,
+): Pick<
+  Parameters<typeof postPendingMoney>[1],
+  "kind" | "head" | "description" | "campus" | "payee" | "note" | "receivedBy" | "expenseType"
+> {
+  const base = { campus: "Main Campus" };
+  return kind === "Sale"
+    ? {
+        ...base,
+        kind: "income",
+        head: "Store Sale",
+        description: `Sale ${dealId}`,
+        note: dealId,
+        receivedBy: "Store",
+      }
+    : {
+        ...base,
+        kind: "expense",
+        head: "Store Purchase",
+        description: `Purchase ${dealId}`,
+        payee: dealId,
+        expenseType: "Stock purchase",
+      };
+}
 
 export interface DealInput {
   kind: "Sale" | "Purchase";
@@ -187,10 +244,18 @@ export interface DealInput {
   idempotencyKey: string;
 }
 
+/** A refusal raised after rows were written, so the whole transaction rolls back. */
+class MoneyRefused extends Error {}
+
+function refusedMoney(e: unknown): OpsResult {
+  if (e instanceof MoneyRefused) return fail(e.message);
+  throw e;
+}
+
 /** Records a sale or purchase bill: stock moves, lines and any first payment, all in one transaction. */
 export async function recordDeal(input: DealInput, identity: StaffIdentity): Promise<OpsResult> {
   const { db } = getDb();
-  return db.transaction(async (tx) => {
+  const run = db.transaction(async (tx): Promise<OpsResult> => {
     const actor = await loadActor(tx, identity, input.paid > 0 ? ["finance.entry"] : []);
     if (!actor) return fail("You do not have permission for this store action");
     const key = `${input.kind.toLowerCase()}:${input.idempotencyKey}`;
@@ -205,11 +270,14 @@ export async function recordDeal(input: DealInput, identity: StaffIdentity): Pro
 
     const dayErr = await dayProblem(tx, input.day);
     if (dayErr) return fail(dayErr);
+    if (input.day > today()) return fail("Choose a valid date, not in the future");
 
+    // Share lock: the party cannot be removed while this bill is being written.
     const [party] = await tx
       .select({ id: opsParties.id, kind: opsParties.kind })
       .from(opsParties)
-      .where(eq(opsParties.id, input.partyId));
+      .where(and(eq(opsParties.id, input.partyId), isNull(opsParties.archivedAt)))
+      .for("share");
     const wantKind = input.kind === "Sale" ? "Customer" : "Vendor";
     const problem = dealInputProblem({
       kind: input.kind,
@@ -227,10 +295,13 @@ export async function recordDeal(input: DealInput, identity: StaffIdentity): Pro
       .select({ id: opsProducts.id, name: opsProducts.name, qty: opsProducts.qty })
       .from(opsProducts)
       .where(
-        sql`${opsProducts.id} in (${sql.join(
-          productIds.map((id) => sql`${id}`),
-          sql`, `,
-        )})`,
+        and(
+          isNull(opsProducts.archivedAt),
+          sql`${opsProducts.id} in (${sql.join(
+            productIds.map((id) => sql`${id}`),
+            sql`, `,
+          )})`,
+        ),
       )
       .orderBy(opsProducts.id)
       .for("update");
@@ -242,7 +313,7 @@ export async function recordDeal(input: DealInput, identity: StaffIdentity): Pro
     }
 
     const total = dealTotal(input);
-    const dealId = newId(input.kind === "Sale" ? "SL" : "PU");
+    const dealId = await nextOpsId(tx, input.kind === "Sale" ? "SL" : "PU", "deals");
     await tx.insert(opsDeals).values({
       id: dealId,
       kind: input.kind,
@@ -278,12 +349,16 @@ export async function recordDeal(input: DealInput, identity: StaffIdentity): Pro
         idempotencyKey: `${key}:${lineNo}`,
         byId: actor.employeeId,
       });
-      // A purchase also sets the item's buy price to this bill's price.
+      // A purchase also sets the item's buy price to its first line's price on this bill.
       await tx
         .update(opsProducts)
         .set({
           qty: sql`${opsProducts.qty} + ${delta}`,
-          ...(input.kind === "Purchase" ? { buy: String(l.price) } : {}),
+          ...(input.kind === "Purchase" &&
+          input.lines.findIndex((x) => x.productId === l.productId) === i
+            ? { buy: String(l.price) }
+            : {}),
+          updatedAt: new Date(),
         })
         .where(eq(opsProducts.id, l.productId));
     }
@@ -300,16 +375,15 @@ export async function recordDeal(input: DealInput, identity: StaffIdentity): Pro
         byId: actor.employeeId,
       });
       const moneyErr = await postPendingMoney(tx, {
+        ...dealMoney(input.kind, dealId),
         key: `ops-pay:${payKey}`,
-        kind: input.kind === "Sale" ? "income" : "expense",
         day: input.day,
         account: input.account,
-        head: input.kind === "Sale" ? "Store Sales" : "Store Purchase",
-        description: `${input.kind} ${dealId}`,
         amount: input.paid,
         byId: actor.employeeId,
       });
-      if (moneyErr) return fail(moneyErr);
+      // Thrown, not returned: the bill and the stock already written must roll back with it.
+      if (moneyErr) throw new MoneyRefused(moneyErr);
     }
 
     await audit(tx, actor.employeeId, `ops.${input.kind.toLowerCase()}_saved`, dealId, {
@@ -318,6 +392,7 @@ export async function recordDeal(input: DealInput, identity: StaffIdentity): Pro
     });
     return { ok: true, id: dealId };
   });
+  return run.catch(refusedMoney);
 }
 
 /** Pays part of a bill's due amount. Refused above what is still due. */
@@ -331,7 +406,7 @@ export async function recordDealPayment(
   identity: StaffIdentity,
 ): Promise<OpsResult> {
   const { db } = getDb();
-  return db.transaction(async (tx) => {
+  const run = db.transaction(async (tx): Promise<OpsResult> => {
     const actor = await loadActor(tx, identity, ["finance.entry"]);
     if (!actor) return fail("You do not have permission for this payment");
     const key = `pay:${input.idempotencyKey}`;
@@ -360,7 +435,7 @@ export async function recordDealPayment(
     const total = Number(deal.total);
     const paid = paidRows.reduce((a, r) => a + Number(r.amount), 0);
     const due = round2(total - paid);
-    if (!(input.amount > 0)) return fail("Amount must be more than 0");
+    if (!(round2(input.amount) > 0)) return fail("Amount must be more than 0");
     if (round2(input.amount) > due) return fail(`Amount is more than the ৳${due} still due`);
 
     await tx.insert(opsDealPayments).values({
@@ -373,19 +448,21 @@ export async function recordDealPayment(
       byId: actor.employeeId,
     });
     const moneyErr = await postPendingMoney(tx, {
+      ...dealMoney(deal.kind, deal.id),
       key: `ops-pay:${key}`,
-      kind: deal.kind === "Sale" ? "income" : "expense",
       day: today(),
       account: input.account,
-      head: deal.kind === "Sale" ? "Store Sales" : "Store Purchase",
-      description: `${deal.kind} ${deal.id}`,
       amount: input.amount,
       byId: actor.employeeId,
     });
-    if (moneyErr) return fail(moneyErr);
-    await audit(tx, actor.employeeId, "ops.deal_paid", deal.id, { amount: round2(input.amount) });
+    if (moneyErr) throw new MoneyRefused(moneyErr);
+    await audit(tx, actor.employeeId, "ops.deal_paid", deal.id, {
+      kind: deal.kind,
+      amount: round2(input.amount),
+    });
     return { ok: true, id: deal.id };
   });
+  return run.catch(refusedMoney);
 }
 
 // ---------- Procurement: requisition → CS → PO → FR → SP ----------
@@ -541,11 +618,15 @@ export async function createCs(input: CsInput, identity: StaffIdentity): Promise
       .select({ id: opsSuppliers.id })
       .from(opsSuppliers)
       .where(
-        sql`${opsSuppliers.id} in (${sql.join(
-          supplierIds.map((s) => sql`${s}`),
-          sql`, `,
-        )})`,
-      );
+        and(
+          isNull(opsSuppliers.archivedAt),
+          sql`${opsSuppliers.id} in (${sql.join(
+            supplierIds.map((s) => sql`${s}`),
+            sql`, `,
+          )})`,
+        ),
+      )
+      .for("share");
     if (known.length !== supplierIds.length) return fail("A supplier was not found");
 
     const problem = csItemsProblem(

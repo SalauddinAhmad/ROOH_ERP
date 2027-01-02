@@ -160,3 +160,126 @@ export function spProblem(input: {
     return "This payment would exceed the approved FR amount";
   return null;
 }
+
+// ---------- Records the school server holds (parties, suppliers, products, bills) ----------
+
+export type PartyKind = "Customer" | "Vendor";
+export type Account = "Cash" | "Bank" | "Other";
+
+export interface Party {
+  id: string;
+  name: string;
+  address: string;
+  deliveryAddress: string;
+  mobile: string;
+  whatsapp: string;
+  district: string;
+  email: string;
+  policeStation: string;
+  notes: string;
+}
+export type PartyFields = Omit<Party, "id">;
+
+export interface Supplier {
+  id: string;
+  category: string;
+  name: string;
+  phone: string;
+  email: string;
+  location: string;
+  poc: string;
+  pocPhone: string;
+}
+export type SupplierFields = Omit<Supplier, "id">;
+
+export interface Product {
+  id: string;
+  name: string;
+  description: string;
+  qty: number;
+  buy: number;
+  sell: number;
+  reorder: number;
+}
+/** What a person may type. Stock and buying price change only through bills. */
+export type ProductFields = Pick<Product, "name" | "description" | "sell" | "reorder">;
+
+export interface Line {
+  productId: string;
+  description: string;
+  qty: number;
+  price: number;
+  discount: number;
+}
+export interface Deal {
+  id: string;
+  kind: "Sale" | "Purchase";
+  partyId: string;
+  date: string;
+  lines: Line[];
+  extraDiscount: number;
+  discType: "৳" | "%";
+  account: Account;
+  byId: string;
+  payments: { date: string; amount: number }[];
+}
+export interface OpsAuditRow {
+  at: string;
+  byId: string;
+  action: string;
+  ref: string;
+}
+export interface OpsData {
+  customers: Party[];
+  vendors: Party[];
+  suppliers: Supplier[];
+  products: Product[];
+  deals: Deal[];
+  audit: OpsAuditRow[];
+}
+/** A vendor or supplier as the Finance bill form needs it: a name and a phone number. */
+export interface Payee {
+  id: string;
+  name: string;
+  phone: string;
+}
+
+export const dealPaid = (d: Pick<Deal, "payments">) =>
+  round2(d.payments.reduce((a, p) => a + p.amount, 0));
+export const dealDue = (d: Pick<Deal, "lines" | "extraDiscount" | "discType" | "payments">) =>
+  round2(dealTotal(d) - dealPaid(d));
+
+/** Name and an 11-digit mobile for everyone; a vendor also needs an address and an email. */
+export function partyProblem(kind: PartyKind, p: PartyFields): string | null {
+  if (!p.name.trim() || !isMobile(p.mobile))
+    return "Name and an 11-digit mobile number (01XXXXXXXXX) are required";
+  if (kind === "Vendor" && (!p.address.trim() || !/^\S+@\S+\.\S+$/.test(p.email.trim())))
+    return "Vendor address and a valid email are required";
+  return null;
+}
+
+export function supplierProblem(p: SupplierFields): string | null {
+  if (!p.name.trim() || !isMobile(p.phone))
+    return "Supplier name and an 11-digit phone are required";
+  if (p.pocPhone && !isMobile(p.pocPhone)) return "POC phone must be 11 digits";
+  return null;
+}
+
+export function productProblem(p: ProductFields): string | null {
+  if (!p.name.trim()) return "Product name is required";
+  if (!(p.sell >= 0) || !(p.reorder >= 0)) return "Price and re-order level cannot be negative";
+  if (!Number.isInteger(p.reorder)) return "Re-order level must be a whole number";
+  return null;
+}
+
+/** The sentence the Audit Trail shows for one server audit row. */
+export function opsAuditText(action: string, details: Record<string, unknown>): string {
+  const money = (v: unknown) => (typeof v === "number" ? ` · ৳${v}` : "");
+  if (action === "ops.sale_saved") return `Sale saved${money(details["total"])}`;
+  if (action === "ops.purchase_saved") return `Purchase saved${money(details["total"])}`;
+  if (action === "ops.deal_paid")
+    return `${details["kind"] === "Sale" ? "Payment received" : "Bill paid"}${money(details["amount"])}`;
+  const words = action.replace(/^ops\./, "").replace(/_/g, " ");
+  const text = words.charAt(0).toUpperCase() + words.slice(1);
+  return typeof details["name"] === "string" ? `${text} · ${details["name"]}` : text;
+}
