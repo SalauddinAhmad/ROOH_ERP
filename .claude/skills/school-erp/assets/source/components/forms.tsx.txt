@@ -1,10 +1,10 @@
 // Shared form + list kit for every ERP module (inputs, validation, tables, print).
 import { useState, type ReactNode } from "react";
+import { campusLabel, useBranches } from "@/lib/branches-client";
 import { Printer, Search } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { amountOf, cleanAmount } from "@/lib/amount";
-import { useHR } from "@/lib/hr-store";
 import type { FileMeta } from "@/lib/student-store";
 import { DateField } from "./DateField";
 
@@ -250,16 +250,19 @@ export function FileField({
 }
 /** One select covering every building of every branch: value "branchId|buildingId". */
 export function CampusSelect({ defaultValue }: { defaultValue?: string }) {
-  const branches = useHR((s) => s.branches);
+  const { branches, loaded, failed } = useBranches();
   const opts = branches.flatMap((b) =>
     b.buildings.map((bl) => ({ value: `${b.id}|${bl.id}`, label: `${b.name} · ${bl.name}` })),
   );
   return (
     <SelectField
+      // Remounts once the list arrives, so that the default choice is applied to it.
+      key={loaded ? "ready" : "loading"}
       label="Branch · Building"
       name="campus"
       required
       options={opts}
+      placeholder={loaded ? "Select" : failed ? "Branches could not be loaded" : "Loading…"}
       defaultValue={defaultValue ?? opts[0]?.value}
     />
   );
@@ -270,11 +273,8 @@ export const splitCampus = (c: string) => {
   return { branchId, buildingId };
 };
 export function useCampusName() {
-  const branches = useHR((s) => s.branches);
-  return (branchId: string, buildingId: string) => {
-    const b = branches.find((x) => x.id === branchId);
-    return b ? `${b.name} · ${b.buildings.find((x) => x.id === buildingId)?.name ?? "—"}` : "—";
-  };
+  const { all } = useBranches();
+  return (branchId: string, buildingId: string) => campusLabel(all, branchId, buildingId);
 }
 
 export function ConfirmBox() {

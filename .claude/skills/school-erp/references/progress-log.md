@@ -8,6 +8,22 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-02 — Wave 3 complete on feat/erp-server-wave3 (not merged, not deployed): review fixes committed, browser smoke test on a temporary local database done and that database removed, final checks re-run after an app restart; status and known-issue docs being written
+- Pending: docs commit, push of feat/erp-server-wave3, owner decisions, importer for old browser data before any merge to main
+- Checks: vitest 123 files / 1131 tests passed, tsc clean, eslint clean, node-server build ok; earlier: real PostgreSQL 17 concurrency and upgrade from main, browser load of 105 staff routes at two widths plus main save flows
+
+## 2027-01-02 — Wave 3 independent review done and confirmed defects fixed in local commits on feat/erp-server-wave3 (not pushed or merged); re-check on real PostgreSQL passed and found three smaller defects, now being fixed
+- Pending: three re-check fixes, production build, Wave 3 browser test, docs, push; owner decisions from the review
+- Checks: after the review fixes: vitest 1127/1127 passed, tsc and eslint clean; re-check: concurrency scripts and upgrade from main on real PostgreSQL 17; build and browser not run yet
+
+## 2027-01-02 — Wave 3 module build committed on feat/erp-server-wave3 (not pushed, merged or deployed): settings/branches, leads, talent, store and procurement, transport, workflow, HR/payroll, finance heads, library Add Book, fee access and Karz signer rules. Independent review, real PostgreSQL concurrency and upgrade tests now running
+- Pending: review findings and fixes, build, Wave 3 browser test, docs, push of the wave3 branch; old browser data is not imported
+- Checks: Builder agents reported vitest passing, last 121 files / 1114 tests, tsc and eslint clean (PGlite only); not yet re-run by the main session; no browser or real PostgreSQL test of Wave 3 yet
+
+## 2027-01-02 — Wave 3 started on feat/erp-server-wave3 (not merged, not deployed): audit done; Wave 2 screens smoke-tested in a browser against a temporary local PostgreSQL; module build still in progress
+- Pending: Wave 3 module build (in progress), double-click message on saved forms, full checks, migration and concurrency tests, Wave 3 browser test, docs
+- Checks: Wave 2 build: browser route sweep and a few flows on synthetic data; no test suite run by this session for Wave 3 yet
+
 ## 2027-01-02 — Wave 2 finished on feat/erp-server-wave2: five module groups on PostgreSQL, finance and concurrency fixes, docs updated.
 - Pending: Browser check of the new screens; owner decisions in docs/KNOWN_ISSUES.md; next wave (settings, leads, talent, ops, workflow, HR/payroll/finance remainder, data import). Not merged, not deployed.
 - Checks: vitest 115 files / 1075 tests; tsc; eslint .; node-server build; PostgreSQL 17 migration scratch and upgrade; concurrency 131/131
