@@ -2652,6 +2652,21 @@ export const writeKeys = pgTable("write_keys", {
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+const fileColumns = {
+  fileName: text("file_name"),
+  fileType: text("file_type"),
+  fileSize: integer("file_size"),
+  /** The attachment itself, base64 text. Never selected by list reads. */
+  fileData: text("file_data"),
+};
+
+/** Who entered the record, and who removed it. Front office, calendar and HR talent records are never deleted. */
+const recordColumns = {
+  createdBy: text("created_by").notNull().default(""),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  archivedBy: text("archived_by"),
+};
+
 /** Staff evaluations. Evaluator and target are Employee IDs; one evaluation per (kind, target, evaluator, month). */
 export const hrEvaluations = pgTable(
   "hr_evaluations",
@@ -2667,6 +2682,10 @@ export const hrEvaluations = pgTable(
     approval: text("approval").notNull(),
     decidedBy: text("decided_by"),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
+    comment: text("comment").notNull().default(""),
+    shareDate: date("share_date"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    archivedBy: text("archived_by"),
     ...stamps,
   },
   (t) => [
@@ -2674,7 +2693,7 @@ export const hrEvaluations = pgTable(
       "hr_evals_kind_ck",
       sql`${t.kind} in ('teacher-hod','teacher-coord','hod-teacher','coord-teacher','admin-hr')`,
     ),
-    check("hr_evals_no_self_ck", sql`${t.targetId} <> ${t.byId}`),
+    check("hr_evals_no_self_ck", sql`upper(${t.targetId}) <> upper(${t.byId})`),
     check("hr_evals_month_ck", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
     check("hr_evals_score_ck", sql`${t.score} between 0 and 100`),
     check("hr_evals_band_ck", sql`${t.band} in ('Excellent','Good','Fair','Poor')`),
@@ -2688,9 +2707,13 @@ export const hrEvaluations = pgTable(
     check(
       "hr_evals_decision_ck",
       sql`((${t.approval} = 'Pending') = (${t.decidedBy} is null))
-        and (${t.decidedBy} is null or (${t.decidedBy} <> ${t.byId} and ${t.decidedBy} <> ${t.targetId}))`,
+        and (${t.decidedBy} is null or (upper(${t.decidedBy}) <> upper(${t.byId})
+          and upper(${t.decidedBy}) <> upper(${t.targetId})))`,
     ),
-    uniqueIndex("hr_evals_once_uq").on(t.kind, t.targetId, t.byId, t.month),
+    // One live evaluation per kind, person, evaluator and month; an archived one frees the place.
+    uniqueIndex("hr_evals_once_uq")
+      .on(t.kind, sql`upper(${t.targetId})`, sql`upper(${t.byId})`, t.month)
+      .where(sql`${t.archivedAt} is null`),
     index("hr_evals_target_idx").on(t.targetId, t.month),
   ],
 );
@@ -2704,9 +2727,18 @@ export const recRequests = pgTable(
     deadline: date("deadline").notNull(),
     status: text("status").notNull().default("Pending"),
     requestedBy: text("requested_by").notNull(),
+    requester: text("requester").notNull().default(""),
+    designation: text("designation").notNull().default(""),
+    department: text("department").notNull().default(""),
+    decidedBy: text("decided_by"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
     ...stamps,
   },
   (t) => [
+    check(
+      "rec_requests_no_self_ck",
+      sql`${t.decidedBy} is null or upper(${t.decidedBy}) <> upper(${t.requestedBy})`,
+    ),
     check("rec_requests_type_ck", sql`${t.type} in ('Academic','Admin','Support Staff')`),
     check("rec_requests_count_ck", sql`${t.count} between 1 and 100`),
     check("rec_requests_status_ck", sql`${t.status} in ('Pending','Approved','Rejected','Filled')`),
@@ -2726,6 +2758,15 @@ export const recApplicants = pgTable(
       .notNull()
       .default(sql`'{}'::jsonb`),
     recommendation: text("recommendation"),
+    department: text("department").notNull().default(""),
+    careOf: text("care_of").notNull().default(""),
+    receivedOn: date("received_on"),
+    feedback: text("feedback").notNull().default(""),
+    evaluatorId: text("evaluator_id").notNull().default(""),
+    /** Interview sheet beside the scores: dates, expected salary, notice, strengths, concerns. */
+    evaluation: jsonb("evaluation"),
+    ...fileColumns,
+    ...recordColumns,
     ...stamps,
   },
   (t) => [
@@ -2754,6 +2795,13 @@ export const hrTasks = pgTable(
     status: text("status").notNull().default("To do"),
     doneAt: timestamp("done_at", { withTimezone: true }),
     createdBy: text("created_by").notNull(),
+    remark: text("remark").notNull().default(""),
+    doneNote: text("done_note").notNull().default(""),
+    assignedOn: date("assigned_on")
+      .notNull()
+      .default(sql`CURRENT_DATE`),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    archivedBy: text("archived_by"),
     ...stamps,
   },
   (t) => [
@@ -2765,20 +2813,26 @@ export const hrTasks = pgTable(
   ],
 );
 
-const fileColumns = {
-  fileName: text("file_name"),
-  fileType: text("file_type"),
-  fileSize: integer("file_size"),
-  /** The attachment itself, base64 text. Never selected by list reads. */
-  fileData: text("file_data"),
-};
-
-/** Who entered the record, and who removed it. Front office and calendar records are never deleted. */
-const recordColumns = {
-  createdBy: text("created_by").notNull().default(""),
-  archivedAt: timestamp("archived_at", { withTimezone: true }),
-  archivedBy: text("archived_by"),
-};
+/** A students' feedback sheet about one teacher. The file is read only through the download call. */
+export const hrFeedback = pgTable(
+  "hr_feedback",
+  {
+    id: text("id").primaryKey(),
+    term: text("term").notNull(),
+    department: text("department").notNull(),
+    className: text("class_name").notNull(),
+    section: text("section").notNull(),
+    teacherId: text("teacher_id").notNull(),
+    ...fileColumns,
+    ...recordColumns,
+    ...stamps,
+  },
+  (t) => [
+    check("hr_feedback_term_ck", sql`${t.term} in ('Mid Term','Final Term')`),
+    check("hr_feedback_file_ck", sql`${t.fileData} is not null`),
+    index("hr_feedback_teacher_idx").on(t.teacherId),
+  ],
+);
 
 export const foComplaints = pgTable(
   "fo_complaints",

@@ -48,16 +48,17 @@ export interface WriteBody {
 }
 
 /**
- * Runs one write under a permission. `body` may throw refuse(); it receives the transaction and the
- * verified actor's Employee ID.
+ * Runs one write under a permission. `body` may throw refuse(); it receives the transaction, the
+ * verified actor's Employee ID and their role. A null permission means any active login may try; the
+ * body must then check that the record is the actor's own.
  */
 export async function guardedWrite(
   identity: StaffIdentity,
-  perm: Permission,
+  perm: Permission | null,
   idempotencyKey: string,
   scope: string,
   payload: object,
-  body: (tx: Tx, actorId: string) => Promise<WriteBody>,
+  body: (tx: Tx, actorId: string, role: string) => Promise<WriteBody>,
 ): Promise<WriteResult> {
   const fingerprint = payloadFingerprint(scope, payload);
   const { db } = getDb();
@@ -74,7 +75,7 @@ export async function guardedWrite(
         .from(employees)
         .where(eq(employees.employeeId, identity.employeeId));
       if (!actor || !actor.loginActive) refuse("Your login is not active");
-      if (!serverPermsOf(actor.role).includes(perm))
+      if (perm && !serverPermsOf(actor.role).includes(perm))
         refuse("You do not have access to this section");
       const [prev] = await tx
         .select({ fingerprint: writeKeys.fingerprint, resultId: writeKeys.resultId })
@@ -86,7 +87,7 @@ export async function guardedWrite(
         return { ok: true as const, id: prev.resultId, replayed: true };
       }
 
-      const done = await body(tx, actor.employeeId);
+      const done = await body(tx, actor.employeeId, actor.role);
       await tx.insert(writeKeys).values({
         key: idempotencyKey,
         scope,
@@ -113,9 +114,13 @@ export async function guardedWrite(
 }
 
 /** Read guard: active login whose database role holds the permission. Same check as a write. */
-export async function allowed(identity: StaffIdentity, perm: Permission): Promise<boolean> {
-  const { db } = getDb();
-  const [actor] = await db
+export async function allowed(
+  identity: StaffIdentity,
+  perm: Permission,
+  /** Pass the transaction when asking inside one. */
+  conn?: Tx,
+): Promise<boolean> {
+  const [actor] = await (conn ?? getDb().db)
     .select({ role: employees.role, loginActive: employees.loginActive })
     .from(employees)
     .where(eq(employees.employeeId, identity.employeeId));

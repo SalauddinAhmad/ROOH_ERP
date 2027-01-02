@@ -6,14 +6,20 @@ import {
   evalApprovalOnSave,
   evalProblem,
   decideProblem,
-  taskDoneAt,
+  interviewSheetProblem,
+  requestMoveProblem,
+  requestProblem,
+  taskProblem,
+  uploadProblem,
+  CV_TYPES,
+  INTERVIEW_CRITERIA,
   EVAL_CRITERIA,
 } from "./talent-rules";
 
 const adminCriteria = EVAL_CRITERIA["admin-hr"];
 const allExcellent = adminCriteria.map((criterion) => ({ criterion, rating: "Excellent" }));
 
-describe("evalScore and scoreBand (same maths as talent-store.ts)", () => {
+describe("evalScore and scoreBand", () => {
   it("all Excellent is 100 and the Excellent band", () => {
     expect(evalScore([{ rating: "Excellent" }, { rating: "Excellent" }])).toBe(100);
     expect(scoreBand(100)).toBe("Excellent");
@@ -124,13 +130,98 @@ describe("decideProblem: maker ≠ checker", () => {
   });
 });
 
-describe("taskDoneAt", () => {
-  it("a task not yet Done has no done date", () => {
-    expect(taskDoneAt("To do", "2027-01-01")).toBeNull();
-    expect(taskDoneAt("In progress", "2027-01-01")).toBeNull();
+describe("recruitment request", () => {
+  const request = {
+    requester: "Head of Primary",
+    designation: "Coordinator",
+    department: "Primary",
+    type: "Academic",
+    count: 50,
+    deadline: "2027-01-02",
+  };
+
+  it("takes 1 to 50 people and a deadline from today on", () => {
+    expect(requestProblem(request, "2027-01-02")).toBeNull();
+    expect(requestProblem({ ...request, count: 51 }, "2027-01-02")).toBe(
+      "Number of employees must be 1–50",
+    );
+    expect(requestProblem({ ...request, deadline: "2027-01-01" }, "2027-01-02")).toBe(
+      "Deadline cannot be in the past",
+    );
   });
 
-  it("a Done task gets a done date", () => {
-    expect(taskDoneAt("Done", "2027-01-01")).not.toBeNull();
+  it("is decided by another HR Admin or Super Admin, once, then filled", () => {
+    const pending = { status: "Pending", requestedBy: "EMP-103" };
+    const admin = { id: "EMP-104", role: "super_admin" };
+    expect(requestMoveProblem(pending, "Approved", admin)).toBeNull();
+    expect(requestMoveProblem(pending, "Approved", { id: "emp-103", role: "hr_admin" })).toBe(
+      "You cannot decide your own request",
+    );
+    expect(
+      requestMoveProblem(pending, "Approved", { id: "EMP-106", role: "head_accountant" }),
+    ).toBe("Only HR Admin or a Super Admin can decide requests");
+    expect(requestMoveProblem(pending, "Filled", admin)).toBe(
+      "Only an approved request can be marked filled",
+    );
+    expect(requestMoveProblem({ ...pending, status: "Rejected" }, "Approved", admin)).toBe(
+      "This request is already decided",
+    );
+  });
+});
+
+describe("interview sheet", () => {
+  const sheet = {
+    scores: Object.fromEntries(INTERVIEW_CRITERIA.map((c) => [c, 4])),
+    recommendation: "Hold",
+    expectedSalary: 25000,
+    noticeDays: 30,
+  };
+
+  it("needs every area scored 1 to 5, a recommendation and no negative figure", () => {
+    expect(interviewSheetProblem(sheet)).toBeNull();
+    expect(interviewSheetProblem({ ...sheet, scores: { "Experience fit": 5 } })).toBe(
+      "Score every criterion (1–5)",
+    );
+    expect(interviewSheetProblem({ ...sheet, recommendation: "" })).toBe("Choose a recommendation");
+    expect(interviewSheetProblem({ ...sheet, noticeDays: -1 })).toBe(
+      "Salary and notice days cannot be negative",
+    );
+  });
+});
+
+describe("daily task", () => {
+  const task = {
+    date: "2027-01-02",
+    due: "2027-01-02",
+    task: "Check the register",
+    remark: "",
+    priority: "Normal",
+  };
+
+  it("cannot be due before its create date, and holds 200 characters", () => {
+    expect(taskProblem(task)).toBeNull();
+    expect(taskProblem({ ...task, due: "2027-01-01" })).toBe(
+      "Due date cannot be before the create date",
+    );
+    expect(taskProblem({ ...task, task: "x".repeat(201) })).toBe(
+      "Task or remark is too long (max 200)",
+    );
+  });
+});
+
+describe("CV upload", () => {
+  const cv = { name: "cv.pdf", type: "application/pdf", size: 6, data: "JVBERi0x" };
+
+  it("accepts a whole PDF and refuses another type or a cut file", () => {
+    expect(uploadProblem(cv, CV_TYPES)).toBeNull();
+    expect(uploadProblem({ ...cv, type: "image/png" }, CV_TYPES)).toBe(
+      "CV must be a PDF under 5 MB",
+    );
+    expect(uploadProblem({ ...cv, size: 9 }, CV_TYPES)).toBe(
+      "The attachment did not upload completely",
+    );
+    expect(uploadProblem({ ...cv, data: "AAAAAAAA" }, CV_TYPES)).toBe(
+      "The file does not match its type",
+    );
   });
 });

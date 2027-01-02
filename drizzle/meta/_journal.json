@@ -344,6 +344,13 @@
       "when": 1798900423199,
       "tag": "0048_dizzy_kang",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798900599029,
+      "tag": "0049_bitter_karen_page",
+      "breakpoints": true
     }
   ]
 }

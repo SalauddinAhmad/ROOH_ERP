@@ -44,6 +44,20 @@ const adminLines = EVAL_CRITERIA["admin-hr"].map((criterion) => ({
   criterion,
   rating: "Excellent" as const,
 }));
+const post = {
+  requester: "Head of Primary",
+  designation: "Coordinator",
+  department: "Primary",
+  type: "Academic",
+};
+const sheet = {
+  interviewDate: "2027-01-10",
+  demoDate: "2027-01-11",
+  expectedSalary: 25000,
+  noticeDays: 30,
+  strengths: "",
+  concerns: "",
+};
 const ivScores = Object.fromEntries(INTERVIEW_CRITERIA.map((c) => [c, 5]));
 
 describe("Batch 5 on the server", () => {
@@ -63,7 +77,8 @@ describe("Batch 5 on the server", () => {
       ('EMP-104', 'Chairman', NULL, 'super_admin', true),
       ('EMP-106', 'Accountant', NULL, 'accountant', true),
       ('EMP-107', 'Outsider', NULL, 'staff', true),
-      ('EMP-108', 'Locked Staff', NULL, 'staff', false)`);
+      ('EMP-108', 'Locked Staff', NULL, 'staff', false),
+      ('EMP-109', 'Second HR', NULL, 'hr_admin', true)`);
     await pg.query(`INSERT INTO applicants (form_no, status) VALUES ('FRM-2027-001', 'Applied')`);
     await pg.query(
       `INSERT INTO students (student_id, name) VALUES ('RIS-2027-001', 'Admitted Child')`,
@@ -81,6 +96,7 @@ describe("Batch 5 on the server", () => {
         kind: "admin-hr",
         targetId: "EMP-103",
         month: "2027-01",
+        shareDate: "",
         lines: adminLines,
         idempotencyKey: "EV-SELF-0001",
       },
@@ -96,6 +112,7 @@ describe("Batch 5 on the server", () => {
         kind: "admin-hr",
         targetId: "EMP-101",
         month: "2027-01",
+        shareDate: "",
         lines: adminLines,
         idempotencyKey: "EV-ADMIN-0001",
       },
@@ -114,6 +131,7 @@ describe("Batch 5 on the server", () => {
         kind: "admin-hr",
         targetId: "EMP-101",
         month: "2027-01",
+        shareDate: "",
         lines: adminLines,
         idempotencyKey: "EV-ADMIN-0002",
       },
@@ -129,6 +147,7 @@ describe("Batch 5 on the server", () => {
         kind: "admin-hr",
         targetId: "EMP-103",
         month: "2027-01",
+        shareDate: "",
         lines: adminLines,
         idempotencyKey: "EV-TEACH-0001",
       },
@@ -149,7 +168,7 @@ describe("Batch 5 on the server", () => {
       principal,
     );
     expect(own.ok).toBe(false);
-    expect(msgOf(own)).toBe("The evaluator cannot approve their own evaluation");
+    expect(msgOf(own)).toBe("Only a Super Admin can approve evaluations");
 
     const ok = await talent.decideEvaluation(
       { id, decision: "Approved", idempotencyKey: "DEC-CHK-0001" },
@@ -171,11 +190,11 @@ describe("Batch 5 on the server", () => {
 
   it("replays the same key and payload, and refuses the same key with a different payload", async () => {
     const first = await talent.createRecRequest(
-      { type: "Academic", count: 2, deadline: "2027-03-01", idempotencyKey: "RR-REPLAY-0001" },
+      { ...post, count: 2, deadline: "2099-03-01", idempotencyKey: "RR-REPLAY-0001" },
       principal,
     );
     const again = await talent.createRecRequest(
-      { type: "Academic", count: 2, deadline: "2027-03-01", idempotencyKey: "RR-REPLAY-0001" },
+      { ...post, count: 2, deadline: "2099-03-01", idempotencyKey: "RR-REPLAY-0001" },
       principal,
     );
     expect(first.ok).toBe(true);
@@ -184,7 +203,7 @@ describe("Batch 5 on the server", () => {
     expect(idOf(again)).toBe(idOf(first));
 
     const changed = await talent.createRecRequest(
-      { type: "Academic", count: 5, deadline: "2027-03-01", idempotencyKey: "RR-REPLAY-0001" },
+      { ...post, count: 5, deadline: "2099-03-01", idempotencyKey: "RR-REPLAY-0001" },
       principal,
     );
     expect(changed.ok).toBe(false);
@@ -195,9 +214,11 @@ describe("Batch 5 on the server", () => {
     const app = await talent.addApplicant(
       {
         name: "Rahim Uddin",
-        applyType: "Teacher",
-        appliedFor: "Maths",
-        phone: "01700000000",
+        type: "Teacher",
+        applyFor: "Maths",
+        department: "Primary",
+        date: "2027-01-02",
+        careOf: "",
         idempotencyKey: "AP-ADD-0001",
       },
       principal,
@@ -205,6 +226,7 @@ describe("Batch 5 on the server", () => {
     expect(app.ok).toBe(true);
     const save = await talent.saveInterview(
       {
+        ...sheet,
         applicantId: idOf(app),
         scores: ivScores,
         recommendation: "Recruit",
@@ -222,6 +244,7 @@ describe("Batch 5 on the server", () => {
   it("refuses an interview score outside 0 to 5", async () => {
     const r = await talent.saveInterview(
       {
+        ...sheet,
         applicantId: "AP-missing",
         scores: { [INTERVIEW_CRITERIA[0]!]: 6 },
         recommendation: "",
@@ -237,7 +260,9 @@ describe("Batch 5 on the server", () => {
     const r = await talent.createTask(
       {
         assigneeId: "EMP-108",
+        date: "2027-01-02",
         due: "2027-02-01",
+        remark: "",
         task: "Check the register",
         priority: "Normal",
         idempotencyKey: "TK-LOCK-0001",
@@ -246,6 +271,185 @@ describe("Batch 5 on the server", () => {
     );
     expect(r.ok).toBe(false);
     expect(msgOf(r)).toBe("Assignee not found or inactive");
+  });
+
+  it("gives Principal Approval to a Super Admin only", async () => {
+    await talent.submitEvaluation(
+      {
+        kind: "admin-hr",
+        targetId: "emp-107",
+        month: "2027-02",
+        shareDate: "2027-03-05",
+        lines: adminLines,
+        comment: "Steady work",
+        idempotencyKey: "EV-CASE-0001",
+      },
+      principal,
+    );
+    const [row] = await q<{ id: string; target_id: string }>(
+      `SELECT id, target_id FROM hr_evaluations WHERE month='2027-02'`,
+    );
+    // The Employee ID is stored as issued, whatever case was sent.
+    expect(row?.target_id).toBe("EMP-107");
+    const byHr = await talent.decideEvaluation(
+      { id: row!.id, decision: "Approved", idempotencyKey: "DEC-HR-0001" },
+      who("EMP-109", "Second HR", "hr_admin"),
+    );
+    expect(msgOf(byHr)).toBe("Only a Super Admin can approve evaluations");
+
+    // Even a Super Admin cannot approve what they wrote.
+    const mine = await talent.submitEvaluation(
+      {
+        kind: "admin-hr",
+        targetId: "EMP-106",
+        month: "2027-03",
+        shareDate: "",
+        lines: adminLines,
+        idempotencyKey: "EV-OWN-0001",
+      },
+      chairman,
+    );
+    const own = await talent.decideEvaluation(
+      { id: idOf(mine), decision: "Approved", idempotencyKey: "DEC-OWN-0002" },
+      chairman,
+    );
+    expect(msgOf(own)).toBe("The evaluator cannot approve their own evaluation");
+  });
+
+  it("archives an evaluation, keeps the row and frees the month", async () => {
+    const [row] = await q<{ id: string }>(`SELECT id FROM hr_evaluations WHERE month='2027-02'`);
+    const gone = await talent.archiveEvaluation(
+      { id: row!.id, idempotencyKey: "EV-ARCH-0001" },
+      principal,
+    );
+    expect(gone.ok).toBe(true);
+    const again = await talent.submitEvaluation(
+      {
+        kind: "admin-hr",
+        targetId: "EMP-107",
+        month: "2027-02",
+        shareDate: "",
+        lines: adminLines,
+        idempotencyKey: "EV-ARCH-0002",
+      },
+      principal,
+    );
+    expect(again.ok).toBe(true);
+    const data = await talent.loadTalent(principal);
+    expect(data?.evaluations.filter((e) => e.month === "2027-02").map((e) => e.id)).toEqual([
+      idOf(again),
+    ]);
+    const [count] = await q<{ n: number }>(
+      `SELECT count(*)::int AS n FROM hr_evaluations WHERE month='2027-02'`,
+    );
+    expect(count?.n).toBe(2);
+  });
+
+  it("keeps a feedback file out of the list and gives it only to HR", async () => {
+    const saved = await talent.addFeedback(
+      {
+        term: "Mid Term",
+        department: "Primary",
+        className: "Class 1",
+        section: "A",
+        teacherId: "EMP-101",
+        file: { name: "sheet.pdf", type: "application/pdf", size: 6, data: "JVBERi0x" },
+        idempotencyKey: "SF-ADD-0001",
+      },
+      principal,
+    );
+    expect(saved.ok).toBe(true);
+    const data = await talent.loadTalent(principal);
+    expect(data?.feedback[0]?.file).toEqual({
+      name: "sheet.pdf",
+      type: "application/pdf",
+      size: 6,
+    });
+    expect(await talent.talentFile({ list: "feedback", id: idOf(saved) }, teacher)).toBeNull();
+    const file = await talent.talentFile({ list: "feedback", id: idOf(saved) }, principal);
+    expect(file?.data).toBe("JVBERi0x");
+    expect(await talent.loadTalent(teacher)).toBeNull();
+  });
+
+  it("does not let the requester approve their own recruitment request", async () => {
+    const made = await talent.createRecRequest(
+      { ...post, count: 1, deadline: "2099-03-01", idempotencyKey: "RR-SELF-0001" },
+      principal,
+    );
+    const own = await talent.setRequestStatus(
+      { id: idOf(made), status: "Approved", idempotencyKey: "RR-SELF-0002" },
+      principal,
+    );
+    expect(msgOf(own)).toBe("You cannot decide your own request");
+    const ok = await talent.setRequestStatus(
+      { id: idOf(made), status: "Approved", idempotencyKey: "RR-SELF-0003" },
+      chairman,
+    );
+    expect(ok.ok).toBe(true);
+    const filled = await talent.setRequestStatus(
+      { id: idOf(made), status: "Filled", idempotencyKey: "RR-SELF-0004" },
+      principal,
+    );
+    expect(filled.ok).toBe(true);
+    const [row] = await q<{ status: string; decided_by: string }>(
+      `SELECT status, decided_by FROM rec_requests WHERE id='${idOf(made)}'`,
+    );
+    expect(row).toEqual({ status: "Filled", decided_by: "EMP-104" });
+  });
+
+  it("changes only the applicant field sent, and archives instead of deleting", async () => {
+    const [app] = await q<{ id: string }>(`SELECT id FROM rec_applicants LIMIT 1`);
+    await talent.updateApplicant(
+      { id: app!.id, feedback: "Good demo class", idempotencyKey: "AP-UPD-0001" },
+      principal,
+    );
+    const [row] = await q<{ status: string; feedback: string; evaluator_id: string }>(
+      `SELECT status, feedback, evaluator_id FROM rec_applicants WHERE id='${app!.id}'`,
+    );
+    expect(row).toEqual({
+      status: "Interview Done",
+      feedback: "Good demo class",
+      evaluator_id: "EMP-103",
+    });
+    await talent.archiveApplicant({ id: app!.id, idempotencyKey: "AP-ARCH-0001" }, principal);
+    expect((await talent.loadTalent(principal))?.applicants).toEqual([]);
+    const [count] = await q<{ n: number }>(`SELECT count(*)::int AS n FROM rec_applicants`);
+    expect(count?.n).toBe(1);
+  });
+
+  it("lets the assignee read and move their own task, and nobody else without module.hr", async () => {
+    const made = await talent.createTask(
+      {
+        assigneeId: "emp-101",
+        date: "2027-01-02",
+        due: "2027-01-05",
+        task: "Update the diary",
+        remark: "Class 1",
+        priority: "High",
+        idempotencyKey: "TK-OWN-0001",
+      },
+      principal,
+    );
+    const id = idOf(made);
+    const other = await talent.setTaskStatus(
+      { id, status: "Done", idempotencyKey: "TK-OWN-0002" },
+      who("EMP-107", "Outsider", "staff"),
+    );
+    expect(msgOf(other)).toBe("You can only update your own task");
+    const own = await talent.setTaskStatus(
+      { id, status: "Done", doneNote: "Entered", idempotencyKey: "TK-OWN-0003" },
+      teacher,
+    );
+    expect(own.ok).toBe(true);
+    const mine = await talent.myTasks(teacher);
+    expect(mine.tasks).toMatchObject([
+      { id, empId: "EMP-101", status: "Done", doneNote: "Entered", remark: "Class 1" },
+    ]);
+    expect((await talent.myTasks(who("EMP-107", "Outsider", "staff"))).tasks).toEqual([]);
+    const notManager = await talent.archiveTask({ id, idempotencyKey: "TK-OWN-0004" }, teacher);
+    expect(msgOf(notManager)).toBe("You do not have access to this section");
+    await talent.archiveTask({ id, idempotencyKey: "TK-OWN-0005" }, principal);
+    expect((await talent.myTasks(teacher)).tasks).toEqual([]);
   });
 
   // ---------- Front office ----------
