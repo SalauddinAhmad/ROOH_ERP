@@ -245,6 +245,32 @@ describe("workflow engine on the server", () => {
     );
   });
 
+  it("refuses a Chairman's warning about the Principal while no second Chairman can decide it", async () => {
+    const warn = (idempotencyKey: string) =>
+      wf.createRequest(
+        { type: "warning", payload: { staffId: "emp-103", details: "Late" }, idempotencyKey },
+        chairman,
+      );
+    const before = await count("wf_requests WHERE type='warning'");
+    expect(await warn("warn-principal-1")).toEqual({
+      ok: false,
+      message:
+        "No second approver is set up for a warning the Chairman raises about the Principal, so it cannot be decided",
+    });
+    expect(await count("wf_requests WHERE type='warning'")).toBe(before);
+
+    // With an acting Chairman there is someone to decide it.
+    const acting = await assign("EMP-107", "CHAIRMAN", chairman, { acting: true });
+    expect(acting.ok).toBe(true);
+    const id = idOf(await warn("warn-principal-2"));
+    expect(await wf.decideRequest({ id, decision: "approved", comment: "" }, plain)).toMatchObject({
+      ok: true,
+    });
+    expect(
+      (await wf.endAssignment({ id: idOf(acting), endsOn: addDays(day, -1) }, chairman)).ok,
+    ).toBe(true);
+  });
+
   it("the workflow audit cannot be edited or deleted", async () => {
     await expect(pg.query("UPDATE wf_audit SET new_value='x'")).rejects.toThrow(/append-only/);
     await expect(pg.query("DELETE FROM wf_audit")).rejects.toThrow(/append-only/);

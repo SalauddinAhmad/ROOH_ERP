@@ -305,6 +305,17 @@ export async function createRequest(
           ),
         );
       const handler = aboutPrincipal ? "CHAIRMAN" : "PRINCIPAL";
+      // Such a warning is decided by a Chairman who neither raised it nor is its subject.
+      if (aboutPrincipal && snap.viewer.roles.includes("CHAIRMAN")) {
+        const chairmen = await tx
+          .select({ id: wfAssignments.employeeId })
+          .from(wfAssignments)
+          .where(and(eq(wfAssignments.role, "CHAIRMAN"), activeOn(day)));
+        if (!chairmen.some((c) => c.id !== empId && c.id !== staffId))
+          return fail(
+            "No second approver is set up for a warning the Chairman raises about the Principal, so it cannot be decided",
+          );
+      }
       payload["staffId"] = staffId;
       payload["priorWarnings"] = String(prior);
       row = {
