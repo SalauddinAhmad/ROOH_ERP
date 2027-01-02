@@ -4,7 +4,8 @@ import { Card } from "@/components/app/ui";
 import { AcademicsPage, PickFirst } from "@/components/app/academics-ui";
 import { FilterSelect, PrintBtn, inputCls } from "@/components/app/forms";
 import { useHR } from "@/lib/hr-store";
-import { DAYS, useAcademics } from "@/lib/academic-store";
+import { DAYS } from "@/lib/academic-store";
+import { useAcademics } from "@/lib/academic-setup-client";
 
 export const Route = createFileRoute("/staff/academics/teacher-routine")({
   head: () => ({

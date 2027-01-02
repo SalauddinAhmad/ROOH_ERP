@@ -3,7 +3,8 @@ import { refreshGuardianExams } from "@/lib/exam-snapshot-client";
 import { usePortalStudent } from "@/components/app/context";
 import { Empty, PortalPage } from "@/components/app/portal-ui";
 import { Card } from "@/components/app/ui";
-import { TERMS, useAcademics } from "@/lib/academic-store";
+import { TERMS } from "@/lib/academic-store";
+import { useGuardianAcademics } from "@/lib/academic-setup-client";
 import { getExams, rKey, termResult, useExams } from "@/lib/exam-store";
 import { useMyCoursework } from "@/lib/academic-tasks-client";
 
@@ -23,11 +24,9 @@ function Results() {
   const published = useExams((x) => x.published);
   useExams((x) => x.examMarks); // re-render when marks change
   const tasks = useMyCoursework();
-  const subjects = useAcademics((a) =>
-    a.subjects
-      .filter((x) => x.className === s.className && x.approved && x.examEligible)
-      .map((x) => x.name),
-  );
+  const subjects = (useGuardianAcademics()?.subjects ?? [])
+    .filter((x) => x.examEligible)
+    .map((x) => x.name);
   // Only terms the school has published for this class & section are shown.
   const terms = TERMS.filter((t) => published[rKey(t, s.className, s.section)]);
   return (

@@ -128,16 +128,6 @@ export const useExams = store.use;
 export const getExams = store.get;
 
 // ---------- Result maths (one place) ----------
-/** True when any term holds exam or class-performance marks for the subject. */
-export const subjectHasMarks = (className: string, subject: string): boolean => {
-  const s = store.get();
-  return [s.examMarks, s.classPerf].some((marks) =>
-    Object.entries(marks).some(([key, byStudent]) => {
-      const [, cls, , name] = key.split("|");
-      return cls === className && name === subject && Object.keys(byStudent).length > 0;
-    }),
-  );
-};
 export const weightsOf = (cls: string, subject: string, s: State = store.get()) =>
   s.weights[cls]?.[subject] ?? DEFAULT_WEIGHTS;
 export const gradesFor = (cls: string | undefined, s: State = store.get()) =>

@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
 import { AcademicsPage, useTeachers } from "@/components/app/academics-ui";
 import { DataTable, inputCls } from "@/components/app/forms";
-import { academics, classKey, useAcademics } from "@/lib/academic-store";
+import { classKey } from "@/lib/academic-store";
+import { academicSetup, useAcademics } from "@/lib/academic-setup-client";
 import { CURRENT_SESSION } from "@/lib/student-store";
 
 export const Route = createFileRoute("/staff/academics/class-staff")({
@@ -24,10 +25,15 @@ function ClassStaffPage() {
   );
   const staff = useAcademics((s) => s.staff);
   const teachers = useTeachers();
-  const pick = (key: string, field: "teacherId" | "coordinatorId", val: string) => {
-    if (field === "teacherId" && val && staff.some((x) => x.key !== key && x.teacherId === val))
-      return void toast.error("This teacher is already class teacher of another class");
-    academics.setClassStaff(key, { [field]: val });
+  const pick = async (key: string, field: "teacherId" | "coordinatorId", val: string) => {
+    const [className = "", section = ""] = key.split("|");
+    const err = await academicSetup.setClassStaff({
+      className,
+      section,
+      field,
+      employeeId: val,
+    });
+    if (err) return void toast.error(err);
     toast.success("Saved");
   };
   const sel = (key: string, field: "teacherId" | "coordinatorId") => (

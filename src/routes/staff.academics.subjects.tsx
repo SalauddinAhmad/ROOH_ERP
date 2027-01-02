@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { refreshStaffExams } from "@/lib/exam-snapshot-client";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -18,12 +17,9 @@ import {
   v,
 } from "@/components/app/forms";
 import { CLASSES, CURRENT_SESSION } from "@/lib/student-store";
-import { academics, useAcademics } from "@/lib/academic-store";
-import { blockedByServerUse } from "@/lib/academic-usage-client";
-import { subjectHasMarks } from "@/lib/exam-store";
+import { academicSetup, useAcademics } from "@/lib/academic-setup-client";
 
 export const Route = createFileRoute("/staff/academics/subjects")({
-  loader: () => refreshStaffExams(),
   head: () => ({
     meta: [{ title: "Class & Subject — ROOH ERP" }, { name: "robots", content: "noindex" }],
   }),
@@ -48,24 +44,9 @@ function SubjectsPage() {
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
     const body = { className: d.className, name: d.name, examEligible: d.examEligible === "yes" };
-    // A class or name change is refused when the server holds class work for the old subject.
-    const renamed =
-      !!editing && (editing.className !== body.className || editing.name !== body.name.trim());
-    const serverBlock =
-      editing && renamed
-        ? await blockedByServerUse(
-            { className: editing.className, subject: editing.name },
-            "the class and name cannot change",
-          )
-        : null;
     const err = editing
-      ? academics.editSubject(
-          editing.id,
-          body,
-          subjectHasMarks(editing.className, editing.name),
-          serverBlock,
-        )
-      : academics.addSubject({ ...body, session: CURRENT_SESSION });
+      ? await academicSetup.editSubject(editing.id, body)
+      : await academicSetup.addSubject({ ...body, session: CURRENT_SESSION });
     if (err) return void toast.error(err);
     toast.success(editing ? "Subject updated" : "Subject added — waiting for approval");
     setEditId("");
@@ -146,7 +127,10 @@ function SubjectsPage() {
                 cell: (r) => (
                   <button
                     type="button"
-                    onClick={() => academics.updateSubject(r.id, { examEligible: !r.examEligible })}
+                    onClick={async () => {
+                      const err = await academicSetup.setSubjectEligible(r.id, !r.examEligible);
+                      if (err) toast.error(err);
+                    }}
                     title="Tap to change"
                   >
                     <Pill tone={r.examEligible ? "success" : "neutral"}>
@@ -170,7 +154,10 @@ function SubjectsPage() {
                     {!r.approved && (
                       <GhostBtn
                         tone="success"
-                        onClick={() => academics.updateSubject(r.id, { approved: true })}
+                        onClick={async () => {
+                          const err = await academicSetup.approveSubject(r.id);
+                          if (err) toast.error(err);
+                        }}
                       >
                         Approve
                       </GhostBtn>
@@ -187,15 +174,7 @@ function SubjectsPage() {
                       tone="danger"
                       onClick={async () => {
                         if (!confirm(`Delete ${r.name} (${r.className})?`)) return;
-                        const serverBlock = await blockedByServerUse(
-                          { className: r.className, subject: r.name },
-                          "cannot delete",
-                        );
-                        const err = academics.removeSubject(
-                          r.id,
-                          subjectHasMarks(r.className, r.name),
-                          serverBlock,
-                        );
+                        const err = await academicSetup.removeSubject(r.id);
                         if (err) toast.error(err);
                         else {
                           toast.success("Subject deleted");

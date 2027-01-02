@@ -34,11 +34,11 @@ import {
   SCHOOL_TYPES,
   TERMS,
   classesOfType,
-  useAcademics,
   type Task,
   type TaskKind,
   type Term,
 } from "@/lib/academic-store";
+import { useAcademics } from "@/lib/academic-setup-client";
 import { fmtDate } from "@/lib/portal-data";
 import { today } from "@/lib/dates";
 

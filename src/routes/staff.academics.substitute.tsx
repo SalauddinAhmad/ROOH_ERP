@@ -22,7 +22,8 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import { TERMS, academics, classKey, dayOf, useAcademics, type Term } from "@/lib/academic-store";
+import { TERMS, classKey, dayOf, type Term } from "@/lib/academic-store";
+import { academicSetup, useAcademics } from "@/lib/academic-setup-client";
 import { fmtDate } from "@/lib/portal-data";
 import { today } from "@/lib/dates";
 
@@ -57,22 +58,18 @@ function SubstitutePage() {
     value: String(p.no),
     label: `${p.no}. ${p.start}–${p.end} · ${slots[i]?.subject || "Free"}${slots[i]?.teacherId ? ` (${tName(slots[i]!.teacherId)})` : ""}`,
   }));
-  const save = (e: FormEvent<HTMLFormElement>) => {
+  const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
     if (!dayOf(d.date)) return void toast.error("That day is a weekend");
-    const slot = routine?.[dayOf(d.date)!]?.[d.period - 1];
-    const err = academics.saveSubstitute({
+    const err = await academicSetup.saveSubstitute({
       date: d.date,
       term: term as Term,
       className: pick.cls,
       section: pick.sec,
       period: d.period,
-      subject: slot?.subject ?? "",
-      teacherId: slot?.teacherId ?? "",
       substituteId: d.substituteId,
-      status: "Assigned",
     });
     if (err) return void toast.error(err);
     toast.success("Substitute assigned");
@@ -142,8 +139,8 @@ function SubstitutePage() {
                       aria-label="Change substitute"
                       value={r.substituteId}
                       className="h-9 rounded-xl border bg-background px-2 text-sm"
-                      onChange={(e) => {
-                        const err = academics.saveSubstitute({
+                      onChange={async (e) => {
+                        const err = await academicSetup.saveSubstitute({
                           ...r,
                           substituteId: e.target.value,
                         });
@@ -170,22 +167,29 @@ function SubstitutePage() {
                 cell: (r) => (
                   <div className="flex gap-1">
                     {r.status !== "Done" && (
-                      <GhostBtn tone="success" onClick={() => academics.markSubstitute(r.id)}>
+                      <GhostBtn
+                        tone="success"
+                        onClick={async () => {
+                          const err = await academicSetup.markSubstitute(r.id);
+                          if (err) toast.error(err);
+                        }}
+                      >
                         Done
                       </GhostBtn>
                     )}
                     {r.status !== "Done" && (
                       <GhostBtn
                         tone="danger"
-                        onClick={() => {
+                        onClick={async () => {
                           if (
                             !confirm(
                               `Delete substitution for ${r.className} - ${r.section} period ${r.period}?`,
                             )
                           )
                             return;
-                          academics.removeSubstitute(r.id);
-                          toast.success("Substitution deleted");
+                          const err = await academicSetup.removeSubstitute(r.id);
+                          if (err) toast.error(err);
+                          else toast.success("Substitution deleted");
                         }}
                       >
                         Delete

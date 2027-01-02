@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { usePortalStudent } from "@/components/app/context";
 import { Empty, ListCard, PortalPage } from "@/components/app/portal-ui";
-import { DAYS, classKey, dayOf, useAcademics, type Day } from "@/lib/academic-store";
-import { useHR } from "@/lib/hr-store";
+import { DAYS, classKey, dayOf, type Day } from "@/lib/academic-store";
+import { useGuardianAcademics } from "@/lib/academic-setup-client";
 import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/portal/routine")({
@@ -19,9 +19,9 @@ export const Route = createFileRoute("/portal/routine")({
 function Routine() {
   const s = usePortalStudent();
   const [day, setDay] = useState<Day>(dayOf(today()) ?? "Sunday");
-  const slots = useAcademics((a) => a.routine[classKey(s.className, s.section)]?.[day] ?? []);
-  const periods = useAcademics((a) => a.periods);
-  const emps = useHR((h) => h.employees);
+  const school = useGuardianAcademics();
+  const slots = school?.routine[classKey(s.className, s.section)]?.[day] ?? [];
+  const periods = school?.periods ?? [];
   const rows = periods.map((p, i) => ({ p, slot: slots[i] })).filter((r) => r.slot?.subject);
   return (
     <PortalPage title="Class Routine" subtitle={`${s.className} · Section ${s.section} · Sun–Thu`}>
@@ -49,9 +49,7 @@ function Routine() {
                 <p className="truncate font-medium">{slot!.subject}</p>
                 <p className="truncate text-xs text-muted-foreground">
                   Period {p.no}
-                  {slot!.teacherId
-                    ? ` · ${emps.find((e) => e.id === slot!.teacherId)?.name ?? ""}`
-                    : ""}
+                  {slot!.teacherId ? ` · ${school?.teachers[slot!.teacherId] ?? ""}` : ""}
                 </p>
               </div>
             </div>

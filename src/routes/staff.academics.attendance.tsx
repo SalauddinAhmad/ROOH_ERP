@@ -14,7 +14,13 @@ import { FilterSelect, GhostBtn } from "@/components/app/forms";
 import { fullName } from "@/lib/student-store";
 import { fetchRegister, saveRegister } from "@/lib/academic-records-client";
 import { autoComplete } from "@/lib/workflow-store";
-import { TERMS, attendanceStats, classKey, useAcademics, type Mark } from "@/lib/academic-store";
+import {
+  TERMS,
+  attendanceStats,
+  classKey,
+  useAcademicAttendance,
+  type Mark,
+} from "@/lib/academic-store";
 import { dayOf } from "@/lib/academic-rules";
 import { today } from "@/lib/dates";
 
@@ -38,7 +44,7 @@ function AttendancePage() {
     [date, setDate] = useState(today());
   const students = useClassStudents(pick.cls, pick.sec);
   const key = `${classKey(pick.cls, pick.sec)}|${date}`;
-  const saved = useAcademics((s) => s.attendance[key]);
+  const saved = useAcademicAttendance((a) => a[key]);
   const [special, setSpecial] = useState(false);
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   useEffect(() => {

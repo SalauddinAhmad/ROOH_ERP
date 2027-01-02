@@ -12,7 +12,9 @@ import {
   useTeachers,
 } from "@/components/app/academics-ui";
 import { GhostBtn, PrintBtn } from "@/components/app/forms";
-import { DAYS, academics, classKey, useAcademics, type Day, type Slot } from "@/lib/academic-store";
+import { DAYS, classKey, type Day, type Slot } from "@/lib/academic-store";
+import { academicSetup, useAcademics } from "@/lib/academic-setup-client";
+import { teacherClash } from "@/lib/academic-setup-rules";
 
 export const Route = createFileRoute("/staff/academics/class-routine")({
   head: () => ({
@@ -34,17 +36,29 @@ function ClassRoutinePage() {
   const key = classKey(pick.cls, pick.sec);
   const slotsOf = (d: Day): Slot[] =>
     periods.map((_, i) => routine[key]?.[d]?.[i] ?? { subject: "", teacherId: "" });
+  const show = async (write: Promise<string | null>) => {
+    const err = await write;
+    if (err) toast.error(err);
+  };
   const setSlot = (d: Day, i: number, patch: Partial<Slot>) => {
+    const period = periods[i];
+    if (!period) return;
     if (patch.teacherId) {
-      const clash = academics.teacherClash(key, d, i, patch.teacherId);
+      const clash = teacherClash(routine, key, d, i, patch.teacherId);
       if (clash)
         return void toast.error(
           `${tName(patch.teacherId)} already teaches ${clash} in this period`,
         );
     }
-    const s = slotsOf(d);
-    s[i] = { ...s[i]!, ...patch };
-    academics.saveRoutine(key, d, s);
+    void show(
+      academicSetup.saveRoutineSlot({
+        className: pick.cls,
+        section: pick.sec,
+        day: d,
+        period: period.no,
+        ...patch,
+      }),
+    );
   };
   return (
     <AcademicsPage
@@ -71,7 +85,7 @@ function ClassRoutinePage() {
           title={`${pick.cls} - ${pick.sec} · weekly routine`}
           action={
             editing ? (
-              <GhostBtn onClick={() => academics.addPeriod()}>
+              <GhostBtn onClick={() => void show(academicSetup.addPeriod())}>
                 <Plus className="inline size-4" /> Add Period
               </GhostBtn>
             ) : undefined
@@ -94,18 +108,26 @@ function ClassRoutinePage() {
                       {editing ? (
                         <span className="mt-1 flex gap-1">
                           <input
+                            key={`start-${p.start}`}
                             type="time"
-                            value={p.start}
-                            onChange={(e) =>
-                              academics.updatePeriod(p.no, { start: e.target.value })
-                            }
+                            defaultValue={p.start}
+                            onBlur={(e) => {
+                              if (e.target.value === p.start) return;
+                              void show(
+                                academicSetup.updatePeriod(p.no, { start: e.target.value }),
+                              );
+                            }}
                             className="w-full rounded bg-background px-1 text-foreground"
                             aria-label="Start"
                           />
                           <input
+                            key={`end-${p.end}`}
                             type="time"
-                            value={p.end}
-                            onChange={(e) => academics.updatePeriod(p.no, { end: e.target.value })}
+                            defaultValue={p.end}
+                            onBlur={(e) => {
+                              if (e.target.value === p.end) return;
+                              void show(academicSetup.updatePeriod(p.no, { end: e.target.value }));
+                            }}
                             className="w-full rounded bg-background px-1 text-foreground"
                             aria-label="End"
                           />

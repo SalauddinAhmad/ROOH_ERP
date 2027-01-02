@@ -237,6 +237,9 @@ export const attendance = pgTable(
     day: date("day").notNull(),
     status: text("status").notNull(), // present | absent | late | leave
     reason: text("reason"),
+    /** The class and section the register was taken for. Null for rows saved before these columns. */
+    className: text("class_name"),
+    section: text("section"),
     markedBy: text("marked_by").references(() => employees.employeeId),
     ...stamps,
   },
@@ -2895,4 +2898,210 @@ export const leadActivities = pgTable(
     check("lead_activities_note_ck", sql`${t.kind} <> 'Note' or length(trim(${t.note})) > 0`),
     index("lead_activities_lead_idx").on(t.leadId, t.at),
   ],
+);
+
+/** A class and section for one session and campus. Deleting archives it. Approved by someone else. */
+export const academicSections = pgTable(
+  "academic_sections",
+  {
+    id: text("id").primaryKey(),
+    session: text("session").notNull(),
+    campus: text("campus").notNull(),
+    schoolType: text("school_type").notNull(),
+    className: text("class_name").notNull(),
+    section: text("section").notNull(),
+    order: integer("class_order").notNull(),
+    approved: boolean("approved").notNull().default(false),
+    /** Null for the rows the migration created. */
+    createdBy: text("created_by").references(() => employees.employeeId),
+    approvedBy: text("approved_by").references(() => employees.employeeId),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("academic_sections_uq")
+      .on(t.session, t.className, sql`lower(${t.section})`)
+      .where(sql`${t.archivedAt} is null`),
+    check("academic_sections_order_ck", sql`${t.order} between 1 and 30`),
+    check(
+      "academic_sections_maker_checker_ck",
+      sql`${t.approvedBy} is null or ${t.createdBy} is null or ${t.approvedBy} <> ${t.createdBy}`,
+    ),
+  ],
+);
+
+/** Class teacher and co-ordinator of one class-section. A teacher is class teacher of one only. */
+export const academicClassStaff = pgTable(
+  "academic_class_staff",
+  {
+    className: text("class_name").notNull(),
+    section: text("section").notNull(),
+    teacherId: text("teacher_id").references(() => employees.employeeId),
+    coordinatorId: text("coordinator_id").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.className, t.section] }),
+    uniqueIndex("academic_class_staff_teacher_uq").on(t.teacherId),
+  ],
+);
+
+/** A subject of a class. Deleting archives it. A new or renamed subject is approved by someone else. */
+export const academicSubjects = pgTable(
+  "academic_subjects",
+  {
+    id: text("id").primaryKey(),
+    session: text("session").notNull(),
+    className: text("class_name").notNull(),
+    name: text("name").notNull(),
+    examEligible: boolean("exam_eligible").notNull(),
+    approved: boolean("approved").notNull().default(false),
+    /** Who added it, or last changed its class or name. Null for the rows the migration created. */
+    createdBy: text("created_by").references(() => employees.employeeId),
+    approvedBy: text("approved_by").references(() => employees.employeeId),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("academic_subjects_uq")
+      .on(t.className, t.session, sql`lower(${t.name})`)
+      .where(sql`${t.archivedAt} is null`),
+    check(
+      "academic_subjects_maker_checker_ck",
+      sql`${t.approvedBy} is null or ${t.createdBy} is null or ${t.approvedBy} <> ${t.createdBy}`,
+    ),
+  ],
+);
+
+/** School periods, numbered from 1. Times are "HH:MM". */
+export const academicPeriods = pgTable(
+  "academic_periods",
+  {
+    no: integer("period_no").primaryKey(),
+    start: text("start_time").notNull(),
+    end: text("end_time").notNull(),
+    ...stamps,
+  },
+  (t) => [check("academic_periods_no_ck", sql`${t.no} > 0`)],
+);
+
+/**
+ * One cell of a class routine. The unique index is the teacher clash rule: a teacher is in one class
+ * only in the same day and period, even when two people save at once.
+ */
+export const academicRoutine = pgTable(
+  "academic_routine",
+  {
+    className: text("class_name").notNull(),
+    section: text("section").notNull(),
+    day: text("day").notNull(),
+    periodNo: integer("period_no")
+      .notNull()
+      .references(() => academicPeriods.no),
+    subject: text("subject").notNull().default(""),
+    teacherId: text("teacher_id").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.className, t.section, t.day, t.periodNo] }),
+    uniqueIndex("academic_routine_teacher_uq").on(t.day, t.periodNo, t.teacherId),
+    check(
+      "academic_routine_day_ck",
+      sql`${t.day} in ('Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday')`,
+    ),
+  ],
+);
+
+/** What each day of one week needs for a class-section. Removing archives it. */
+export const academicWeeklyPlans = pgTable(
+  "academic_weekly_plans",
+  {
+    id: text("id").primaryKey(),
+    term: text("term").notNull(),
+    month: text("month").notNull(),
+    week: text("week").notNull(),
+    className: text("class_name").notNull(),
+    section: text("section").notNull(),
+    rows: jsonb("rows").notNull().default([]),
+    addedBy: text("added_by").references(() => employees.employeeId),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("academic_weekly_plans_uq")
+      .on(t.className, t.section, t.month, t.week)
+      .where(sql`${t.archivedAt} is null`),
+    check("academic_weekly_plans_term_ck", sql`${t.term} in ('Mid Term', 'Final Term')`),
+  ],
+);
+
+/**
+ * A teacher covering one period for another. One class has one substitute per period and a teacher
+ * covers one class per period; both are unique indexes. Removing archives it.
+ */
+export const academicSubstitutes = pgTable(
+  "academic_substitutes",
+  {
+    id: text("id").primaryKey(),
+    date: date("cover_date").notNull(),
+    term: text("term").notNull(),
+    className: text("class_name").notNull(),
+    section: text("section").notNull(),
+    period: integer("period_no").notNull(),
+    subject: text("subject").notNull().default(""),
+    /** The regular teacher from the routine; empty when the period had none. */
+    teacherId: text("teacher_id").notNull().default(""),
+    substituteId: text("substitute_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    status: text("status").notNull().default("Assigned"),
+    addedBy: text("added_by").references(() => employees.employeeId),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("academic_substitutes_teacher_uq")
+      .on(t.date, t.period, t.substituteId)
+      .where(sql`${t.archivedAt} is null`),
+    uniqueIndex("academic_substitutes_class_uq")
+      .on(t.date, t.period, t.className, t.section)
+      .where(sql`${t.archivedAt} is null`),
+    check("academic_substitutes_status_ck", sql`${t.status} in ('Assigned', 'Done')`),
+    check("academic_substitutes_teacher_ck", sql`${t.substituteId} <> ${t.teacherId}`),
+  ],
+);
+
+/** An extra class for selected students (Student IDs). Removing archives it. */
+export const academicExtraClasses = pgTable(
+  "academic_extra_classes",
+  {
+    id: text("id").primaryKey(),
+    className: text("class_name").notNull(),
+    section: text("section").notNull(),
+    subject: text("subject").notNull(),
+    date: date("class_date").notNull(),
+    time: text("class_time").notNull(),
+    note: text("note").notNull().default(""),
+    students: jsonb("students").notNull().default([]),
+    addedBy: text("added_by").references(() => employees.employeeId),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    ...stamps,
+  },
+  (t) => [check("academic_extra_classes_students_ck", sql`jsonb_typeof(${t.students}) = 'array'`)],
+);
+
+/** Weekly department meeting with its agenda points. Removing archives it. */
+export const academicMeetings = pgTable(
+  "academic_meetings",
+  {
+    id: text("id").primaryKey(),
+    department: text("department").notNull(),
+    title: text("title").notNull(),
+    date: date("meeting_date").notNull(),
+    items: jsonb("items").notNull().default([]),
+    addedBy: text("added_by").references(() => employees.employeeId),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    ...stamps,
+  },
+  (t) => [check("academic_meetings_items_ck", sql`jsonb_typeof(${t.items}) = 'array'`)],
 );

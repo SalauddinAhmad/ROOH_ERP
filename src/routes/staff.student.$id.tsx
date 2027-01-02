@@ -26,7 +26,8 @@ import { monthLabel, studentDues, useFees, type Payment } from "@/lib/fee-store"
 import { useFinance } from "@/lib/finance-store";
 import { useOps } from "@/lib/ops-store";
 import { useLeads } from "@/lib/lead-store";
-import { DAYS, TERMS, classKey, useAcademics } from "@/lib/academic-store";
+import { DAYS, TERMS, classKey, useAcademicAttendance } from "@/lib/academic-store";
+import { useAcademics } from "@/lib/academic-setup-client";
 import { useClassTasks } from "@/lib/academic-tasks-client";
 import { useSpr } from "@/lib/spr-store";
 import { fmtDate, taka } from "@/lib/portal-data";
@@ -77,6 +78,7 @@ function StudentRecordPage() {
   const sst = useStudents((s) => s);
   const fst = useFees((s) => s);
   const ast = useAcademics((s) => s);
+  const attendance = useAcademicAttendance((a) => a);
   const studentDiary = useStudentDiary(id);
   const pst = useSpr((s) => s);
   const est = useExams((s) => s);
@@ -114,7 +116,7 @@ function StudentRecordPage() {
     .sort((a, b) => b.date.localeCompare(a.date));
   const discounts = fst.discounts.filter((d) => d.studentId === id);
   // Historical attendance follows the ID, even after a class/section change.
-  const att = Object.entries(ast.attendance)
+  const att = Object.entries(attendance)
     .flatMap(([key, map]) => {
       const mark = map[id];
       const [className = "", section = "", date = ""] = key.split("|");

@@ -18,8 +18,7 @@ import {
   v,
 } from "@/components/app/forms";
 import { CLASSES, CURRENT_SESSION, SESSIONS } from "@/lib/student-store";
-import { academics, schoolTypeOf, useAcademics } from "@/lib/academic-store";
-import { blockedByServerUse } from "@/lib/academic-usage-client";
+import { academicSetup, useAcademics } from "@/lib/academic-setup-client";
 
 export const Route = createFileRoute("/staff/academics/class-sections")({
   head: () => ({
@@ -49,14 +48,13 @@ function ClassSectionsPage() {
   const list = rows
     .filter((r) => !session || r.session === session)
     .sort((a, b) => a.order - b.order || a.section.localeCompare(b.section));
-  const add = (e: FormEvent<HTMLFormElement>) => {
+  const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
-    const err = academics.addSection({
+    const err = await academicSetup.addSection({
       session: d.session,
       campus: d.campus,
-      schoolType: schoolTypeOf(d.className),
       className: d.className,
       section: d.section.toUpperCase(),
       order: d.order,
@@ -134,13 +132,14 @@ function ClassSectionsPage() {
                     max={30}
                     defaultValue={r.order}
                     className="h-9 w-16 rounded-xl border bg-background px-2 text-sm"
-                    onBlur={(e) => {
+                    onBlur={async (e) => {
                       const n = Number(e.target.value);
                       if (n === r.order) return;
-                      const err = academics.setSectionOrder(r.id, n);
+                      const box = e.target;
+                      const err = await academicSetup.setSectionOrder(r.id, n);
                       if (err) {
                         toast.error(err);
-                        e.target.value = String(r.order);
+                        box.value = String(r.order);
                       } else toast.success("Order updated");
                     }}
                   />
@@ -159,7 +158,13 @@ function ClassSectionsPage() {
                 cell: (r) => (
                   <div className="flex gap-1">
                     {!r.approved && (
-                      <GhostBtn tone="success" onClick={() => academics.approveSection(r.id)}>
+                      <GhostBtn
+                        tone="success"
+                        onClick={async () => {
+                          const err = await academicSetup.approveSection(r.id);
+                          if (err) toast.error(err);
+                        }}
+                      >
                         Approve
                       </GhostBtn>
                     )}
@@ -167,11 +172,7 @@ function ClassSectionsPage() {
                       tone="danger"
                       onClick={async () => {
                         if (!confirm(`Delete ${r.className} - ${r.section}?`)) return;
-                        const serverBlock = await blockedByServerUse(
-                          { className: r.className, section: r.section },
-                          "cannot delete",
-                        );
-                        const err = academics.removeSection(r.id, serverBlock);
+                        const err = await academicSetup.removeSection(r.id);
                         if (err) toast.error(err);
                         else toast.success("Class & section deleted");
                       }}

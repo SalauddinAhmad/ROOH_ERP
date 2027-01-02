@@ -11,7 +11,6 @@ import {
   useClassStudents,
   useSubjects,
 } from "@/components/app/academics-ui";
-import { useEmployeeCtx } from "@/components/app/context";
 import {
   ConfirmBox,
   Field,
@@ -23,7 +22,7 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import { academics } from "@/lib/academic-store";
+import { academicSetup } from "@/lib/academic-setup-client";
 import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/academics/extra-class")({
@@ -41,25 +40,27 @@ const schema = z.object({
 });
 
 function ExtraClassPage() {
-  const me = useEmployeeCtx();
   const pick = useClassPicker();
   const students = useClassStudents(pick.cls, pick.sec);
   const subjects = useSubjects(pick.cls);
   const [sel, setSel] = useState<string[]>([]),
     [key, setKey] = useState(0);
-  const save = (e: FormEvent<HTMLFormElement>) => {
+  const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
     if (d.date < today()) return void toast.error("Pick today or a future date");
     if (!sel.length) return void toast.error("Pick the students who must attend");
-    academics.saveExtra({
-      ...d,
+    const err = await academicSetup.saveExtra({
+      subject: d.subject,
+      date: d.date,
+      time: d.time,
+      note: d.note ?? "",
       className: pick.cls,
       section: pick.sec,
       students: sel,
-      by: me.name,
     });
+    if (err) return void toast.error(err);
     toast.success(`Extra class set for ${sel.length} students`);
     setSel([]);
     setKey((k) => k + 1);

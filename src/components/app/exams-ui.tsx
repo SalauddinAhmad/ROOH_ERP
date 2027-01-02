@@ -7,7 +7,8 @@ import { Card, Pill, StatCard } from "./ui";
 import { FilterSelect, inputCls } from "./forms";
 import { StudentIdLink } from "./StudentId";
 import { PickFirst, useClassPicker, useClassStudents } from "./academics-ui";
-import { TERMS, useAcademics } from "@/lib/academic-store";
+import { TERMS } from "@/lib/academic-store";
+import { useAcademics } from "@/lib/academic-setup-client";
 import { fullName, type StudentRec } from "@/lib/student-store";
 import { rKey, termResult, useExams, type CourseTask } from "@/lib/exam-store";
 

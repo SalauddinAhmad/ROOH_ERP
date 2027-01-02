@@ -6,7 +6,7 @@ import { Card, Pill } from "@/components/app/ui";
 import { AcademicsPage } from "@/components/app/academics-ui";
 import { FilterSelect, GhostBtn, SearchBar, matches } from "@/components/app/forms";
 import { CLASSES, SECTIONS_LIST, fullName, useStudents } from "@/lib/student-store";
-import { academics, useAcademics } from "@/lib/academic-store";
+import { academicSetup, useAcademics } from "@/lib/academic-setup-client";
 import { fmtDate } from "@/lib/portal-data";
 import { today } from "@/lib/dates";
 
@@ -64,10 +64,11 @@ function ExtraListPage() {
             action={
               <GhostBtn
                 tone="danger"
-                onClick={() => {
+                onClick={async () => {
                   if (!confirm(`Delete extra class ${e.subject} on ${e.date}?`)) return;
-                  academics.removeExtra(e.id);
-                  toast.success("Extra class deleted");
+                  const err = await academicSetup.removeExtra(e.id);
+                  if (err) toast.error(err);
+                  else toast.success("Extra class deleted");
                 }}
               >
                 Delete

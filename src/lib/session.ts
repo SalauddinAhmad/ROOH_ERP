@@ -8,7 +8,8 @@ import type { Employee } from "./staff-data";
 import { getEmployee, hr, useHR } from "./hr-store";
 import { portalFeeItems, useFees } from "./fee-store";
 import { fullName, useStudents } from "./student-store";
-import { classKey, useAcademics, type Mark } from "./academic-store";
+import { classKey, useAcademicAttendance, type Mark } from "./academic-store";
+import { useGuardianAcademics } from "./academic-setup-client";
 import { canUsePortal, useGuardians } from "./guardian-store";
 import { getSettings, useSettings } from "./settings-store";
 import type { StaffIdentity } from "./auth.server";
@@ -124,9 +125,8 @@ export function useStudent(): Student | null | undefined {
   useEffect(() => {
     if (id && !allowed && localStorage.getItem(KEY) === id) localStorage.removeItem(KEY);
   }, [id, allowed]);
-  const attendance = useAcademics((s) => s.attendance);
-  const classStaff = useAcademics((s) => s.staff);
-  const employees = useHR((s) => s.employees);
+  const attendance = useAcademicAttendance((a) => a);
+  const school = useGuardianAcademics();
   const fees = useFees((st) => st);
   return useMemo(() => {
     if (id === undefined) return undefined;
@@ -142,7 +142,6 @@ export function useStudent(): Student | null | undefined {
       .filter(([k, m]) => k.startsWith(prefix) && m[r.id])
       .map(([k, m]) => ({ date: k.slice(prefix.length), mark: m[r.id]! }))
       .sort((a, b) => b.date.localeCompare(a.date));
-    const teacherId = classStaff.find((c) => c.key === classKey(r.className, r.section))?.teacherId;
     const x = r.profile?.extra;
     return {
       id: r.id,
@@ -161,7 +160,7 @@ export function useStudent(): Student | null | undefined {
       mother: r.motherName,
       motherPhone: r.motherPhone,
       address: r.address,
-      classTeacher: employees.find((e) => e.id === teacherId)?.name ?? "",
+      classTeacher: school?.studentId === r.id ? school.classTeacher : "",
       attendance: {
         present: days.filter((d) => d.mark === "P").length,
         absent: days.filter((d) => d.mark === "A").length,
@@ -178,7 +177,7 @@ export function useStudent(): Student | null | undefined {
       fees: portalFeeItems(r.id, fees),
       graceDays: fees.settings.graceDays,
     } satisfies Student;
-  }, [id, allowed, all, attendance, classStaff, employees, fees]);
+  }, [id, allowed, all, attendance, school, fees]);
 }
 
 /**

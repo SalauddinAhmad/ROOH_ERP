@@ -17,7 +17,8 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import { DEPARTMENTS, academics, useAcademics, type AgendaItem } from "@/lib/academic-store";
+import { DEPARTMENTS, type AgendaItem } from "@/lib/academic-store";
+import { academicSetup, useAcademics } from "@/lib/academic-setup-client";
 import { fmtDate } from "@/lib/portal-data";
 import { today } from "@/lib/dates";
 
@@ -58,7 +59,7 @@ function MeetingsPage() {
   const list = all
     .filter((m) => (!dept || m.department === dept) && (!month || m.date.startsWith(month)))
     .sort((a, b) => b.date.localeCompare(a.date));
-  const save = (e: FormEvent<HTMLFormElement>) => {
+  const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
@@ -71,7 +72,14 @@ function MeetingsPage() {
       .filter((i) => i.agenda);
     if (!clean.length) return void toast.error("Add at least one agenda point");
     if (editId && !editing) return void toast.error("Meeting not found");
-    academics.saveMeeting({ ...d, items: clean, ...(editId ? { id: editId } : {}) });
+    const err = await academicSetup.saveMeeting({
+      department: d.department,
+      title: d.title,
+      date: d.date,
+      items: clean,
+      ...(editId ? { id: editId } : {}),
+    });
+    if (err) return void toast.error(err);
     toast.success(editId ? "Meeting updated" : "Meeting assigned");
     cancel();
   };
@@ -185,9 +193,10 @@ function MeetingsPage() {
                   <GhostBtn onClick={() => startEdit(m.id)}>Edit</GhostBtn>
                   <GhostBtn
                     tone="danger"
-                    onClick={() => {
+                    onClick={async () => {
                       if (!confirm(`Delete meeting "${m.title}"?`)) return;
-                      academics.removeMeeting(m.id);
+                      const err = await academicSetup.removeMeeting(m.id);
+                      if (err) return void toast.error(err);
                       if (editId === m.id) cancel();
                       toast.success("Meeting deleted");
                     }}

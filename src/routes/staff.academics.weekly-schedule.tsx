@@ -10,15 +10,8 @@ import {
   useSubjects,
 } from "@/components/app/academics-ui";
 import { FilterSelect, GhostBtn, PrintBtn, inputCls } from "@/components/app/forms";
-import {
-  DAYS,
-  TERMS,
-  WEEKS,
-  academics,
-  useAcademics,
-  type Term,
-  type WeekRow,
-} from "@/lib/academic-store";
+import { DAYS, TERMS, WEEKS, type Term, type WeekRow } from "@/lib/academic-store";
+import { academicSetup, useAcademics } from "@/lib/academic-setup-client";
 import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/academics/weekly-schedule")({
@@ -66,11 +59,11 @@ function WeeklyPage() {
       (d) =>
         d && { ...d, rows: d.rows.map((r, j) => (j === i ? { ...r, [k]: val.slice(0, 160) } : r)) },
     );
-  const save = () => {
+  const save = async () => {
     if (!draft) return;
     const rows = draft.rows.filter((r) => r.subject);
     if (!rows.length) return void toast.error("Fill at least one day");
-    const err = academics.saveWeekly({
+    const err = await academicSetup.saveWeekly({
       term: term as Term,
       month,
       week: draft.week,
@@ -187,7 +180,13 @@ function WeeklyPage() {
               key={p.id}
               title={`${p.week} · ${pick.cls} - ${pick.sec}`}
               action={
-                <GhostBtn tone="danger" onClick={() => academics.removeWeekly(p.id)}>
+                <GhostBtn
+                  tone="danger"
+                  onClick={async () => {
+                    const err = await academicSetup.removeWeekly(p.id);
+                    if (err) toast.error(err);
+                  }}
+                >
                   Remove
                 </GhostBtn>
               }

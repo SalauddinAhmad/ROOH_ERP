@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { createBrowserStore } from "./browser-store";
 import { archiveRow, type WithArchive } from "./archive";
 import { useFront } from "./front-store";
-import { useAcademics } from "./academic-store";
+import { useAcademics } from "./academic-setup-client";
 
 export const CAL_KINDS = ["Holiday", "Exam", "Event", "Tour", "Meeting"] as const;
 export type CalKind = (typeof CAL_KINDS)[number];
