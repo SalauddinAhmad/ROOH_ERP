@@ -569,18 +569,159 @@ describe("Batch 5 on the server", () => {
     expect(msgOf(r)).toBe("An admitted lead is closed");
   });
 
-  it("refuses a bulk import with a repeated phone, before any write", async () => {
-    const before = (await q<{ n: number }>(`SELECT count(*)::int AS n FROM lead_leads`))[0]!.n;
-    const { idempotencyKey: _k, ...row } = leadInput("01600000001", "unused");
-    void _k;
-    const r = await lead.importLeads(
-      { rows: [row, row], idempotencyKey: "IMP-DUP-0001" },
+  const count = async () =>
+    (await q<{ n: number }>(`SELECT count(*)::int AS n FROM lead_leads`))[0]!.n;
+  const rowOf = async (id: string) =>
+    (await q<Record<string, unknown>>(`SELECT * FROM lead_leads WHERE id='${id}'`))[0]!;
+  const timelineOf = (id: string) =>
+    q<{ kind: string; note: string; by_id: string }>(
+      `SELECT kind, note, by_id FROM lead_activities WHERE lead_id='${id}' ORDER BY at`,
+    );
+
+  it("imports a CSV, skipping invalid and duplicate rows and stripping formulas", async () => {
+    const before = await count();
+    // 01712345678 is already on file; 01555000111 is repeated inside the file.
+    const text = [
+      "full_name,phone_number,email,campaign_name,created_time",
+      "Rina,+8801555000111,,Admission 2027,2026-12-20T10:00:00Z",
+      "=HYPERLINK(),01555000222,,@ads,",
+      "Bad,123,,,",
+      "Dup,01712345678,,,",
+      "Rina again,01555000111,,,",
+    ].join("\n");
+    const input = { text, source: "Facebook Ads", idempotencyKey: "IMP-CSV-0001" };
+    const r = await lead.importLeads(input, principal);
+    expect(r).toMatchObject({ ok: true, added: 2, duplicates: 2, invalid: 1 });
+    expect(await count()).toBe(before + 2);
+    const rows = await q<Record<string, string>>(
+      `SELECT id, guardian, campaign, assigned_to, created_at::date::text AS day FROM lead_leads
+       WHERE phone_norm LIKE '01555%' ORDER BY phone_norm`,
+    );
+    expect(rows[0]).toMatchObject({ guardian: "Rina", assigned_to: "EMP-103", day: "2026-12-20" });
+    expect(rows[1]).toMatchObject({ guardian: "HYPERLINK()", campaign: "ads" });
+    expect(await timelineOf(rows[0]!["id"]!)).toEqual([
+      { kind: "Import", note: "Imported from Facebook Ads file", by_id: "EMP-103" },
+    ]);
+    // A resend is not a second import.
+    const again = await lead.importLeads(input, principal);
+    expect(replayedOf(again)).toBe(true);
+    expect(await count()).toBe(before + 2);
+  });
+
+  it("refuses an import without a phone column, and one from somebody without access", async () => {
+    const bad = await lead.importLeads(
+      { text: "x,y\n1,2", source: "Website", idempotencyKey: "IMP-HEAD-0001" },
       principal,
     );
-    expect(r.ok).toBe(false);
-    expect(msgOf(r)).toBe("Row 2: this number appears twice in the file");
-    const after = (await q<{ n: number }>(`SELECT count(*)::int AS n FROM lead_leads`))[0]!.n;
-    expect(after).toBe(before);
+    expect(msgOf(bad)).toBe("File needs a name column and a phone column");
+    const denied = await lead.importLeads(
+      { text: "name,phone\nA,01555000333", source: "Website", idempotencyKey: "IMP-DENY-001" },
+      teacher,
+    );
+    expect(msgOf(denied)).toBe("You do not have access to this section");
+    expect(await lead.listLeads(teacher)).toBeNull();
+    expect(await lead.studentLead("RIS-2027-001", teacher)).toBeNull();
+  });
+
+  it("numbers leads, writes the timeline for created and stage moves, and stores the assignee", async () => {
+    const r = await lead.createLead(
+      { ...leadInput("+880 1312-345678", "LD-TIME-0001"), assignedTo: "EMP-104" },
+      principal,
+    );
+    const id = idOf(r);
+    expect(id).toMatch(/^LD-\d{4}$/);
+    expect(await rowOf(id)).toMatchObject({ phone: "01312345678", assigned_to: "EMP-104" });
+    await lead.moveLead(
+      {
+        leadId: id,
+        target: "Lost",
+        lostReason: "Moved away",
+        applicantId: "",
+        studentId: "",
+        idempotencyKey: "MV-TIME-0001",
+      },
+      principal,
+    );
+    expect((await timelineOf(id)).map((a) => [a.kind, a.note])).toEqual([
+      ["Created", "Lead added"],
+      ["Stage", "New → Lost · Moved away"],
+    ]);
+    const unknown = await lead.createLead(
+      { ...leadInput("01312345679", "LD-TIME-0002"), assignedTo: "EMP-999" },
+      principal,
+    );
+    expect(msgOf(unknown)).toBe("Choose a staff member from the list");
+  });
+
+  it("admits without a Form No and stores the Student ID as issued", async () => {
+    const id = idOf(await lead.createLead(leadInput("01322345678", "LD-CASE-0001"), principal));
+    const r = await lead.moveLead(
+      {
+        leadId: id,
+        target: "Admitted",
+        lostReason: "",
+        applicantId: "",
+        studentId: "ris-2027-001",
+        idempotencyKey: "MV-CASE-0001",
+      },
+      principal,
+    );
+    expect(r.ok).toBe(true);
+    expect(await rowOf(id)).toMatchObject({ stage: "Admitted", student_id: "RIS-2027-001" });
+    const card = await lead.studentLead("RIS-2027-001", principal);
+    expect(card?.lead).toMatchObject({ id, contacts: 0 });
+  });
+
+  it("edits a lead but never onto another lead's number", async () => {
+    const id = idOf(await lead.createLead(leadInput("01332345678", "LD-EDIT-0001"), principal));
+    const taken = await lead.updateLead(
+      { ...leadInput("01712345678", "LD-EDIT-0002"), id },
+      principal,
+    );
+    expect(msgOf(taken)).toContain("already belongs to lead");
+    const saved = await lead.updateLead(
+      {
+        ...leadInput("01332345678", "LD-EDIT-0003"),
+        id,
+        guardian: "Nadia",
+        assignedTo: "EMP-101",
+      },
+      principal,
+    );
+    expect(saved.ok).toBe(true);
+    expect(await rowOf(id)).toMatchObject({
+      guardian: "Nadia",
+      assigned_to: "EMP-101",
+      stage: "New",
+    });
+  });
+
+  it("archives a lead: hidden, kept, closed to changes, and its number free again", async () => {
+    const id = idOf(await lead.createLead(leadInput("01342345678", "LD-ARCH-0001"), principal));
+    const r = await lead.archiveLead({ leadId: id, idempotencyKey: "LD-ARCH-DEL1" }, principal);
+    expect(r.ok).toBe(true);
+    expect(await rowOf(id)).toMatchObject({ archived_by: "EMP-103" });
+    const listed = await lead.listLeads(principal);
+    expect(listed?.leads.some((l) => l.id === id)).toBe(false);
+    const late = await lead.logActivity(
+      {
+        leadId: id,
+        kind: "Call",
+        outcome: "",
+        note: "",
+        nextFollowUp: "",
+        idempotencyKey: "LA-ARCH-0001",
+      },
+      principal,
+    );
+    expect(msgOf(late)).toBe("Lead not found");
+    const again = await lead.createLead(leadInput("01342345678", "LD-ARCH-0002"), principal);
+    expect(again.ok).toBe(true);
+    expect(idOf(again)).not.toBe(id);
+    const audit = await q<{ n: number }>(
+      `SELECT count(*)::int AS n FROM audit_log WHERE action='lead.archive' AND entity_id='${id}'`,
+    );
+    expect(audit[0]?.n).toBe(1);
   });
 
   // ---------- Database guards ----------

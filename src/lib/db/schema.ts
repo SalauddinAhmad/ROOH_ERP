@@ -2929,7 +2929,7 @@ export const calendarEntries = pgTable(
   ],
 );
 
-/** Admission leads. Phone is stored as given and normalised; the normalised phone is unique. */
+/** Admission leads. The normalised phone is unique among leads that are not archived. */
 export const leadLeads = pgTable(
   "lead_leads",
   {
@@ -2948,6 +2948,11 @@ export const leadLeads = pgTable(
     nextFollowUp: date("next_follow_up"),
     applicantFormNo: text("applicant_form_no"),
     studentId: text("student_id"),
+    /** Employee ID of the person following up; empty when nobody is. */
+    assignedTo: text("assigned_to").notNull().default(""),
+    /** A deleted lead is only hidden. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    archivedBy: text("archived_by"),
     ...stamps,
   },
   (t) => [
@@ -2960,10 +2965,12 @@ export const leadLeads = pgTable(
     check("lead_leads_lost_ck", sql`${t.stage} <> 'Lost' or length(trim(${t.lostReason})) > 0`),
     check(
       "lead_leads_applied_ck",
-      sql`${t.stage} not in ('Applied','Admitted') or ${t.applicantFormNo} is not null`,
+      sql`${t.stage} <> 'Applied' or ${t.applicantFormNo} is not null`,
     ),
     check("lead_leads_admitted_ck", sql`${t.stage} <> 'Admitted' or ${t.studentId} is not null`),
-    uniqueIndex("lead_leads_phone_uq").on(t.phoneNorm),
+    uniqueIndex("lead_leads_phone_uq")
+      .on(t.phoneNorm)
+      .where(sql`${t.archivedAt} is null`),
   ],
 );
 
@@ -2984,7 +2991,7 @@ export const leadActivities = pgTable(
   (t) => [
     check(
       "lead_activities_kind_ck",
-      sql`${t.kind} in ('Call','SMS','WhatsApp','Email','Meeting / Visit','Note')`,
+      sql`${t.kind} in ('Call','SMS','WhatsApp','Email','Meeting / Visit','Note','Stage','Created','Import')`,
     ),
     check("lead_activities_note_ck", sql`${t.kind} <> 'Note' or length(trim(${t.note})) > 0`),
     index("lead_activities_lead_idx").on(t.leadId, t.at),

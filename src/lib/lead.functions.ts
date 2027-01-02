@@ -1,9 +1,9 @@
-// Server functions for admission leads (Batch 5). Each passes requireStaff("module.front-office");
+// Server functions for admission leads. Each passes requireStaff("module.front-office");
 // lead.server.ts checks the login, the permission, dedupe, stage rules and the import limits again.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireStaff } from "./require-staff";
-import { ACTIVITY, LEAD_SOURCES, STAGES } from "./lead-rules";
+import { ACTIVITY, IMPORT_MAX_CHARS, LEAD_SOURCES, STAGES } from "./lead-rules";
 
 const ID = z.string().min(1).max(80);
 const KEY = z.string().min(8).max(120);
@@ -18,6 +18,7 @@ const LEAD = z.object({
   classWanted: z.string().max(120),
   area: z.string().max(120),
   nextFollowUp: DAY,
+  assignedTo: z.string().max(40),
 });
 
 export const createLeadFn = createServerFn({ method: "POST" })
@@ -69,9 +70,46 @@ export const moveLeadFn = createServerFn({ method: "POST" })
 export const importLeadsFn = createServerFn({ method: "POST" })
   .middleware([requireStaff("module.front-office")])
   .inputValidator((d: unknown) =>
-    z.object({ rows: z.array(LEAD).max(2000), idempotencyKey: KEY }).parse(d),
+    z
+      .object({
+        text: z.string().max(IMPORT_MAX_CHARS),
+        source: z.enum(LEAD_SOURCES),
+        idempotencyKey: KEY,
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { importLeads } = await import("./lead.server");
     return importLeads(data, context.staff);
+  });
+
+export const updateLeadFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("module.front-office")])
+  .inputValidator((d: unknown) => LEAD.extend({ id: ID, idempotencyKey: KEY }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { updateLead } = await import("./lead.server");
+    return updateLead(data, context.staff);
+  });
+
+export const archiveLeadFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("module.front-office")])
+  .inputValidator((d: unknown) => z.object({ leadId: ID, idempotencyKey: KEY }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { archiveLead } = await import("./lead.server");
+    return archiveLead(data, context.staff);
+  });
+
+export const listLeadsFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff("module.front-office")])
+  .handler(async ({ context }) => {
+    const { listLeads } = await import("./lead.server");
+    return listLeads(context.staff);
+  });
+
+export const studentLeadFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff("module.front-office")])
+  .inputValidator((d: unknown) => z.object({ studentId: ID }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { studentLead } = await import("./lead.server");
+    return studentLead(data.studentId, context.staff);
   });

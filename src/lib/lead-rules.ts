@@ -1,5 +1,6 @@
-// Pure admission-lead rules. Mirror of lead-store.ts rules.
+// Pure admission-lead rules and record shapes, shared by the server and the screens.
 // Dedupe is by normalised phone; the DB enforces it with a unique index on the normalised phone.
+import { parseCsv } from "./csv";
 
 export const LEAD_SOURCES = [
   "Facebook Ads",
@@ -25,6 +26,8 @@ export const STAGES = [
 export type Stage = (typeof STAGES)[number];
 export const ACTIVITY = ["Call", "SMS", "WhatsApp", "Email", "Meeting / Visit", "Note"] as const;
 export type Activity = (typeof ACTIVITY)[number];
+/** Timeline rows the system writes itself; staff can only log an ACTIVITY. */
+export type TimelineKind = Activity | "Stage" | "Import" | "Created";
 export const OUTCOMES = [
   "Answered",
   "No answer",
@@ -39,7 +42,7 @@ export const OUTCOMES = [
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Any BD mobile (+880 / 880 / 0, spaces, dashes) → 01XXXXXXXXX, or "" when invalid. Same as lead-store normPhone. */
+/** Any BD mobile (+880 / 880 / 0, spaces, dashes) → 01XXXXXXXXX, or "" when invalid. */
 export function normPhone(p: string): string {
   const d = p.replace(/[^\d]/g, "");
   const local = d.startsWith("880")
@@ -62,7 +65,7 @@ export interface LeadFields {
   nextFollowUp: string;
 }
 
-/** Field refusal for a lead, or null. Same checks as lead-store check(). */
+/** Field refusal for a lead, or null. */
 export function leadProblem(x: LeadFields): string | null {
   if (!(LEAD_SOURCES as readonly string[]).includes(x.source)) return "Choose the lead source";
   if (!x.guardian.trim() || x.guardian.length > 80) return "Enter the guardian name (max 80)";
@@ -79,7 +82,7 @@ export function leadProblem(x: LeadFields): string | null {
   return null;
 }
 
-/** Activity refusal, or null. Same checks as lead-store log(). */
+/** Activity refusal, or null. */
 export function activityProblem(a: {
   kind: string;
   outcome: string;
@@ -111,7 +114,7 @@ export interface MoveInput {
 }
 
 /**
- * Stage move rules, same as lead-store move():
+ * Stage move rules:
  * - Admitted is closed (no further move).
  * - Lost needs a reason.
  * - Applied needs a valid admission Form No.
@@ -134,7 +137,7 @@ export function moveProblem(m: MoveInput): string | null {
 export const dedupeMessage = (existingId: string, guardian: string) =>
   `This number already belongs to lead ${existingId} (${guardian})`;
 
-/** Summary stats, same as lead-store stats(). */
+/** Summary figures for the lead screen and the dashboard. */
 export function leadStats(
   list: { stage: string; nextFollowUp: string }[],
   today: string,
@@ -151,4 +154,141 @@ export function leadStats(
     ).length,
     conversion: closed ? Math.round((admitted / list.length) * 100) : 0,
   };
+}
+
+export interface LeadActivity {
+  id: string;
+  at: string;
+  kind: TimelineKind;
+  outcome: string;
+  note: string;
+  by: string;
+}
+export interface Lead {
+  id: string;
+  createdAt: string;
+  source: (typeof LEAD_SOURCES)[number];
+  campaign: string;
+  guardian: string;
+  phone: string;
+  email: string;
+  child: string;
+  classWanted: string;
+  area: string;
+  stage: Stage;
+  assignedTo: string;
+  nextFollowUp: string;
+  lostReason: string;
+  applicantId: string;
+  studentId: string;
+  activities: LeadActivity[];
+}
+export interface LeadData {
+  /** Archived leads are left out. Newest first. */
+  leads: Lead[];
+  /** Who a lead can be assigned to, and the names behind the timeline. */
+  staff: { id: string; name: string }[];
+}
+/** What the student record shows about the enquiry a student came from. */
+export interface StudentLead {
+  id: string;
+  source: string;
+  campaign: string;
+  createdAt: string;
+  /** Logged calls, messages, meetings and notes; system rows are not counted. */
+  contacts: number;
+}
+
+// ---------- CSV import ----------
+
+/** Import limits, as the import card promises. */
+export const IMPORT_MAX_ROWS = 2000;
+export const IMPORT_MAX_CHARS = 2_000_000;
+
+export interface ImportRow {
+  guardian: string;
+  phone: string;
+  email: string;
+  child: string;
+  classWanted: string;
+  area: string;
+  campaign: string;
+  /** The file's own created time, or "" when it has none we can read. */
+  createdAt: string;
+}
+
+/** One imported cell: trimmed, cannot start a spreadsheet formula, at most 120 characters. */
+const importCell = (value: string | undefined) =>
+  (value ?? "")
+    .trim()
+    .replace(/^[=+\-@\s]+/, "")
+    .slice(0, 120);
+
+function importTime(value: string): string {
+  const time = new Date(value);
+  const year = time.getUTCFullYear();
+  return year >= 2000 && year <= 2100 ? time.toISOString() : "";
+}
+
+/**
+ * Reads a CSV file (Facebook Lead Ads export or any sheet). Rows without a usable name, mobile
+ * number or email are counted as invalid; a number repeated inside the file is a duplicate.
+ * `phone` in the result is already normalised.
+ */
+export function readLeadCsv(
+  text: string,
+): { error: string } | { rows: ImportRow[]; duplicates: number; invalid: number } {
+  if (text.length > IMPORT_MAX_CHARS) return { error: "File is larger than 2 MB" };
+  const table = parseCsv(text);
+  if (table.length < 2) return { error: "No rows found in the file" };
+  if (table.length > IMPORT_MAX_ROWS + 1) return { error: "Import at most 2,000 leads at a time" };
+  const head = table[0]!.map((h) =>
+    h
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_"),
+  );
+  const col = (...names: string[]) => head.findIndex((h) => names.includes(h));
+  const ix = {
+    name: col("full_name", "name", "guardian", "guardian_name", "parent_name"),
+    phone: col("phone_number", "phone", "mobile", "mobile_number", "contact"),
+    email: col("email", "email_address"),
+    child: col("child_name", "student_name", "child"),
+    cls: col("class", "class_wanted", "grade", "which_class"),
+    area: col("area", "city", "address", "location"),
+    campaign: col("campaign_name", "campaign", "ad_name", "form_name"),
+    created: col("created_time", "date", "created_at"),
+  };
+  if (ix.name < 0 || ix.phone < 0) return { error: "File needs a name column and a phone column" };
+  const rows: ImportRow[] = [];
+  const seen = new Set<string>();
+  let duplicates = 0;
+  let invalid = 0;
+  for (const r of table.slice(1)) {
+    if (r.every((c) => !c.trim())) continue;
+    const get = (i: number) => importCell(r[i]);
+    const guardian = get(ix.name);
+    const phone = normPhone(get(ix.phone));
+    const email = get(ix.email);
+    if (!guardian || guardian.length > 80 || !phone || (email && !EMAIL.test(email))) {
+      invalid++;
+      continue;
+    }
+    if (seen.has(phone)) {
+      duplicates++;
+      continue;
+    }
+    seen.add(phone);
+    rows.push({
+      guardian,
+      phone,
+      email,
+      child: get(ix.child),
+      classWanted: get(ix.cls),
+      area: get(ix.area),
+      campaign: get(ix.campaign),
+      createdAt: importTime(get(ix.created)),
+    });
+  }
+  return { rows, duplicates, invalid };
 }
