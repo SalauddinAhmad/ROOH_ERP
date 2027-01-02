@@ -45,7 +45,7 @@ import {
   type Payment,
 } from "@/lib/fee-store";
 import { useOps } from "@/lib/ops-store";
-import { useLeads } from "@/lib/lead-store";
+import { useStudentLead } from "@/lib/lead-client";
 import { DAYS, TERMS, classKey } from "@/lib/academic-store";
 import { useStudentAttendance } from "@/lib/academic-records-client";
 import { useAcademics } from "@/lib/academic-setup-client";
@@ -817,7 +817,7 @@ function StudentRecordPage() {
                   </ul>
                 )}
               </Card>
-              <StudentLeadCard id={id} />
+              <StudentLeadCard id={id} allowed={perms.includes("module.front-office")} />
             </div>
           )}
           {tab === "Fees" && perms.includes("module.finance") && <StudentIncomeCard id={id} />}
@@ -1222,10 +1222,24 @@ function BrowserOnly() {
   );
 }
 
-function StudentLeadCard({ id }: { id: string }) {
-  const lead = useLeads((s) => s.leads.find((l) => l.studentId === id));
+function StudentLeadCard({ id, allowed }: { id: string; allowed: boolean }) {
   return (
     <Card title="Admission enquiry (lead)">
+      {allowed ? (
+        <LeadSummary id={id} />
+      ) : (
+        <p className="text-sm text-muted-foreground">Only Front Office staff can see this.</p>
+      )}
+    </Card>
+  );
+}
+
+function LeadSummary({ id }: { id: string }) {
+  const { data, failed, retry } = useStudentLead(id);
+  if (!data) return <ServerState failed={failed} onRetry={retry} />;
+  const lead = data.lead;
+  return (
+    <>
       {lead ? (
         <>
           <KV
@@ -1233,21 +1247,13 @@ function StudentLeadCard({ id }: { id: string }) {
               ["Lead", lead.id],
               ["Source", `${lead.source}${lead.campaign ? ` · ${lead.campaign}` : ""}`],
               ["First contact", fmtDate(dateOf(lead.createdAt))],
-              [
-                "Calls & messages",
-                String(
-                  lead.activities.filter(
-                    (a) => a.kind !== "Stage" && a.kind !== "Import" && a.kind !== "Created",
-                  ).length,
-                ),
-              ],
+              ["Calls & messages", String(lead.contacts)],
             ]}
           />
         </>
       ) : (
         <Empty />
       )}
-      <BrowserOnly />
-    </Card>
+    </>
   );
 }

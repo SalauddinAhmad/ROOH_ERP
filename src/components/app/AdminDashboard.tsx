@@ -32,7 +32,9 @@ import { useStudents } from "@/lib/student-store";
 import { useFees, balanceOf, monthLabel } from "@/lib/fee-store";
 import { useFinance } from "@/lib/finance-store";
 import { monthsWithSheet, usePayroll } from "@/lib/payroll-store";
-import { useLeads, stats as leadStats, STAGES } from "@/lib/lead-store";
+import { leadStats, STAGES } from "@/lib/lead-rules";
+import { refreshLeads, useLeadData } from "@/lib/lead-client";
+import { ServerState } from "./settings-ui";
 import { useCalendarItems } from "@/lib/calendar-client";
 import { useFront } from "@/lib/front-client";
 import { MiniCalendar } from "./calendar-ui";
@@ -148,7 +150,10 @@ export function AdminDashboard() {
   const feeState = useFees((s) => s);
   const finance = useFinance((s) => s);
   const payrollState = usePayroll((s) => s);
-  const leadList = useLeads((s) => s.leads);
+  // Null until the server answers; the lead figures then say so instead of showing zero.
+  const leadData = useLeadData();
+  const leadList = leadData.data?.leads ?? [];
+  const leadsKnown = !!leadData.data;
   const front = useFront((s) => s);
 
   const now = today();
@@ -427,8 +432,14 @@ export function AdminDashboard() {
         <StatCard
           icon={Megaphone}
           label="Leads"
-          value={String(ls.total)}
-          sub={`${newLeads} new in range · ${ls.conversion}% admitted`}
+          value={leadsKnown ? String(ls.total) : "—"}
+          sub={
+            leadsKnown
+              ? `${newLeads} new in range · ${ls.conversion}% admitted`
+              : leadData.failed
+                ? "Could not load"
+                : "Loading…"
+          }
         />
         <StatCard
           icon={CalendarOff}
@@ -559,8 +570,10 @@ export function AdminDashboard() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Needs your attention" className="lg:col-span-2">
-          {attention.length === 0 && !front ? (
-            <p className="py-6 text-sm text-muted-foreground">Loading…</p>
+          {attention.length === 0 && (!front || !leadsKnown) ? (
+            <p className="py-6 text-sm text-muted-foreground">
+              {leadData.failed ? "Could not load everything from the school server." : "Loading…"}
+            </p>
           ) : attention.length === 0 ? (
             <div className="flex items-center gap-3 py-6 text-sm text-muted-foreground">
               <ClipboardCheck className="size-5 text-success" /> Everything is up to date — nothing
@@ -587,12 +600,15 @@ export function AdminDashboard() {
         </Card>
 
         <Card title="Admission pipeline" link="/staff/front/leads">
+          {!leadsKnown && (
+            <ServerState failed={leadData.failed} onRetry={() => void refreshLeads()} />
+          )}
           <ul className="space-y-2.5 pt-1">
             {pipeline.map((p) => (
               <li key={p.stage}>
                 <div className="mb-1 flex items-center justify-between text-xs">
                   <span className="font-medium">{p.stage}</span>
-                  <span className="font-semibold text-primary">{p.count}</span>
+                  <span className="font-semibold text-primary">{leadsKnown ? p.count : "—"}</span>
                 </div>
                 <div className="h-2 rounded-full bg-muted/60">
                   <div
@@ -604,7 +620,9 @@ export function AdminDashboard() {
             ))}
           </ul>
           <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
-            {ls.due} follow-up{ls.due === 1 ? "" : "s"} due · {ls.conversion}% conversion
+            {leadsKnown
+              ? `${ls.due} follow-up${ls.due === 1 ? "" : "s"} due · ${ls.conversion}% conversion`
+              : "—"}
           </p>
         </Card>
       </div>

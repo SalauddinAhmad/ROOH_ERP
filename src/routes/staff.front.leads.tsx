@@ -16,21 +16,18 @@ import {
 import { Card, PageHeader, Pill, StatCard } from "@/components/app/ui";
 import { DateField } from "@/components/app/DateField";
 import { FrontGate } from "@/components/app/front-ui";
-import { report, sBtn, sInput } from "@/components/app/settings-ui";
-import { useEmployeeName, useHR } from "@/lib/hr-store";
+import { report, sBtn, ServerState, sInput } from "@/components/app/settings-ui";
 import { useEmployee } from "@/lib/session";
 import {
   ACTIVITY,
   LEAD_SOURCES,
   OUTCOMES,
   STAGES,
-  leads,
-  stats,
-  useLeads,
+  leadStats,
   type Lead,
-  type LeadInput,
   type Stage,
-} from "@/lib/lead-store";
+} from "@/lib/lead-rules";
+import { leads, refreshLeads, useLeadData, type LeadDraft } from "@/lib/lead-client";
 import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/front/leads")({
@@ -53,7 +50,7 @@ const when = (iso: string) =>
     hour: "2-digit",
     minute: "2-digit",
   });
-const blank = (by: string): LeadInput => ({
+const blank = (by: string): LeadDraft => ({
   source: "Facebook Ads",
   campaign: "",
   guardian: "",
@@ -68,15 +65,19 @@ const blank = (by: string): LeadInput => ({
 
 function Page() {
   const me = useEmployee();
-  const all = useLeads((s) => s.leads);
-  const staff = useHR((s) => s.employees);
+  const { data, failed } = useLeadData();
+  const all = useMemo(() => data?.leads ?? [], [data]);
+  const staff = data?.staff ?? [];
+  const name = (id: string) => staff.find((s) => s.id === id)?.name ?? id;
   const [stage, setStage] = useState<Stage | "All" | "Due">("All");
   const [source, setSource] = useState("All");
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
-  const [form, setForm] = useState<LeadInput | null>(null);
-  const st = stats(all);
+  const [form, setForm] = useState<LeadDraft | null>(null);
   const t = today();
+  const st = leadStats(all, t);
+  /** A figure is shown only once the server has answered. */
+  const figure = (value: string) => (data ? value : "—");
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
     return all.filter(
@@ -93,7 +94,6 @@ function Page() {
     );
   }, [all, stage, source, q, t]);
   const open = all.find((l) => l.id === openId) ?? null;
-  const name = useEmployeeName();
   if (!me) return null;
 
   return (
@@ -103,8 +103,9 @@ function Page() {
         subtitle="Every enquiry from Facebook, website, walk-in or referral — tracked from first call to admission"
         action={
           <button
+            disabled={!data}
             onClick={() => setForm(blank(me.id))}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-brand px-4 text-sm font-semibold text-brand-foreground shadow-soft"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-brand px-4 text-sm font-semibold text-brand-foreground shadow-soft disabled:opacity-50"
           >
             <Plus className="size-4" /> New lead
           </button>
@@ -115,18 +116,23 @@ function Page() {
         <StatCard
           icon={Target}
           label="Total leads"
-          value={String(st.total)}
-          sub={`${st.fresh} new`}
+          value={figure(String(st.total))}
+          sub={data ? `${st.fresh} new` : ""}
           tone="brand"
         />
         <StatCard
           icon={BellRing}
           label="Follow-ups due"
-          value={String(st.due)}
+          value={figure(String(st.due))}
           tone={st.due ? "danger" : "default"}
         />
-        <StatCard icon={UserPlus} label="Admitted" value={String(st.admitted)} tone="success" />
-        <StatCard icon={TrendingUp} label="Conversion" value={`${st.conversion}%`} />
+        <StatCard
+          icon={UserPlus}
+          label="Admitted"
+          value={figure(String(st.admitted))}
+          tone="success"
+        />
+        <StatCard icon={TrendingUp} label="Conversion" value={figure(`${st.conversion}%`)} />
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-1">
@@ -143,7 +149,7 @@ function Page() {
               onClick={() => setStage(s)}
               className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${stage === s ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-brand"}`}
             >
-              {s === "Due" ? "Follow-up due" : s} · {n}
+              {s === "Due" ? "Follow-up due" : s} · {figure(String(n))}
             </button>
           );
         })}
@@ -214,18 +220,22 @@ function Page() {
               </li>
             ))}
           </ul>
-          {!rows.length && (
-            <p className="py-8 text-center text-sm text-muted-foreground">No leads match</p>
+          {!data ? (
+            <ServerState failed={failed} onRetry={() => void refreshLeads()} />
+          ) : (
+            !rows.length && (
+              <p className="py-8 text-center text-sm text-muted-foreground">No leads match</p>
+            )
           )}
         </Card>
-        <ImportCard by={me.id} />
+        <ImportCard />
       </div>
 
-      {form && <LeadForm init={form} staff={staff} onClose={() => setForm(null)} by={me.id} />}
+      {form && <LeadForm init={form} staff={staff} onClose={() => setForm(null)} />}
       {open && (
         <LeadPanel
+          key={open.id}
           lead={open}
-          by={me.id}
           staffName={name}
           onEdit={() => {
             setForm({ ...open });
@@ -238,8 +248,9 @@ function Page() {
   );
 }
 
-function ImportCard({ by }: { by: string }) {
+function ImportCard() {
   const [source, setSource] = useState<Lead["source"]>("Facebook Ads");
+  const [busy, setBusy] = useState(false);
   return (
     <Card title="Import leads">
       <div className="space-y-3 text-sm">
@@ -258,11 +269,12 @@ function ImportCard({ by }: { by: string }) {
           ))}
         </select>
         <label className={`${sBtn} inline-flex cursor-pointer items-center justify-center gap-2`}>
-          <Upload className="size-4" /> Choose CSV file
+          <Upload className="size-4" /> {busy ? "Importing…" : "Choose CSV file"}
           <input
             type="file"
             accept=".csv,text/csv"
             className="sr-only"
+            disabled={busy}
             onChange={async (e) => {
               const f = e.target.files?.[0];
               e.target.value = "";
@@ -271,8 +283,10 @@ function ImportCard({ by }: { by: string }) {
                 report("File is larger than 2 MB", "");
                 return;
               }
-              const r = leads.importCsv(await f.text(), source, by);
-              if (r.error) report(r.error, "");
+              setBusy(true);
+              const r = await leads.importCsv(await f.text(), source);
+              setBusy(false);
+              if ("error" in r) report(r.error, "");
               else
                 report(
                   null,
@@ -330,22 +344,24 @@ function Modal({
 function LeadForm({
   init,
   staff,
-  by,
   onClose,
 }: {
-  init: LeadInput;
+  init: LeadDraft;
   staff: { id: string; name: string }[];
-  by: string;
   onClose: () => void;
 }) {
   const [f, setF] = useState(init);
-  const up = (k: keyof LeadInput) => (e: { target: { value: string } }) =>
+  const [busy, setBusy] = useState(false);
+  const up = (k: keyof LeadDraft) => (e: { target: { value: string } }) =>
     setF({ ...f, [k]: e.target.value });
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (report(leads.save(f, by), f.id ? "Lead updated" : "Lead added")) onClose();
+    setBusy(true);
+    const problem = await leads.save(f);
+    setBusy(false);
+    if (report(problem, f.id ? "Lead updated" : "Lead added")) onClose();
   };
-  const field = (k: keyof LeadInput, label: string, extra: Record<string, unknown> = {}) => (
+  const field = (k: keyof LeadDraft, label: string, extra: Record<string, unknown> = {}) => (
     <label className="block space-y-1.5">
       <span className="text-xs font-semibold text-muted-foreground">{label}</span>
       <input
@@ -383,6 +399,7 @@ function LeadForm({
         <label className="block space-y-1.5">
           <span className="text-xs font-semibold text-muted-foreground">Assigned to</span>
           <select className={sInput} value={f.assignedTo} onChange={up("assignedTo")}>
+            {!f.assignedTo && <option value="">Not assigned</option>}
             {staff.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -395,7 +412,9 @@ function LeadForm({
           value={f.nextFollowUp}
           onChange={(v) => setF({ ...f, nextFollowUp: v })}
         />
-        <button className={`${sBtn} sm:col-span-2`}>{f.id ? "Save changes" : "Add lead"}</button>
+        <button disabled={busy} className={`${sBtn} sm:col-span-2`}>
+          {f.id ? "Save changes" : "Add lead"}
+        </button>
       </form>
     </Modal>
   );
@@ -403,13 +422,11 @@ function LeadForm({
 
 function LeadPanel({
   lead: l,
-  by,
   staffName,
   onEdit,
   onClose,
 }: {
   lead: Lead;
-  by: string;
   staffName: (id: string) => string;
   onEdit: () => void;
   onClose: () => void;
@@ -420,17 +437,21 @@ function LeadPanel({
   const [follow, setFollow] = useState("");
   const [to, setTo] = useState<Stage>(l.stage);
   const [extra, setExtra] = useState("");
+  const [busy, setBusy] = useState(false);
   const closed = l.stage === "Admitted";
   const wa = `https://wa.me/88${l.phone}`;
-  const log = (e: FormEvent) => {
+  const log = async (e: FormEvent) => {
     e.preventDefault();
-    if (report(leads.log(l.id, kind, outcome, note, by, follow || undefined), "Activity saved")) {
+    setBusy(true);
+    const problem = await leads.log(l.id, kind, outcome, note, follow);
+    setBusy(false);
+    if (report(problem, "Activity saved")) {
       setNote("");
       setOutcome("");
       setFollow("");
     }
   };
-  const move = (e: FormEvent) => {
+  const move = async (e: FormEvent) => {
     e.preventDefault();
     const opts =
       to === "Lost"
@@ -440,7 +461,17 @@ function LeadPanel({
           : to === "Admitted"
             ? { studentId: extra }
             : {};
-    if (report(leads.move(l.id, to, by, opts), `Moved to ${to}`)) setExtra("");
+    setBusy(true);
+    const problem = await leads.move(l.id, to, opts);
+    setBusy(false);
+    if (report(problem, `Moved to ${to}`)) setExtra("");
+  };
+  const remove = async () => {
+    if (!confirm(`Delete lead ${l.id} and its history?`)) return;
+    setBusy(true);
+    const problem = await leads.remove(l.id);
+    setBusy(false);
+    if (report(problem, "Lead deleted")) onClose();
   };
   return (
     <Modal title={`${l.guardian} · ${l.id}`} onClose={onClose}>
@@ -544,7 +575,9 @@ function LeadPanel({
                 onChange={(e) => setNote(e.target.value)}
               />
               <DateField label="Next follow-up" value={follow} onChange={setFollow} min={today()} />
-              <button className={`${sBtn} self-end`}>Save activity</button>
+              <button disabled={busy} className={`${sBtn} self-end`}>
+                Save activity
+              </button>
             </form>
           </Card>
         )}
@@ -581,7 +614,9 @@ function LeadPanel({
                   }
                 />
               )}
-              <button className={`${sBtn} sm:col-span-2`}>Update stage</button>
+              <button disabled={busy} className={`${sBtn} sm:col-span-2`}>
+                Update stage
+              </button>
             </form>
           </Card>
         )}
@@ -609,14 +644,9 @@ function LeadPanel({
         </Card>
 
         <button
-          onClick={() => {
-            if (confirm(`Delete lead ${l.id} and its history?`)) {
-              leads.remove(l.id);
-              onClose();
-              report(null, "Lead deleted");
-            }
-          }}
-          className="inline-flex items-center gap-1.5 text-sm text-destructive"
+          disabled={busy}
+          onClick={() => void remove()}
+          className="inline-flex items-center gap-1.5 text-sm text-destructive disabled:opacity-50"
         >
           <Trash2 className="size-4" /> Delete lead
         </button>
