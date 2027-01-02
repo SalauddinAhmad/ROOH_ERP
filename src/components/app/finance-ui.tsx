@@ -1724,6 +1724,8 @@ export function PurchaseBillPage() {
   };
   const submit = async (ev: React.FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
+    // Taken now: after an await the event no longer points at the form.
+    const form = ev.currentTarget;
     if (!me) return;
     if (!sup.trim() || !billNo.trim())
       return void toast.error("Supplier and bill number are required");
@@ -1754,7 +1756,7 @@ export function PurchaseBillPage() {
         "Bill uploaded",
       )
     ) {
-      ev.currentTarget.reset();
+      form.reset();
       setBillNo("");
       setAmount("");
       setNotes("");
