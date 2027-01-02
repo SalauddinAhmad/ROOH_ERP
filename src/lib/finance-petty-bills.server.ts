@@ -20,6 +20,7 @@ import {
 import { isDateLocked } from "./finance-controls-rules";
 import { REPLAY_MISMATCH } from "./idempotency-rules";
 import { today } from "./dates";
+import { billHead } from "./finance-heads.server";
 
 export type PettyBillResult = { ok: true } | { ok: false; message: string };
 
@@ -283,6 +284,13 @@ export async function addBill(
         ok: false as const,
         message: "This bill number is already entered for the supplier",
       };
+    // The head is optional on a bill; when given it must be an active expense head.
+    const head = input.head.trim() ? await billHead(tx, input.head) : "";
+    if (head === null)
+      return {
+        ok: false as const,
+        message: "This expense head is not in the list or is switched off. Choose an active head.",
+      };
     await tx.insert(bills).values({
       id,
       poNo: input.poNo.trim(),
@@ -292,7 +300,7 @@ export async function addBill(
       day: input.day,
       amount: String(round2(input.amount)),
       notes: input.notes.trim(),
-      head: input.head.trim(),
+      head,
       summary: input.summary.trim(),
       fileName: input.file?.name ?? null,
       fileSize: input.file?.size ?? null,

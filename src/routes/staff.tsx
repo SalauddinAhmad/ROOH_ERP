@@ -21,6 +21,7 @@ import { StudentIdSearch } from "@/components/app/StudentId";
 import { EmployeeContext } from "@/components/app/context";
 import { applyServerCheck, clearSession, isServerSession, useEmployee } from "@/lib/session";
 import { refreshFees } from "@/lib/fee-store";
+import { loadServerCloses } from "@/lib/finance-store";
 import { refreshApprovalLimit } from "@/lib/approval-limit-sync";
 import { refreshHr } from "@/lib/hr-payroll-client";
 import { refreshApplicants, refreshStudentDesk, refreshStudents } from "@/lib/student-store";
@@ -116,9 +117,11 @@ function StaffLayout() {
   }, [emp, navigate]);
   // A login made by the central server must still be valid there: on opening, and whenever the tab is used again.
   const empId = emp?.id;
-  // Fee charges and receipts are cached from the server; refresh them once a staff member is signed in.
+  // Fee charges, receipts and closed months come from the server; read them once a staff member is signed in.
   useEffect(() => {
-    if (empId) void refreshFees();
+    if (!empId) return;
+    void refreshFees();
+    void loadServerCloses();
   }, [empId]);
   // The Chairman may change the approval limit while a tab is open: read it again on each page
   // change and whenever the tab is used again.

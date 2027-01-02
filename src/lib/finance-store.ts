@@ -1,8 +1,9 @@
 // Finance & Accounts from the old ERP: income, expenses, accounts (cash book), budget, Karz-e-Hassana.
-// Demo store in localStorage. Money only counts in the books after approval by someone other than
-// the person who entered it. The school's server must apply the same `ledger()` and approval rules.
+// The school server owns the records: what is held here is read from it and kept in memory only, never
+// in browser storage. Money only counts in the books after approval by someone other than the person
+// who entered it; the server applies that rule.
 import { createBrowserStore } from "./browser-store";
-import { createIdMaker, repairIds } from "./record-ids";
+import { createIdMaker } from "./record-ids";
 import { getFees, type Payment } from "./fee-store";
 import { can, getEmployee, approvalCheck } from "./hr-store";
 import { today } from "./dates";
@@ -13,6 +14,13 @@ import {
   listMoneyEntriesFn,
   listTransfersFn,
 } from "./finance-entries.functions";
+import {
+  addFinanceHeadFn,
+  listFinanceHeadsFn,
+  setFinanceHeadActiveFn,
+} from "./finance-heads.functions";
+import { listClosedMonthsFn } from "./finance-month-close.functions";
+import type { ExpenseHead, IncomeHead, NewHead } from "./finance-heads-rules";
 import { expenseFromRow, incomeFromRow, transferFromRow } from "./finance-entry-sync";
 import {
   loadFinanceStateFn,
@@ -37,20 +45,7 @@ export type Approval = "Pending" | "Approved" | "Rejected";
 export const accountOfMode = (mode: string): Account =>
   mode === "Cash" ? "Cash" : mode === "Bank" ? "Bank" : "Other";
 
-export interface IncomeHead {
-  id: string;
-  name: string;
-  type: "Student" | "General";
-  price: number;
-  active: boolean;
-}
-export interface ExpenseHead {
-  id: string;
-  name: string;
-  parent: string;
-  type: "OPEX" | "CAPEX";
-  active: boolean;
-}
+export type { ExpenseHead, IncomeHead };
 export interface Income {
   id: string;
   kind: "Student" | "General";
@@ -199,46 +194,15 @@ interface State {
   seq: number;
 }
 
+/** Empty until the server answers. */
 function seed(): State {
-  const ih = (name: string, type: IncomeHead["type"], price = 0): IncomeHead => ({
-    id: name,
-    name,
-    type,
-    price,
-    active: true,
-  });
-  const eh = (name: string, type: ExpenseHead["type"] = "OPEX", parent = ""): ExpenseHead => ({
-    id: parent ? `${parent}/${name}` : name,
-    name,
-    parent,
-    type,
-    active: true,
-  });
   return {
     seq: 100,
     reconciliations: [],
     closes: [],
     opening: { Cash: 0, Bank: 0, Other: 0 },
-    incomeHeads: [
-      ih("Diary", "Student", 150),
-      ih("Copies", "Student", 40),
-      ih("School Cap", "Student", 250),
-      ih("ID Card", "Student", 200),
-      ih("Parent Card", "Student", 100),
-      ih("Donation", "General"),
-      ih("Hall Rent", "General"),
-      ih("Scrap Sale", "General"),
-    ],
-    expenseHeads: [
-      eh("Advertising & Marketing"),
-      eh("Asset Purchase", "CAPEX"),
-      eh("Books & Notebooks"),
-      eh("Cleaning & Hygiene"),
-      eh("Daily Meal Expenses"),
-      eh("Utility Bills"),
-      eh("Electricity", "OPEX", "Utility Bills"),
-      eh("Internet", "OPEX", "Utility Bills"),
-    ],
+    incomeHeads: [],
+    expenseHeads: [],
     incomes: [],
     expenses: [],
     transfers: [],
@@ -249,21 +213,7 @@ function seed(): State {
   };
 }
 
-const store = createBrowserStore<State>({
-  key: "rooh-finance-store-v1",
-  seed,
-  migrate: (saved) =>
-    repairIds(saved, [
-      "incomes",
-      "expenses",
-      "transfers",
-      "petty",
-      "bills",
-      "budgets",
-      "karz",
-      "reconciliations",
-    ]),
-});
+const store = createBrowserStore<State>({ key: "rooh-finance-store-v1", seed, memoryOnly: true });
 export const useFinance = store.use;
 export const getFinance = store.get;
 const nextId = createIdMaker(store);
@@ -533,33 +483,6 @@ export const finance = {
     }));
     return { ok: true };
   },
-  addIncomeHead(h: Omit<IncomeHead, "id" | "active">): R {
-    if (store.get().incomeHeads.some((x) => x.name.toLowerCase() === h.name.toLowerCase()))
-      return fail("This income head already exists");
-    store.set((s) => ({
-      ...s,
-      incomeHeads: [...s.incomeHeads, { ...h, id: h.name, active: true }],
-    }));
-    return { ok: true };
-  },
-  toggleIncomeHead: (id: string) =>
-    store.set((s) => ({
-      ...s,
-      incomeHeads: s.incomeHeads.map((h) => (h.id === id ? { ...h, active: !h.active } : h)),
-    })),
-  addExpenseHead(h: Omit<ExpenseHead, "id" | "active">): R {
-    const id = h.parent ? `${h.parent}/${h.name}` : h.name;
-    if (store.get().expenseHeads.some((x) => x.id.toLowerCase() === id.toLowerCase()))
-      return fail("This expense head already exists");
-    store.set((s) => ({ ...s, expenseHeads: [...s.expenseHeads, { ...h, id, active: true }] }));
-    return { ok: true };
-  },
-  toggleExpenseHead: (id: string) =>
-    store.set((s) => ({
-      ...s,
-      expenseHeads: s.expenseHeads.map((h) => (h.id === id ? { ...h, active: !h.active } : h)),
-    })),
-
   addIncome(i: Omit<Income, "id" | "status" | "checkedBy">): R {
     const refused = postingError(i.date, i.amount);
     if (refused) return fail(refused);
@@ -901,25 +824,94 @@ export async function repayKarz(loanId: string, amount: number): Promise<R> {
 const messageOf = (e: unknown): string =>
   e instanceof Error ? e.message : "The school server could not be reached. Please try again.";
 
-/** Reload incomes, expenses and transfers from the server, replacing the browser copy. */
-export async function loadServerEntries(): Promise<R> {
+// Whether the newest read of the entries and heads failed.
+let entriesReadFailed = false;
+const entriesListeners = new Set<() => void>();
+function setEntriesReadFailed(failed: boolean) {
+  entriesReadFailed = failed;
+  entriesListeners.forEach((listener) => listener());
+}
+export const entriesRead = {
+  failed: () => entriesReadFailed,
+  subscribe(listener: () => void) {
+    entriesListeners.add(listener);
+    return () => void entriesListeners.delete(listener);
+  },
+};
+let entriesRequest = 0;
+let newestEntriesRead: Promise<R> = Promise.resolve({ ok: true });
+
+/**
+ * Closed months from the server, for the early "period is closed" message. A failed read leaves the
+ * list as it was: the server refuses a closed month on every write anyway.
+ */
+export async function loadServerCloses(): Promise<void> {
   try {
-    const [income, expense, transfers] = await Promise.all([
+    const months = await listClosedMonthsFn();
+    store.set((s) => ({
+      ...s,
+      closes: months.map((month) => ({ month, byId: "", closedAt: "", accounts: [] })),
+    }));
+  } catch {
+    // Nothing to show: this is only an early warning.
+  }
+}
+
+/** Reload incomes, expenses, transfers, heads and closed months from the server. */
+export function loadServerEntries(): Promise<R> {
+  newestEntriesRead = readServerEntries(++entriesRequest);
+  void loadServerCloses();
+  return newestEntriesRead;
+}
+
+/** An answer that a newer request has overtaken is dropped, and reports what the newer one gets. */
+async function readServerEntries(request: number): Promise<R> {
+  try {
+    const [income, expense, transfers, heads] = await Promise.all([
       listMoneyEntriesFn({ data: { kind: "income" } }),
       listMoneyEntriesFn({ data: { kind: "expense" } }),
       listTransfersFn(),
+      listFinanceHeadsFn(),
     ]);
+    if (request !== entriesRequest) return newestEntriesRead;
     store.set((s) => ({
       ...s,
       incomes: income.map(incomeFromRow),
       expenses: expense.map(expenseFromRow),
       transfers: transfers.map(transferFromRow),
+      incomeHeads: heads.income,
+      expenseHeads: heads.expense,
     }));
+    setEntriesReadFailed(false);
     return { ok: true };
   } catch (e) {
+    if (request !== entriesRequest) return newestEntriesRead;
+    setEntriesReadFailed(true);
     return fail(messageOf(e));
   }
 }
+
+/** One head write, then a reload whatever the answer. */
+async function writeHead(write: () => Promise<WriteResult>): Promise<R> {
+  try {
+    const r = await write();
+    await loadServerEntries();
+    return r.ok ? { ok: true } : fail(r.message);
+  } catch (e) {
+    await loadServerEntries();
+    return fail(messageOf(e));
+  }
+}
+
+export const addFinanceHead = (h: NewHead): Promise<R> =>
+  writeHead(() =>
+    addFinanceHeadFn({
+      data: { ...h, type: h.type as "Student" | "General" | "OPEX" | "CAPEX" },
+    }),
+  );
+
+export const setFinanceHeadActive = (id: string, active: boolean): Promise<R> =>
+  writeHead(() => setFinanceHeadActiveFn({ data: { id, active } }));
 
 /** Pass a stable key when a retry must write the same row once (e.g. a posting made by another module). */
 export async function submitServerIncome(
@@ -948,7 +940,8 @@ export async function submitServerIncome(
     });
     pendingKeys.delete(fingerprint);
     if (!r.ok) return fail(r.message);
-    return loadServerEntries();
+    await loadServerEntries();
+    return { ok: true };
   } catch (e) {
     return fail(messageOf(e));
   } finally {
@@ -982,7 +975,8 @@ export async function submitServerExpense(
     });
     pendingKeys.delete(fingerprint);
     if (!r.ok) return fail(r.message);
-    return loadServerEntries();
+    await loadServerEntries();
+    return { ok: true };
   } catch (err) {
     return fail(messageOf(err));
   } finally {
@@ -995,7 +989,8 @@ export async function decideServerEntry(id: string, status: "Approved" | "Reject
   try {
     const r = await decideMoneyEntryFn({ data: { id, decision: status } });
     if (!r.ok) return fail(r.message);
-    return loadServerEntries();
+    await loadServerEntries();
+    return { ok: true };
   } catch (e) {
     return fail(messageOf(e));
   } finally {
@@ -1007,12 +1002,14 @@ export async function submitServerTransfer(t: Omit<Transfer, "id" | "byId">): Pr
   const refused = postingError(t.date, t.amount);
   if (refused) return fail(refused);
   if (t.from === t.to) return fail("Choose two different accounts");
+  const data = { day: t.date, from: t.from, to: t.to, amount: t.amount, note: t.note };
+  const fingerprint = "transfer|" + JSON.stringify(data);
   try {
-    const r = await createTransferFn({
-      data: { day: t.date, from: t.from, to: t.to, amount: t.amount, note: t.note },
-    });
+    const r = await createTransferFn({ data: { ...data, idempotencyKey: keyFor(fingerprint) } });
+    pendingKeys.delete(fingerprint);
     if (!r.ok) return fail(r.message);
-    return loadServerEntries();
+    await loadServerEntries();
+    return { ok: true };
   } catch (e) {
     return fail(messageOf(e));
   } finally {

@@ -38,6 +38,9 @@ describe("idempotency keys on money-creating server functions", () => {
       `INSERT INTO employees (employee_id, name, role) VALUES ('emp-1', 'Test Admin', 'super_admin')`,
     );
     await pg.query(`INSERT INTO students (student_id, name) VALUES ('S-1', 'Test Student')`);
+    await pg.query(
+      `INSERT INTO finance_heads (id, kind, name, type) VALUES ('T-1', 'expense', 'Stationery', 'OPEX')`,
+    );
   }, 60_000);
 
   afterAll(async () => {

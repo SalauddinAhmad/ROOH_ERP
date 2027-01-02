@@ -32,6 +32,13 @@ describe("finance entries keep their detail fields on the server", () => {
     await pg.query(
       `INSERT INTO employees (employee_id, name, role) VALUES ('emp-1', 'Test Admin', 'super_admin')`,
     );
+    // Money entries accept only heads that are in the list.
+    await pg.query(
+      `INSERT INTO finance_heads (id, kind, name, parent, type) VALUES
+         ('T-1', 'income', 'Tuition', '', 'General'), ('T-2', 'income', 'Books', '', 'Student'),
+         ('T-3', 'income', 'Uniform', '', 'Student'), ('T-4', 'expense', 'Stationery', '', 'OPEX'),
+         ('T-5', 'expense', 'Office', 'Stationery', 'OPEX')`,
+    );
   }, 60_000);
 
   afterAll(async () => {

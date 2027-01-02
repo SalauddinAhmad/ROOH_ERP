@@ -61,6 +61,7 @@ export const createTransferFn = createServerFn({ method: "POST" })
         to: ACCOUNT,
         amount: z.number(),
         note: z.string().max(300),
+        idempotencyKey: z.string().min(8).max(80).optional(),
       })
       .parse(d),
   )

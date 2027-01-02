@@ -26,3 +26,11 @@ export const loadMonthEndFn = createServerFn({ method: "POST" })
     if (!r.ok) throw new Error(r.message);
     return r.view;
   });
+
+/** Which months are closed, for the early warning on finance and fee screens. */
+export const listClosedMonthsFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff("module.finance")])
+  .handler(async () => {
+    const { listClosedMonths } = await import("./finance-month-close.server");
+    return listClosedMonths();
+  });

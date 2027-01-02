@@ -477,10 +477,39 @@ export const moneyEntries = pgTable(
 );
 
 /** Internal movement between two accounts. Posts out of one account and into another at once. */
+/**
+ * Income and expense heads: the only names a money entry or a bill may carry. A head is switched off,
+ * never deleted, so old rows keep their name. `parent` is the parent expense head ('' = none).
+ */
+export const financeHeads = pgTable(
+  "finance_heads",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(), // income | expense
+    name: text("name").notNull(),
+    parent: text("parent").notNull().default(""),
+    type: text("type").notNull(), // income: Student | General; expense: OPEX | CAPEX
+    price: numeric("price", { precision: 12, scale: 2 }).notNull().default("0"),
+    active: boolean("active").notNull().default(true),
+    createdBy: text("created_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("finance_heads_name_uq").on(t.kind, sql`lower(${t.parent})`, sql`lower(${t.name})`),
+    check(
+      "finance_heads_type_ck",
+      sql`(${t.kind} = 'income' and ${t.type} in ('Student','General') and ${t.parent} = '') or (${t.kind} = 'expense' and ${t.type} in ('OPEX','CAPEX'))`,
+    ),
+    check("finance_heads_price_ck", sql`${t.price} >= 0`),
+  ],
+);
+
 export const transferEntries = pgTable(
   "transfer_entries",
   {
     id: text("id").primaryKey(),
+    // Client key for one attempt, so a resend after a dropped connection moves the money once.
+    idempotencyKey: text("idempotency_key").unique(),
     day: date("day").notNull(),
     fromAccount: text("from_account").notNull(),
     toAccount: text("to_account").notNull(),

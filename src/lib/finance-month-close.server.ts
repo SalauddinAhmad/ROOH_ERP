@@ -72,6 +72,16 @@ async function monthEndFacts(conn: Conn, end: string) {
   return { pendingCount, checks };
 }
 
+/** The closed accounting months, newest first. The screens use it to warn early; writes check again. */
+export async function listClosedMonths(): Promise<string[]> {
+  const { db } = getDb();
+  const rows = await db
+    .select({ month: closedPeriods.month })
+    .from(closedPeriods)
+    .orderBy(desc(closedPeriods.month));
+  return rows.map((r) => r.month);
+}
+
 export async function closeMonth(month: string, actor: StaffIdentity): Promise<MonthCloseResult> {
   const { db } = getDb();
   return db.transaction(async (tx) => {

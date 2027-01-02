@@ -16,6 +16,10 @@ vi.mock("@/lib/lead-client", () => ({
   refreshLeads: async () => null,
   useLeadData: () => ({ data: leadData, failed: false }),
 }));
+let entries: "loading" | "ready" = "loading";
+vi.mock("@/lib/finance-entries-client", () => ({
+  useEntriesLoad: () => ({ state: entries, load: async () => {} }),
+}));
 vi.mock("@/lib/calendar-client", () => ({
   KIND_STYLE: Object.fromEntries(
     ["Holiday", "Exam", "Event", "Tour", "Meeting"].map((k) => [k, { dot: "", soft: "" }]),
@@ -28,12 +32,16 @@ const { AdminDashboard } = await import("../components/app/AdminDashboard");
 const page = () => renderToStaticMarkup(createElement(AdminDashboard));
 
 describe("dashboard attention list", () => {
-  it("does not say everything is up to date until complaints and leads are known", () => {
+  it("does not say everything is up to date until complaints, leads and money entries are known", () => {
     front = null;
     expect(page()).not.toContain("Everything is up to date");
     front = { complaints: [], events: [] };
     expect(page()).not.toContain("Everything is up to date");
     leadData = { leads: [], staff: [] };
+    expect(page()).not.toContain("Everything is up to date");
+    expect(page()).not.toContain("No transactions yet");
+    entries = "ready";
     expect(page()).toContain("Everything is up to date");
+    expect(page()).toContain("No transactions yet");
   });
 });

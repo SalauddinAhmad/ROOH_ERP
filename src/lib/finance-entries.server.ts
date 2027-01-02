@@ -9,6 +9,7 @@ import { auditLog, canteenShifts, financeLedger, moneyEntries, transferEntries }
 import type { StaffIdentity } from "./auth.server";
 import { serverPermsOf } from "./hr-store";
 import { checkApproval, getLatestClosedMonth } from "./finance-controls.server";
+import { entryHead } from "./finance-heads.server";
 import {
   decideEntryProblem,
   entryProblem,
@@ -93,20 +94,23 @@ export async function createMoneyEntry(
     const problem = entryProblem(input, today(), await getLatestClosedMonth(tx));
     if (problem) return { ok: false, message: problem };
     if (!input.head.trim()) return { ok: false, message: "Choose a head" };
+    // Only an active head of this kind; the row keeps the name as the list spells it.
+    const named = await entryHead(tx, input.kind, input.head, input.subHead ?? "");
+    if ("problem" in named) return { ok: false, message: named.problem };
     await tx.insert(moneyEntries).values({
       id,
       idempotencyKey: input.idempotencyKey ?? null,
       kind: input.kind,
       day: input.day,
       account: input.account,
-      head: input.head.trim(),
+      head: named.head,
       studentId: input.studentId.trim() || null,
       description: input.description.trim(),
       campus: (input.campus ?? "").trim(),
       qty: input.qty ?? 1,
       note: (input.note ?? "").trim(),
       receivedBy: (input.receivedBy ?? "").trim(),
-      subHead: (input.subHead ?? "").trim(),
+      subHead: named.subHead,
       expenseType: (input.expenseType ?? "").trim(),
       payee: (input.payee ?? "").trim(),
       amount: String(round2(input.amount)),
@@ -224,9 +228,19 @@ export async function decideMoneyEntry(
   });
 }
 
-/** Record a transfer between two accounts. It posts out of one and into the other in one transaction. */
+/**
+ * Record a transfer between two accounts. It posts out of one and into the other in one transaction.
+ * A repeat with the same idempotencyKey moves nothing and reports the first result.
+ */
 export async function createTransfer(
-  input: { day: string; from: LedgerAccount; to: LedgerAccount; amount: number; note: string },
+  input: {
+    day: string;
+    from: LedgerAccount;
+    to: LedgerAccount;
+    amount: number;
+    note: string;
+    idempotencyKey?: string | undefined;
+  },
   actor: StaffIdentity,
   id: string,
 ): Promise<EntryResult> {
@@ -234,6 +248,17 @@ export async function createTransfer(
     return { ok: false, message: "You do not have permission to enter money" };
   const { db } = getDb();
   return db.transaction(async (tx) => {
+    if (input.idempotencyKey) {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${"transfer:" + input.idempotencyKey}))`,
+      );
+      const [first] = await tx
+        .select({ id: transferEntries.id })
+        .from(transferEntries)
+        .where(eq(transferEntries.idempotencyKey, input.idempotencyKey))
+        .limit(1);
+      if (first) return { ok: true as const };
+    }
     const balanceFrom = await balanceOn(tx, input.from);
     const problem = transferProblem(
       { from: input.from, to: input.to, day: input.day, amount: input.amount },
@@ -245,6 +270,7 @@ export async function createTransfer(
     const amount = String(round2(input.amount));
     await tx.insert(transferEntries).values({
       id,
+      idempotencyKey: input.idempotencyKey ?? null,
       day: input.day,
       fromAccount: input.from,
       toAccount: input.to,

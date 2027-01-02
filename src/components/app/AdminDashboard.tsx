@@ -31,6 +31,7 @@ import { fmtDate } from "@/lib/portal-data";
 import { useStudents } from "@/lib/student-store";
 import { useFees, balanceOf, monthLabel } from "@/lib/fee-store";
 import { useFinance } from "@/lib/finance-store";
+import { useEntriesLoad } from "@/lib/finance-entries-client";
 import { monthsWithSheet, usePayroll } from "@/lib/payroll-store";
 import { useHrData } from "@/lib/hr-payroll-client";
 import { leadStats, STAGES } from "@/lib/lead-rules";
@@ -152,6 +153,9 @@ export function AdminDashboard() {
   const applicants = useStudents((s) => s.applicants);
   const feeState = useFees((s) => s);
   const finance = useFinance((s) => s);
+  // Until the server has answered, vouchers and their approval count are unknown, not empty.
+  const entries = useEntriesLoad();
+  const entriesKnown = entries.state === "ready";
   const payrollState = usePayroll((s) => s);
   // Null until the server answers; the lead figures then say so instead of showing zero.
   const leadData = useLeadData();
@@ -210,24 +214,28 @@ export function AdminDashboard() {
   const maxEnroll = Math.max(1, ...enrollment.map((x) => x.count));
 
   // Recent vouchers (income + expense, newest first)
-  const vouchers = [
-    ...finance.incomes.map((i) => ({
-      id: i.id,
-      date: i.date,
-      label: `${i.head}${i.studentId ? ` · ${i.studentId}` : ""}`,
-      amount: i.amount,
-      dir: "in" as const,
-      status: i.status,
-    })),
-    ...finance.expenses.map((x) => ({
-      id: x.id,
-      date: x.date,
-      label: `${x.subHead || x.head} · ${x.to}`,
-      amount: x.amount,
-      dir: "out" as const,
-      status: x.status,
-    })),
-  ]
+  const vouchers = (
+    entriesKnown
+      ? [
+          ...finance.incomes.map((i) => ({
+            id: i.id,
+            date: i.date,
+            label: `${i.head}${i.studentId ? ` · ${i.studentId}` : ""}`,
+            amount: i.amount,
+            dir: "in" as const,
+            status: i.status,
+          })),
+          ...finance.expenses.map((x) => ({
+            id: x.id,
+            date: x.date,
+            label: `${x.subHead || x.head} · ${x.to}`,
+            amount: x.amount,
+            dir: "out" as const,
+            status: x.status,
+          })),
+        ]
+      : []
+  )
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 5);
 
@@ -243,9 +251,10 @@ export function AdminDashboard() {
     0,
   );
   const pendingFeePayments = feeState.payments.filter((p) => p.status === "Pending").length;
-  const pendingFinance =
-    finance.incomes.filter((i) => i.status === "Pending").length +
-    finance.expenses.filter((x) => x.status === "Pending").length;
+  const pendingFinance = entriesKnown
+    ? finance.incomes.filter((i) => i.status === "Pending").length +
+      finance.expenses.filter((x) => x.status === "Pending").length
+    : 0;
 
   const waitingSheets = monthsWithSheet("Waiting for approval", payrollState).length;
 
@@ -573,9 +582,11 @@ export function AdminDashboard() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Needs your attention" className="lg:col-span-2">
-          {attention.length === 0 && (!front || !leadsKnown) ? (
+          {attention.length === 0 && (!front || !leadsKnown || !entriesKnown) ? (
             <p className="py-6 text-sm text-muted-foreground">
-              {leadData.failed ? "Could not load everything from the school server." : "Loading…"}
+              {leadData.failed || entries.state === "failed"
+                ? "Could not load everything from the school server."
+                : "Loading…"}
             </p>
           ) : attention.length === 0 ? (
             <div className="flex items-center gap-3 py-6 text-sm text-muted-foreground">
@@ -632,6 +643,9 @@ export function AdminDashboard() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Recent vouchers" link="/staff/finance/transactions" className="lg:col-span-3">
+          {!entriesKnown && (
+            <ServerState failed={entries.state === "failed"} onRetry={() => void entries.load()} />
+          )}
           <ul className="divide-y">
             {vouchers.map((v) => (
               <li key={v.id} className="flex items-center gap-3 py-2.5 text-sm">
@@ -646,7 +660,7 @@ export function AdminDashboard() {
                 </span>
               </li>
             ))}
-            {vouchers.length === 0 && (
+            {entriesKnown && vouchers.length === 0 && (
               <li className="py-4 text-center text-sm text-muted-foreground">
                 No transactions yet
               </li>

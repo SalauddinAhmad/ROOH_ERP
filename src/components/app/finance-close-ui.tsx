@@ -7,7 +7,7 @@ import { Card, Pill, StatCard } from "./ui";
 import { DataTable, inputCls } from "./forms";
 import { DateField } from "./DateField";
 import { Sel, ServerDataNotice, Txt } from "./finance-ui";
-import { ACCOUNTS, monthBounds, type Account } from "@/lib/finance-store";
+import { ACCOUNTS, loadServerCloses, monthBounds, type Account } from "@/lib/finance-store";
 import { closeMonthFn, loadMonthEndFn } from "@/lib/finance-month-close.functions";
 import { loadReconciliationViewFn, saveReconciliationFn } from "@/lib/finance-ledger.functions";
 import type { ReconciliationRow } from "@/lib/finance-ledger.server";
@@ -207,6 +207,7 @@ export function MonthEndPage({ report = false }: { report?: boolean }) {
         return;
       }
       toast.success("Accounting month closed");
+      void loadServerCloses();
       setConfirmed(false);
       void load(month);
     } catch {

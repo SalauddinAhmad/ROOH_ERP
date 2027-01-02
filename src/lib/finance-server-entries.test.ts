@@ -16,7 +16,14 @@ const serverCalls = vi.hoisted(() => ({
   transfer: vi.fn(),
   list: vi.fn(),
   listTransfers: vi.fn(),
+  heads: vi.fn(),
 }));
+vi.mock("./finance-heads.functions", () => ({
+  listFinanceHeadsFn: serverCalls.heads,
+  addFinanceHeadFn: vi.fn(),
+  setFinanceHeadActiveFn: vi.fn(),
+}));
+vi.mock("./finance-month-close.functions", () => ({ listClosedMonthsFn: async () => [] }));
 vi.mock("./finance-entries.functions", () => ({
   createMoneyEntryFn: serverCalls.create,
   decideMoneyEntryFn: serverCalls.decide,
@@ -30,6 +37,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   serverCalls.list.mockResolvedValue([]);
   serverCalls.listTransfers.mockResolvedValue([]);
+  serverCalls.heads.mockResolvedValue({ income: [], expense: [] });
 });
 
 const row = (over: Partial<ServerMoneyRow> = {}): ServerMoneyRow => ({

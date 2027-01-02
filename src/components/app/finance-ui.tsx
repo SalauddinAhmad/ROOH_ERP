@@ -41,7 +41,6 @@ import {
   KARZ_STEPS,
   budgetTotal,
   canSignKarz,
-  finance,
   isFinalApprover,
   karzPaid,
   karzStatus,
@@ -54,6 +53,7 @@ import {
   type Income,
   type LedgerRow,
 } from "@/lib/finance-store";
+import { useEntriesLoad } from "@/lib/finance-entries-client";
 import { checkBill, type BillCheckResult } from "@/lib/bill-check";
 import {
   assignPetty,
@@ -64,7 +64,8 @@ import {
   disburseKarz,
   financeRead,
   ledgerWrites,
-  loadServerEntries,
+  addFinanceHead,
+  setFinanceHeadActive,
   loadServerFinance,
   payBill,
   repayKarz,
@@ -108,18 +109,6 @@ export const tone = (s: string) =>
       : ["Running", "Submitted"].includes(s)
         ? "info"
         : "brand") as "success" | "danger" | "info" | "brand";
-// Loads income, expense and transfer rows from the server when a page opens.
-export function useServerEntries() {
-  useEffect(() => {
-    void loadServerEntries().then((r) => {
-      if (!r.ok) toast.error(r.error ?? "Could not load finance entries");
-    });
-    void loadServerFinance().then((r) => {
-      if (!r.ok) toast.error(r.error ?? "Could not load petty cash, bills and budgets");
-    });
-  }, []);
-}
-
 export const FINANCE_FAILED =
   "Petty cash, bills, budgets and Karz could not be loaded from the server. Nothing is shown until they load. Try again.";
 
@@ -147,6 +136,23 @@ function ServerFinance({ children }: { children: ReactNode }) {
   const { state, load } = useServerFinance();
   if (state === "failed")
     return <ServerDataNotice message={FINANCE_FAILED} onRetry={() => void load()} />;
+  if (state === "loading")
+    return (
+      <Card>
+        <p className="text-sm text-muted-foreground">Loading from the school server…</p>
+      </Card>
+    );
+  return <>{children}</>;
+}
+
+const ENTRIES_FAILED =
+  "Income, expenses, transfers and heads could not be loaded from the server. Nothing is shown until they load. Try again.";
+
+/** Shows its children only with entries and heads the server has just sent. */
+function ServerEntries({ children }: { children: ReactNode }) {
+  const { state, load } = useEntriesLoad();
+  if (state === "failed")
+    return <ServerDataNotice message={ENTRIES_FAILED} onRetry={() => void load()} />;
   if (state === "loading")
     return (
       <Card>
@@ -362,19 +368,21 @@ export function IncomeHeadsPage() {
     [type, setType] = useState(""),
     [price, setPrice] = useState(""),
     [sure, setSure] = useState(false);
-  const add = () => {
+  const [busy, setBusy] = useState(false);
+  const add = async () => {
+    if (busy) return;
     if (!name.trim() || !type) return void toast.error("Write the head name and choose its type");
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    if (
-      ok(
-        finance.addIncomeHead({
-          name: name.trim(),
-          type: type as "Student" | "General",
-          price: Math.max(0, Number(price) || 0),
-        }),
-        "Income head added",
-      )
-    ) {
+    setBusy(true);
+    const r = await addFinanceHead({
+      kind: "income",
+      name: name.trim(),
+      parent: "",
+      type,
+      price: Math.max(0, Number(price) || 0),
+    });
+    setBusy(false);
+    if (ok(r, "Income head added")) {
       setName("");
       setPrice("");
       setSure(false);
@@ -385,57 +393,67 @@ export function IncomeHeadsPage() {
       title="Income Head"
       subtitle="Categories for money the school receives. Student heads can carry a default price."
     >
-      <Card title="Add income head">
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Txt label="Income head *" value={name} onChange={setName} max={60} />
-            <Sel
-              label="Income type *"
-              value={type}
-              onChange={setType}
-              options={["Student", "General"]}
-            />
-            <Txt
-              label="Default price (৳)"
-              type="number"
-              value={price}
-              onChange={setPrice}
-              max={8}
-            />
+      <ServerEntries>
+        <Card title="Add income head">
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Txt label="Income head *" value={name} onChange={setName} max={60} />
+              <Sel
+                label="Income type *"
+                value={type}
+                onChange={setType}
+                options={["Student", "General"]}
+              />
+              <Txt
+                label="Default price (৳)"
+                type="number"
+                value={price}
+                onChange={setPrice}
+                max={8}
+              />
+            </div>
+            <Sure v={sure} set={setSure} />
+            <button type="button" onClick={add} className={btn}>
+              Add
+            </button>
           </div>
-          <Sure v={sure} set={setSure} />
-          <button type="button" onClick={add} className={btn}>
-            Add
-          </button>
-        </div>
-      </Card>
-      <Card title={`Income heads (${heads.length})`}>
-        <DataTable
-          rowKey={(h) => h.id}
-          rows={heads}
-          cols={[
-            { label: "Head", cell: (h) => <b className="text-primary">{h.name}</b>, primary: true },
-            { label: "Type", cell: (h) => h.type },
-            { label: "Default price", cell: (h) => (h.price ? taka(h.price) : "—") },
-            {
-              label: "Status",
-              cell: (h) => (
-                <Pill tone={h.active ? "success" : "neutral"}>
-                  {h.active ? "Active" : "Inactive"}
-                </Pill>
-              ),
-            },
-            {
-              label: "Action",
-              cell: (h) => (
-                <GhostBtn onClick={() => finance.toggleIncomeHead(h.id)}>
-                  {h.active ? "Deactivate" : "Activate"}
-                </GhostBtn>
-              ),
-            },
-          ]}
-        />
-      </Card>
+        </Card>
+        <Card title={`Income heads (${heads.length})`}>
+          <DataTable
+            rowKey={(h) => h.id}
+            rows={heads}
+            cols={[
+              {
+                label: "Head",
+                cell: (h) => <b className="text-primary">{h.name}</b>,
+                primary: true,
+              },
+              { label: "Type", cell: (h) => h.type },
+              { label: "Default price", cell: (h) => (h.price ? taka(h.price) : "—") },
+              {
+                label: "Status",
+                cell: (h) => (
+                  <Pill tone={h.active ? "success" : "neutral"}>
+                    {h.active ? "Active" : "Inactive"}
+                  </Pill>
+                ),
+              },
+              {
+                label: "Action",
+                cell: (h) => (
+                  <GhostBtn
+                    onClick={() =>
+                      void okAsync(setFinanceHeadActive(h.id, !h.active), "Income head updated")
+                    }
+                  >
+                    {h.active ? "Deactivate" : "Activate"}
+                  </GhostBtn>
+                ),
+              },
+            ]}
+          />
+        </Card>
+      </ServerEntries>
     </FinancePage>
   );
 }
@@ -448,20 +466,22 @@ export function ExpenseHeadsPage() {
     [parent, setParent] = useState(""),
     [type, setType] = useState(""),
     [sure, setSure] = useState(false);
-  const add = () => {
+  const [busy, setBusy] = useState(false);
+  const add = async () => {
+    if (busy) return;
     if (!name.trim() || !type || (isSub && !parent))
       return void toast.error("Fill head name, type and parent head");
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    if (
-      ok(
-        finance.addExpenseHead({
-          name: name.trim(),
-          parent: isSub ? parent : "",
-          type: type as "OPEX" | "CAPEX",
-        }),
-        "Expense head added",
-      )
-    ) {
+    setBusy(true);
+    const r = await addFinanceHead({
+      kind: "expense",
+      name: name.trim(),
+      parent: isSub ? parent : "",
+      type,
+      price: 0,
+    });
+    setBusy(false);
+    if (ok(r, "Expense head added")) {
       setName("");
       setSure(false);
     }
@@ -471,84 +491,89 @@ export function ExpenseHeadsPage() {
       title="Expense Head"
       subtitle="OPEX = running costs, CAPEX = assets. Sub-heads sit under a parent head."
     >
-      <Card title="Add expense head">
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Txt label="Expense head *" value={name} onChange={setName} max={60} />
-            <Sel
-              label="Expense type *"
-              value={type}
-              onChange={setType}
-              options={["OPEX", "CAPEX"]}
-            />
-            {isSub && (
-              <Sel label="Parent head *" value={parent} onChange={setParent} options={parents} />
-            )}
+      <ServerEntries>
+        <Card title="Add expense head">
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Txt label="Expense head *" value={name} onChange={setName} max={60} />
+              <Sel
+                label="Expense type *"
+                value={type}
+                onChange={setType}
+                options={["OPEX", "CAPEX"]}
+              />
+              {isSub && (
+                <Sel label="Parent head *" value={parent} onChange={setParent} options={parents} />
+              )}
+            </div>
+            <label className="flex min-h-11 items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={isSub}
+                onChange={(e) => setSub(e.target.checked)}
+                className="size-5 accent-[var(--color-brand)]"
+              />
+              Add as sub expense head
+            </label>
+            <Sure v={sure} set={setSure} />
+            <button type="button" onClick={add} className={btn}>
+              Add
+            </button>
           </div>
-          <label className="flex min-h-11 items-center gap-3 text-sm">
-            <input
-              type="checkbox"
-              checked={isSub}
-              onChange={(e) => setSub(e.target.checked)}
-              className="size-5 accent-[var(--color-brand)]"
-            />
-            Add as sub expense head
-          </label>
-          <Sure v={sure} set={setSure} />
-          <button type="button" onClick={add} className={btn}>
-            Add
-          </button>
-        </div>
-      </Card>
-      <Card title={`Expense heads (${heads.length})`}>
-        <DataTable
-          rowKey={(h) => h.id}
-          rows={[...heads].sort(
-            (a, b) =>
-              (a.parent || a.name).localeCompare(b.parent || b.name) ||
-              a.parent.length - b.parent.length,
-          )}
-          cols={[
-            {
-              label: "Head",
-              cell: (h) => (
-                <b className={h.parent ? "pl-4 text-muted-foreground" : "text-primary"}>
-                  {h.parent ? `↳ ${h.name}` : h.name}
-                </b>
-              ),
-              primary: true,
-            },
-            { label: "Parent", cell: (h) => h.parent || "—" },
-            {
-              label: "Type",
-              cell: (h) => <Pill tone={h.type === "CAPEX" ? "info" : "neutral"}>{h.type}</Pill>,
-            },
-            {
-              label: "Status",
-              cell: (h) => (
-                <Pill tone={h.active ? "success" : "neutral"}>
-                  {h.active ? "Active" : "Inactive"}
-                </Pill>
-              ),
-            },
-            {
-              label: "Action",
-              cell: (h) => (
-                <GhostBtn onClick={() => finance.toggleExpenseHead(h.id)}>
-                  {h.active ? "Deactivate" : "Activate"}
-                </GhostBtn>
-              ),
-            },
-          ]}
-        />
-      </Card>
+        </Card>
+        <Card title={`Expense heads (${heads.length})`}>
+          <DataTable
+            rowKey={(h) => h.id}
+            rows={[...heads].sort(
+              (a, b) =>
+                (a.parent || a.name).localeCompare(b.parent || b.name) ||
+                a.parent.length - b.parent.length,
+            )}
+            cols={[
+              {
+                label: "Head",
+                cell: (h) => (
+                  <b className={h.parent ? "pl-4 text-muted-foreground" : "text-primary"}>
+                    {h.parent ? `↳ ${h.name}` : h.name}
+                  </b>
+                ),
+                primary: true,
+              },
+              { label: "Parent", cell: (h) => h.parent || "—" },
+              {
+                label: "Type",
+                cell: (h) => <Pill tone={h.type === "CAPEX" ? "info" : "neutral"}>{h.type}</Pill>,
+              },
+              {
+                label: "Status",
+                cell: (h) => (
+                  <Pill tone={h.active ? "success" : "neutral"}>
+                    {h.active ? "Active" : "Inactive"}
+                  </Pill>
+                ),
+              },
+              {
+                label: "Action",
+                cell: (h) => (
+                  <GhostBtn
+                    onClick={() =>
+                      void okAsync(setFinanceHeadActive(h.id, !h.active), "Expense head updated")
+                    }
+                  >
+                    {h.active ? "Deactivate" : "Activate"}
+                  </GhostBtn>
+                ),
+              },
+            ]}
+          />
+        </Card>
+      </ServerEntries>
     </FinancePage>
   );
 }
 
 // ===================== Income =====================
 export function IncomeEntryPage({ kind }: { kind: "Student" | "General" }) {
-  useServerEntries();
   const me = useEmployee(),
     campuses = useCampuses();
   const heads = useFinance((s) => s.incomeHeads).filter((h) => h.type === kind && h.active);
@@ -612,101 +637,112 @@ export function IncomeEntryPage({ kind }: { kind: "Student" | "General" }) {
           : "Donations, rent and other income not tied to a student."
       }
     >
-      <Card title="Add income">
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            <DateField label="Date" value={date} onChange={setDate} />
-            <Sel
-              label="Income head *"
-              value={head}
-              onChange={pickHead}
-              options={heads.map((h) => h.name)}
-            />
-            {kind === "Student" && (
-              <label className={lbl}>
-                Student ID *
-                <input
-                  value={sid}
-                  onChange={(e) => setSid(e.target.value.slice(0, 20))}
-                  placeholder="RIS-2026-001"
-                  className={`${inputCls} font-mono uppercase`}
-                />
-                {sid && (
-                  <span className={stu ? "text-success" : "text-destructive"}>
-                    {stu
-                      ? `${fullName(stu)} · ${stu.className} ${stu.section}`
-                      : "No student with this ID"}
-                  </span>
-                )}
-              </label>
-            )}
-            {kind === "Student" && (
-              <Txt label="Qty" type="number" value={qty} onChange={setQty} max={4} />
-            )}
-            {kind === "General" && <Txt label="Received by" value={by} onChange={setBy} />}
-            <Sel
-              label="Payment mode *"
-              value={account}
-              onChange={setAccount}
-              options={ACCOUNTS}
-              placeholder=""
-            />
-            <Sel
-              label="Campus"
-              value={campus}
-              onChange={setCampus}
-              options={campuses}
-              placeholder=""
-            />
-            <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={10} />
-            <Txt label="Note" value={note} onChange={setNote} />
+      <ServerEntries>
+        <Card title="Add income">
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              <DateField label="Date" value={date} onChange={setDate} />
+              <Sel
+                label="Income head *"
+                value={head}
+                onChange={pickHead}
+                options={heads.map((h) => h.name)}
+              />
+              {kind === "Student" && (
+                <label className={lbl}>
+                  Student ID *
+                  <input
+                    value={sid}
+                    onChange={(e) => setSid(e.target.value.slice(0, 20))}
+                    placeholder="RIS-2026-001"
+                    className={`${inputCls} font-mono uppercase`}
+                  />
+                  {sid && (
+                    <span className={stu ? "text-success" : "text-destructive"}>
+                      {stu
+                        ? `${fullName(stu)} · ${stu.className} ${stu.section}`
+                        : "No student with this ID"}
+                    </span>
+                  )}
+                </label>
+              )}
+              {kind === "Student" && (
+                <Txt label="Qty" type="number" value={qty} onChange={setQty} max={4} />
+              )}
+              {kind === "General" && <Txt label="Received by" value={by} onChange={setBy} />}
+              <Sel
+                label="Payment mode *"
+                value={account}
+                onChange={setAccount}
+                options={ACCOUNTS}
+                placeholder=""
+              />
+              <Sel
+                label="Campus"
+                value={campus}
+                onChange={setCampus}
+                options={campuses}
+                placeholder=""
+              />
+              <Txt
+                label="Amount (৳) *"
+                type="number"
+                value={amount}
+                onChange={setAmount}
+                max={10}
+              />
+              <Txt label="Note" value={note} onChange={setNote} />
+            </div>
+            <Sure v={sure} set={setSure} />
+            <button type="button" onClick={submit} className={btn}>
+              Add
+            </button>
           </div>
-          <Sure v={sure} set={setSure} />
-          <button type="button" onClick={submit} className={btn}>
-            Add
-          </button>
-        </div>
-      </Card>
-      <Card
-        title={`Entries (${rows.length})`}
-        action={
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value.slice(0, 40))}
-            placeholder="Search…"
-            aria-label="Search income"
-            className={`${inputCls} w-48`}
+        </Card>
+        <Card
+          title={`Entries (${rows.length})`}
+          action={
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value.slice(0, 40))}
+              placeholder="Search…"
+              aria-label="Search income"
+              className={`${inputCls} w-48`}
+            />
+          }
+        >
+          <DataTable
+            rowKey={(i) => i.id}
+            rows={rows}
+            cols={[
+              {
+                label: "Head",
+                cell: (i) => (
+                  <span>
+                    <b className="text-primary">{i.head}</b>
+                    <span className="block font-mono text-xs text-muted-foreground">{i.id}</span>
+                  </span>
+                ),
+                primary: true,
+              },
+              ...(kind === "Student"
+                ? [
+                    {
+                      label: "Student ID",
+                      cell: (i: Income) => <StudentIdLink id={i.studentId} />,
+                    },
+                    { label: "Qty", cell: (i: Income) => i.qty },
+                  ]
+                : [{ label: "Received by", cell: (i: Income) => i.receivedBy }]),
+              { label: "Date", cell: (i) => fmtDate(i.date) },
+              { label: "Campus", cell: (i) => i.campus },
+              { label: "Mode", cell: (i) => i.account },
+              { label: "Amount", cell: (i) => <b>{taka(i.amount)}</b> },
+              { label: "Status", cell: (i) => <Pill tone={tone(i.status)}>{i.status}</Pill> },
+            ]}
           />
-        }
-      >
-        <DataTable
-          rowKey={(i) => i.id}
-          rows={rows}
-          cols={[
-            {
-              label: "Head",
-              cell: (i) => (
-                <span>
-                  <b className="text-primary">{i.head}</b>
-                  <span className="block font-mono text-xs text-muted-foreground">{i.id}</span>
-                </span>
-              ),
-              primary: true,
-            },
-            ...(kind === "Student"
-              ? [
-                  { label: "Student ID", cell: (i: Income) => <StudentIdLink id={i.studentId} /> },
-                  { label: "Qty", cell: (i: Income) => i.qty },
-                ]
-              : [{ label: "Received by", cell: (i: Income) => i.receivedBy }]),
-            { label: "Date", cell: (i) => fmtDate(i.date) },
-            { label: "Campus", cell: (i) => i.campus },
-            { label: "Mode", cell: (i) => i.account },
-            { label: "Amount", cell: (i) => <b>{taka(i.amount)}</b> },
-            { label: "Status", cell: (i) => <Pill tone={tone(i.status)}>{i.status}</Pill> },
-          ]}
-        />
-      </Card>
+        </Card>
+      </ServerEntries>
     </FinancePage>
   );
 }
@@ -824,7 +860,6 @@ function ApproveTable<T extends Income | Expense>({
   );
 }
 export function ApprovePage({ kind }: { kind: "incomes" | "expenses" }) {
-  useServerEntries();
   const all = useFinance((s) => s[kind]) as (Income | Expense)[];
   const [status, setStatus] = useState("Pending");
   const rows = all.filter((r) => !status || r.status === status);
@@ -834,39 +869,40 @@ export function ApprovePage({ kind }: { kind: "incomes" | "expenses" }) {
       title={kind === "incomes" ? "Approve Income" : "Approve Expense"}
       subtitle="Maker–checker: money enters the books only after someone other than the entry person approves it."
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <StatCard
-          icon={kind === "incomes" ? ArrowDownLeft : ArrowUpRight}
-          label="Waiting for approval"
-          value={String(pending.length)}
-          tone="brand"
-        />
-        <StatCard
-          icon={Wallet}
-          label="Waiting amount"
-          value={taka(pending.reduce((a, r) => a + r.amount, 0))}
-        />
-      </div>
-      <Card
-        title="Entries"
-        action={
-          <FilterSelect
-            value={status}
-            onChange={setStatus}
-            options={["Pending", "Approved", "Rejected"]}
-            placeholder="All status"
+      <ServerEntries>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <StatCard
+            icon={kind === "incomes" ? ArrowDownLeft : ArrowUpRight}
+            label="Waiting for approval"
+            value={String(pending.length)}
+            tone="brand"
           />
-        }
-      >
-        <ApproveTable kind={kind} rows={rows} />
-      </Card>
+          <StatCard
+            icon={Wallet}
+            label="Waiting amount"
+            value={taka(pending.reduce((a, r) => a + r.amount, 0))}
+          />
+        </div>
+        <Card
+          title="Entries"
+          action={
+            <FilterSelect
+              value={status}
+              onChange={setStatus}
+              options={["Pending", "Approved", "Rejected"]}
+              placeholder="All status"
+            />
+          }
+        >
+          <ApproveTable kind={kind} rows={rows} />
+        </Card>
+      </ServerEntries>
     </FinancePage>
   );
 }
 
 // ===================== Expenses =====================
 export function AddExpensePage() {
-  useServerEntries();
   const me = useEmployee(),
     campuses = useCampuses();
   const heads = useFinance((s) => s.expenseHeads).filter((h) => h.active);
@@ -917,96 +953,108 @@ export function AddExpensePage() {
       title="Add Expense"
       subtitle="Every payment the school makes. It is deducted from the account after approval."
     >
-      <Card title="New expense">
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            <DateField label="Date" value={date} onChange={setDate} />
-            <Sel
-              label="Expense head *"
-              value={head}
-              onChange={(v) => {
-                setHead(v);
-                setSub("");
-              }}
-              options={heads.filter((h) => !h.parent).map((h) => h.name)}
-            />
-            <Sel
-              label="Sub expense head"
-              value={sub}
-              onChange={setSub}
-              options={subs}
-              placeholder={subs.length ? "Select" : "No sub head"}
-            />
-            <Txt
-              label="Expense type"
-              value={type}
-              onChange={setType}
-              placeholder="e.g. Monthly bill"
-            />
-            <Txt label="Expense to *" value={to} onChange={setTo} placeholder="Paid to" />
-            <Sel
-              label="Campus"
-              value={campus}
-              onChange={setCampus}
-              options={campuses}
-              placeholder=""
-            />
-            <Sel label="Payment mode *" value={account} onChange={setAccount} options={ACCOUNTS} />
-            <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={10} />
-          </div>
-          <Txt label="Description" value={desc} onChange={setDesc} max={200} />
-          <Sure v={sure} set={setSure} />
-          <button type="button" onClick={submit} className={btn}>
-            Add
-          </button>
-        </div>
-      </Card>
-      <Card title={`Expenses (${rows.length}) · ${taka(rows.reduce((a, e) => a + e.amount, 0))}`}>
-        <div className="mb-3">
-          <Range from={from} to={toD} setFrom={setFrom} setTo={setToD}>
-            <label className={lbl}>
-              Head
-              <FilterSelect
-                value={fHead}
-                onChange={setFHead}
+      <ServerEntries>
+        <Card title="New expense">
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              <DateField label="Date" value={date} onChange={setDate} />
+              <Sel
+                label="Expense head *"
+                value={head}
+                onChange={(v) => {
+                  setHead(v);
+                  setSub("");
+                }}
                 options={heads.filter((h) => !h.parent).map((h) => h.name)}
-                placeholder="All expense heads"
               />
-            </label>
-          </Range>
-        </div>
-        <DataTable
-          rowKey={(e) => e.id}
-          rows={rows}
-          cols={[
-            {
-              label: "Head",
-              cell: (e) => (
-                <span>
-                  <b className="text-primary">{e.head}</b>
-                  <span className="block text-xs text-muted-foreground">{e.subHead || "—"}</span>
-                </span>
-              ),
-              primary: true,
-            },
-            { label: "Expense to", cell: (e) => e.to },
-            { label: "Type", cell: (e) => e.type || "—" },
-            { label: "Description", cell: (e) => e.description || "—" },
-            { label: "Date", cell: (e) => fmtDate(e.date) },
-            { label: "Campus", cell: (e) => e.campus },
-            { label: "Amount", cell: (e) => <b>{taka(e.amount)}</b> },
-            { label: "Mode", cell: (e) => e.account },
-            { label: "Status", cell: (e) => <Pill tone={tone(e.status)}>{e.status}</Pill> },
-          ]}
-        />
-      </Card>
+              <Sel
+                label="Sub expense head"
+                value={sub}
+                onChange={setSub}
+                options={subs}
+                placeholder={subs.length ? "Select" : "No sub head"}
+              />
+              <Txt
+                label="Expense type"
+                value={type}
+                onChange={setType}
+                placeholder="e.g. Monthly bill"
+              />
+              <Txt label="Expense to *" value={to} onChange={setTo} placeholder="Paid to" />
+              <Sel
+                label="Campus"
+                value={campus}
+                onChange={setCampus}
+                options={campuses}
+                placeholder=""
+              />
+              <Sel
+                label="Payment mode *"
+                value={account}
+                onChange={setAccount}
+                options={ACCOUNTS}
+              />
+              <Txt
+                label="Amount (৳) *"
+                type="number"
+                value={amount}
+                onChange={setAmount}
+                max={10}
+              />
+            </div>
+            <Txt label="Description" value={desc} onChange={setDesc} max={200} />
+            <Sure v={sure} set={setSure} />
+            <button type="button" onClick={submit} className={btn}>
+              Add
+            </button>
+          </div>
+        </Card>
+        <Card title={`Expenses (${rows.length}) · ${taka(rows.reduce((a, e) => a + e.amount, 0))}`}>
+          <div className="mb-3">
+            <Range from={from} to={toD} setFrom={setFrom} setTo={setToD}>
+              <label className={lbl}>
+                Head
+                <FilterSelect
+                  value={fHead}
+                  onChange={setFHead}
+                  options={heads.filter((h) => !h.parent).map((h) => h.name)}
+                  placeholder="All expense heads"
+                />
+              </label>
+            </Range>
+          </div>
+          <DataTable
+            rowKey={(e) => e.id}
+            rows={rows}
+            cols={[
+              {
+                label: "Head",
+                cell: (e) => (
+                  <span>
+                    <b className="text-primary">{e.head}</b>
+                    <span className="block text-xs text-muted-foreground">{e.subHead || "—"}</span>
+                  </span>
+                ),
+                primary: true,
+              },
+              { label: "Expense to", cell: (e) => e.to },
+              { label: "Type", cell: (e) => e.type || "—" },
+              { label: "Description", cell: (e) => e.description || "—" },
+              { label: "Date", cell: (e) => fmtDate(e.date) },
+              { label: "Campus", cell: (e) => e.campus },
+              { label: "Amount", cell: (e) => <b>{taka(e.amount)}</b> },
+              { label: "Mode", cell: (e) => e.account },
+              { label: "Status", cell: (e) => <Pill tone={tone(e.status)}>{e.status}</Pill> },
+            ]}
+          />
+        </Card>
+      </ServerEntries>
     </FinancePage>
   );
 }
 
 // ===================== Accounts =====================
 export function TransferPage() {
-  useServerEntries();
   const me = useEmployee(),
     list = useFinance((s) => s.transfers);
   const [date, setDate] = useState(today()),
@@ -1043,43 +1091,51 @@ export function TransferPage() {
       title="Amount Transfer"
       subtitle="Move money between Cash, Bank and Other. A transfer cannot exceed the balance."
     >
-      <BalanceCards />
-      <Card title="New transfer">
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-4">
-            <DateField label="Transfer date *" value={date} onChange={setDate} />
-            <Sel label="Transfer from *" value={from} onChange={setFrom} options={ACCOUNTS} />
-            <Sel
-              label="Transfer to *"
-              value={to}
-              onChange={setTo}
-              options={ACCOUNTS.filter((a) => a !== from)}
-            />
-            <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={10} />
+      <ServerEntries>
+        <BalanceCards />
+        <Card title="New transfer">
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-4">
+              <DateField label="Transfer date *" value={date} onChange={setDate} />
+              <Sel label="Transfer from *" value={from} onChange={setFrom} options={ACCOUNTS} />
+              <Sel
+                label="Transfer to *"
+                value={to}
+                onChange={setTo}
+                options={ACCOUNTS.filter((a) => a !== from)}
+              />
+              <Txt
+                label="Amount (৳) *"
+                type="number"
+                value={amount}
+                onChange={setAmount}
+                max={10}
+              />
+            </div>
+            <Txt label="Note" value={note} onChange={setNote} />
+            <Sure v={sure} set={setSure} />
+            <button type="button" onClick={submit} className={btn}>
+              Submit
+            </button>
           </div>
-          <Txt label="Note" value={note} onChange={setNote} />
-          <Sure v={sure} set={setSure} />
-          <button type="button" onClick={submit} className={btn}>
-            Submit
-          </button>
-        </div>
-      </Card>
-      <Card title="Transfers">
-        <div className="mb-3">
-          <Range from={f1} to={f2} setFrom={setF1} setTo={setF2} />
-        </div>
-        <DataTable
-          rowKey={(t) => t.id}
-          rows={rows}
-          cols={[
-            { label: "Date", cell: (t) => fmtDate(t.date), primary: true },
-            { label: "Transfer from", cell: (t) => t.from },
-            { label: "Transfer to", cell: (t) => t.to },
-            { label: "Amount", cell: (t) => <b>{taka(t.amount)}</b> },
-            { label: "Note", cell: (t) => t.note || "—" },
-          ]}
-        />
-      </Card>
+        </Card>
+        <Card title="Transfers">
+          <div className="mb-3">
+            <Range from={f1} to={f2} setFrom={setF1} setTo={setF2} />
+          </div>
+          <DataTable
+            rowKey={(t) => t.id}
+            rows={rows}
+            cols={[
+              { label: "Date", cell: (t) => fmtDate(t.date), primary: true },
+              { label: "Transfer from", cell: (t) => t.from },
+              { label: "Transfer to", cell: (t) => t.to },
+              { label: "Amount", cell: (t) => <b>{taka(t.amount)}</b> },
+              { label: "Note", cell: (t) => t.note || "—" },
+            ]}
+          />
+        </Card>
+      </ServerEntries>
     </FinancePage>
   );
 }
@@ -1786,113 +1842,125 @@ export function PurchaseBillPage() {
       title="Purchase Bill"
       subtitle="Supplier bills against purchase orders. Paying a bill deducts it from the chosen account."
     >
-      <Card title="Upload bill">
-        <form onSubmit={submit} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            <Txt label="PO number" value={po} onChange={setPo} max={30} />
-            <label className={lbl}>
-              Supplier name *
-              <input
-                list="bill-suppliers"
-                value={sup}
-                placeholder="Type to pick a saved vendor"
-                onChange={(e) => {
-                  const v = e.target.value.slice(0, 120);
-                  setSup(v);
-                  const m = vendors.find((x) => x.name === v);
-                  if (m && !contact) setContact(m.phone);
-                }}
-                className={inputCls}
+      <ServerEntries>
+        <Card title="Upload bill">
+          <form onSubmit={submit} className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              <Txt label="PO number" value={po} onChange={setPo} max={30} />
+              <label className={lbl}>
+                Supplier name *
+                <input
+                  list="bill-suppliers"
+                  value={sup}
+                  placeholder="Type to pick a saved vendor"
+                  onChange={(e) => {
+                    const v = e.target.value.slice(0, 120);
+                    setSup(v);
+                    const m = vendors.find((x) => x.name === v);
+                    if (m && !contact) setContact(m.phone);
+                  }}
+                  className={inputCls}
+                />
+                <datalist id="bill-suppliers">
+                  {vendors.map((x) => (
+                    <option key={x.id} value={x.name} />
+                  ))}
+                </datalist>
+                {payees.failed && (
+                  <span role="alert" className="block text-destructive">
+                    Saved vendors could not be loaded.{" "}
+                    <button
+                      type="button"
+                      onClick={() => void refreshPayees()}
+                      className="underline"
+                    >
+                      Try again
+                    </button>
+                  </span>
+                )}
+              </label>
+              <Txt
+                label="Contact"
+                value={contact}
+                onChange={setContact}
+                max={11}
+                placeholder="01XXXXXXXXX"
               />
-              <datalist id="bill-suppliers">
-                {vendors.map((x) => (
-                  <option key={x.id} value={x.name} />
-                ))}
-              </datalist>
-              {payees.failed && (
-                <span role="alert" className="block text-destructive">
-                  Saved vendors could not be loaded.{" "}
-                  <button type="button" onClick={() => void refreshPayees()} className="underline">
-                    Try again
-                  </button>
-                </span>
-              )}
-            </label>
-            <Txt
-              label="Contact"
-              value={contact}
-              onChange={setContact}
-              max={11}
-              placeholder="01XXXXXXXXX"
-            />
-            <Txt label="Bill number *" value={billNo} onChange={setBillNo} max={30} />
-            <DateField label="Bill date" value={date} onChange={setDate} />
-            <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={10} />
-            <label className={lbl}>
-              Bill image
-              <input
-                name="bill"
-                type="file"
-                accept="application/pdf,image/jpeg,image/png,image/webp"
-                onChange={(e) => setFile(e.target.files?.[0] ?? undefined)}
-                className={`${inputCls} py-2`}
+              <Txt label="Bill number *" value={billNo} onChange={setBillNo} max={30} />
+              <DateField label="Bill date" value={date} onChange={setDate} />
+              <Txt
+                label="Amount (৳) *"
+                type="number"
+                value={amount}
+                onChange={setAmount}
+                max={10}
               />
-            </label>
-            <label className={lbl}>
-              Expense head
-              <select value={head} onChange={(e) => setHead(e.target.value)} className={inputCls}>
-                <option value="">— Choose —</option>
-                {headNames.map((h) => (
-                  <option key={h}>{h}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <label className={lbl}>
-            Bill details & notes
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              maxLength={2000}
-              rows={3}
-              placeholder="Items, quantity, unit price, VAT, who ordered it…"
-              className={`${inputCls} h-auto py-2`}
-            />
-          </label>
-          {ai && (
-            <div className="space-y-2 rounded-2xl border border-accent/40 bg-accent/10 p-4 text-sm">
-              <p>
-                <b className="text-primary">Suggested head:</b> {ai.head || "No match"}{" "}
-                {ai.reason && <span className="text-muted-foreground">— {ai.reason}</span>}
-              </p>
-              <p>
-                <b className="text-primary">Summary:</b> {ai.summary}
-              </p>
-              {ai.missing.length ? (
-                <div>
-                  <b className="text-destructive">Missing details:</b>
-                  <ul className="ml-5 list-disc">
-                    {ai.missing.map((m) => (
-                      <li key={m}>{m}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <p className="text-success">No missing details found.</p>
-              )}
-              <p className="text-xs text-muted-foreground">
-                Checked against the bill rules of the school — please verify before saving.
-              </p>
+              <label className={lbl}>
+                Bill image
+                <input
+                  name="bill"
+                  type="file"
+                  accept="application/pdf,image/jpeg,image/png,image/webp"
+                  onChange={(e) => setFile(e.target.files?.[0] ?? undefined)}
+                  className={`${inputCls} py-2`}
+                />
+              </label>
+              <label className={lbl}>
+                Expense head
+                <select value={head} onChange={(e) => setHead(e.target.value)} className={inputCls}>
+                  <option value="">— Choose —</option>
+                  {headNames.map((h) => (
+                    <option key={h}>{h}</option>
+                  ))}
+                </select>
+              </label>
             </div>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <GhostBtn onClick={askCheck}>✦ Check bill</GhostBtn>
-            <button type="submit" className={btn}>
-              Upload
-            </button>
-          </div>
-        </form>
-      </Card>
+            <label className={lbl}>
+              Bill details & notes
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                maxLength={2000}
+                rows={3}
+                placeholder="Items, quantity, unit price, VAT, who ordered it…"
+                className={`${inputCls} h-auto py-2`}
+              />
+            </label>
+            {ai && (
+              <div className="space-y-2 rounded-2xl border border-accent/40 bg-accent/10 p-4 text-sm">
+                <p>
+                  <b className="text-primary">Suggested head:</b> {ai.head || "No match"}{" "}
+                  {ai.reason && <span className="text-muted-foreground">— {ai.reason}</span>}
+                </p>
+                <p>
+                  <b className="text-primary">Summary:</b> {ai.summary}
+                </p>
+                {ai.missing.length ? (
+                  <div>
+                    <b className="text-destructive">Missing details:</b>
+                    <ul className="ml-5 list-disc">
+                      {ai.missing.map((m) => (
+                        <li key={m}>{m}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <p className="text-success">No missing details found.</p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Checked against the bill rules of the school — please verify before saving.
+                </p>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <GhostBtn onClick={askCheck}>✦ Check bill</GhostBtn>
+              <button type="submit" className={btn}>
+                Upload
+              </button>
+            </div>
+          </form>
+        </Card>
+      </ServerEntries>
       <ServerFinance>
         <Card title={`Bills (${list.length})`}>
           <DataTable

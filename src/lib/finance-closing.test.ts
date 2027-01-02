@@ -4,6 +4,16 @@ import { seedStaff, staffFixture } from "./test-fixtures";
 vi.mock("./finance-fees.functions", async () =>
   (await import("./test-fee-server")).feeServerMock(),
 );
+// The opening balances come from the server: Cash 50,000 and Bank 250,000.
+vi.mock("./finance-state.functions", () => ({
+  loadFinanceStateFn: async () => ({
+    opening: { Cash: 50000, Bank: 250000, Other: 0 },
+    petty: [],
+    bills: [],
+    karz: [],
+    budgets: [],
+  }),
+}));
 const memory = new Map<string, string>();
 Object.assign(globalThis, {
   window: globalThis,
@@ -19,11 +29,6 @@ Object.assign(globalThis, {
 });
 beforeEach(() => {
   memory.clear();
-  // Opening balances are demo-free now, so this test writes its own: Cash 50,000 and Bank 250,000.
-  memory.set(
-    "rooh-finance-store-v1",
-    JSON.stringify({ opening: { Cash: 50000, Bank: 250000, Other: 0 } }),
-  );
   vi.resetModules();
 });
 
@@ -34,6 +39,7 @@ async function setup() {
     staffFixture("EMP-014", "accountant"),
   ]);
   const store = await import("./finance-store");
+  await store.loadServerFinance();
   return { ...store, ...hr };
 }
 
