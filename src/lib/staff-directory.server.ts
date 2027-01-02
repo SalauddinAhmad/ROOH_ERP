@@ -215,6 +215,13 @@ export async function setStaffLoginActive(
 
   const { db } = getDb();
   return db.transaction(async (tx) => {
+    // The same lock as the Settings login screen: two people cannot disable each other at once.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('st_list:login'))`);
+    const [me] = await tx
+      .select({ loginActive: employees.loginActive })
+      .from(employees)
+      .where(eq(employees.employeeId, actor.employeeId));
+    if (me && !me.loginActive) return { ok: false as const, message: "Your login is not active" };
     await tx
       .update(employees)
       .set({ loginActive: active, authVersion: sql`${employees.authVersion} + 1` })

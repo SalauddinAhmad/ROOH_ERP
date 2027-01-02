@@ -20,13 +20,35 @@ export type WriteOutcome =
   | { kind: "saved"; result: Extract<CanteenResult, { ok: true }> }
   | { kind: "refused" | "replayed" | "unconfirmed"; message: string };
 
-export async function writeOnce(
+/** Writes still waiting for an answer, per key store and details. */
+const inFlight = new WeakMap<KeyStore, Map<string, Promise<WriteOutcome>>>();
+
+/**
+ * A second call with the same details while the first is still waiting (a double click) is the same
+ * write: both get the first one's answer and the server is asked once.
+ */
+export function writeOnce(
   keys: KeyStore,
   details: unknown,
   call: (key: string) => Promise<CanteenResult>,
   newKey: () => string,
 ): Promise<WriteOutcome> {
   const text = JSON.stringify(details);
+  const waiting = inFlight.get(keys) ?? new Map<string, Promise<WriteOutcome>>();
+  inFlight.set(keys, waiting);
+  const running = waiting.get(text);
+  if (running) return running;
+  const attempt = send(keys, text, call, newKey).finally(() => waiting.delete(text));
+  waiting.set(text, attempt);
+  return attempt;
+}
+
+async function send(
+  keys: KeyStore,
+  text: string,
+  call: (key: string) => Promise<CanteenResult>,
+  newKey: () => string,
+): Promise<WriteOutcome> {
   const key = keys.get(text) ?? newKey();
   keys.set(text, key);
   let r: CanteenResult;

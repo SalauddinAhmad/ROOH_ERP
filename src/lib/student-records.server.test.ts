@@ -101,6 +101,30 @@ describe("student records on the server", () => {
     ).toEqual({ ok: false, message: "Student not found" });
   });
 
+  it("never moves a student to Alumni by saving: only an approved exit does", async () => {
+    const { saveStudentRecord } = await import("./student-records.server");
+    const alumni = { status: "Alumni" };
+    expect(
+      await saveStudentRecord("update", "RIS-2026-001", json(rec(alumni)), admin),
+    ).toMatchObject({ ok: true });
+    expect(
+      await saveStudentRecord(
+        "admit",
+        "RIS-2026-050",
+        json(rec({ ...alumni, id: "RIS-2026-050" })),
+        admin,
+      ),
+    ).toMatchObject({ ok: true });
+    const rows = await pg.query(
+      `SELECT student_id, status, profile->>'status' AS saved FROM students
+       WHERE student_id IN ('RIS-2026-001','RIS-2026-050') ORDER BY student_id`,
+    );
+    expect(rows.rows).toEqual([
+      { student_id: "RIS-2026-001", status: "Active", saved: "Active" },
+      { student_id: "RIS-2026-050", status: "Active", saved: "Active" },
+    ]);
+  });
+
   it("refuses a record whose ID does not match the request", async () => {
     const { saveStudentRecord } = await import("./student-records.server");
     expect(

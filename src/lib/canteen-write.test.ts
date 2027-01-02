@@ -52,6 +52,29 @@ describe("canteen writes", () => {
     expect(server.saved.size).toBe(2);
   });
 
+  it("a double click while the first is still waiting is one write with one answer", async () => {
+    const keys = memory();
+    const server = till();
+    let calls = 0;
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    const slow = async (key: string) => {
+      calls++;
+      await held;
+      return server.call(key);
+    };
+    const first = writeOnce(keys, tea, slow, newKey);
+    const second = writeOnce(keys, tea, slow, newKey);
+    release();
+    const [a, b] = await Promise.all([first, second]);
+    expect([a.kind, b.kind]).toEqual(["saved", "saved"]);
+    expect(calls).toBe(1);
+    expect(server.saved.size).toBe(1);
+    // Once answered, the same basket is a genuine next sale.
+    expect((await writeOnce(keys, tea, server.call, newKey)).kind).toBe("saved");
+    expect(server.saved.size).toBe(2);
+  });
+
   it("uses a new key after a refusal and for different details", async () => {
     const keys = memory();
     const used: string[] = [];

@@ -556,12 +556,26 @@ export async function editItem(
   d: { title: string; category: string; price: number; qty: number; seenQty: number },
 ): Promise<SprResult> {
   return write(actor, async (tx) => {
+    // The same lock addItem takes, before the row lock: one active item per title.
+    await lock(tx, "library_catalogue");
     const item = await lockItem(tx, id);
     if (!item) return deny("Item not found");
     if (item.qty !== d.seenQty)
       return deny("The stock changed while you were editing. Close this and open the item again.");
     const problem = itemProblem(d, await onLoan(tx, id));
     if (problem) return deny(problem);
+    const [same] = await tx
+      .select({ id: libraryItems.id })
+      .from(libraryItems)
+      .where(
+        and(
+          sameText(libraryItems.title, d.title),
+          isNull(libraryItems.archivedAt),
+          ne(libraryItems.id, id),
+        ),
+      )
+      .limit(1);
+    if (same) return deny(`This title is already in the library (${same.id})`);
     const next = {
       title: d.title.trim(),
       category: d.category.trim(),

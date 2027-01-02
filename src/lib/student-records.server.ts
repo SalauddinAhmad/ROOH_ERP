@@ -68,20 +68,22 @@ export async function saveStudentRecord(
     // A new Student ID has no row to lock, so two admissions queue on the ID itself.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"student:" + id}))`);
     const [existing] = await tx
-      .select({ studentId: students.studentId })
+      .select({ studentId: students.studentId, status: students.status })
       .from(students)
       .where(eq(students.studentId, id))
       .for("update");
     if (mode === "admit" && existing) return deny("This student ID already exists");
     if (mode === "update" && !existing) return deny("Student not found");
+    // Only an approved exit (two people) moves a student to Alumni, so a save never changes status.
+    const status = existing ? existing.status : "Active";
     const values = {
       name: `${rec.firstName} ${rec.lastName}`.trim(),
       className: rec.className || null,
       section: rec.section || null,
-      status: rec.status,
+      status,
       guardianName: rec.fatherName || null,
       guardianPhone: rec.fatherPhone || null,
-      profile: rec,
+      profile: { ...rec, status },
       updatedAt: new Date(),
     };
     if (existing) await tx.update(students).set(values).where(eq(students.studentId, id));
@@ -91,7 +93,7 @@ export async function saveStudentRecord(
       action: existing ? "students.updated" : "students.admitted",
       entity: "students",
       entityId: id,
-      details: { status: rec.status, className: rec.className, section: rec.section },
+      details: { status, className: rec.className, section: rec.section },
     });
     // Admitting from an application marks that application Admitted in the same transaction.
     const fromForm: unknown = rec["fromForm"];

@@ -248,6 +248,26 @@ describe("Library", () => {
     expect(await server.removeItem(teacher, "nope")).toMatchObject({ message: "Item not found" });
   });
 
+  it("refuses renaming an item onto another active title", async () => {
+    const added = await server.addItem(teacher, {
+      title: "Second Reader",
+      category: "Books",
+      price: 50,
+      qty: 1,
+      idempotencyKey: "add-second-reader",
+    });
+    const id = idOf(added);
+    const edit = { title: "  qaida book ", category: "Books", price: 50, qty: 1, seenQty: 1 };
+    expect(await server.editItem(teacher, id, edit)).toMatchObject({
+      message: `This title is already in the library (${item})`,
+    });
+    // Keeping its own title is not a duplicate.
+    expect(await server.editItem(teacher, id, { ...edit, title: "SECOND READER" })).toMatchObject({
+      ok: true,
+    });
+    expect(await server.removeItem(teacher, id)).toMatchObject({ ok: true });
+  });
+
   it("refuses an edit made from an older stock figure", async () => {
     // Opened at 5 copies, before the sale of 2: saving it would put the sold copies back.
     const stale = { title: "Qaida Book", category: "Books", price: 130, qty: 5, seenQty: 5 };

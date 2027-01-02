@@ -604,6 +604,13 @@ export function saveStaffLogin(
       passwordGiven: input.password !== "",
     },
     async (tx, actorId) => {
+      // Login writes go one at a time, so two people cannot disable each other at the same moment.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('st_list:login'))`);
+      const [me] = await tx
+        .select({ loginActive: employees.loginActive })
+        .from(employees)
+        .where(eq(employees.employeeId, actorId));
+      if (!me?.loginActive) refuse("Your login is not active");
       const [target] = await tx
         .select({
           employeeId: employees.employeeId,
