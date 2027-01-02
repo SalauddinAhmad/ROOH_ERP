@@ -1,5 +1,5 @@
 // Finance & Accounts pages (income, expenses, accounts, budget, Karz-e-Hassana). Same blocks as every section.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   ArrowDownLeft,
@@ -1877,14 +1877,19 @@ export function MakeBudgetPage() {
     [campus, setCampus] = useState(campuses[0] ?? ""),
     [date, setDate] = useState(today());
   const [lines, setLines] = useState<BudgetLine[]>([blank()]),
-    [sure, setSure] = useState(false);
+    [sure, setSure] = useState(false),
+    [busy, setBusy] = useState(false);
+  // A ref, because a second click can arrive before the buttons are drawn as disabled.
+  const saving = useRef(false);
   const upd = (i: number, p: Partial<BudgetLine>) =>
     setLines((x) => x.map((l, j) => (j === i ? { ...l, ...p } : l)));
   const save = async (status: "Draft" | "Submitted") => {
-    if (!me) return;
+    if (!me || saving.current) return;
     if (!program.trim()) return void toast.error("Write the program name");
     if (status === "Submitted" && !sure)
       return void toast.error("Please tick “Are you sure to submit?”");
+    saving.current = true;
+    setBusy(true);
     if (
       await okAsync(
         saveBudget({
@@ -1903,6 +1908,8 @@ export function MakeBudgetPage() {
       setLines([blank()]);
       setSure(false);
     }
+    saving.current = false;
+    setBusy(false);
   };
   return (
     <FinancePage
@@ -1977,8 +1984,10 @@ export function MakeBudgetPage() {
         </button>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Sure v={sure} set={setSure} />
-          <GhostBtn onClick={() => save("Draft")}>Save draft</GhostBtn>
-          <button type="button" onClick={() => save("Submitted")} className={btn}>
+          <GhostBtn disabled={busy} onClick={() => save("Draft")}>
+            Save draft
+          </GhostBtn>
+          <button type="button" disabled={busy} onClick={() => save("Submitted")} className={btn}>
             Save & Submit
           </button>
         </div>

@@ -888,6 +888,7 @@ export const budgets = pgTable(
       .notNull()
       .references(() => employees.employeeId),
     decidedBy: text("decided_by").references(() => employees.employeeId),
+    idempotencyKey: text("idempotency_key").unique(),
     ...stamps,
   },
   (t) => [

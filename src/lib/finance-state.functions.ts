@@ -20,6 +20,12 @@ const BUDGET_INPUT = z.object({
   campus: z.string().max(120),
   day: DAY,
   lines: z.array(BUDGET_LINE).max(200),
+  idempotencyKey: z
+    .string()
+    .min(8)
+    .max(80)
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .optional(),
 });
 
 export const loadFinanceStateFn = createServerFn({ method: "GET" })

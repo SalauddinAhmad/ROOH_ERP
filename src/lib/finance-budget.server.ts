@@ -1,13 +1,14 @@
 // Server-only: departmental budgets. A budget is a plan, not money, so no ledger row is written; the
 // approval rules are the same as the browser's and are checked here under a row lock. Callers must
 // already be signed in (see finance-state.functions.ts).
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import { auditLog, budgets } from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
 import { serverPermsOf } from "./hr-store";
 import { getLatestClosedMonth } from "./finance-controls.server";
 import { isDateLocked } from "./finance-controls-rules";
+import { REPLAY_MISMATCH } from "./idempotency-rules";
 import {
   budgetDecideProblem,
   budgetEditProblem,
@@ -17,7 +18,9 @@ import {
   type BudgetStatus,
 } from "./finance-budget-rules";
 
-export type BudgetResult = { ok: true; id?: string } | { ok: false; message: string };
+export type BudgetResult =
+  /** `status` is set when a repeated request found the budget it had already created. */
+  { ok: true; id?: string; status?: BudgetStatus } | { ok: false; message: string };
 
 export interface BudgetInput {
   id?: string | undefined;
@@ -26,7 +29,12 @@ export interface BudgetInput {
   campus: string;
   day: string;
   lines: BudgetLineInput[];
+  /** One per new budget on the screen, so a double click or a retry creates it once. */
+  idempotencyKey?: string | undefined;
 }
+
+const sameLines = (lines: BudgetLineInput[]) =>
+  JSON.stringify(lines.map((l) => [l.purpose.trim(), l.unit, l.qty, l.details, l.remark]));
 
 const PERIOD_CLOSED = "This accounting period is closed";
 const NO_PERMISSION = "You do not have permission to enter money";
@@ -45,6 +53,23 @@ export async function saveBudget(
 
   const { db } = getDb();
   return db.transaction(async (tx) => {
+    const key = input.id ? undefined : input.idempotencyKey;
+    if (key) {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"budget_save:" + key}))`);
+      const [first] = await tx.select().from(budgets).where(eq(budgets.idempotencyKey, key));
+      if (first) {
+        const same =
+          first.byId === actor.employeeId &&
+          first.program === input.program.trim() &&
+          first.guests === input.guests &&
+          first.campus === input.campus.trim() &&
+          first.day === input.day &&
+          sameLines(first.lines as BudgetLineInput[]) === sameLines(input.lines);
+        return same
+          ? { ok: true as const, id: first.id, status: first.status as BudgetStatus }
+          : { ok: false as const, message: REPLAY_MISMATCH };
+      }
+    }
     const id = input.id ?? newId;
     const [existing] = await tx
       .select({ status: budgets.status, byId: budgets.byId })
@@ -68,7 +93,13 @@ export async function saveBudget(
     if (existing) {
       await tx.update(budgets).set(row).where(eq(budgets.id, id));
     } else {
-      await tx.insert(budgets).values({ ...row, id, status: "Draft", byId: actor.employeeId });
+      await tx.insert(budgets).values({
+        ...row,
+        id,
+        status: "Draft",
+        byId: actor.employeeId,
+        idempotencyKey: key ?? null,
+      });
     }
     await tx.insert(auditLog).values({
       actorId: actor.employeeId,

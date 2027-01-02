@@ -34,6 +34,11 @@ vi.mock("./finance-entries.functions", () => ({
   listTransfersFn: async () => [],
 }));
 vi.mock("./finance-state.functions", () => ({
+  saveBudgetFn: async (args: { data: { idempotencyKey?: string } }) => ({
+    ...(await server("budget-save")(args)),
+    id: "BG-1",
+  }),
+  submitBudgetFn: server("budget-submit"),
   loadFinanceStateFn: async () => ({
     opening: { Cash: 0, Bank: 0, Other: 0 },
     petty: [],
@@ -119,5 +124,25 @@ describe("finance store idempotency keys", () => {
     await submitServerExpense(expense as never);
     expect(calls.filter((c) => c.fn === "money-create")).toHaveLength(2);
     expect(calls[0]!.key).not.toBe(calls[1]!.key);
+  });
+
+  it("a budget keeps its key until it is both saved and sent", async () => {
+    const { saveBudget } = await import("./finance-store");
+    const budget = {
+      program: "Sports day",
+      guests: 5,
+      campus: "Uttara",
+      date: "2026-02-01",
+      lines: [{ purpose: "Food", unit: 100, qty: 5, details: "", remark: "" }],
+      submit: true,
+    };
+    state.next = [{ ok: true }, { ok: true, message: "throw" }];
+    expect((await saveBudget(budget)).ok).toBe(false);
+    expect((await saveBudget(budget)).ok).toBe(true);
+    const saves = calls.filter((c) => c.fn === "budget-save");
+    expect(saves[1]!.key).toBe(saves[0]!.key);
+    expect(saves[0]!.key).toMatch(/^[0-9a-f]{32}$/);
+    await saveBudget(budget);
+    expect(calls.filter((c) => c.fn === "budget-save")[2]!.key).not.toBe(saves[0]!.key);
   });
 });

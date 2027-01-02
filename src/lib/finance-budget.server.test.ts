@@ -98,4 +98,26 @@ describe("budget approval on the server", () => {
     );
     expect(bad).toMatchObject({ ok: false });
   });
+
+  it("a double click or a retry creates one budget, and changed details are refused", async () => {
+    const { saveBudget } = await import("./finance-budget.server");
+    const day = await todayIso();
+    const base = {
+      program: "Picnic",
+      guests: 10,
+      campus: "Uttara",
+      day,
+      lines: [line],
+      idempotencyKey: "budget-key-0001",
+    };
+    const [a, b] = await Promise.all([
+      saveBudget(base, maker, "BG-a"),
+      saveBudget(base, maker, "BG-b"),
+    ]);
+    expect(a).toMatchObject({ ok: true });
+    expect(b).toMatchObject({ ok: true, id: (a as { id: string }).id, status: "Draft" });
+    expect(await saveBudget({ ...base, guests: 11 }, maker, "BG-c")).toMatchObject({ ok: false });
+    const rows = await pg.query(`SELECT id FROM budgets WHERE program = 'Picnic'`);
+    expect(rows.rows).toHaveLength(1);
+  });
 });

@@ -750,20 +750,29 @@ export async function saveBudget(b: {
 }): Promise<R> {
   const refused = budgetLinesProblem(b.lines);
   if (refused) return fail(refused);
+  const data = {
+    id: b.id,
+    program: b.program,
+    guests: b.guests,
+    campus: b.campus,
+    day: b.date,
+    lines: b.lines,
+  };
+  const fingerprint = "budget-save|" + JSON.stringify(data);
   return writeThenReload(async () => {
     const saved = await saveBudgetFn({
-      data: {
-        id: b.id,
-        program: b.program,
-        guests: b.guests,
-        campus: b.campus,
-        day: b.date,
-        lines: b.lines,
-      },
+      data: b.id ? data : { ...data, idempotencyKey: keyFor(fingerprint) },
     });
-    if (!saved.ok || !b.submit) return saved;
+    // The key is kept while a saved draft still has to be sent, so a retry finds that draft.
+    if (!saved.ok || !b.submit) {
+      pendingKeys.delete(fingerprint);
+      return saved;
+    }
     if (!saved.id) return { ok: false, message: "Budget saved but could not be submitted" };
-    return submitBudgetFn({ data: { id: saved.id } });
+    const alreadySent = saved.status !== undefined && saved.status !== "Draft";
+    const sent = alreadySent ? saved : await submitBudgetFn({ data: { id: saved.id } });
+    if (sent.ok) pendingKeys.delete(fingerprint);
+    return sent;
   });
 }
 
