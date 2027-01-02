@@ -281,6 +281,13 @@
       "when": 1798889910342,
       "tag": "0039_promoted_profile_repair",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798890899554,
+      "tag": "0040_swift_star_brand",
+      "breakpoints": true
     }
   ]
 }

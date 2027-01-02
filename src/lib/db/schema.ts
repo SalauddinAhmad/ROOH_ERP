@@ -3112,3 +3112,232 @@ export const academicMeetings = pgTable(
   },
   (t) => [check("academic_meetings_items_ck", sql`jsonb_typeof(${t.items}) = 'array'`)],
 );
+
+// ---------- Hifz/Arabic SPR, ECA clubs and Library (spr.server.ts) ----------
+
+/** One Hifz or Arabic halaqa. Removing archives it; one with history cannot be removed. */
+export const sprHalaqas = pgTable(
+  "spr_halaqas",
+  {
+    id: text("id").primaryKey(),
+    program: text("program").notNull(),
+    number: text("halaqa_number").notNull(),
+    room: text("room").notNull(),
+    startDate: date("start_date").notNull(),
+    ostadId: text("ostad_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("spr_halaqas_number_uq")
+      .on(t.program, sql`lower(${t.number})`)
+      .where(sql`${t.archivedAt} is null`),
+    check("spr_halaqas_program_ck", sql`${t.program} in ('Hifz','Arabic')`),
+  ],
+);
+
+/** A student is in at most one halaqa per program. Leaving sets removedAt. */
+export const sprHalaqaMembers = pgTable(
+  "spr_halaqa_members",
+  {
+    halaqaId: text("halaqa_id")
+      .notNull()
+      .references(() => sprHalaqas.id),
+    program: text("program").notNull(),
+    studentId: text("student_id")
+      .notNull()
+      .references(() => students.studentId),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    ...stamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.halaqaId, t.studentId] }),
+    uniqueIndex("spr_halaqa_members_one_uq")
+      .on(t.program, t.studentId)
+      .where(sql`${t.removedAt} is null`),
+  ],
+);
+
+/** Term or month target of one student. An emptied target is kept as ''. */
+export const sprTargets = pgTable(
+  "spr_targets",
+  {
+    halaqaId: text("halaqa_id")
+      .notNull()
+      .references(() => sprHalaqas.id),
+    period: text("period").notNull(),
+    studentId: text("student_id")
+      .notNull()
+      .references(() => students.studentId),
+    target: text("target").notNull(),
+    ...stamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.halaqaId, t.period, t.studentId] }),
+    index("spr_targets_student_idx").on(t.studentId),
+  ],
+);
+
+/** Daily progress of one halaqa and date. A re-submitted day archives the earlier version. */
+export const sprDailyLogs = pgTable(
+  "spr_daily_logs",
+  {
+    id: text("id").primaryKey(),
+    halaqaId: text("halaqa_id")
+      .notNull()
+      .references(() => sprHalaqas.id),
+    date: date("log_date").notNull(),
+    term: text("term").notNull(),
+    rows: jsonb("rows").notNull(),
+    savedBy: text("saved_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("spr_daily_logs_day_uq")
+      .on(t.halaqaId, t.date)
+      .where(sql`${t.archivedAt} is null`),
+    check("spr_daily_logs_rows_ck", sql`jsonb_typeof(${t.rows}) = 'object'`),
+  ],
+);
+
+export const ecaClubs = pgTable(
+  "eca_clubs",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    ...stamps,
+  },
+  (t) => [uniqueIndex("eca_clubs_name_uq").on(sql`lower(${t.name})`)],
+);
+
+/** Club membership of one student for one session. Leaving sets active = false. */
+export const ecaMembers = pgTable(
+  "eca_members",
+  {
+    clubId: text("club_id")
+      .notNull()
+      .references(() => ecaClubs.id),
+    studentId: text("student_id")
+      .notNull()
+      .references(() => students.studentId),
+    session: text("session").notNull(),
+    since: date("since").notNull(),
+    active: boolean("active").notNull().default(true),
+    ...stamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.clubId, t.studentId, t.session] }),
+    index("eca_members_student_idx").on(t.studentId),
+  ],
+);
+
+/** qty is every copy the library owns, including those on loan. */
+export const libraryItems = pgTable(
+  "library_items",
+  {
+    id: text("id").primaryKey(),
+    title: text("title").notNull(),
+    category: text("category").notNull(),
+    qty: integer("qty").notNull(),
+    price: numeric("price", { precision: 12, scale: 2 }).notNull(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    ...stamps,
+  },
+  (t) => [
+    check("library_items_qty_ck", sql`${t.qty} >= 0`),
+    check("library_items_price_ck", sql`${t.price} >= 0`),
+  ],
+);
+
+/** Items the Store sends to the library. Approving adds them to stock. */
+export const libraryReceipts = pgTable(
+  "library_receipts",
+  {
+    id: text("id").primaryKey(),
+    itemName: text("item_name").notNull(),
+    category: text("category").notNull(),
+    campus: text("campus").notNull(),
+    qty: integer("qty").notNull(),
+    price: numeric("price", { precision: 12, scale: 2 }).notNull(),
+    status: text("status").notNull().default("Pending"),
+    date: date("receipt_date").notNull(),
+    createdBy: text("created_by").references(() => employees.employeeId),
+    approvedBy: text("approved_by").references(() => employees.employeeId),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    itemId: text("item_id").references(() => libraryItems.id),
+    ...stamps,
+  },
+  (t) => [
+    check("library_receipts_qty_ck", sql`${t.qty} > 0`),
+    check("library_receipts_price_ck", sql`${t.price} >= 0`),
+    check("library_receipts_status_ck", sql`${t.status} in ('Pending','Approved')`),
+    check(
+      "library_receipts_maker_checker_ck",
+      sql`${t.approvedBy} is null or ${t.createdBy} is null or ${t.approvedBy} <> ${t.createdBy}`,
+    ),
+  ],
+);
+
+export const librarySales = pgTable(
+  "library_sales",
+  {
+    id: text("id").primaryKey(),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => libraryItems.id),
+    buyerId: text("buyer_id")
+      .notNull()
+      .references(() => students.studentId),
+    qty: integer("qty").notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    date: date("sale_date").notNull(),
+    soldBy: text("sold_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+    ...stamps,
+  },
+  (t) => [
+    check("library_sales_qty_ck", sql`${t.qty} > 0`),
+    index("library_sales_buyer_idx").on(t.buyerId),
+  ],
+);
+
+/** A loan. personId is a Student ID or an Employee ID, as `kind` says. */
+export const libraryIssues = pgTable(
+  "library_issues",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(),
+    personId: text("person_id").notNull(),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => libraryItems.id),
+    qty: integer("qty").notNull(),
+    issueDate: date("issue_date").notNull(),
+    dueDate: date("due_date").notNull(),
+    returnedOn: date("returned_on"),
+    fine: numeric("fine", { precision: 12, scale: 2 }).notNull().default("0"),
+    /** What the late-fine rule gave on the day of return; `fine` is what staff charged. */
+    ruleFine: numeric("rule_fine", { precision: 12, scale: 2 }).notNull().default("0"),
+    issuedBy: text("issued_by")
+      .notNull()
+      .references(() => employees.employeeId),
+    returnedBy: text("returned_by").references(() => employees.employeeId),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+    ...stamps,
+  },
+  (t) => [
+    check("library_issues_kind_ck", sql`${t.kind} in ('Student','Teacher')`),
+    check("library_issues_qty_ck", sql`${t.qty} > 0`),
+    check("library_issues_due_ck", sql`${t.dueDate} >= ${t.issueDate}`),
+    check("library_issues_fine_ck", sql`${t.fine} >= 0 and ${t.ruleFine} >= 0`),
+    index("library_issues_item_idx").on(t.itemId),
+    index("library_issues_person_idx").on(t.personId),
+  ],
+);
