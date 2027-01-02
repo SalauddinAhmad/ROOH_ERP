@@ -22,7 +22,7 @@ vi.mock("@/lib/calendar-client", () => ({
   ),
   useCalendarItems: () => ({ items: [], loaded: false }),
 }));
-vi.mock("@/components/app/workflow-ui", () => ({ ChairmanPanels: () => null }));
+vi.mock("@/components/app/workflow-overview-ui", () => ({ ChairmanPanels: () => null }));
 
 const { AdminDashboard } = await import("../components/app/AdminDashboard");
 const page = () => renderToStaticMarkup(createElement(AdminDashboard));

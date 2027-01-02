@@ -28,7 +28,7 @@ import { TERMS, type Term } from "@/lib/academic-store";
 import { fmtDate } from "@/lib/portal-data";
 import { useClassTasks } from "@/lib/academic-tasks-client";
 import { removeDiaryEntry, sendDiaryEntry, useClassDiary } from "@/lib/academic-class-work-client";
-import { autoComplete } from "@/lib/workflow-store";
+import { syncTasks } from "@/lib/workflow-client";
 import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/academics/diary")({
@@ -73,7 +73,7 @@ function DiaryPage() {
       note: d.note,
     });
     if (!res.ok) return void toast.error(res.message);
-    const n = d.date ? autoComplete(d.date, { diaryWritten: true }) : 0;
+    const n = await syncTasks();
     toast.success(`Diary entry added — guardians can see it${n ? " · My Day task done" : ""}`);
     setKey((k) => k + 1);
     reload();

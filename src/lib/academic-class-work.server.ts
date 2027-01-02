@@ -455,18 +455,6 @@ export async function listDiaryForGuardian(studentId: string): Promise<DiaryOut[
   return rows.map((r) => diaryOut(r, names));
 }
 
-/** Whether any diary note exists for the date. The daily task list uses this to tick "diary written". */
-export async function diaryWrittenOn(actor: StaffIdentity, date: string): Promise<boolean> {
-  if (!canRead(actor)) return false;
-  const { db } = getDb();
-  const [hit] = await db
-    .select({ id: academicDiary.id })
-    .from(academicDiary)
-    .where(and(eq(academicDiary.entryDate, date), isNull(academicDiary.archivedAt)))
-    .limit(1);
-  return !!hit;
-}
-
 // ---------- Project groups ----------
 
 /**

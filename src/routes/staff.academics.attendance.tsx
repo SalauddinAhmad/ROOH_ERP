@@ -13,7 +13,7 @@ import { DateField } from "@/components/app/DateField";
 import { FilterSelect, GhostBtn } from "@/components/app/forms";
 import { fullName } from "@/lib/student-store";
 import { fetchRegister, saveRegister } from "@/lib/academic-records-client";
-import { autoComplete } from "@/lib/workflow-store";
+import { syncTasks } from "@/lib/workflow-client";
 import { TERMS, attendanceStats, classKey, type Mark } from "@/lib/academic-store";
 import { dayOf } from "@/lib/academic-rules";
 import { today } from "@/lib/dates";
@@ -60,7 +60,7 @@ function AttendancePage() {
     const res = await saveRegister(pick.cls, pick.sec, date, special, marks);
     if (!res.ok) return void toast.error(res.message);
     setSavedKey(key);
-    const n = autoComplete(date, { attendanceTaken: true });
+    const n = await syncTasks();
     toast.success(`Attendance saved — ${st.pct}% present${n ? " · My Day task done" : ""}`);
   };
   return (

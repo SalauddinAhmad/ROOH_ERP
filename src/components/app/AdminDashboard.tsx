@@ -38,7 +38,7 @@ import { ServerState } from "./settings-ui";
 import { useCalendarItems } from "@/lib/calendar-client";
 import { useFront } from "@/lib/front-client";
 import { MiniCalendar } from "./calendar-ui";
-import { ChairmanPanels } from "./workflow-ui";
+import { ChairmanPanels } from "./workflow-overview-ui";
 import { addMonths, dateOf, today } from "@/lib/dates";
 
 const tk = (n: number) => `৳${Math.round(n).toLocaleString("en-IN")}`;

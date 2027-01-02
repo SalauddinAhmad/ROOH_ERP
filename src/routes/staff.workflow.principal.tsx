@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PrincipalDashboardPage } from "@/components/app/workflow-ui";
+import { PrincipalDashboardPage } from "@/components/app/workflow-overview-ui";
 
 export const Route = createFileRoute("/staff/workflow/principal")({
   head: () => ({

@@ -7,7 +7,6 @@ import {
   archiveGroupFn,
   archiveLessonPlanFn,
   decideLessonPlanFn,
-  diaryWrittenFn,
   guardianDiaryFn,
   guardianLessonsFn,
   listDiaryFn,
@@ -138,25 +137,6 @@ export function useStudentDiary(studentId: string) {
 
 /** Guardian portal: the signed-in student's own diary notes. Null until loaded. */
 export const useGuardianDiary = (): DiaryOut[] | null => useGuardianList(guardianDiaryFn);
-
-/** Whether the school has a diary note today. Used by the daily task list. False until answered. */
-export function useDiaryWrittenToday(date: string): boolean {
-  const [written, setWritten] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void diaryWrittenFn({ data: { date } })
-      .then((r) => {
-        if (live) setWritten(r === true);
-      })
-      .catch(() => {
-        if (live) setWritten(false);
-      });
-    return () => {
-      live = false;
-    };
-  }, [date]);
-  return written;
-}
 
 // ---------- Project groups ----------
 

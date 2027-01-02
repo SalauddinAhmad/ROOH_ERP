@@ -117,14 +117,6 @@ export const listStudentDiaryFn = createServerFn({ method: "POST" })
     return { diary, groups };
   });
 
-export const diaryWrittenFn = createServerFn({ method: "POST" })
-  .middleware([requireStaff()])
-  .inputValidator((d: unknown) => z.object({ date: DAY }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { diaryWrittenOn } = await import("./academic-class-work.server");
-    return diaryWrittenOn(context.staff, data.date);
-  });
-
 export const saveGroupFn = createServerFn({ method: "POST" })
   .middleware([requireStaff()])
   .inputValidator((d: unknown) => GROUP.parse(d))
