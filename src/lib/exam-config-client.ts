@@ -36,6 +36,8 @@ import {
   type Weights,
 } from "./exam-store";
 import type { Term } from "./academic-rules";
+import { refreshStaffExams } from "./exam-snapshot-client";
+import { refreshStudents } from "./student-store";
 
 export type ConfigOutcome = { ok: true; id?: string } | { ok: false; message: string };
 
@@ -275,18 +277,14 @@ export interface PromoteDraft {
   promotionType: "Passed" | "Failed" | "Conditional";
 }
 
-/** Promotes on the server first; the browser cache mirrors only the confirmed result. */
+/** Promotes on the server first, then reads the students and promotion records back from it. */
 export async function promoteStudents(
   d: PromoteDraft,
 ): Promise<ConfigOutcome & { moved?: number; skipped?: number }> {
   try {
     const res = await promoteStudentsFn({ data: d });
     if (!res.ok) return { ok: false, message: res.message ?? "Promotion refused" };
-    exams.promote(
-      d.studentIds,
-      { session: d.toSession, className: d.toClass, section: d.toSection },
-      d.promotionType,
-    );
+    await Promise.all([refreshStudents(), refreshStaffExams()]);
     return { ok: true, moved: res.moved, skipped: res.skipped };
   } catch (e) {
     return { ok: false, message: errorText(e) };

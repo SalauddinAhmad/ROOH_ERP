@@ -177,3 +177,49 @@ describe("after a promotion", () => {
     ]);
   });
 });
+
+describe("promotion updates the student record the screens read", () => {
+  const record = async (id: string) =>
+    (
+      await pg.query<{ class_name: string; profile: Record<string, string> }>(
+        `SELECT class_name, profile FROM students WHERE student_id = $1`,
+        [id],
+      )
+    ).rows[0]!;
+  const move = (toSession: string, promotionType: "Passed" | "Failed") =>
+    promo.promoteStudents(admin, {
+      studentIds: ["S-4"],
+      toSession,
+      toClass: "Class 5",
+      toSection: "B",
+      promotionType,
+    });
+
+  beforeAll(async () => {
+    await pg.query(`INSERT INTO students (student_id, name, class_name, section, status, profile) VALUES
+      ('S-4','Profile Case','Class 4','A','Active',
+       '{"id":"S-4","className":"Class 4","section":"A","session":"2026-2027"}')`);
+  });
+
+  it("refuses the session the student is already in", async () => {
+    expect(await move("2026-2027", "Passed")).toEqual({ ok: true, moved: 0, skipped: 1 });
+  });
+
+  it("moves a Failed student to the session only", async () => {
+    await move("2027-2028", "Failed");
+    const r = await record("S-4");
+    expect(r.class_name).toBe("Class 4");
+    expect(r.profile).toMatchObject({ className: "Class 4", section: "A", session: "2027-2028" });
+  });
+
+  it("moves a Passed student's class, section and session", async () => {
+    await move("2028-2029", "Passed");
+    const r = await record("S-4");
+    expect(r.class_name).toBe("Class 5");
+    expect(r.profile).toMatchObject({ className: "Class 5", section: "B", session: "2028-2029" });
+    const { rows } = await pg.query(
+      `SELECT from_session FROM exam_promotions WHERE student_id = 'S-4' ORDER BY to_session`,
+    );
+    expect(rows).toEqual([{ from_session: "2026-2027" }, { from_session: "2027-2028" }]);
+  });
+});

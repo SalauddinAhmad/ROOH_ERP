@@ -1,7 +1,8 @@
 // Server-only: student promotion after the final term. Needs module.exams to record the decision,
 // and module.students to move a Passed or Conditional student to a new class and section.
-// A Failed student keeps the class and section; only the promotion record is written.
-// The current class and section come from the students table, never from the browser.
+// A Failed student keeps the class and section but moves to the new session.
+// The current class, section and session come from the students table, never from the browser. The
+// student record (profile) is updated with the columns, because that is what the screens read back.
 // Each Student ID has at most one promotion per destination session (unique index), and a student
 // cannot be promoted to a session that is not later than their last promotion.
 import { and, desc, eq, inArray } from "drizzle-orm";
@@ -71,7 +72,10 @@ export async function promoteStudents(
         .orderBy(desc(examPromotions.toSession))
         .limit(1);
       const last = prior[0];
-      if (last && input.toSession <= last.toSession) {
+      const profile = (st.profile ?? {}) as Record<string, unknown>;
+      const session = typeof profile["session"] === "string" ? profile["session"] : "";
+      // Only a later session than both the student record and the last promotion (exams.promote rule).
+      if ((session && input.toSession <= session) || (last && input.toSession <= last.toSession)) {
         skipped++;
         continue;
       }
@@ -93,7 +97,7 @@ export async function promoteStudents(
         id: promotionId,
         studentId: id,
         promotionType: input.promotionType,
-        fromSession: last?.toSession ?? "",
+        fromSession: session || (last?.toSession ?? ""),
         fromClass,
         fromSection,
         toSession: input.toSession,
@@ -101,12 +105,15 @@ export async function promoteStudents(
         toSection,
         decidedBy: actor.employeeId,
       });
-      if (changesClass) {
-        await tx
-          .update(students)
-          .set({ className: toClass, section: toSection })
-          .where(eq(students.studentId, id));
-      }
+      const placement = changesClass ? { className: toClass, section: toSection } : {};
+      await tx
+        .update(students)
+        .set({
+          ...placement,
+          profile: { ...profile, ...placement, session: input.toSession },
+          updatedAt: new Date(),
+        })
+        .where(eq(students.studentId, id));
       await tx.insert(auditLog).values({
         actorId: actor.employeeId,
         action: "promotion.recorded",
