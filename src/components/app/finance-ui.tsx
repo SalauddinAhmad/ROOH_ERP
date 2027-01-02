@@ -1,5 +1,13 @@
 // Finance & Accounts pages (income, expenses, accounts, budget, Karz-e-Hassana). Same blocks as every section.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 import {
   ArrowDownLeft,
@@ -16,10 +24,11 @@ import { RequirePerm } from "./RequirePerm";
 import { useEmployeeCtx } from "./context";
 import { DataTable, FilterSelect, GhostBtn, PrintBtn, inputCls } from "./forms";
 import { DateField } from "./DateField";
-import { EmpCell, empOptions } from "./hr-ui";
+import { EmpCell } from "./hr-ui";
 import { StudentIdLink } from "./StudentId";
 import { useEmployee } from "@/lib/session";
 import { approvalCheck, can as can_, permsOf, useEmployeeName, useHR } from "@/lib/hr-store";
+import { listStaffDirectoryFn } from "@/lib/staff-directory.functions";
 import { karzHrQueueFn, signKarzFn } from "@/lib/finance-karz.functions";
 import type { KarzHrRow } from "@/lib/finance-karz.server";
 import { CURRENT_SESSION, fullName, useStudents } from "@/lib/student-store";
@@ -52,6 +61,7 @@ import {
   decideBudget,
   decideServerEntry,
   disburseKarz,
+  financeRead,
   loadServerEntries,
   loadServerFinance,
   payBill,
@@ -106,6 +116,77 @@ export function useServerEntries() {
       if (!r.ok) toast.error(r.error ?? "Could not load petty cash, bills and budgets");
     });
   }, []);
+}
+
+export const FINANCE_FAILED =
+  "Petty cash, bills, budgets and Karz could not be loaded from the server. Nothing is shown until they load. Try again.";
+
+/** Reads petty cash, bills, budgets and Karz each time a page opens. The browser copy is not shown first. */
+function useServerFinance() {
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const laterReadFailed = useSyncExternalStore(
+    financeRead.subscribe,
+    financeRead.failed,
+    () => false,
+  );
+  const load = useCallback(async () => {
+    setState("loading");
+    const r = await loadServerFinance();
+    setState(r.ok ? "ready" : "failed");
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return { state: state === "ready" && laterReadFailed ? "failed" : state, load };
+}
+
+/** Shows its children only with figures the server has just sent. */
+function ServerFinance({ children }: { children: ReactNode }) {
+  const { state, load } = useServerFinance();
+  if (state === "failed")
+    return <ServerDataNotice message={FINANCE_FAILED} onRetry={() => void load()} />;
+  if (state === "loading")
+    return (
+      <Card>
+        <p className="text-sm text-muted-foreground">Loading from the school server…</p>
+      </Card>
+    );
+  return <>{children}</>;
+}
+
+const STAFF_FAILED = "The staff list could not be loaded from the server. Try again.";
+
+/**
+ * People who can receive petty cash. A role that may read the server's staff directory gets it from
+ * there; the Accounts roles may not, so they still see the staff list this browser holds.
+ */
+function usePettyStaff() {
+  const me = useEmployeeCtx(),
+    rolePerms = useHR((s) => s.rolePerms),
+    local = useHR((s) => s.employees);
+  const fromServer = permsOf(me, { rolePerms }).includes("staff.view");
+  const [server, setServer] = useState<{ id: string; name: string }[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(async () => {
+    if (!fromServer) return;
+    setFailed(false);
+    try {
+      const rows = await listStaffDirectoryFn();
+      setServer(rows.map((r) => ({ id: r.record.id, name: r.record.name })));
+    } catch {
+      setServer(null);
+      setFailed(true);
+    }
+  }, [fromServer]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return {
+    staff: fromServer ? (server ?? []) : local.map((e) => ({ id: e.id, name: e.name })),
+    loading: fromServer && server === null && !failed,
+    failed,
+    load,
+  };
 }
 
 export const ok = (r: { ok: boolean; error?: string }, msg: string) => {
@@ -1422,7 +1503,7 @@ export function SummaryReportPage() {
 
 export function PettyCashPage() {
   const me = useEmployee(),
-    emps = useHR((s) => s.employees),
+    people = usePettyStaff(),
     list = useFinance((s) => s.petty);
   const [emp, setEmp] = useState(""),
     [amount, setAmount] = useState(""),
@@ -1430,7 +1511,7 @@ export function PettyCashPage() {
   const [open, setOpen] = useState<string | null>(null),
     [ld, setLd] = useState(""),
     [la, setLa] = useState("");
-  const nm = (id: string) => emps.find((e) => e.id === id) ?? { id, name: id };
+  const nm = (id: string) => people.staff.find((e) => e.id === id) ?? { id, name: id };
   const assign = async () => {
     if (!me) return;
     if (!emp) return void toast.error("Choose an employee");
@@ -1445,138 +1526,155 @@ export function PettyCashPage() {
       title="Petty Cash Settlement"
       subtitle="Give small cash to a staff member, record what they spend, then settle — the rest comes back to Cash."
     >
-      <Card title="Give petty cash">
-        <div className="grid gap-3 sm:grid-cols-4">
-          <Sel label="Employee *" value={emp} onChange={setEmp} options={empOptions(emps)} />
-          <DateField label="Date" value={date} onChange={setDate} />
-          <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={8} />
-          <div className="flex items-end">
-            <button type="button" onClick={assign} className={btn}>
-              Assign
-            </button>
-          </div>
-        </div>
-      </Card>
-      {cur && (
-        <Card
-          title={`${cur.id} · ${nm(cur.empId).name}`}
-          action={<GhostBtn onClick={() => setOpen(null)}>Close</GhostBtn>}
-        >
-          <div className="mb-3 grid gap-3 sm:grid-cols-3">
-            <StatCard icon={Wallet} label="Given" value={taka(cur.assigned)} />
-            <StatCard icon={ArrowUpRight} label="Spent" value={taka(pettySpent(cur))} />
-            <StatCard
-              icon={ArrowDownLeft}
-              label={cur.assigned - pettySpent(cur) >= 0 ? "To return" : "To reimburse"}
-              value={taka(Math.abs(cur.assigned - pettySpent(cur)))}
-              tone="brand"
+      <ServerFinance>
+        {people.failed && (
+          <ServerDataNotice message={STAFF_FAILED} onRetry={() => void people.load()} />
+        )}
+        <Card title="Give petty cash">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <Sel
+              label="Employee *"
+              value={emp}
+              onChange={setEmp}
+              options={people.staff.map((e) => ({ value: e.id, label: `${e.name} (${e.id})` }))}
+              placeholder={people.loading ? "Loading staff…" : "Select"}
             />
-          </div>
-          <DataTable
-            rowKey={(l) => `${l.date}-${l.description}-${l.amount}`}
-            rows={cur.lines}
-            empty="No spending recorded"
-            cols={[
-              { label: "Date", cell: (l) => fmtDate(l.date) },
-              { label: "Description", cell: (l) => l.description, primary: true },
-              { label: "Amount", cell: (l) => taka(l.amount) },
-            ]}
-          />
-          {!cur.settled && (
-            <div className="mt-4 grid gap-3 sm:grid-cols-4">
-              <Txt label="Spent on" value={ld} onChange={setLd} />
-              <Txt label="Amount (৳)" type="number" value={la} onChange={setLa} max={8} />
-              <div className="flex items-end">
-                <GhostBtn
-                  onClick={async () => {
-                    if (!ld.trim()) return void toast.error("Write what it was spent on");
-                    if (
-                      await okAsync(
-                        addPettyLine(cur.id, {
-                          date: today(),
-                          description: ld.trim(),
-                          amount: Number(la),
-                        }),
-                        "Added",
-                      )
-                    ) {
-                      setLd("");
-                      setLa("");
-                    }
-                  }}
-                >
-                  Add line
-                </GhostBtn>
-              </div>
-              <div className="flex items-end">
-                <GhostBtn
-                  tone="success"
-                  onClick={() => {
-                    okAsync(settlePetty(cur.id), "Settled");
-                  }}
-                >
-                  Settle
-                </GhostBtn>
-              </div>
+            <DateField label="Date" value={date} onChange={setDate} />
+            <Txt label="Amount (৳) *" type="number" value={amount} onChange={setAmount} max={8} />
+            <div className="flex items-end">
+              <button type="button" onClick={assign} className={btn}>
+                Assign
+              </button>
             </div>
-          )}
+          </div>
         </Card>
-      )}
-      <Card title="Petty cash">
-        <DataTable
-          rowKey={(p) => p.id}
-          rows={list}
-          empty="No petty cash given"
-          cols={[
-            { label: "Employee", cell: (p) => <EmpCell e={nm(p.empId)} />, primary: true },
-            { label: "Date", cell: (p) => fmtDate(p.date) },
-            { label: "Given", cell: (p) => taka(p.assigned) },
-            { label: "Spent", cell: (p) => taka(pettySpent(p)) },
-            {
-              label: "Status",
-              cell: (p) => (
-                <Pill tone={p.settled ? "success" : "brand"}>{p.settled ? "Settled" : "Open"}</Pill>
-              ),
-            },
-            {
-              label: "Action",
-              cell: (p) => (
-                <span className="flex gap-1">
-                  <GhostBtn onClick={() => setOpen(p.id)}>View</GhostBtn>
+        {cur && (
+          <Card
+            title={`${cur.id} · ${nm(cur.empId).name}`}
+            action={<GhostBtn onClick={() => setOpen(null)}>Close</GhostBtn>}
+          >
+            <div className="mb-3 grid gap-3 sm:grid-cols-3">
+              <StatCard icon={Wallet} label="Given" value={taka(cur.assigned)} />
+              <StatCard icon={ArrowUpRight} label="Spent" value={taka(pettySpent(cur))} />
+              <StatCard
+                icon={ArrowDownLeft}
+                label={cur.assigned - pettySpent(cur) >= 0 ? "To return" : "To reimburse"}
+                value={taka(Math.abs(cur.assigned - pettySpent(cur)))}
+                tone="brand"
+              />
+            </div>
+            <DataTable
+              rowKey={(l) => `${l.date}-${l.description}-${l.amount}`}
+              rows={cur.lines}
+              empty="No spending recorded"
+              cols={[
+                { label: "Date", cell: (l) => fmtDate(l.date) },
+                { label: "Description", cell: (l) => l.description, primary: true },
+                { label: "Amount", cell: (l) => taka(l.amount) },
+              ]}
+            />
+            {!cur.settled && (
+              <div className="mt-4 grid gap-3 sm:grid-cols-4">
+                <Txt label="Spent on" value={ld} onChange={setLd} />
+                <Txt label="Amount (৳)" type="number" value={la} onChange={setLa} max={8} />
+                <div className="flex items-end">
                   <GhostBtn
-                    onClick={() => {
-                      const spent = pettySpent(p),
-                        bal = p.assigned - spent;
-                      printPad({
-                        title: "Petty Cash Voucher",
-                        subtitle: `Voucher No: ${p.id} · Date: ${fmtDate(p.date)} · ${nm(p.empId).name}`,
-                        tables: [
-                          [
-                            ["Date", "Description", "Amount"],
-                            ...p.lines.map((l) => [fmtDate(l.date), l.description, taka(l.amount)]),
-                            ["", "Given", taka(p.assigned)],
-                            ["", "Spent", taka(spent)],
-                            ["", bal >= 0 ? "To return" : "To reimburse", taka(Math.abs(bal))],
-                            ["", "Spent in words", amountInWords(spent)],
-                          ],
-                        ],
-                        signatures: [
-                          "Received By",
-                          "Prepared By",
-                          "Checked By",
-                          "Approved By (MD)",
-                        ],
-                      });
+                    onClick={async () => {
+                      if (!ld.trim()) return void toast.error("Write what it was spent on");
+                      if (
+                        await okAsync(
+                          addPettyLine(cur.id, {
+                            date: today(),
+                            description: ld.trim(),
+                            amount: Number(la),
+                          }),
+                          "Added",
+                        )
+                      ) {
+                        setLd("");
+                        setLa("");
+                      }
                     }}
                   >
-                    Print
+                    Add line
                   </GhostBtn>
-                </span>
-              ),
-            },
-          ]}
-        />
-      </Card>
+                </div>
+                <div className="flex items-end">
+                  <GhostBtn
+                    tone="success"
+                    onClick={() => {
+                      okAsync(settlePetty(cur.id), "Settled");
+                    }}
+                  >
+                    Settle
+                  </GhostBtn>
+                </div>
+              </div>
+            )}
+          </Card>
+        )}
+        <Card title="Petty cash">
+          <DataTable
+            rowKey={(p) => p.id}
+            rows={list}
+            empty="No petty cash given"
+            cols={[
+              { label: "Employee", cell: (p) => <EmpCell e={nm(p.empId)} />, primary: true },
+              { label: "Date", cell: (p) => fmtDate(p.date) },
+              { label: "Given", cell: (p) => taka(p.assigned) },
+              { label: "Spent", cell: (p) => taka(pettySpent(p)) },
+              {
+                label: "Status",
+                cell: (p) => (
+                  <Pill tone={p.settled ? "success" : "brand"}>
+                    {p.settled ? "Settled" : "Open"}
+                  </Pill>
+                ),
+              },
+              {
+                label: "Action",
+                cell: (p) => (
+                  <span className="flex gap-1">
+                    <GhostBtn onClick={() => setOpen(p.id)}>View</GhostBtn>
+                    <GhostBtn
+                      onClick={() => {
+                        const spent = pettySpent(p),
+                          bal = p.assigned - spent;
+                        printPad({
+                          title: "Petty Cash Voucher",
+                          subtitle: `Voucher No: ${p.id} · Date: ${fmtDate(p.date)} · ${nm(p.empId).name}`,
+                          tables: [
+                            [
+                              ["Date", "Description", "Amount"],
+                              ...p.lines.map((l) => [
+                                fmtDate(l.date),
+                                l.description,
+                                taka(l.amount),
+                              ]),
+                              ["", "Given", taka(p.assigned)],
+                              ["", "Spent", taka(spent)],
+                              ["", bal >= 0 ? "To return" : "To reimburse", taka(Math.abs(bal))],
+                              ["", "Spent in words", amountInWords(spent)],
+                            ],
+                          ],
+                          signatures: [
+                            "Received By",
+                            "Prepared By",
+                            "Checked By",
+                            "Approved By (MD)",
+                          ],
+                        });
+                      }}
+                    >
+                      Print
+                    </GhostBtn>
+                  </span>
+                ),
+              },
+            ]}
+          />
+        </Card>
+      </ServerFinance>
     </FinancePage>
   );
 }
@@ -1769,100 +1867,107 @@ export function PurchaseBillPage() {
           </div>
         </form>
       </Card>
-      <Card title={`Bills (${list.length})`}>
-        <DataTable
-          rowKey={(b) => b.id}
-          rows={list}
-          cols={[
-            {
-              label: "Supplier",
-              cell: (b) => (
-                <span>
-                  <b className="text-primary">{b.supplier}</b>
-                  <span className="block text-xs text-muted-foreground">{b.contact || "—"}</span>
-                </span>
-              ),
-              primary: true,
-            },
-            { label: "PO", cell: (b) => b.poNo || "—" },
-            { label: "Bill no.", cell: (b) => b.billNo },
-            { label: "Date", cell: (b) => fmtDate(b.date) },
-            { label: "Amount", cell: (b) => <b>{taka(b.amount)}</b> },
-            {
-              label: "Bill image",
-              cell: (b) => (b.file ? <span className="text-xs">{b.file.name}</span> : "—"),
-            },
-            {
-              label: "Payment",
-              cell: (b) =>
-                b.status === "Paid" ? (
+      <ServerFinance>
+        <Card title={`Bills (${list.length})`}>
+          <DataTable
+            rowKey={(b) => b.id}
+            rows={list}
+            cols={[
+              {
+                label: "Supplier",
+                cell: (b) => (
                   <span>
-                    <Pill tone="success">Paid</Pill>
-                    <span className="block text-xs text-muted-foreground">
-                      {b.paidFrom} · {fmtDate(b.paidOn ?? "")}
-                    </span>
+                    <b className="text-primary">{b.supplier}</b>
+                    <span className="block text-xs text-muted-foreground">{b.contact || "—"}</span>
                   </span>
-                ) : isFinalApprover(me?.role) ? (
-                  <span className="flex gap-1">
-                    <select
-                      aria-label="Pay from"
-                      value={payFrom[b.id] ?? "Bank"}
-                      onChange={(e) =>
-                        setPayFrom((x) => ({ ...x, [b.id]: e.target.value as Account }))
-                      }
-                      className={`${inputCls} w-24`}
-                    >
-                      {ACCOUNTS.map((a) => (
-                        <option key={a}>{a}</option>
-                      ))}
-                    </select>
-                    <GhostBtn
-                      tone="success"
-                      onClick={() => okAsync(payBill(b.id, payFrom[b.id] ?? "Bank"), "Bill paid")}
-                    >
-                      Pay
-                    </GhostBtn>
-                  </span>
-                ) : (
-                  <Pill tone="brand">Unpaid</Pill>
                 ),
-            },
-            {
-              label: "Voucher",
-              cell: (b) => (
-                <GhostBtn
-                  onClick={() =>
-                    printPad({
-                      title: "Purchase Voucher",
-                      subtitle: `Bill No: ${b.billNo} · Date: ${fmtDate(b.date)}`,
-                      tables: [
-                        [
-                          ["Field", "Details"],
-                          ["Supplier", b.supplier],
-                          ["Contact", b.contact || "—"],
-                          ["PO number", b.poNo || "—"],
-                          ["Expense head", b.head || "—"],
-                          ["Details", b.summary || b.notes || "—"],
-                          ["Amount", taka(b.amount)],
-                          ["In words", amountInWords(b.amount)],
-                          ["Status", b.status],
+                primary: true,
+              },
+              { label: "PO", cell: (b) => b.poNo || "—" },
+              { label: "Bill no.", cell: (b) => b.billNo },
+              { label: "Date", cell: (b) => fmtDate(b.date) },
+              { label: "Amount", cell: (b) => <b>{taka(b.amount)}</b> },
+              {
+                label: "Bill image",
+                cell: (b) => (b.file ? <span className="text-xs">{b.file.name}</span> : "—"),
+              },
+              {
+                label: "Payment",
+                cell: (b) =>
+                  b.status === "Paid" ? (
+                    <span>
+                      <Pill tone="success">Paid</Pill>
+                      <span className="block text-xs text-muted-foreground">
+                        {b.paidFrom} · {fmtDate(b.paidOn ?? "")}
+                      </span>
+                    </span>
+                  ) : isFinalApprover(me?.role) ? (
+                    <span className="flex gap-1">
+                      <select
+                        aria-label="Pay from"
+                        value={payFrom[b.id] ?? "Bank"}
+                        onChange={(e) =>
+                          setPayFrom((x) => ({ ...x, [b.id]: e.target.value as Account }))
+                        }
+                        className={`${inputCls} w-24`}
+                      >
+                        {ACCOUNTS.map((a) => (
+                          <option key={a}>{a}</option>
+                        ))}
+                      </select>
+                      <GhostBtn
+                        tone="success"
+                        onClick={() => okAsync(payBill(b.id, payFrom[b.id] ?? "Bank"), "Bill paid")}
+                      >
+                        Pay
+                      </GhostBtn>
+                    </span>
+                  ) : (
+                    <Pill tone="brand">Unpaid</Pill>
+                  ),
+              },
+              {
+                label: "Voucher",
+                cell: (b) => (
+                  <GhostBtn
+                    onClick={() =>
+                      printPad({
+                        title: "Purchase Voucher",
+                        subtitle: `Bill No: ${b.billNo} · Date: ${fmtDate(b.date)}`,
+                        tables: [
                           [
-                            "Paid from",
-                            b.paidFrom ? `${b.paidFrom} · ${fmtDate(b.paidOn ?? "")}` : "—",
+                            ["Field", "Details"],
+                            ["Supplier", b.supplier],
+                            ["Contact", b.contact || "—"],
+                            ["PO number", b.poNo || "—"],
+                            ["Expense head", b.head || "—"],
+                            ["Details", b.summary || b.notes || "—"],
+                            ["Amount", taka(b.amount)],
+                            ["In words", amountInWords(b.amount)],
+                            ["Status", b.status],
+                            [
+                              "Paid from",
+                              b.paidFrom ? `${b.paidFrom} · ${fmtDate(b.paidOn ?? "")}` : "—",
+                            ],
                           ],
                         ],
-                      ],
-                      signatures: ["Received By", "Prepared By", "Checked By", "Approved By (MD)"],
-                    })
-                  }
-                >
-                  Print
-                </GhostBtn>
-              ),
-            },
-          ]}
-        />
-      </Card>
+                        signatures: [
+                          "Received By",
+                          "Prepared By",
+                          "Checked By",
+                          "Approved By (MD)",
+                        ],
+                      })
+                    }
+                  >
+                    Print
+                  </GhostBtn>
+                ),
+              },
+            ]}
+          />
+        </Card>
+      </ServerFinance>
     </FinancePage>
   );
 }
@@ -1871,7 +1976,8 @@ export function PurchaseBillPage() {
 const blank = (): BudgetLine => ({ purpose: "", unit: 0, qty: 1, details: "", remark: "" });
 export function MakeBudgetPage() {
   const me = useEmployee(),
-    campuses = useCampuses();
+    campuses = useCampuses(),
+    server = useServerFinance();
   const [program, setProgram] = useState(""),
     [guests, setGuests] = useState(""),
     [campus, setCampus] = useState(campuses[0] ?? ""),
@@ -1916,6 +2022,9 @@ export function MakeBudgetPage() {
       title="Make Budget"
       subtitle="Plan an event or project line by line; the MD approves it from Budget List."
     >
+      {server.state === "failed" && (
+        <ServerDataNotice message={FINANCE_FAILED} onRetry={() => void server.load()} />
+      )}
       <Card title="Budget details">
         <div className="grid gap-3 sm:grid-cols-4">
           <Txt label="Program name *" value={program} onChange={setProgram} />
@@ -2005,87 +2114,96 @@ export function BudgetListPage() {
       title="Budget List"
       subtitle="All budgets with total and status. Super Admin approves submitted budgets."
     >
-      {cur && (
-        <Card
-          title={`${cur.id} · ${cur.program}`}
-          action={
-            <span className="flex gap-2">
-              <PrintBtn />
-              <GhostBtn onClick={() => setOpen(null)}>Close</GhostBtn>
-            </span>
-          }
-        >
-          <p className="mb-3 text-sm text-muted-foreground">
-            {cur.campus} · {fmtDate(cur.date)} · {cur.guests} guests
-          </p>
+      <ServerFinance>
+        {cur && (
+          <Card
+            title={`${cur.id} · ${cur.program}`}
+            action={
+              <span className="flex gap-2">
+                <PrintBtn />
+                <GhostBtn onClick={() => setOpen(null)}>Close</GhostBtn>
+              </span>
+            }
+          >
+            <p className="mb-3 text-sm text-muted-foreground">
+              {cur.campus} · {fmtDate(cur.date)} · {cur.guests} guests
+            </p>
+            <DataTable
+              rowKey={(l) => l.purpose + l.details}
+              rows={cur.lines}
+              cols={[
+                { label: "Purpose", cell: (l) => l.purpose, primary: true },
+                { label: "Unit cost", cell: (l) => taka(l.unit) },
+                { label: "Qty", cell: (l) => l.qty },
+                { label: "Amount", cell: (l) => <b>{taka(l.unit * l.qty)}</b> },
+                { label: "Details", cell: (l) => l.details || "—" },
+                { label: "Remark", cell: (l) => l.remark || "—" },
+              ]}
+            />
+            <p className="mt-3 text-right text-lg font-bold text-brand">
+              Total {taka(budgetTotal(cur))}
+            </p>
+          </Card>
+        )}
+        <Card>
           <DataTable
-            rowKey={(l) => l.purpose + l.details}
-            rows={cur.lines}
+            rowKey={(b) => b.id}
+            rows={list}
+            empty="No budget yet — create one in Make Budget"
             cols={[
-              { label: "Purpose", cell: (l) => l.purpose, primary: true },
-              { label: "Unit cost", cell: (l) => taka(l.unit) },
-              { label: "Qty", cell: (l) => l.qty },
-              { label: "Amount", cell: (l) => <b>{taka(l.unit * l.qty)}</b> },
-              { label: "Details", cell: (l) => l.details || "—" },
-              { label: "Remark", cell: (l) => l.remark || "—" },
+              {
+                label: "Budget ID",
+                cell: (b) => <span className="font-mono text-xs">{b.id}</span>,
+              },
+              {
+                label: "Program",
+                cell: (b) => <b className="text-primary">{b.program}</b>,
+                primary: true,
+              },
+              { label: "Campus", cell: (b) => b.campus },
+              { label: "Generate date", cell: (b) => fmtDate(b.date) },
+              { label: "Total", cell: (b) => <b>{taka(budgetTotal(b))}</b> },
+              { label: "Status", cell: (b) => <Pill tone={tone(b.status)}>{b.status}</Pill> },
+              {
+                label: "Action",
+                cell: (b) => (
+                  <span className="flex gap-1">
+                    <GhostBtn onClick={() => setOpen(b.id)}>View</GhostBtn>
+                    {b.status === "Draft" && me && b.byId === me.id && (
+                      <GhostBtn onClick={() => okAsync(submitBudget(b.id), "Budget submitted")}>
+                        Submit
+                      </GhostBtn>
+                    )}
+                    {b.status === "Submitted" &&
+                      me &&
+                      isFinalApprover(me.role) &&
+                      b.byId !== me.id && (
+                        <>
+                          <GhostBtn
+                            tone="success"
+                            onClick={() =>
+                              okAsync(decideBudget(b.id, "Approved"), "Budget approved")
+                            }
+                          >
+                            Approve
+                          </GhostBtn>
+                          <GhostBtn
+                            tone="danger"
+                            onClick={() =>
+                              okAsync(decideBudget(b.id, "Rejected"), "Budget rejected")
+                            }
+                          >
+                            Reject
+                          </GhostBtn>
+                        </>
+                      )}
+                  </span>
+                ),
+              },
             ]}
           />
-          <p className="mt-3 text-right text-lg font-bold text-brand">
-            Total {taka(budgetTotal(cur))}
-          </p>
         </Card>
-      )}
-      <Card>
-        <DataTable
-          rowKey={(b) => b.id}
-          rows={list}
-          empty="No budget yet — create one in Make Budget"
-          cols={[
-            { label: "Budget ID", cell: (b) => <span className="font-mono text-xs">{b.id}</span> },
-            {
-              label: "Program",
-              cell: (b) => <b className="text-primary">{b.program}</b>,
-              primary: true,
-            },
-            { label: "Campus", cell: (b) => b.campus },
-            { label: "Generate date", cell: (b) => fmtDate(b.date) },
-            { label: "Total", cell: (b) => <b>{taka(budgetTotal(b))}</b> },
-            { label: "Status", cell: (b) => <Pill tone={tone(b.status)}>{b.status}</Pill> },
-            {
-              label: "Action",
-              cell: (b) => (
-                <span className="flex gap-1">
-                  <GhostBtn onClick={() => setOpen(b.id)}>View</GhostBtn>
-                  {b.status === "Draft" && me && b.byId === me.id && (
-                    <GhostBtn onClick={() => okAsync(submitBudget(b.id), "Budget submitted")}>
-                      Submit
-                    </GhostBtn>
-                  )}
-                  {b.status === "Submitted" &&
-                    me &&
-                    isFinalApprover(me.role) &&
-                    b.byId !== me.id && (
-                      <>
-                        <GhostBtn
-                          tone="success"
-                          onClick={() => okAsync(decideBudget(b.id, "Approved"), "Budget approved")}
-                        >
-                          Approve
-                        </GhostBtn>
-                        <GhostBtn
-                          tone="danger"
-                          onClick={() => okAsync(decideBudget(b.id, "Rejected"), "Budget rejected")}
-                        >
-                          Reject
-                        </GhostBtn>
-                      </>
-                    )}
-                </span>
-              ),
-            },
-          ]}
-        />
-      </Card>
+      </ServerFinance>
     </FinancePage>
   );
 }
@@ -2175,9 +2293,11 @@ export function KarzRequestPage() {
           </button>
         </div>
       </Card>
-      <Card title="My requests">
-        <KarzTable rows={mine} />
-      </Card>
+      <ServerFinance>
+        <Card title="My requests">
+          <KarzTable rows={mine} />
+        </Card>
+      </ServerFinance>
     </FinancePage>
   );
 }
@@ -2428,18 +2548,20 @@ function FinanceKarzApproval() {
       title="Karz Approval"
       subtitle="Each step signs in order: HR, then Manager, then Super Admin. Nobody can approve their own request."
     >
-      <Card
-        action={
-          <FilterSelect
-            value={status}
-            onChange={setStatus}
-            options={["Pending", "Approved", "Running", "Closed", "Rejected"]}
-            placeholder="All status"
-          />
-        }
-      >
-        <KarzTable rows={list.filter((k) => !status || karzStatus(k) === status)} sign />
-      </Card>
+      <ServerFinance>
+        <Card
+          action={
+            <FilterSelect
+              value={status}
+              onChange={setStatus}
+              options={["Pending", "Approved", "Running", "Closed", "Rejected"]}
+              placeholder="All status"
+            />
+          }
+        >
+          <KarzTable rows={list.filter((k) => !status || karzStatus(k) === status)} sign />
+        </Card>
+      </ServerFinance>
     </FinancePage>
   );
 }
@@ -2453,22 +2575,24 @@ export function KarzManagementPage() {
       title="Karz Management"
       subtitle="Pay out approved loans and record monthly returns."
     >
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard icon={Wallet} label="Outstanding" value={taka(out)} tone="brand" />
-        <StatCard
-          icon={Landmark}
-          label="Running loans"
-          value={String(list.filter((k) => karzStatus(k) === "Running").length)}
-        />
-        <StatCard
-          icon={ArrowDownLeft}
-          label="Awaiting pay-out"
-          value={String(list.filter((k) => karzStatus(k) === "Approved").length)}
-        />
-      </div>
-      <Card>
-        <KarzTable rows={list} manage />
-      </Card>
+      <ServerFinance>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <StatCard icon={Wallet} label="Outstanding" value={taka(out)} tone="brand" />
+          <StatCard
+            icon={Landmark}
+            label="Running loans"
+            value={String(list.filter((k) => karzStatus(k) === "Running").length)}
+          />
+          <StatCard
+            icon={ArrowDownLeft}
+            label="Awaiting pay-out"
+            value={String(list.filter((k) => karzStatus(k) === "Approved").length)}
+          />
+        </div>
+        <Card>
+          <KarzTable rows={list} manage />
+        </Card>
+      </ServerFinance>
     </FinancePage>
   );
 }

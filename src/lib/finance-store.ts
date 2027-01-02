@@ -619,10 +619,34 @@ export const finance = {
 // accepts it reloads the whole finance state from the server, so no row appears that the server did not
 // save. The checks below only give the user the message early; the server decides.
 
+// Whether the newest read failed. Until one succeeds again, the copy here may be out of date.
+let financeReadFailed = false;
+const financeListeners = new Set<() => void>();
+function setFinanceReadFailed(failed: boolean) {
+  financeReadFailed = failed;
+  financeListeners.forEach((listener) => listener());
+}
+export const financeRead = {
+  failed: () => financeReadFailed,
+  subscribe(listener: () => void) {
+    financeListeners.add(listener);
+    return () => void financeListeners.delete(listener);
+  },
+};
+let financeRequest = 0;
+let newestFinanceRead: Promise<R> = Promise.resolve({ ok: true });
+
 /** Reload petty cash, bills, budgets, karz and opening balances from the server. */
-export async function loadServerFinance(): Promise<R> {
+export function loadServerFinance(): Promise<R> {
+  newestFinanceRead = readServerFinance(++financeRequest);
+  return newestFinanceRead;
+}
+
+/** An answer that a newer request has overtaken is dropped, and reports what the newer one gets. */
+async function readServerFinance(request: number): Promise<R> {
   try {
     const s = await loadFinanceStateFn();
+    if (request !== financeRequest) return newestFinanceRead;
     store.set((cur) => ({
       ...cur,
       opening: s.opening,
@@ -631,15 +655,18 @@ export async function loadServerFinance(): Promise<R> {
       budgets: s.budgets,
       karz: s.karz,
     }));
+    setFinanceReadFailed(false);
     return { ok: true };
   } catch (e) {
+    if (request !== financeRequest) return newestFinanceRead;
+    setFinanceReadFailed(true);
     return fail(messageOf(e));
   }
 }
 
 type WriteResult = { ok: true } | { ok: false; message: string };
 
-/** Run one server write; on success reload the state. A failed reload is shown on the next load. */
+/** Run one server write; on success reload the state. A failed reload hides the old figures. */
 async function writeThenReload(write: () => Promise<WriteResult>): Promise<R> {
   let result: WriteResult;
   try {
