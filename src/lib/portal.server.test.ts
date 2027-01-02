@@ -17,7 +17,8 @@ vi.mock("./db/client.server", () => ({
   pingDb: async () => ({ ok: true }),
 }));
 
-const { guardianPortal } = await import("./portal.server");
+const { guardianPortal, unlockedGuardian } = await import("./portal.server");
+const { issueGuardianSession } = await import("./guardian-session.server");
 const { guardianCanteen } = await import("./canteen.server");
 const { guardianCanteenView } = await import("./canteen-view");
 const { walletBalance } = await import("./canteen-store");
@@ -132,7 +133,10 @@ describe("guardian portal read", () => {
   });
 
   it("returns the student's profile, class teacher, roll and attendance", async () => {
+    // Due dates in the future, so the fee lock is off for this check.
+    await pg.query(`UPDATE fee_charges SET due_date = '2099-01-10'`);
     const got = (await guardianPortal("S-2"))!;
+    await pg.query(`UPDATE fee_charges SET due_date = (month || '-10')::date`);
     expect(got.student).toMatchObject({
       id: "S-2",
       name: "Asha Test",
@@ -209,5 +213,38 @@ describe("guardian portal read", () => {
     const text = JSON.stringify(got);
     for (const secret of ["OTHER-TOPUP", "SL-9", "EMP-1", "cost"])
       expect(text).not.toContain(secret);
+  });
+
+  it("refuses the locked reads to a student with overdue fees, and allows a paid-up one", async () => {
+    await pg.query(`INSERT INTO students (student_id, name, status, class_name, section) VALUES
+      ('S-5', 'Paid Up', 'Active', 'Grade 5', 'A')`);
+    await pg.query(`INSERT INTO guardian_logins (student_id, active) VALUES
+      ('S-2', true), ('S-5', true)`);
+    const locked = await issueGuardianSession("S-2", null, null);
+    const open = await issueGuardianSession("S-5", null, null);
+    expect(await unlockedGuardian(locked)).toBeNull();
+    expect(await unlockedGuardian(open)).toMatchObject({ studentId: "S-5" });
+    expect(await unlockedGuardian(undefined)).toBeNull();
+    const got = (await guardianPortal("S-2"))!;
+    expect(got.student).toMatchObject({ name: "Asha Test", classTeacher: "" });
+    expect(got.student.attendanceDays).toBeUndefined();
+    expect(got.money.invoices).toHaveLength(2);
+  });
+
+  it("every portal read that the lock covers asks for an unlocked guardian", () => {
+    const reads = {
+      "academic-class-work": ["guardianDiaryFn", "guardianLessonsFn"],
+      "academic-setup": ["guardianAcademicsFn"],
+      canteen: ["guardianCanteenFn"],
+      "exam-snapshot": ["guardianExamSnapshotFn"],
+      "guardian-login": ["guardianCourseworkFn"],
+    };
+    for (const [file, names] of Object.entries(reads)) {
+      const text = readFileSync(join(process.cwd(), "src", "lib", `${file}.functions.ts`), "utf8");
+      for (const name of names) {
+        const body = text.slice(text.indexOf(`export const ${name} `)).split("\n});")[0];
+        expect(body, name).toContain("await unlockedGuardian(getCookie(GUARDIAN_COOKIE))");
+      }
+    }
   });
 });

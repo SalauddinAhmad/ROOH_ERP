@@ -66,7 +66,7 @@ export const SCHOOL_SETTINGS = {
   accountsPhone: "+880 1XXX-XXXXXX",
 };
 
-export function feeSummary(s: Student) {
+export function feeSummary(s: Student | Pick<Student, "fees" | "graceDays">) {
   const now = new Date(today());
   const due = s.fees.filter((f) => f.status === "due");
   const total = due.reduce((a, f) => a + f.amount, 0);

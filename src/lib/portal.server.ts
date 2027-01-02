@@ -13,9 +13,10 @@ import {
 } from "./db/schema";
 import { guardianAcademics } from "./academic-setup.server";
 import { SETTINGS_KEY } from "./fee-config.server";
-import { DEFAULT_FEE_SETTINGS, type FeeFacts } from "./fee-store";
+import { DEFAULT_FEE_SETTINGS, portalFeeItems, type FeeFacts } from "./fee-store";
+import { guardianFromToken, type GuardianIdentity } from "./guardian-session.server";
 import type { StudentRec } from "./student-store";
-import type { Student } from "./portal-data";
+import { feeSummary, type Student } from "./portal-data";
 
 export interface GuardianPortal {
   /** Everything on the portal student except the fee lines, which are worked out from `money`. */
@@ -94,7 +95,36 @@ async function feeFacts(studentId: string): Promise<FeeFacts> {
   };
 }
 
-/** The signed-in student's profile, class teacher, attendance and fees. Null for an unknown ID. */
+/** The admin-set days after a due date before the portal locks. */
+async function graceDays(): Promise<number> {
+  const [settings] = await getDb()
+    .db.select({ graceDays: feeSettings.graceDays })
+    .from(feeSettings)
+    .where(eq(feeSettings.id, SETTINGS_KEY));
+  return settings?.graceDays ?? DEFAULT_FEE_SETTINGS.graceDays;
+}
+
+/** The portal's fee lock, decided by the same feeSummary() as the screens. */
+const isLocked = (studentId: string, money: FeeFacts, grace: number) =>
+  feeSummary({ fees: portalFeeItems(studentId, money), graceDays: grace }).locked;
+
+/**
+ * The signed-in student for every read that the fee lock closes (all but the profile header, fees and
+ * account requests). Null when not signed in, and while overdue fees keep the portal locked.
+ */
+export async function unlockedGuardian(
+  token: string | undefined,
+): Promise<GuardianIdentity | null> {
+  const g = await guardianFromToken(token);
+  if (!g) return null;
+  const locked = isLocked(g.studentId, await feeFacts(g.studentId), await graceDays());
+  return locked ? null : g;
+}
+
+/**
+ * The signed-in student's profile, class teacher, attendance and fees. Null for an unknown ID.
+ * While the fee lock is on, the class teacher and attendance are left out.
+ */
 export async function guardianPortal(studentId: string): Promise<GuardianPortal | null> {
   const { db } = getDb();
   const [row] = await db.select().from(students).where(eq(students.studentId, studentId)).limit(1);
@@ -117,12 +147,10 @@ export async function guardianPortal(studentId: string): Promise<GuardianPortal 
             ),
           )
       : [];
-  const school = await guardianAcademics(studentId);
-  const days = school.attendance;
-  const [settings] = await db
-    .select({ graceDays: feeSettings.graceDays })
-    .from(feeSettings)
-    .where(eq(feeSettings.id, SETTINGS_KEY));
+  const money = await feeFacts(studentId);
+  const grace = await graceDays();
+  const school = isLocked(studentId, money, grace) ? null : await guardianAcademics(studentId);
+  const days = school?.attendance ?? [];
   return {
     student: {
       id: row.studentId,
@@ -145,13 +173,13 @@ export async function guardianPortal(studentId: string): Promise<GuardianPortal 
       mother: r.motherName ?? "",
       motherPhone: r.motherPhone ?? "",
       address: r.address ?? "",
-      classTeacher: school.classTeacher,
+      classTeacher: school?.classTeacher ?? "",
       attendance: {
         present: days.filter((d) => d.mark === "P").length,
         absent: days.filter((d) => d.mark === "A").length,
         late: days.filter((d) => d.mark === "L").length,
       },
-      attendanceDays: days,
+      attendanceDays: school?.attendance,
       photo: r.photo,
       placeOfBirth: r.profile?.placeOfBirth ?? "",
       nationality: r.nationality ?? "",
@@ -159,8 +187,8 @@ export async function guardianPortal(studentId: string): Promise<GuardianPortal 
       guardianName: x?.guardianName ?? "",
       guardianPhone: x?.guardianPhone ?? "",
       admittedOn: r.admittedOn ?? "",
-      graceDays: settings?.graceDays ?? DEFAULT_FEE_SETTINGS.graceDays,
+      graceDays: grace,
     },
-    money: await feeFacts(studentId),
+    money,
   };
 }

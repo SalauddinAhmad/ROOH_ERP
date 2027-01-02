@@ -152,8 +152,9 @@ export const listGroupsFn = createServerFn({ method: "POST" })
 export const guardianDiaryFn = createServerFn({ method: "GET" }).handler(async () => {
   const { dbConfigured } = await import("./db/client.server");
   if (!dbConfigured()) return null;
-  const { guardianFromToken, GUARDIAN_COOKIE } = await import("./guardian-session.server");
-  const g = await guardianFromToken(getCookie(GUARDIAN_COOKIE));
+  const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
+  const { unlockedGuardian } = await import("./portal.server");
+  const g = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
   if (!g) return null;
   const { listDiaryForGuardian } = await import("./academic-class-work.server");
   return listDiaryForGuardian(g.studentId);
@@ -163,8 +164,9 @@ export const guardianDiaryFn = createServerFn({ method: "GET" }).handler(async (
 export const guardianLessonsFn = createServerFn({ method: "GET" }).handler(async () => {
   const { dbConfigured } = await import("./db/client.server");
   if (!dbConfigured()) return null;
-  const { guardianFromToken, GUARDIAN_COOKIE } = await import("./guardian-session.server");
-  const g = await guardianFromToken(getCookie(GUARDIAN_COOKIE));
+  const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
+  const { unlockedGuardian } = await import("./portal.server");
+  const g = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
   if (!g) return null;
   const { listApprovedLessonsForStudent } = await import("./academic-class-work.server");
   return listApprovedLessonsForStudent(g.studentId);

@@ -149,8 +149,9 @@ export const guardianSignOutFn = createServerFn({ method: "POST" }).handler(asyn
 export const guardianCourseworkFn = createServerFn({ method: "GET" }).handler(async () => {
   const { dbConfigured } = await import("./db/client.server");
   if (!dbConfigured()) return null;
-  const { guardianFromToken, GUARDIAN_COOKIE } = await import("./guardian-session.server");
-  const g = await guardianFromToken(getCookie(GUARDIAN_COOKIE));
+  const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
+  const { unlockedGuardian } = await import("./portal.server");
+  const g = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
   if (!g) return null;
   const { listCourseworkForStudent } = await import("./academic-tasks.server");
   return listCourseworkForStudent(g.studentId);

@@ -176,8 +176,9 @@ export const submitSettlementFn = createServerFn({ method: "POST" })
 export const guardianCanteenFn = createServerFn({ method: "GET" }).handler(async () => {
   const { dbConfigured } = await import("./db/client.server");
   if (!dbConfigured()) return null;
-  const { guardianFromToken, GUARDIAN_COOKIE } = await import("./guardian-session.server");
-  const g = await guardianFromToken(getCookie(GUARDIAN_COOKIE));
+  const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
+  const { unlockedGuardian } = await import("./portal.server");
+  const g = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
   if (!g) return null;
   const { guardianCanteen } = await import("./canteen.server");
   return guardianCanteen(g.studentId);
