@@ -30,7 +30,7 @@ import {
   recommendConcessionFn,
   voidChargeFn,
 } from "./finance-fees.functions";
-import { isoDate, thisMonth } from "./dates";
+import { isoDate, monthLabel, thisMonth } from "./dates";
 
 export const PAY_MODES = ["Cash", "Bank", "bKash", "Nagad", "Other"] as const;
 export type Approval = "Pending" | "Approved" | "Rejected";
@@ -374,10 +374,7 @@ export function portalFeeItems(studentId: string, s: FeeFacts = store.get()) {
 }
 export const smsText = (t: string, v: Record<string, string>) =>
   t.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? "");
-export const monthLabel = (m: string) => {
-  const [y, mo] = m.split("-").map(Number);
-  return new Date(y!, mo! - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
-};
+export { monthLabel };
 
 // ---------- Actions ----------
 /** One student pays one fee type once a month, whatever its kind or description. */

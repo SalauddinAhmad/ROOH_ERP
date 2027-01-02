@@ -165,9 +165,11 @@ describe("the lock is taken before the check", () => {
 
   it("salary sheet of a month with no row yet", async () => {
     const month = today().slice(0, 7);
-    const row = { empId: "EMP-B", totalEarning: 100, totalDeduction: 0, net: 100, payableDays: 30 };
-    expect(await payroll.submitPayRun(month, [row], hr)).toEqual({ ok: true });
-    expectLockBeforeReading(`pay_run:${month}`, "pay_runs");
+    // Nobody here has a salary, so every net is 0.
+    const seen = ["EMP-B", "EMP-HR", "EMP-SA"].map((empId) => ({ empId, net: 0 }));
+    const sentSheet = { month, seen, idempotencyKey: crypto.randomUUID() };
+    expect(await payroll.submitPayRun(sentSheet, hr)).toMatchObject({ ok: true });
+    expectLockBeforeReading("hr:payroll", "pay_runs");
   });
 
   it("canteen recharge reference, ignoring capitals", async () => {

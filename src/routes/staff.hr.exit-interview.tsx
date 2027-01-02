@@ -2,11 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Card } from "@/components/app/ui";
-import { EmpCell, HRPage, empOptions } from "@/components/app/hr-ui";
+import { EmpCell, HRPage, empOptions, useStaff } from "@/components/app/hr-ui";
 import { DateField } from "@/components/app/DateField";
 import { DataTable, inputCls } from "@/components/app/forms";
-import { useHR } from "@/lib/hr-store";
-import { EXIT_REASONS, payroll, usePayroll } from "@/lib/payroll-store";
+import { EXIT_REASONS, usePayroll } from "@/lib/payroll-store";
+import { payrollServer } from "@/lib/hr-payroll-client";
 import { fmtDate } from "@/lib/portal-data";
 import { today } from "@/lib/dates";
 
@@ -26,7 +26,7 @@ const SUPERVISOR = [
 ];
 
 function ExitInterview() {
-  const emps = useHR((s) => s.employees);
+  const emps = useStaff();
   const list = usePayroll((s) => s.interviews);
   const [empId, setEmp] = useState(""),
     [date, setDate] = useState(today());
@@ -35,20 +35,21 @@ function ExitInterview() {
     [improve, setImprove] = useState(""),
     [supervisor, setSup] = useState(""),
     [rating, setRating] = useState(0);
-  const submit = () => {
+  const submit = async () => {
     if (!empId || !reasons.length || !supervisor || !rating)
       return void toast.error(
         "Choose employee, at least one reason, supervisor feedback and a rating",
       );
-    payroll.addInterview({
-      empId,
-      date,
+    const err = await payrollServer.addInterview({
+      employeeId: empId,
+      day: date,
       reasons,
       strongest: strongest.slice(0, 500),
       improve: improve.slice(0, 500),
       supervisor,
       rating,
     });
+    if (err) return void toast.error(err);
     toast.success("Exit interview saved");
     setEmp("");
     setReasons([]);

@@ -22,6 +22,7 @@ import { EmployeeContext } from "@/components/app/context";
 import { applyServerCheck, clearSession, isServerSession, useEmployee } from "@/lib/session";
 import { refreshFees } from "@/lib/fee-store";
 import { refreshApprovalLimit } from "@/lib/approval-limit-sync";
+import { refreshHr } from "@/lib/hr-payroll-client";
 import { refreshApplicants, refreshStudentDesk, refreshStudents } from "@/lib/student-store";
 import { ROLE_LABEL, permsOf, useHR, type Permission } from "@/lib/hr-store";
 import { SECTIONS, sectionPerm } from "@/lib/modules";
@@ -135,6 +136,7 @@ function StaffLayout() {
       void refreshStudents();
       void refreshStudentDesk();
       void refreshApplicants();
+      void refreshHr();
     }
   }, [empId]);
   useEffect(() => {
@@ -169,7 +171,10 @@ function StaffLayout() {
   const logout = () => {
     clearSession();
     // Offline: this browser is signed out anyway and the server session expires by itself.
-    void serverLogout().catch(() => {});
+    // The read is refused after that, which empties the staff and payroll records held in memory.
+    void serverLogout()
+      .catch(() => {})
+      .finally(() => void refreshHr());
     navigate({ to: "/", replace: true });
   };
 

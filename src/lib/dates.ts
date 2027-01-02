@@ -32,3 +32,9 @@ export const addMonths = (month: string, months: number): string => {
   const [y, m] = month.split("-").map(Number);
   return new Date(Date.UTC(y!, m! - 1 + months, 1)).toISOString().slice(0, 7);
 };
+
+/** "2026-03" → "Mar 2026". */
+export const monthLabel = (m: string) => {
+  const [y, mo] = m.split("-").map(Number);
+  return new Date(y!, mo! - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+};

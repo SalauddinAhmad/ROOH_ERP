@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Card } from "@/components/app/ui";
-import { EmpCell, HRPage, MonthSelect, useMonth } from "@/components/app/hr-ui";
+import { EmpCell, HRPage, MonthSelect, useMonth, useStaff } from "@/components/app/hr-ui";
 import { DataTable, PrintBtn } from "@/components/app/forms";
-import { useHR } from "@/lib/hr-store";
 import { pKey, salarySheet, usePayroll } from "@/lib/payroll-store";
 import { taka } from "@/lib/portal-data";
 
@@ -15,7 +14,7 @@ export const Route = createFileRoute("/staff/hr/overtime-payroll")({
 
 function OtPayroll() {
   const [month, setMonth] = useMonth();
-  const emps = useHR((s) => s.employees);
+  const emps = useStaff();
   const ps = usePayroll((s) => s);
   // Only what the salary sheet of the month pays: nobody who has left, and the rate of a submitted month.
   const rows = salarySheet(month, ps).filter((r) => r.overtime > 0);

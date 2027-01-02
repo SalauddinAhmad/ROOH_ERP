@@ -16,7 +16,7 @@
 - Fee lock is decided by `feeSummary()` using the admin-set grace days; the real server must enforce the same rule. Why: client-side lock alone can be bypassed.
 - All signed-in areas use `AppShell` + blocks from `src/components/app/ui.tsx`; follow `docs/design-guide.md`. Why: one consistent pattern across every section.
 - React contexts live in `src/components/app/context.ts`, never in route files. Why: route code-splitting creates duplicate context instances.
-- Staff, roles/permissions, leave, check-ins and class data go through `src/lib/hr-store.ts`; route access uses `RequirePerm` and nav is filtered by `permsOf()`. Why: one permission model for every module; the real API must enforce the same checks.
+- Staff, roles/permissions and class data go through `src/lib/hr-store.ts` (leave and check-ins are saved on the school server through `hr-payroll-client.ts`); route access uses `RequirePerm` and nav is filtered by `permsOf()`. Why: one permission model for every module; the real API must enforce the same checks.
 - ERP sections live in `modules.ts`, gated by `module.<id>`; locations live in hr-store. Why: one nav/access registry.
 - Old-ERP admission extras (school history, guardian, Yes/No, blood group) live only in `src/components/app/AdmissionExtras.tsx` and every date input uses `DateField`. Why: one form/view shared by Admission Form, Student Admission and Student Details.
 - The guardian portal reads the signed-in student's profile, fees and records from guardian-session server functions, never from browser stores; the fee lock keeps the `portalFeeItems()` maths. SMS API key only as server env SMS_API_KEY. Why: a parent's new phone must show the same data as the school; secrets never in the browser.

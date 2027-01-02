@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Card } from "@/components/app/ui";
-import { HRPage, empOptions } from "@/components/app/hr-ui";
+import { HRPage, empOptions, useStaff } from "@/components/app/hr-ui";
 import {
   ConfirmBox,
   Field,
@@ -14,8 +14,7 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import { useHR } from "@/lib/hr-store";
-import { payroll } from "@/lib/payroll-store";
+import { payrollServer } from "@/lib/hr-payroll-client";
 
 export const Route = createFileRoute("/staff/hr/resign-request")({
   head: () => ({
@@ -33,15 +32,20 @@ const schema = z.object({
 });
 
 function ResignRequest() {
-  const emps = useHR((s) => s.employees);
+  const emps = useStaff();
   const approvers = emps.filter((e) => e.role === "hr_admin" || e.role === "super_admin");
   const [key, setKey] = useState(0);
-  const save = (e: FormEvent<HTMLFormElement>) => {
+  const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
     if (d.empId === d.approverId) return void toast.error("The approver must be someone else");
-    const err = payroll.requestResign(d);
+    const err = await payrollServer.requestResign({
+      employeeId: d.empId,
+      lastDay: d.lastDay,
+      reason: d.reason,
+      approverId: d.approverId,
+    });
     if (err) return void toast.error(err);
     toast.success("Resignation submitted to HR");
     setKey((k) => k + 1);

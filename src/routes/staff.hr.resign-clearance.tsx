@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CheckCircle2, Circle } from "lucide-react";
+import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
-import { HRPage } from "@/components/app/hr-ui";
+import { HRPage, useStaff } from "@/components/app/hr-ui";
 import { PickFirst } from "@/components/app/academics-ui";
-import { useHR } from "@/lib/hr-store";
-import { CLEARANCE_DEPTS, payroll, usePayroll } from "@/lib/payroll-store";
+import { CLEARANCE_DEPTS, usePayroll } from "@/lib/payroll-store";
+import { payrollServer } from "@/lib/hr-payroll-client";
 import { fmtDate } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/hr/resign-clearance")({
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/staff/hr/resign-clearance")({
 
 function Clearance() {
   const list = usePayroll((s) => s.resigns).filter((r) => r.status === "Approved");
-  const emps = useHR((s) => s.employees);
+  const emps = useStaff();
   return (
     <HRPage
       title="Resign Clearance"
@@ -46,7 +47,10 @@ function Clearance() {
                       key={d}
                       type="button"
                       aria-pressed={ok}
-                      onClick={() => payroll.setClearance(r.id, d, !ok)}
+                      onClick={async () => {
+                        const err = await payrollServer.setClearance(r.id, d, !ok);
+                        if (err) toast.error(err);
+                      }}
                       className={`flex min-h-12 items-center gap-2 rounded-2xl border px-3 text-left text-sm font-semibold transition ${ok ? "border-success bg-success-soft text-success" : "text-primary hover:bg-muted"}`}
                     >
                       {ok ? <CheckCircle2 className="size-5" /> : <Circle className="size-5" />} {d}

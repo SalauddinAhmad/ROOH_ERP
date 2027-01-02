@@ -5,10 +5,10 @@ import { Eye, Trash2 } from "lucide-react";
 import { Card } from "./ui";
 import { DataTable, GhostBtn, inputCls } from "./forms";
 import { DateField } from "./DateField";
-import { HRPage, LetterDoc, empOptions } from "./hr-ui";
-import { useHR } from "@/lib/hr-store";
+import { HRPage, LetterDoc, empOptions, useStaff } from "./hr-ui";
 import type { Employee } from "@/lib/staff-data";
-import { payroll, usePayroll, type Letter } from "@/lib/payroll-store";
+import { usePayroll, type Letter } from "@/lib/payroll-store";
+import { payrollServer } from "@/lib/hr-payroll-client";
 import { fmtDate } from "@/lib/portal-data";
 import { printPad } from "@/lib/print-pad";
 import { isoDate } from "@/lib/dates";
@@ -41,7 +41,7 @@ export function LetterPage({
   kinds: readonly string[];
   withStart?: boolean;
 }) {
-  const emps = useHR((s) => s.employees);
+  const emps = useStaff();
   const letters = usePayroll((s) => s.letters).filter((l) => kinds.includes(l.kind));
   const today = isoDate();
   const [kind, setKind] = useState(kinds.length === 1 ? kinds[0]! : ""),
@@ -56,17 +56,18 @@ export function LetterPage({
     if (!e || !kind) return void toast.error("Choose the letter type and employee first");
     setBody(template(kind, e, start));
   };
-  const generate = () => {
+  const generate = async () => {
     if (!e || !kind) return void toast.error("Choose the letter type and employee");
     if (!body.trim()) return void toast.error("Letter text is empty — click See Template");
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    payroll.addLetter({
-      empId: e.id,
+    const err = await payrollServer.issueLetter({
+      employeeId: e.id,
       kind,
-      date,
-      ...(withStart ? { startDate: start } : {}),
+      day: date,
+      startDay: withStart ? start : null,
       body: body.slice(0, 4000),
     });
+    if (err) return void toast.error(err);
     toast.success("Letter generated");
     setBody("");
     setSure(false);
@@ -162,7 +163,14 @@ export function LetterPage({
                   <GhostBtn onClick={() => setView(l)}>
                     <Eye className="inline size-4" /> View
                   </GhostBtn>
-                  <GhostBtn tone="danger" onClick={() => payroll.removeLetter(l.id)}>
+                  <GhostBtn
+                    tone="danger"
+                    onClick={async () => {
+                      const err = await payrollServer.withdrawLetter(l.id);
+                      if (err) toast.error(err);
+                      else if (view?.id === l.id) setView(null);
+                    }}
+                  >
                     <Trash2 className="inline size-4" />
                   </GhostBtn>
                 </div>

@@ -2,21 +2,28 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
-import { EmpCell, HRPage, MonthSelect, empOptions, useMonth } from "@/components/app/hr-ui";
+import {
+  EmpCell,
+  HRPage,
+  MonthSelect,
+  empOptions,
+  useMonth,
+  useStaff,
+  useStaffName,
+} from "@/components/app/hr-ui";
 import { useEmployeeCtx } from "@/components/app/context";
 import { DataTable, GhostBtn, inputCls } from "@/components/app/forms";
 import { approvalTone } from "@/components/app/fees-ui";
 import { amountOf, cleanAmount, roundTaka } from "@/lib/amount";
-import { useEmployeeName, useHR } from "@/lib/hr-store";
 import {
   arrearsLeftToSettle,
   arrearsOf,
   grossOf,
   hasApprovedSalary,
-  payroll,
   usePayroll,
   type Increment,
 } from "@/lib/payroll-store";
+import { payrollServer } from "@/lib/hr-payroll-client";
 import { monthLabel } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
 
@@ -29,8 +36,9 @@ export const Route = createFileRoute("/staff/hr/salary-management")({
 
 function SalaryManagement() {
   const me = useEmployeeCtx();
-  const emps = useHR((s) => s.employees);
-  const nameOf = useEmployeeName();
+  const emps = useStaff();
+  const nameOf = useStaffName();
+  const [busy, setBusy] = useState(false);
   const ps = usePayroll((s) => s);
   const [empId, setEmp] = useState(""),
     [inc, setInc] = useState(""),
@@ -38,15 +46,19 @@ function SalaryManagement() {
   const e = emps.find((x) => x.id === empId);
   const prev = e ? grossOf(e, month, ps) : 0;
   const amount = amountOf(inc);
-  const create = () => {
+  const create = async () => {
     if (!e) return void toast.error("Select an employee");
-    const err = payroll.addIncrement(e.id, amount, month, me.id);
+    setBusy(true);
+    const err = await payrollServer.proposeSalary(e.id, amount, month);
+    setBusy(false);
     if (err) return void toast.error(err);
     toast.success("Salary change sent for approval");
     setInc("");
   };
-  const decide = (id: string, status: "Approved" | "Rejected") => {
-    const err = payroll.decideIncrement(id, status, me.id);
+  const decide = async (id: string, status: "Approved" | "Rejected") => {
+    setBusy(true);
+    const err = await payrollServer.decideSalary(id, status === "Approved" ? "Approve" : "Reject");
+    setBusy(false);
     if (err) return void toast.error(err);
     toast.success(`Salary change ${status.toLowerCase()}`);
   };
@@ -115,6 +127,7 @@ function SalaryManagement() {
         <button
           type="button"
           onClick={create}
+          disabled={busy}
           className="mt-4 h-11 rounded-xl bg-brand px-5 text-sm font-semibold text-brand-foreground"
         >
           Send for approval

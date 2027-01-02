@@ -3,11 +3,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Card } from "./ui";
 import { EmpCell, HRPage, MonthSelect, useMonth, useStaffFilter } from "./hr-ui";
-import { useEmployeeCtx } from "./context";
 import { inputCls } from "./forms";
 import type { Employee } from "@/lib/staff-data";
 import { amountOf, cleanAmount } from "@/lib/amount";
-import { pKey, payroll, salarySheet, sheetStatus, usePayroll } from "@/lib/payroll-store";
+import { pKey, salarySheet, sheetStatus, usePayroll } from "@/lib/payroll-store";
+import { payrollServer } from "@/lib/hr-payroll-client";
 import { taka } from "@/lib/portal-data";
 
 export function MonthInputTable({
@@ -67,12 +67,15 @@ const btn =
 
 function OtRow({ e, month, locked }: { e: Employee; month: string; locked: boolean }) {
   const s = usePayroll((x) => x);
-  const me = useEmployeeCtx();
   const [h, setH] = useState(String(s.overtime[pKey(e.id, month)] ?? 0));
-  const save = () => {
+  const save = async () => {
     const n = amountOf(h);
     if (n > 120) return void toast.error("Overtime cannot be more than 120 hours a month");
-    const err = payroll.setOvertime(e.id, month, n, me.id);
+    const err = await payrollServer.setMonthInputs({
+      employeeId: e.id,
+      month,
+      overtimeHours: n,
+    });
     if (err) toast.error(err);
     else toast.success(`${e.name}: ${n} h saved`);
   };
@@ -101,17 +104,19 @@ function OtRow({ e, month, locked }: { e: Employee; month: string; locked: boole
 
 function AdjRow({ e, month, locked }: { e: Employee; month: string; locked: boolean }) {
   const s = usePayroll((x) => x);
-  const me = useEmployeeCtx();
   const a = s.adjustments[pKey(e.id, month)];
   const [add, setAdd] = useState(String(a?.add ?? 0)),
     [ded, setDed] = useState(String(a?.deduct ?? 0)),
     [note, setNote] = useState(a?.note ?? ""),
     [fest, setFest] = useState(String(s.festival[pKey(e.id, month)] ?? 0));
-  const save = () => {
+  const save = async () => {
     const adjustment = { add: amountOf(add), deduct: amountOf(ded), note: note.slice(0, 120) };
-    const err =
-      payroll.setAdjustment(e.id, month, adjustment, me.id) ??
-      payroll.setFestival(e.id, month, amountOf(fest), me.id);
+    const err = await payrollServer.setMonthInputs({
+      employeeId: e.id,
+      month,
+      adjustment,
+      festival: amountOf(fest),
+    });
     if (err) toast.error(err);
     else toast.success(`${e.name} saved`);
   };

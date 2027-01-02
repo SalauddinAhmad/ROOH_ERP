@@ -35,7 +35,8 @@ import {
   type StaffProfile,
 } from "@/lib/staff-data";
 import { isoDate, today } from "@/lib/dates";
-import { joiningDateProblem } from "@/lib/payroll-store";
+import { joiningDateProblem, usePayroll } from "@/lib/payroll-store";
+import { useHrData } from "@/lib/hr-payroll-client";
 
 export const Route = createFileRoute("/staff/team")({
   head: () => ({ meta: [{ title: "Staff Directory — ROOH Staff Workspace" }] }),
@@ -59,6 +60,9 @@ function Team() {
   const me = useEmployeeCtx();
   const state = useHR((s) => s);
   const canManage = can(me, "staff.manage", state);
+  // Today's check-ins and the resignation records are on the school server.
+  useHrData();
+  const checkins = usePayroll((s) => s.people?.checkins);
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Employee | null>(null);
 
@@ -113,7 +117,7 @@ function Team() {
       <Card>
         <div className="divide-y">
           {list.map((e) => {
-            const t = attendanceLog(e, state.checkins[e.id]).find((r) => r.date === today);
+            const t = attendanceLog(e, checkins?.[e.id]).find((r) => r.date === today);
             return (
               <div key={e.id} className="flex items-center gap-3 py-3.5">
                 {e.profile?.photo ? (

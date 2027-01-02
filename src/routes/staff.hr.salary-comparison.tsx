@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Card } from "@/components/app/ui";
-import { EmpCell, HRPage, MonthSelect } from "@/components/app/hr-ui";
+import { EmpCell, HRPage, MonthSelect, useStaff } from "@/components/app/hr-ui";
 import { DataTable, PrintBtn } from "@/components/app/forms";
-import { useHR } from "@/lib/hr-store";
 import { salarySheet, usePayroll, type PayRow } from "@/lib/payroll-store";
 import { roundTaka } from "@/lib/amount";
 import { monthLabel } from "@/lib/fee-store";
@@ -42,7 +41,7 @@ function increment(r: TwoMonths) {
 }
 
 function Comparison() {
-  const emps = useHR((s) => s.employees);
+  const emps = useStaff();
   const ps = usePayroll((s) => s);
   const [a, setA] = useState(prevMonth()),
     [b, setB] = useState(thisMonth());

@@ -3,10 +3,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import { Card, Pill } from "@/components/app/ui";
-import { HRPage } from "@/components/app/hr-ui";
+import { HRPage, useStaff } from "@/components/app/hr-ui";
 import { DataTable, FilterSelect, GhostBtn, inputCls } from "@/components/app/forms";
-import { useHR } from "@/lib/hr-store";
-import { EMP_TYPES, payroll, usePayroll, type Department } from "@/lib/payroll-store";
+import { EMP_TYPES, usePayroll, type Department } from "@/lib/payroll-store";
+import { payrollServer } from "@/lib/hr-payroll-client";
 
 export const Route = createFileRoute("/staff/hr/departments")({
   head: () => ({
@@ -17,13 +17,13 @@ export const Route = createFileRoute("/staff/hr/departments")({
 
 function Departments() {
   const list = usePayroll((s) => s.departments);
-  const emps = useHR((s) => s.employees);
+  const emps = useStaff();
   const [name, setName] = useState(""),
     [type, setType] = useState("");
-  const add = () => {
+  const add = async () => {
     const n = name.replace(/\s+/g, " ").trim().slice(0, 60);
     if (!n || !type) return void toast.error("Department name and type are required");
-    const err = payroll.addDepartment({ name: n, type: type as Department["type"] });
+    const err = await payrollServer.addListItem("departments", n, type as Department["type"]);
     if (err) toast.error(err);
     else {
       toast.success("Department added");
@@ -66,7 +66,13 @@ function Departments() {
             {
               label: "Action",
               cell: (d) => (
-                <GhostBtn tone="danger" onClick={() => payroll.removeDepartment(d.name)}>
+                <GhostBtn
+                  tone="danger"
+                  onClick={async () => {
+                    const err = await payrollServer.removeListItem("departments", d.name);
+                    if (err) toast.error(err);
+                  }}
+                >
                   <Trash2 className="inline size-4" />
                 </GhostBtn>
               ),

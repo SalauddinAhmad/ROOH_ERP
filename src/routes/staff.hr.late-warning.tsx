@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Card, Pill } from "@/components/app/ui";
-import { EmpCell, HRPage, MonthSelect, useMonth } from "@/components/app/hr-ui";
+import { EmpCell, HRPage, MonthSelect, useMonth, useStaff } from "@/components/app/hr-ui";
 import { DataTable, PrintBtn } from "@/components/app/forms";
-import { useHR } from "@/lib/hr-store";
 import { salarySheet, usePayroll } from "@/lib/payroll-store";
 import { monthLabel } from "@/lib/fee-store";
 
@@ -15,7 +14,7 @@ export const Route = createFileRoute("/staff/hr/late-warning")({
 
 function LateWarning() {
   const [month, setMonth] = useMonth();
-  const emps = useHR((s) => s.employees);
+  const emps = useStaff();
   const ps = usePayroll((s) => s);
   // The same lates as on the salary sheet, so a warning always matches the day that was deducted.
   const sheet = salarySheet(month, ps);

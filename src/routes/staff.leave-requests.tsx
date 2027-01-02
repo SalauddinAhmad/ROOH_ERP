@@ -6,14 +6,19 @@ import { Card, PageHeader, Pill } from "@/components/app/ui";
 import { RequirePerm } from "@/components/app/RequirePerm";
 import { useEmployeeCtx } from "@/components/app/context";
 import { Button } from "@/components/ui/button";
-import { hr, leaveLeft, leaveTone, leaveYear, useHR, type LeaveStatus } from "@/lib/hr-store";
+import { HrData } from "@/components/app/HrData";
+import { leaveLeft, leaveTone, leaveYear, type LeaveStatus } from "@/lib/hr-store";
+import { payrollServer } from "@/lib/hr-payroll-client";
+import { usePayroll } from "@/lib/payroll-store";
 import { fmtDate } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/leave-requests")({
   head: () => ({ meta: [{ title: "Leave Requests — ROOH Staff Workspace" }] }),
   component: () => (
     <RequirePerm perm="leave.approve">
-      <LeaveRequests />
+      <HrData>
+        <LeaveRequests />
+      </HrData>
     </RequirePerm>
   ),
 });
@@ -22,8 +27,17 @@ const FILTERS: ("All" | LeaveStatus)[] = ["Pending", "Approved", "Rejected", "Al
 
 function LeaveRequests() {
   const me = useEmployeeCtx();
-  const leaves = useHR((s) => s.leaves);
-  const employees = useHR((s) => s.employees);
+  const leaves = usePayroll((s) => s.people?.leaves) ?? [];
+  const employees = usePayroll((s) => s.people?.employees) ?? [];
+  const [busy, setBusy] = useState(false);
+  const decide = async (id: string, decision: "Approve" | "Reject") => {
+    setBusy(true);
+    const error = await payrollServer.decideLeave(id, decision);
+    setBusy(false);
+    if (error) toast.error(error);
+    else if (decision === "Reject") toast("Leave rejected");
+    else toast.success("Leave approved");
+  };
   const [f, setF] = useState<(typeof FILTERS)[number]>("Pending");
   const list = leaves.filter((l) => f === "All" || l.status === f);
 
@@ -76,22 +90,16 @@ function LeaveRequests() {
                         size="sm"
                         variant="outline"
                         className="rounded-lg"
-                        onClick={() => {
-                          const error = hr.decideLeave(l.id, "Rejected", me.id);
-                          if (error) toast.error(error);
-                          else toast("Leave rejected");
-                        }}
+                        onClick={() => decide(l.id, "Reject")}
+                        disabled={busy}
                       >
                         <X className="size-4" /> Reject
                       </Button>
                       <Button
                         size="sm"
                         className="rounded-lg bg-success text-primary-foreground hover:bg-success/90"
-                        onClick={() => {
-                          const error = hr.decideLeave(l.id, "Approved", me.id);
-                          if (error) toast.error(error);
-                          else toast.success("Leave approved");
-                        }}
+                        onClick={() => decide(l.id, "Approve")}
+                        disabled={busy}
                       >
                         <Check className="size-4" /> Approve
                       </Button>

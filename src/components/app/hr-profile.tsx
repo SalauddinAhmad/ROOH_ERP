@@ -4,10 +4,10 @@ import { toast } from "sonner";
 import { Card } from "./ui";
 import { EmpCell, HRPage, useStaffFilter } from "./hr-ui";
 import { AmountInput, inputCls } from "./forms";
-import { useEmployeeCtx } from "./context";
 import type { Employee } from "@/lib/staff-data";
 import { thisMonth } from "@/lib/dates";
-import { grossOf, payroll, profileOf, usePayroll, type ProfileEdit } from "@/lib/payroll-store";
+import { grossOf, profileOf, usePayroll, type ProfileEdit } from "@/lib/payroll-store";
+import { payrollServer } from "@/lib/hr-payroll-client";
 import { taka } from "@/lib/portal-data";
 
 export interface ProfileCol {
@@ -56,14 +56,13 @@ export function ProfileTable({
 }
 
 function Row({ e, cols, showGross }: { e: Employee; cols: ProfileCol[]; showGross: boolean }) {
-  const me = useEmployeeCtx();
   const saved = usePayroll((s) => profileOf(e, s));
   const gross = usePayroll((s) => grossOf(e, thisMonth(), s));
   // Only the boxes that were changed, so a save never writes back an old copy of the others.
   const [edit, setEdit] = useState<ProfileEdit>({});
   const p = { ...saved, ...edit };
   const dirty = cols.some((c) => p[c.key] !== saved[c.key]);
-  const save = () => {
+  const save = async () => {
     for (const c of cols) {
       const v = p[c.key];
       if (
@@ -78,7 +77,7 @@ function Row({ e, cols, showGross }: { e: Employee; cols: ProfileCol[]; showGros
       !/^[0-9-]{6,24}$/.test(p.accountNo)
     )
       return void toast.error(`${e.name}: enter a valid account number`);
-    const err = payroll.saveProfile(e.id, edit, me.id);
+    const err = await payrollServer.saveProfile(e.id, edit);
     if (err) return void toast.error(err);
     setEdit({});
     toast.success(`${e.name} saved`);

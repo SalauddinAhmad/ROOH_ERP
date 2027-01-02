@@ -3,7 +3,14 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Banknote, Calculator, Users } from "lucide-react";
 import { Card, Pill, StatCard } from "@/components/app/ui";
-import { HRPage, MonthSelect, Payslip, useMonth, useStaffFilter } from "@/components/app/hr-ui";
+import {
+  HRPage,
+  MonthSelect,
+  Payslip,
+  useMonth,
+  useStaffFilter,
+  useStaffName,
+} from "@/components/app/hr-ui";
 import { useEmployeeCtx } from "@/components/app/context";
 import { GhostBtn, inputCls } from "@/components/app/forms";
 import {
@@ -19,7 +26,7 @@ import {
 import { monthLabel } from "@/lib/fee-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { thisMonth } from "@/lib/dates";
-import { decideSalarySheet, sendSalarySheet } from "@/lib/payroll-run-client";
+import { payrollServer } from "@/lib/hr-payroll-client";
 
 export const Route = createFileRoute("/staff/hr/salary-generate")({
   head: () => ({
@@ -97,6 +104,7 @@ const OPEN_STATUSES = ["Waiting for approval", "Returned"] as const;
 function SalaryGenerate() {
   const me = useEmployeeCtx();
   const f = useStaffFilter();
+  const nameOf = useStaffName();
   const [month, setMonth] = useMonth();
   const ps = usePayroll((s) => s);
   const run = ps.runs[month];
@@ -114,7 +122,8 @@ function SalaryGenerate() {
   const unapproved = status === "Approved" ? [] : withoutApprovedSalary(month, ps);
   const [sure, setSure] = useState(false),
     [reason, setReason] = useState(""),
-    [view, setView] = useState<PayRow | null>(null);
+    [view, setView] = useState<PayRow | null>(null),
+    [busy, setBusy] = useState(false);
   const openMonth = (m: string) => {
     setMonth(m);
     setView(null);
@@ -128,23 +137,29 @@ function SalaryGenerate() {
     setSure(false);
     setReason("");
   };
+  const send = async (write: () => Promise<string | null>, done: string) => {
+    setBusy(true);
+    const err = await write();
+    setBusy(false);
+    finish(err, done);
+  };
   const submit = async () => {
     if (!sure) return void toast.error("Please tick “Are you sure to submit?”");
-    finish(
-      await sendSalarySheet(month, sheet, me.id),
+    await send(
+      () => payrollServer.submitRun(month, sheet),
       `Salary for ${monthLabel(month)} sent to the Managing Director`,
     );
   };
   const approve = async () => {
     if (!sure) return void toast.error("Please tick “I have checked this salary sheet”");
-    finish(
-      await decideSalarySheet(month, "Approve", "", me.id),
+    await send(
+      () => payrollServer.decideRun(month, "Approve", ""),
       `Salary for ${monthLabel(month)} approved — payslips are final`,
     );
   };
   const sendBack = async () =>
-    finish(
-      await decideSalarySheet(month, "Return", reason, me.id),
+    send(
+      () => payrollServer.decideRun(month, "Return", reason),
       `Salary for ${monthLabel(month)} returned to HR`,
     );
   return (
@@ -160,8 +175,9 @@ function SalaryGenerate() {
             {run && (status === "Approved" || status === "Waiting for approval") && (
               <span className="text-xs text-muted-foreground">
                 Sent {fmtDate(run.generatedOn)}
-                {run.submittedBy && ` by ${run.submittedBy}`}
-                {run.approvedOn && ` · Approved ${fmtDate(run.approvedOn)} by ${run.approvedBy}`}
+                {run.submittedBy && ` by ${nameOf(run.submittedBy)}`}
+                {run.approvedOn &&
+                  ` · Approved ${fmtDate(run.approvedOn)} by ${nameOf(run.approvedBy ?? "")}`}
               </span>
             )}
           </div>
@@ -283,6 +299,7 @@ function SalaryGenerate() {
               <button
                 type="button"
                 onClick={approve}
+                disabled={busy}
                 className="h-12 rounded-xl bg-brand px-6 text-sm font-semibold text-brand-foreground"
               >
                 Approve salary
@@ -301,6 +318,7 @@ function SalaryGenerate() {
               <button
                 type="button"
                 onClick={sendBack}
+                disabled={busy}
                 className="h-11 rounded-xl border px-5 text-sm font-semibold"
               >
                 Return to HR
@@ -332,6 +350,7 @@ function SalaryGenerate() {
             <button
               type="button"
               onClick={submit}
+              disabled={busy}
               className="h-12 rounded-xl bg-brand px-6 text-sm font-semibold text-brand-foreground"
             >
               Send for approval

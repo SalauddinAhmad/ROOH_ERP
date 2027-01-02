@@ -1,13 +1,13 @@
-// HR & Payroll extras from the old ERP (HRIS lists, attendance edits, resignation, letters, payroll).
-// Demo store in localStorage, keyed by Employee ID. The school's server must apply the same
-// salary, deduction and tax maths in `payslipOf()` before money is paid.
+// HR & Payroll (lists, attendance corrections, resignation, letters, payroll), keyed by Employee ID.
+// The records live on the school server: this file holds the salary maths and rules, which the server
+// runs too (hr-state.server.ts builds the same State from the database), and a memory-only copy of the
+// server's answer for the screens (hr-payroll-client.ts). Nothing is read from or written to
+// localStorage. The `payroll` actions below change only this copy; screens never call them.
 import { createBrowserStore } from "./browser-store";
-import { archiveRow, type WithArchive } from "./archive";
-import { can, attendanceLog, getEmployee, getHR, type LeaveRequest } from "./hr-store";
-import { monthLabel } from "./fee-store";
+import { can, attendanceLog, getHR, type CheckIn, type LeaveRequest } from "./hr-store";
 import type { Employee } from "./staff-data";
 import { roundTaka } from "./amount";
-import { addDays, addMonths, DAY_MS, thisMonth, today } from "./dates";
+import { addDays, addMonths, DAY_MS, monthLabel, thisMonth, today } from "./dates";
 
 export const EMP_TYPES = ["Academic", "Admin", "Support Staff"] as const;
 export const PAY_TYPES = ["Bank Account", "Cash"] as const;
@@ -186,6 +186,8 @@ export interface Resign {
   reason: string;
   approverId: string;
   status: Approval;
+  /** Who filed it: the employee, or HR for them. The filer cannot decide it. */
+  createdBy?: string | undefined;
   decidedBy?: string | undefined;
   clearance: Partial<Record<(typeof CLEARANCE_DEPTS)[number], boolean>>;
   settlement?: { payable: number; deduction: number; note: string; settledOn: string } | undefined;
@@ -209,7 +211,16 @@ export interface ExitInterview {
   rating: number;
 }
 
-interface State extends WithArchive {
+/** The staff list with the leave and check-in records the salary maths reads. */
+export interface People {
+  employees: Employee[];
+  leaves: LeaveRequest[];
+  checkins: Record<string, CheckIn[]>;
+}
+
+export interface PayrollState {
+  /** The school server's staff list and records. Without it the browser HR store is read (tests only). */
+  people?: People | undefined;
   titles: string[];
   designations: string[];
   departments: Department[];
@@ -227,6 +238,11 @@ interface State extends WithArchive {
   letters: Letter[];
   interviews: ExitInterview[];
 }
+
+type State = PayrollState;
+
+export const peopleOf = (s: State): People => s.people ?? getHR();
+const employeeOf = (id: string, s: State) => peopleOf(s).employees.find((e) => e.id === id) ?? null;
 
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
 export const pKey = (empId: string, month: string) => `${empId}|${month}`;
@@ -248,7 +264,7 @@ export const defaultProfile = (e: Employee): PayProfile => ({
   title: "",
 });
 
-const seed = (): State => ({
+export const emptyPayroll = (): State => ({
   titles: ["Principal", "Academic Supervisor", "Hifz-Teacher", "Arabic-Teacher", "General-Teacher"],
   designations: [
     "Class Teacher",
@@ -284,7 +300,22 @@ const seed = (): State => ({
   interviews: [],
 });
 
-const store = createBrowserStore<State>({ key: "rooh-payroll-store-v1", seed });
+const store = createBrowserStore<State>({
+  key: "rooh-payroll-store-v1",
+  seed: emptyPayroll,
+  memoryOnly: true,
+});
+/** Replaces the copy in memory with what the school server holds. */
+export const hydratePayroll = (next: State) => void store.set(() => next);
+/** Empties the copy: nothing is shown until the server answers, and nothing after a sign-out. */
+export const clearPayroll = () =>
+  hydratePayroll({
+    ...emptyPayroll(),
+    titles: [],
+    designations: [],
+    departments: [],
+    people: { employees: [], leaves: [], checkins: {} },
+  });
 export const usePayroll = store.use;
 export const getPayroll = store.get;
 export const profileOf = (e: Employee, s: State = store.get()) =>
@@ -331,7 +362,7 @@ function worksIn(e: Employee, month: string, s: State = store.get()) {
 }
 /** Who works here in a month but has no approved salary, so HR can send it for approval. */
 export const withoutApprovedSalary = (month: string, s: State = store.get()) =>
-  getHR().employees.filter((e) => worksIn(e, month, s) && !hasApprovedSalary(e, s));
+  peopleOf(s).employees.filter((e) => worksIn(e, month, s) && !hasApprovedSalary(e, s));
 
 // ---------- Attendance (device/demo log + HR corrections) ----------
 const toMin = (t: string) => {
@@ -350,7 +381,7 @@ export interface DayRow {
 /** One row per recorded day; HR's manual entry for a date replaces the machine/demo row. */
 export function empAttendance(e: Employee, s: State = store.get()): DayRow[] {
   const [start = "08:00", end = "16:00"] = e.workingHours.split("-");
-  const base = attendanceLog(e, getHR().checkins[e.id] ?? []);
+  const base = attendanceLog(e, peopleOf(s).checkins[e.id] ?? []);
   const byDate = new Map(
     base.map((r) => [
       r.date,
@@ -395,8 +426,8 @@ function workingDays({ from, to }: Period) {
   }
   return n;
 }
-const approvedLeaves = (empId: string, type?: LeaveRequest["type"]) =>
-  getHR().leaves.filter(
+const approvedLeaves = (empId: string, s: State, type?: LeaveRequest["type"]) =>
+  peopleOf(s).leaves.filter(
     (l) => l.empId === empId && l.status === "Approved" && (!type || l.type === type),
   );
 /** Leave days that fall inside the period. A leave over two months counts in each for its own days. */
@@ -468,7 +499,7 @@ function dayRecordOf(e: Employee, month: string, s: State): DayRecord {
           (r.status === "Present" || r.status === "Late") && r.worked > 0 && r.worked < shift / 2,
       ),
     ),
-    leaves: approvedLeaves(e.id)
+    leaves: approvedLeaves(e.id, s)
       .filter((l) => l.from.slice(0, 7) <= month && l.to.slice(0, 7) >= month)
       .map(({ from, to }) => ({ from, to })),
     lateRule: s.lateRule,
@@ -542,7 +573,7 @@ export function arrearsOf(
   change: Pick<Increment, "empId" | "previous" | "next" | "month">,
   s: State = store.get(),
 ): Arrears[] {
-  const e = getEmployee(change.empId);
+  const e = employeeOf(change.empId, s);
   if (!e) return [];
   const { gender } = profileOf(e, s);
   const lastMonth = exitOf(e, s)?.lastDay.slice(0, 7);
@@ -566,7 +597,7 @@ export function arrearsOf(
     });
 }
 /** Changes whose arrears belong in this month's salary: the first one submitted after the months owed. */
-const arrearsDueIn = (empId: string, month: string, s: State) =>
+export const arrearsDueIn = (empId: string, month: string, s: State) =>
   s.increments.filter((i) => {
     const last = i.arrears?.at(-1);
     if (i.empId !== empId || !last || i.arrearsSettled) return false;
@@ -596,10 +627,10 @@ export function payslipOf(
   const gross = grossOf(e, month, s);
   const employed = employedDays(e, month, s);
   const { absent, late, halfDay, unauthorised, lateDays } = countDays(record, employed);
-  const specialLeave = leaveDaysIn(approvedLeaves(e.id, "Special"), employed);
+  const specialLeave = leaveDaysIn(approvedLeaves(e.id, s, "Special"), employed);
   const shortLeave =
-    leaveDaysIn(approvedLeaves(e.id, "Short"), employed) +
-    leaveDaysIn(approvedLeaves(e.id, "Early"), employed);
+    leaveDaysIn(approvedLeaves(e.id, s, "Short"), employed) +
+    leaveDaysIn(approvedLeaves(e.id, s, "Early"), employed);
   const wd = workingDays(employed);
   const adj = s.adjustments[pKey(e.id, month)];
   const overtime = Math.round((s.overtime[pKey(e.id, month)] ?? 0) * s.otRate);
@@ -687,7 +718,7 @@ export const monthsWithSheet = (status: SheetStatus, s: State = store.get()) =>
 export function salarySheet(month: string, s: State = store.get()): PayRow[] {
   const run = s.runs[month];
   if (run && (run.submitted || run.waiting)) return run.rows;
-  return getHR()
+  return peopleOf(s)
     .employees.filter((e) => worksIn(e, month, s))
     .map((e) => payslipOf(e, month, s));
 }
@@ -695,8 +726,8 @@ export function salarySheet(month: string, s: State = store.get()): PayRow[] {
  * Whether a waiting sheet still says what the rules, salaries, leaves and staff list say now. Attendance
  * dates stay as they were sent: a new day in the current month does not make its sheet wrong.
  */
-function isUpToDate(run: PayRun, s: State) {
-  const rowsNow = getHR()
+export function isUpToDate(run: PayRun, s: State) {
+  const rowsNow = peopleOf(s)
     .employees.filter((e) => worksIn(e, run.month, s))
     .map((e) => {
       const sent = run.rows.find((r) => r.empId === e.id)?.record;
@@ -706,9 +737,16 @@ function isUpToDate(run: PayRun, s: State) {
       return payslipOf(e, run.month, s, record);
     });
   // The order of the staff list does not matter, only what is on it.
+  // The database does not keep the order of a row's fields either.
   const textOf = (rows: PayRow[]) =>
     rows
-      .map((r) => JSON.stringify(r))
+      .map((r) =>
+        JSON.stringify(r, (_, v: unknown) =>
+          v && typeof v === "object" && !Array.isArray(v)
+            ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+            : v,
+        ),
+      )
       .sort()
       .join();
   return textOf(rowsNow) === textOf(run.rows);
@@ -717,11 +755,11 @@ function isUpToDate(run: PayRun, s: State) {
 // ---------- Final settlement ----------
 /** True when a leaver's arrears up to this month are for the final settlement: no salary sheet follows them. */
 export function arrearsLeftToSettle(empId: string, upTo: string, s: State = store.get()) {
-  const e = getEmployee(empId);
+  const e = employeeOf(empId, s);
   const lastMonth = e && exitOf(e, s)?.lastDay.slice(0, 7);
   return Boolean(lastMonth && (upTo >= lastMonth || s.runs[lastMonth]?.submitted));
 }
-const isLeftToSettle = (i: Increment, s: State) => {
+export const isLeftToSettle = (i: Increment, s: State) => {
   const last = i.arrears?.at(-1);
   if (!last || i.arrearsPaidIn || i.arrearsSettled) return false;
   return arrearsLeftToSettle(i.empId, last.month, s);
@@ -751,7 +789,7 @@ export interface FinalPay {
  * end the present job: the joining date was moved after the last working day.
  */
 export function finalPayOf(r: Resign, s: State = store.get()): FinalPay | null {
-  const e = getEmployee(r.empId);
+  const e = employeeOf(r.empId, s);
   if (!e || exitOf(e, s)?.id !== r.id) return null;
   const month = r.lastDay.slice(0, 7);
   const submitted = Boolean(s.runs[month]?.submitted);
@@ -798,7 +836,7 @@ export function finalPayOf(r: Resign, s: State = store.get()): FinalPay | null {
  * so the old one must be finished first: its last salary and its final settlement.
  */
 export function joiningDateProblem(empId: string, joined: string, s: State = store.get()) {
-  const e = getEmployee(empId);
+  const e = employeeOf(empId, s);
   const r =
     e &&
     s.resigns.find(
@@ -858,12 +896,12 @@ export function payslipLines(r: PayRow): { earnings: PayLine[]; deductions: PayL
 
 // ---------- Actions ----------
 const mayManageSalary = (byId: string) => {
-  const by = getEmployee(byId);
+  const by = employeeOf(byId, store.get());
   return Boolean(by && can(by, "module.hr"));
 };
 /** Super Admin is the role of the Managing Director. */
 export const isManagingDirector = (byId: string) => {
-  const by = getEmployee(byId);
+  const by = employeeOf(byId, store.get());
   return Boolean(by && by.role === "super_admin" && by.loginActive !== false);
 };
 const NO_PAYROLL_PERMISSION = "You do not have permission to change payroll";
@@ -886,8 +924,8 @@ function decideRunProblem(run: PayRun | undefined, byId: string) {
   return null;
 }
 /** Why a salary change is not possible, or null. Checked when it is written and again when it is approved. */
-function salaryChangeProblem(empId: string, increment: number, month: string, s: State) {
-  const e = getEmployee(empId);
+export function salaryChangeProblem(empId: string, increment: number, month: string, s: State) {
+  const e = employeeOf(empId, s);
   if (!e) return "The employee is not in the staff list";
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return "Choose the month the new salary starts from";
   if (month < e.joined.slice(0, 7)) return "The new salary cannot start before the joining month";
@@ -912,34 +950,54 @@ function salaryChangeProblem(empId: string, increment: number, month: string, s:
     return `The salary of ${monthLabel(lastPaid)} is already submitted. A lower salary can only start after it`;
   return null;
 }
-const has = (list: string[], v: string) => list.some((x) => x.toLowerCase() === v.toLowerCase());
+/** Why this person cannot decide a Pending salary change, or null. */
+export function salaryDecisionProblem(
+  change: Increment,
+  status: "Approved" | "Rejected",
+  byId: string,
+  s: State,
+): string | null {
+  if (change.empId === byId) return "You cannot decide your own salary";
+  if (change.createdBy === byId) return "Another person must decide the salary change you wrote";
+  if (status === "Rejected") return null;
+  // The staff list, the salary or the submitted months may have changed since it was written.
+  const problem = salaryChangeProblem(change.empId, change.increment, change.month, s);
+  if (problem) return problem;
+  const e = employeeOf(change.empId, s)!;
+  if (!change.createdBy || grossOf(e, change.month, s) !== change.previous)
+    return "This salary change is out of date. Reject it and write it again";
+  return null;
+}
+/** Why a resignation cannot be filed, or null. One that is not rejected is enough for a job. */
+export function resignProblem(empId: string, lastDay: string, s: State) {
+  const joined = employeeOf(empId, s)?.joined ?? "";
+  if (lastDay < joined) return "The last working day cannot be before the joining date";
+  // A resignation from before the joining date ended an earlier job here.
+  const thisJob = s.resigns.filter((x) => x.empId === empId && x.lastDay >= joined);
+  if (thisJob.some((x) => x.status !== "Rejected"))
+    return "A resignation for this employee already exists";
+  return null;
+}
+/** Why this person cannot decide a resignation, or null. */
+export function resignDecisionProblem(r: Resign | undefined, byId: string) {
+  if (!r || r.status !== "Pending") return "Already decided";
+  if (r.empId === byId) return "You cannot decide your own resignation";
+  if (r.createdBy === byId) return "Another person must decide the resignation you wrote";
+  return null;
+}
+/** Why the final settlement cannot be saved now, or null. */
+export function settleProblem(r: Resign | undefined) {
+  if (!r || r.status !== "Approved") return "The resignation must be approved first";
+  if (r.settlement) return "The final settlement is already saved";
+  if (CLEARANCE_DEPTS.some((d) => !r.clearance[d]))
+    return "All departments must give clearance first";
+  return null;
+}
 export const payroll = {
-  addListItem(kind: "titles" | "designations", v: string) {
-    if (has(store.get()[kind], v)) return "Already in the list";
-    store.set((s) => ({ ...s, [kind]: [...s[kind], v] }));
-    return null;
-  },
-  removeListItem(kind: "titles" | "designations", v: string) {
-    store.set((s) => ({ ...s, [kind]: s[kind].filter((x) => x !== v) }));
-  },
-  addDepartment(d: Department) {
-    if (
-      has(
-        store.get().departments.map((x) => x.name),
-        d.name,
-      )
-    )
-      return "This department already exists";
-    store.set((s) => ({ ...s, departments: [...s.departments, d] }));
-    return null;
-  },
-  removeDepartment(name: string) {
-    store.set((s) => ({ ...s, departments: s.departments.filter((x) => x.name !== name) }));
-  },
   /** Saves pay details. The salary stays as it is: it needs `addIncrement` and a second person. */
   saveProfile(empId: string, edit: ProfileEdit, byId: string): string | null {
     if (!mayManageSalary(byId)) return "You do not have permission to change pay details";
-    const e = getEmployee(empId);
+    const e = employeeOf(empId, store.get());
     if (!e) return "The employee is not in the staff list";
     store.set((s) => {
       const saved = profileOf(e, s);
@@ -993,7 +1051,7 @@ export const payroll = {
     if (problem) return problem;
     if (saved.increments.some((i) => i.empId === empId && i.status === "Pending"))
       return "A salary change is already waiting for approval";
-    const previous = grossOf(getEmployee(empId)!, month, saved);
+    const previous = grossOf(employeeOf(empId, saved)!, month, saved);
     const change: Increment = {
       id: uid("IC-"),
       empId,
@@ -1016,20 +1074,10 @@ export const payroll = {
     const change = saved.increments.find((i) => i.id === id);
     if (!change || change.status !== "Pending") return "This salary change is already decided";
     if (!mayManageSalary(byId)) return "You do not have permission to decide salary changes";
-    if (change.empId === byId) return "You cannot decide your own salary";
-    if (change.createdBy === byId) return "Another person must decide the salary change you wrote";
+    const problem = salaryDecisionProblem(change, status, byId, saved);
+    if (problem) return problem;
     const decision: Partial<Increment> = { status, decidedBy: byId, decidedOn: today() };
-    if (status === "Approved") {
-      // The staff list, the salary or the submitted months may have changed since it was written.
-      const problem = salaryChangeProblem(change.empId, change.increment, change.month, saved);
-      if (problem) return problem;
-      if (
-        !change.createdBy ||
-        grossOf(getEmployee(change.empId)!, change.month, saved) !== change.previous
-      )
-        return "This salary change is out of date. Reject it and write it again";
-      decision.arrears = arrearsOf(change, saved);
-    }
+    if (status === "Approved") decision.arrears = arrearsOf(change, saved);
     store.set((s) => ({
       ...s,
       increments: s.increments.map((i) => (i.id === id ? { ...i, ...decision } : i)),
@@ -1100,12 +1148,8 @@ export const payroll = {
     return null;
   },
   requestResign(r: Omit<Resign, "id" | "status" | "clearance" | "createdOn">) {
-    const joined = getEmployee(r.empId)?.joined ?? "";
-    if (r.lastDay < joined) return "The last working day cannot be before the joining date";
-    // A resignation from before the joining date ended an earlier job here.
-    const thisJob = store.get().resigns.filter((x) => x.empId === r.empId && x.lastDay >= joined);
-    if (thisJob.some((x) => x.status !== "Rejected"))
-      return "A resignation for this employee already exists";
+    const problem = resignProblem(r.empId, r.lastDay, store.get());
+    if (problem) return problem;
     store.set((s) => ({
       ...s,
       resigns: [
@@ -1117,8 +1161,8 @@ export const payroll = {
   },
   decideResign(id: string, status: "Approved" | "Rejected", byId: string) {
     const r = store.get().resigns.find((x) => x.id === id);
-    if (!r || r.status !== "Pending") return "Already decided";
-    if (r.empId === byId) return "You cannot decide your own resignation";
+    const problem = resignDecisionProblem(r, byId);
+    if (problem) return problem;
     store.set((s) => ({
       ...s,
       resigns: s.resigns.map((x) => (x.id === id ? { ...x, status, decidedBy: byId } : x)),
@@ -1144,10 +1188,8 @@ export const payroll = {
     if (!mayManageSalary(byId)) return "You do not have permission to save a settlement";
     const saved = store.get();
     const r = saved.resigns.find((x) => x.id === id);
-    if (!r || r.status !== "Approved") return "The resignation must be approved first";
-    if (r.settlement) return "The final settlement is already saved";
-    if (CLEARANCE_DEPTS.some((d) => !r.clearance[d]))
-      return "All departments must give clearance first";
+    const problem = settleProblem(r);
+    if (problem || !r) return problem;
     store.set((s) => ({
       ...s,
       resigns: s.resigns.map((x) =>
@@ -1158,14 +1200,5 @@ export const payroll = {
       ),
     }));
     return null;
-  },
-  addLetter(l: Omit<Letter, "id">) {
-    store.set((s) => ({ ...s, letters: [{ ...l, id: uid("LT-") }, ...s.letters] }));
-  },
-  removeLetter(id: string) {
-    store.set((s) => archiveRow(s, "letters", id));
-  },
-  addInterview(i: Omit<ExitInterview, "id">) {
-    store.set((s) => ({ ...s, interviews: [{ ...i, id: uid("EI-") }, ...s.interviews] }));
   },
 };

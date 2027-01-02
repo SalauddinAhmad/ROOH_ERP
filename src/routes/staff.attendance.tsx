@@ -3,19 +3,37 @@ import { CalendarCheck, Clock, LogIn, LogOut, TimerOff } from "lucide-react";
 import { toast } from "sonner";
 import { Card, HeroCard, PageHeader, Pill, StatCard } from "@/components/app/ui";
 import { useEmployeeCtx } from "@/components/app/context";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { attendanceLog, hr, useHR } from "@/lib/hr-store";
+import { HrData } from "@/components/app/HrData";
+import { attendanceLog } from "@/lib/hr-store";
+import { payrollServer } from "@/lib/hr-payroll-client";
+import { usePayroll } from "@/lib/payroll-store";
 import { fmtDate } from "@/lib/portal-data";
 import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/attendance")({
   head: () => ({ meta: [{ title: "My Attendance — ROOH Staff Workspace" }] }),
-  component: Attendance,
+  component: () => (
+    <HrData>
+      <Attendance />
+    </HrData>
+  ),
 });
 
 function Attendance() {
-  const e = useEmployeeCtx();
-  const checkins = useHR((s) => s.checkins[e.id] ?? []);
+  const me = useEmployeeCtx();
+  // The office hours are the ones the school server holds for this person.
+  const e = usePayroll((s) => s.people?.employees.find((x) => x.id === me.id)) ?? me;
+  const checkins = usePayroll((s) => s.people?.checkins[me.id]) ?? [];
+  const [busy, setBusy] = useState(false);
+  const record = async (action: "in" | "out") => {
+    setBusy(true);
+    const err = await payrollServer.checkin(action, today());
+    setBusy(false);
+    if (err) toast.error(err);
+    else toast.success(action === "in" ? "Checked in" : "Checked out");
+  };
   const log = attendanceLog(e, checkins);
   const checkIn = checkins.find((c) => c.date === today());
   const present = log.filter((r) => r.status !== "Absent").length;
@@ -43,20 +61,16 @@ function Attendance() {
           </div>
           {!checkIn?.inTime ? (
             <Button
-              onClick={() => {
-                hr.checkIn(e.id);
-                toast.success("Checked in");
-              }}
+              onClick={() => record("in")}
+              disabled={busy}
               className="h-12 rounded-xl bg-brand px-6 text-brand-foreground hover:bg-brand/90"
             >
               <LogIn className="size-4" /> Check in
             </Button>
           ) : !checkIn.outTime ? (
             <Button
-              onClick={() => {
-                hr.checkOut(e.id);
-                toast.success("Checked out");
-              }}
+              onClick={() => record("out")}
+              disabled={busy}
               className="h-12 rounded-xl bg-brand px-6 text-brand-foreground hover:bg-brand/90"
             >
               <LogOut className="size-4" /> Check out

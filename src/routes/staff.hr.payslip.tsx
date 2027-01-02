@@ -1,10 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Card } from "@/components/app/ui";
-import { HRPage, MonthSelect, Payslip, empOptions, useMonth } from "@/components/app/hr-ui";
+import {
+  HRPage,
+  MonthSelect,
+  Payslip,
+  empOptions,
+  useMonth,
+  useStaff,
+} from "@/components/app/hr-ui";
 import { PickFirst } from "@/components/app/academics-ui";
 import { PrintBtn, inputCls } from "@/components/app/forms";
-import { useHR } from "@/lib/hr-store";
 import {
   payslipLines,
   salarySheet,
@@ -65,7 +71,7 @@ export const Route = createFileRoute("/staff/hr/payslip")({
 });
 
 function PayslipPage() {
-  const emps = useHR((s) => s.employees);
+  const emps = useStaff();
   const ps = usePayroll((s) => s);
   const [month, setMonth] = useMonth();
   const [empId, setEmp] = useState("");

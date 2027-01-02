@@ -40,9 +40,11 @@ describe("resignation", () => {
   });
 });
 
-/** Data that an earlier version of the app left in the browser. Call it before `setup()`. */
-const savedBefore = (data: object) =>
-  localStorage.setItem("rooh-payroll-store-v1", JSON.stringify(data));
+/** Records that were already saved before the test. Call it before `setup()`. */
+const savedBefore = async (data: object) => {
+  const { hydratePayroll, emptyPayroll } = await import("./payroll-store");
+  hydratePayroll({ ...emptyPayroll(), ...data });
+};
 
 const resignation = { empId: "EMP-T1", reason: "Moving away", approverId: "EMP-H2" };
 
@@ -172,7 +174,7 @@ describe("who may change a salary", () => {
   });
   it("does not approve an old entry without a known maker or with another starting salary", async () => {
     const waiting = { increment: 2000, next: 34000, month: "2024-03", status: "Pending" };
-    savedBefore({
+    await savedBefore({
       increments: [
         { ...waiting, id: "IC-1", empId: "EMP-T1", previous: 32000, createdBy: "EMP-H1" },
         { ...waiting, id: "IC-2", empId: "EMP-H1", previous: 0 },
@@ -216,7 +218,7 @@ describe("when a new salary starts", () => {
   });
   it("is not counted twice for an increment approved by the old rule", async () => {
     const old = { id: "IC-1", empId: "EMP-T1", previous: 32000, increment: 2000, next: 34000 };
-    savedBefore({
+    await savedBefore({
       increments: [{ ...old, month: "2024-03", status: "Approved", decidedBy: "EMP-H2" }],
       profiles: { "EMP-T1": { gross: 34000, basicPct: 60 } },
     });
@@ -347,7 +349,7 @@ describe("arrears of a month that is already submitted", () => {
       totalDeduction: 0,
       net: 32000,
     };
-    savedBefore({ runs: { "2024-03": { month: "2024-03", submitted: true, rows: [paid] } } });
+    await savedBefore({ runs: { "2024-03": { month: "2024-03", submitted: true, rows: [paid] } } });
     const { change, newest } = await setup();
     change(32000, "2024-03");
     expect(newest().arrears).toEqual([]);
@@ -357,7 +359,7 @@ describe("arrears of a month that is already submitted", () => {
 describe("salaries that nobody approved", () => {
   it("are listed for everyone who already worked here in that month", async () => {
     const oldRaise = { id: "IC-1", empId: "EMP-T2", next: 30000, month: "2024-01" };
-    savedBefore({
+    await savedBefore({
       profiles: { "EMP-T1": { gross: 32000 }, "EMP-T2": { gross: 30000 } },
       increments: [{ ...oldRaise, previous: 28000, increment: 2000, status: "Approved" }],
     });
@@ -377,7 +379,7 @@ describe("salaries that nobody approved", () => {
     expect(listed("2024-03")).toEqual(["EMP-T1"]);
   });
   it("can be approved as they are, with an amount of 0", async () => {
-    savedBefore({ profiles: { "EMP-T1": { gross: 32000 } } });
+    await savedBefore({ profiles: { "EMP-T1": { gross: 32000 } } });
     const { payroll, change, gross, hasApprovedSalary, base } = await setup();
     expect(hasApprovedSalary({ ...base, id: "EMP-T1" })).toBe(false);
     change(0, "2024-03");
@@ -490,11 +492,14 @@ describe("salary sheet", () => {
   it("can still be approved when a new attendance day came in after it was sent", async () => {
     vi.useFakeTimers({ now: new Date("2026-06-10T09:30:00+06:00"), toFake: ["Date"] });
     try {
-      const { payroll, hr, getHR, change, paidRow, payslipOf } = await setup();
+      const { payroll, getPayroll, hydratePayroll, getHR, change, paidRow, payslipOf } =
+        await setup();
       change(32000, "2024-01");
       expect(payroll.submitRun("2026-06", "EMP-H1")).toBeNull();
       const sent = paidRow("2026-06");
-      hr.checkIn("EMP-T1");
+      // A check-in that came in after the sheet was sent.
+      const checkins = { "EMP-T1": [{ date: "2026-06-10", inTime: "09:30" }] };
+      hydratePayroll({ ...getPayroll(), people: { ...getHR(), checkins } });
       const teacher = getHR().employees.find((e) => e.id === "EMP-T1")!;
       expect(payslipOf(teacher, "2026-06").record).not.toEqual(sent.record);
       expect(payroll.approveRun("2026-06", "EMP-000")).toBeNull();
@@ -520,7 +525,7 @@ describe("salary sheet", () => {
     expect([slip("2024-04").arrears, slip("2024-05").arrears]).toEqual([2000, 0]);
   });
   it("stays final when it was submitted before approvals existed", async () => {
-    savedBefore({ runs: { "2024-03": { month: "2024-03", submitted: true, rows: [] } } });
+    await savedBefore({ runs: { "2024-03": { month: "2024-03", submitted: true, rows: [] } } });
     const { payroll, sheetStatus, salarySheet } = await setup();
     expect(sheetStatus("2024-03")).toBe("Approved");
     expect(salarySheet("2024-03")).toEqual([]);
@@ -755,19 +760,21 @@ describe("a joining date after the last working day", () => {
 
 describe("leave and absence", () => {
   it("share out a leave over two months by its own days in each", async () => {
-    const { payroll, hr, change, slip } = await setup();
-    const { getHR } = await import("./hr-store");
+    const { payroll, getPayroll, hydratePayroll, getHR, change, slip } = await setup();
     change(30000, "2024-01");
-    hr.applyLeave({
+    const leave = {
+      id: "L-1",
       empId: "EMP-T1",
-      type: "Special",
+      type: "Special" as const,
       from: "2024-03-30",
       to: "2024-04-02",
       days: 4,
       reason: "Family",
       contact: "",
-    });
-    expect(hr.decideLeave(getHR().leaves[0]!.id, "Approved", "EMP-000")).toBeNull();
+      status: "Approved" as const,
+      appliedOn: "2024-03-01",
+    };
+    hydratePayroll({ ...getPayroll(), people: { ...getHR(), leaves: [leave] } });
     for (const day of ["01", "02", "03", "04"])
       payroll.setManual("EMP-T1", `2024-04-${day}`, { inTime: "", outTime: "" }, "EMP-H1");
     expect(["2024-02", "2024-03", "2024-04"].map((m) => slip(m).specialLeave)).toEqual([0, 2, 2]);

@@ -15,13 +15,6 @@ export function nextSalaryProblem(previous: number, increment: number): string |
   return null;
 }
 
-/** Who may decide an item that someone else made. Only a Pending item can be decided. */
-export function decisionProblem(actorId: string, makerId: string, status: string): string | null {
-  if (status !== "Pending") return "This is already decided.";
-  if (actorId === makerId) return "You cannot approve your own request.";
-  return null;
-}
-
 /** Inclusive number of days between two YYYY-MM-DD dates, or a problem. */
 export function leaveDaysOf(from: string, to: string): { days: number } | { problem: string } {
   if (!DAY_RE.test(from) || !DAY_RE.test(to)) return { problem: "Pick valid dates." };
@@ -32,16 +25,75 @@ export function leaveDaysOf(from: string, to: string): { days: number } | { prob
   return { days: Math.round((b - a) / 86_400_000) + 1 };
 }
 
-export function timeProblem(inTime: string | null, outTime: string | null): string | null {
-  if (inTime !== null && !TIME_RE.test(inTime)) return "Use the time as HH:MM.";
-  if (outTime !== null && !TIME_RE.test(outTime)) return "Use the time as HH:MM.";
-  if (inTime && outTime && outTime < inTime) return "Check-out is before check-in.";
+export const MAX_OVERTIME_HOURS = 120;
+export const LETTER_KINDS: readonly string[] = [
+  "Show cause",
+  "Appointment",
+  "Confirmation",
+  "Warning",
+  "Terminate",
+  "NOC General",
+  "NOC Medical Purpose",
+  "NOC Abroad",
+  "Experience Certificate",
+];
+
+const amount = (n: number) => Number.isFinite(n) && n >= 0 && n <= 10_000_000;
+
+/** Overtime is at most 120 hours a month; no amount is negative. */
+export function monthInputsProblem(input: {
+  overtimeHours?: number | undefined;
+  festival?: number | undefined;
+  adjustment?: { add: number; deduct: number; note: string } | undefined;
+}): string | null {
+  const h = input.overtimeHours;
+  if (h !== undefined && !(Number.isFinite(h) && h >= 0))
+    return "Overtime hours cannot be negative";
+  if (h !== undefined && h > MAX_OVERTIME_HOURS)
+    return "Overtime cannot be more than 120 hours a month";
+  const money = [input.festival ?? 0, input.adjustment?.add ?? 0, input.adjustment?.deduct ?? 0];
+  return money.every(amount) ? null : "Amounts cannot be negative or too large";
+}
+
+export function settingsProblem(
+  ait: { exemptPct: number; maleThreshold: number; femaleThreshold: number; ratePct: number },
+  otRate: number,
+  lateRule: number,
+): string | null {
+  if (!amount(ait.exemptPct) || !amount(ait.ratePct) || ait.exemptPct > 100 || ait.ratePct > 50)
+    return "Percentages look wrong";
+  if (![ait.maleThreshold, ait.femaleThreshold, otRate].every(amount))
+    return "Amounts cannot be negative or too large";
+  return Number.isInteger(lateRule) && lateRule >= 1 && lateRule <= 10
+    ? null
+    : "Late rule must be between 1 and 10";
+}
+
+/** Checks only what is being changed in the pay details. */
+export function accountProblem(
+  edit: {
+    basicPct?: number;
+    allowance?: number;
+    lunch?: number;
+    loan?: number;
+    otherDeduction?: number;
+    accountNo?: string;
+  },
+  payType: string,
+): string | null {
+  const pct = edit.basicPct;
+  if (pct !== undefined && !(Number.isInteger(pct) && pct >= 0 && pct <= 100))
+    return "Basic must be a whole percentage from 0 to 100";
+  const money = [edit.allowance, edit.lunch, edit.loan, edit.otherDeduction];
+  if (!money.every((n) => n === undefined || amount(n)))
+    return "Amounts cannot be negative or too large";
+  if (edit.accountNo && payType === "Bank Account" && !/^[0-9-]{6,24}$/.test(edit.accountNo))
+    return "Enter a valid account number";
   return null;
 }
 
-export function overtimeProblem(hours: number): string | null {
-  if (!Number.isFinite(hours) || hours < 0 || hours > 300) return "Overtime is 0 to 300 hours.";
-  return null;
+export function settlementProblem(payable: number, deduction: number): string | null {
+  return amount(payable) && amount(deduction) ? null : "Enter valid amounts";
 }
 
 export function ratingProblem(rating: number): string | null {

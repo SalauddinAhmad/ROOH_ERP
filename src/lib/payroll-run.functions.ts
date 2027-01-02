@@ -6,22 +6,22 @@ import { z } from "zod";
 import { requireStaff } from "./require-staff";
 
 const MONTH = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
-const ROW = z
-  .object({
-    empId: z.string().min(1).max(40),
-    totalEarning: z.number(),
-    totalDeduction: z.number(),
-    net: z.number(),
-    payableDays: z.number(),
-  })
-  .passthrough();
+const KEY = z.string().uuid();
 
 export const submitPayRunFn = createServerFn({ method: "POST" })
   .middleware([requireStaff()])
-  .inputValidator((d: unknown) => z.object({ month: MONTH, rows: z.array(ROW).max(2000) }).parse(d))
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        month: MONTH,
+        seen: z.array(z.object({ empId: z.string().min(1).max(40), net: z.number() })).max(2000),
+        idempotencyKey: KEY,
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     const { submitPayRun } = await import("./payroll-run.server");
-    return submitPayRun(data.month, data.rows, context.staff);
+    return submitPayRun(data, context.staff);
   });
 
 export const decidePayRunFn = createServerFn({ method: "POST" })
@@ -32,10 +32,11 @@ export const decidePayRunFn = createServerFn({ method: "POST" })
         month: MONTH,
         decision: z.enum(["Approve", "Return"]),
         reason: z.string().max(1000),
+        idempotencyKey: KEY,
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { decidePayRun } = await import("./payroll-run.server");
-    return decidePayRun(data.month, data.decision, data.reason, context.staff);
+    return decidePayRun(data, context.staff);
   });

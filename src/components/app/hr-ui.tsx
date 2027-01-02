@@ -6,14 +6,15 @@ import { ModulePage } from "./ModulePage";
 import { Brand } from "./Brand";
 import { Card, Pill } from "./ui";
 import { DataTable, FilterSelect, GhostBtn, PrintBtn, inputCls } from "./forms";
-import { useHR } from "@/lib/hr-store";
+import { HrData } from "./HrData";
+import { payrollServer } from "@/lib/hr-payroll-client";
 import type { Employee } from "@/lib/staff-data";
 import { monthLabel } from "@/lib/fee-store";
 import { fmtDate, taka } from "@/lib/portal-data";
 import {
   EMP_TYPES,
-  payroll,
   payslipLines,
+  peopleOf,
   usePayroll,
   type PayRow,
   type SheetStatus,
@@ -26,12 +27,25 @@ export function HRPage(props: {
   action?: ReactNode;
   children: ReactNode;
 }) {
-  return <ModulePage perm="module.hr" section="hr" sectionLabel="HR & Payroll" {...props} />;
+  const { children, ...page } = props;
+  return (
+    <ModulePage perm="module.hr" section="hr" sectionLabel="HR & Payroll" {...page}>
+      <HrData>{children}</HrData>
+    </ModulePage>
+  );
+}
+
+/** The staff list as the school server holds it. Empty until it has loaded. */
+export const useStaff = () => usePayroll((s) => peopleOf(s).employees);
+/** Employee ID → name; an ID that is not in the staff list is shown as it is. */
+export function useStaffName(): (id: string) => string {
+  const staff = useStaff();
+  return (id) => staff.find((e) => e.id === id)?.name ?? id;
 }
 
 /** All staff, plus a type/department/search filter bar. */
 export function useStaffFilter() {
-  const emps = useHR((s) => s.employees);
+  const emps = useStaff();
   const depts = usePayroll((s) => s.departments).map((d) => d.name);
   const [type, setType] = useState(""),
     [dept, setDept] = useState(""),
@@ -119,10 +133,10 @@ export function EmpCell({ e }: { e: { id: string; name: string } }) {
 export function ListEditor({ kind, label }: { kind: "titles" | "designations"; label: string }) {
   const items = usePayroll((s) => s[kind]);
   const [v, setV] = useState("");
-  const add = () => {
+  const add = async () => {
     const x = v.replace(/\s+/g, " ").trim();
     if (!x) return void toast.error(`${label} is required`);
-    const err = payroll.addListItem(kind, x.slice(0, 60));
+    const err = await payrollServer.addListItem(kind, x.slice(0, 60));
     if (err) toast.error(err);
     else {
       toast.success("Added");
@@ -158,7 +172,13 @@ export function ListEditor({ kind, label }: { kind: "titles" | "designations"; l
           {
             label: "Action",
             cell: (x) => (
-              <GhostBtn tone="danger" onClick={() => payroll.removeListItem(kind, x)}>
+              <GhostBtn
+                tone="danger"
+                onClick={async () => {
+                  const err = await payrollServer.removeListItem(kind, x);
+                  if (err) toast.error(err);
+                }}
+              >
                 <Trash2 className="inline size-4" />
               </GhostBtn>
             ),

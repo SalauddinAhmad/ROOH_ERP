@@ -1479,7 +1479,8 @@ export const payProfiles = pgTable(
 
 /**
  * A salary change: first salary, raise or cut. The maker proposes it; another staff member decides.
- * Approving it sets pay_profiles.gross to `next`, inside the same transaction.
+ * An approved change counts from its start month (`month`); months already submitted become arrears.
+ * pay_profiles.gross stays the salary from before any approved change. One Pending change per employee.
  */
 export const salaryChanges = pgTable(
   "salary_changes",
@@ -1498,6 +1499,12 @@ export const salaryChanges = pgTable(
       .references(() => employees.employeeId),
     decidedBy: text("decided_by").references(() => employees.employeeId),
     decidedOn: date("decided_on"),
+    /** What an approval still owes for months already submitted: [{ month, pay, tax }]. */
+    arrears: jsonb("arrears").notNull().default([]),
+    /** The month whose salary sheet paid the arrears. */
+    arrearsPaidIn: text("arrears_paid_in"),
+    /** The final settlement took the arrears over, because no salary sheet follows them. */
+    arrearsSettled: boolean("arrears_settled").notNull().default(false),
     ...stamps,
   },
   (t) => [
@@ -1512,6 +1519,9 @@ export const salaryChanges = pgTable(
       sql`${t.status} = 'Pending' or (${t.decidedBy} is not null and ${t.decidedBy} <> ${t.createdBy})`,
     ),
     index("salary_changes_employee_idx").on(t.employeeId, t.status),
+    uniqueIndex("salary_changes_one_pending_uq")
+      .on(t.employeeId)
+      .where(sql`${t.status} = 'Pending'`),
   ],
 );
 
@@ -1553,10 +1563,18 @@ export const staffCheckins = pgTable(
     day: date("day").notNull(),
     inTime: text("in_time"),
     outTime: text("out_time"),
+    /** HR's correction of the day (an empty in time marks it absent). The check-in times stay as recorded. */
+    manualIn: text("manual_in"),
+    manualOut: text("manual_out"),
+    correctedBy: text("corrected_by").references(() => employees.employeeId),
     ...stamps,
   },
   (t) => [
     primaryKey({ columns: [t.employeeId, t.day] }),
+    check(
+      "staff_checkins_manual_ck",
+      sql`(${t.manualIn} is null or ${t.manualIn} ~ '^(([01][0-9]|2[0-3]):[0-5][0-9])?$') and (${t.manualOut} is null or ${t.manualOut} ~ '^(([01][0-9]|2[0-3]):[0-5][0-9])?$')`,
+    ),
     check(
       "staff_checkins_time_ck",
       sql`(${t.inTime} is null or ${t.inTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$') and (${t.outTime} is null or ${t.outTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')`,
@@ -1589,10 +1607,13 @@ export const leaveRequests = pgTable(
   },
   (t) => [
     check("leave_requests_days_ck", sql`${t.days} >= 1 and ${t.toDay} >= ${t.fromDay}`),
-    check("leave_requests_status_ck", sql`${t.status} in ('Pending','Approved','Rejected')`),
+    check(
+      "leave_requests_status_ck",
+      sql`${t.status} in ('Pending','Approved','Rejected','Cancelled')`,
+    ),
     check(
       "leave_requests_maker_checker_ck",
-      sql`${t.status} = 'Pending' or (${t.decidedBy} is not null and ${t.decidedBy} <> ${t.employeeId})`,
+      sql`${t.status} in ('Pending','Cancelled') or (${t.decidedBy} is not null and ${t.decidedBy} <> ${t.employeeId})`,
     ),
     index("leave_requests_employee_idx").on(t.employeeId, t.fromDay),
   ],
@@ -1615,9 +1636,16 @@ export const resignations = pgTable(
     status: text("status").notNull().default("Pending"),
     decidedBy: text("decided_by").references(() => employees.employeeId),
     clearance: jsonb("clearance").notNull().default({}),
+    /** Who filed it: the employee, or HR for them. The filer cannot decide it. */
+    createdBy: text("created_by").references(() => employees.employeeId),
+    /** Final settlement: { payable, deduction, note, settledOn, settledBy }. Saved once. */
+    settlement: jsonb("settlement"),
     ...stamps,
   },
   (t) => [
+    uniqueIndex("resignations_one_pending_uq")
+      .on(t.employeeId)
+      .where(sql`${t.status} = 'Pending'`),
     check("resignations_status_ck", sql`${t.status} in ('Pending','Approved','Rejected')`),
     check(
       "resignations_maker_checker_ck",
@@ -1641,6 +1669,9 @@ export const staffLetters = pgTable(
     createdBy: text("created_by")
       .notNull()
       .references(() => employees.employeeId),
+    /** A withdrawn letter is hidden from the screens and kept here. */
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    removedBy: text("removed_by").references(() => employees.employeeId),
     ...stamps,
   },
   (t) => [index("staff_letters_employee_idx").on(t.employeeId, t.day)],
@@ -1668,6 +1699,48 @@ export const exitInterviews = pgTable(
   (t) => [
     check("exit_interviews_rating_ck", sql`${t.rating} between 1 and 5`),
     check("exit_interviews_reasons_ck", sql`jsonb_typeof(${t.reasons}) = 'array'`),
+  ],
+);
+
+/** HR titles, designations and departments. Removing one sets removed_at; nothing is deleted. */
+export const hrListItems = pgTable(
+  "hr_list_items",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(),
+    name: text("name").notNull(),
+    /** Departments only: "Academic", "Admin" or "Support Staff". */
+    type: text("type"),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    removedBy: text("removed_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("hr_list_items_kind_ck", sql`${t.kind} in ('titles','designations','departments')`),
+    check("hr_list_items_type_ck", sql`(${t.kind} = 'departments') = (${t.type} is not null)`),
+    uniqueIndex("hr_list_items_live_uq")
+      .on(t.kind, sql`lower(${t.name})`)
+      .where(sql`${t.removedAt} is null`),
+  ],
+);
+
+/** The payroll rules (one row): income tax, overtime rate and the late rule. No row means the defaults. */
+export const payrollSettings = pgTable(
+  "payroll_settings",
+  {
+    id: text("id").primaryKey(),
+    exemptPct: numeric("exempt_pct", { precision: 5, scale: 2 }).notNull(),
+    maleThreshold: numeric("male_threshold", { precision: 14, scale: 2 }).notNull(),
+    femaleThreshold: numeric("female_threshold", { precision: 14, scale: 2 }).notNull(),
+    ratePct: numeric("rate_pct", { precision: 5, scale: 2 }).notNull(),
+    otRate: numeric("ot_rate", { precision: 12, scale: 2 }).notNull(),
+    lateRule: integer("late_rule").notNull(),
+    updatedBy: text("updated_by").references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("payroll_settings_one_row_ck", sql`${t.id} = 'current'`),
+    check("payroll_settings_late_rule_ck", sql`${t.lateRule} between 1 and 10`),
   ],
 );
 

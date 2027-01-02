@@ -2,13 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
-import { useEmployeeCtx } from "@/components/app/context";
-import { EmpCell, HRPage } from "@/components/app/hr-ui";
+import { EmpCell, HRPage, useStaff } from "@/components/app/hr-ui";
 import { DataTable, GhostBtn, inputCls } from "@/components/app/forms";
 import { amountOf, cleanAmount } from "@/lib/amount";
-import { useHR } from "@/lib/hr-store";
 import { monthLabel } from "@/lib/fee-store";
-import { CLEARANCE_DEPTS, finalPayOf, payroll, usePayroll, type Resign } from "@/lib/payroll-store";
+import { CLEARANCE_DEPTS, finalPayOf, usePayroll, type Resign } from "@/lib/payroll-store";
+import { payrollServer } from "@/lib/hr-payroll-client";
 import { fmtDate, taka } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/hr/resign-cb")({
@@ -20,7 +19,7 @@ export const Route = createFileRoute("/staff/hr/resign-cb")({
 
 function ResignCB() {
   const list = usePayroll((s) => s.resigns).filter((r) => r.status === "Approved");
-  const emps = useHR((s) => s.employees);
+  const emps = useStaff();
   const [open, setOpen] = useState<Resign | null>(null);
   const emp = (id: string) => emps.find((e) => e.id === id);
   return (
@@ -73,17 +72,16 @@ function ResignCB() {
 }
 
 function Settle({ r, onClose }: { r: Resign; onClose: () => void }) {
-  const me = useEmployeeCtx();
-  const e = useHR((s) => s.employees.find((x) => x.id === r.empId));
+  const e = useStaff().find((x) => x.id === r.empId);
   const ps = usePayroll((s) => s);
   const final = finalPayOf(r, ps);
   const [payable, setPayable] = useState(String(final?.arrears ?? 0)),
     [deduction, setDeduction] = useState(String(final?.overpaid ?? 0)),
     [note, setNote] = useState("");
-  const save = () => {
+  const save = async () => {
     const p = amountOf(payable),
       d = amountOf(deduction);
-    const err = payroll.settle(r.id, p, d, note.slice(0, 300), me.id);
+    const err = await payrollServer.settle(r.id, p, d, note.slice(0, 300));
     if (err) return void toast.error(err);
     toast.success("Final settlement saved");
     onClose();

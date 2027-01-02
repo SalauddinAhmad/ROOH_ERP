@@ -1,5 +1,6 @@
 // Demo HR store kept in this browser (localStorage). Replace with the school's own API.
-// Holds staff records, role permissions, leave requests, check-ins and teacher class data.
+// Holds staff records, role permissions and teacher class data. Leave and check-ins are saved only on
+// the school server (hr-payroll-client.ts); what an older version saved here stays and is not read.
 import { createBrowserStore } from "./browser-store";
 import type { WithArchive } from "./archive";
 import type { Employee, LeaveType, Role } from "./staff-data";
@@ -115,7 +116,7 @@ const DEFAULT_ROLE_PERMS: Record<Role, Permission[]> = {
 };
 
 // ---------- Leave ----------
-export type LeaveStatus = "Pending" | "Approved" | "Rejected";
+export type LeaveStatus = "Pending" | "Approved" | "Rejected" | "Cancelled";
 export interface LeaveRequest {
   id: string;
   empId: string;
@@ -318,7 +319,13 @@ export const leaveLeft = (e: Employee, type: LeaveType, leaves: LeaveRequest[], 
   e.leaveQuota[type] - leaveUsed(e.id, leaves, year)[type];
 
 export const leaveTone = (s: LeaveStatus) =>
-  s === "Approved" ? "success" : s === "Rejected" ? "danger" : "brand";
+  s === "Approved"
+    ? "success"
+    : s === "Rejected"
+      ? "danger"
+      : s === "Cancelled"
+        ? "neutral"
+        : "brand";
 
 /** Attendance history: only real check-ins from this browser. Nothing is made up. */
 export function attendanceLog(e: Employee, checkins: CheckIn[] = []) {
@@ -348,69 +355,49 @@ export function attendanceLog(e: Employee, checkins: CheckIn[] = []) {
   return rows.sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
+// ---------- Leave rules ----------
+// The school server applies these (hr-payroll.server.ts); leave and check-ins are saved only there.
+export const LEAVE_TYPES: LeaveType[] = ["Annual", "Special", "Short", "Early"];
+const overQuota = (
+  e: Employee,
+  type: LeaveType,
+  days: number,
+  leaves: LeaveRequest[],
+  year: string,
+) => {
+  const left = leaveLeft(e, type, leaves, year);
+  return days > left ? `Only ${left} ${type.toLowerCase()} leave day(s) left in ${year}` : null;
+};
+/** Why this leave cannot be applied for, or null. Short and early leave are one day each. */
+export function leaveRequestProblem(
+  applicant: Employee,
+  request: Pick<LeaveRequest, "type" | "from" | "to" | "days">,
+  leaves: LeaveRequest[],
+): string | null {
+  if (!LEAVE_TYPES.includes(request.type)) return "Choose the type of leave";
+  if ((request.type === "Short" || request.type === "Early") && request.from !== request.to)
+    return "Short and early leave are for one day";
+  return overQuota(applicant, request.type, request.days, leaves, leaveYear(request));
+}
+/** Why this request cannot be decided by this person, or null. */
+export function leaveDecisionProblem(
+  leave: LeaveRequest,
+  status: "Approved" | "Rejected",
+  byId: string,
+  applicant: Employee | undefined,
+  leaves: LeaveRequest[],
+): string | null {
+  if (leave.status !== "Pending") return "This request is already decided";
+  if (leave.empId === byId) return "You cannot decide your own leave request";
+  if (status === "Rejected") return null;
+  if (!applicant) return "The applicant is not in the staff list";
+  return overQuota(applicant, leave.type, leave.days, leaves, leaveYear(leave));
+}
+
 // ---------- Mutations ----------
-const nowTime = () => new Date().toTimeString().slice(0, 5);
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 8).toUpperCase();
 
 export const hr = {
-  checkIn(empId: string) {
-    store.set((s) => ({
-      ...s,
-      checkins: {
-        ...s.checkins,
-        [empId]: [
-          ...(s.checkins[empId] ?? []).filter((c) => c.date !== today()),
-          { date: today(), inTime: nowTime() },
-        ],
-      },
-    }));
-  },
-  checkOut(empId: string) {
-    store.set((s) => ({
-      ...s,
-      checkins: {
-        ...s.checkins,
-        [empId]: (s.checkins[empId] ?? []).map((c) =>
-          c.date === today() ? { ...c, outTime: nowTime() } : c,
-        ),
-      },
-    }));
-  },
-  applyLeave(r: Omit<LeaveRequest, "id" | "status" | "appliedOn">) {
-    store.set((s) => ({
-      ...s,
-      leaves: [{ ...r, id: uid("L"), status: "Pending", appliedOn: today() }, ...s.leaves],
-    }));
-  },
-  /** Returns why the request cannot be decided, or null when it is saved. */
-  decideLeave(id: string, status: "Approved" | "Rejected", byId: string): string | null {
-    const { leaves, employees } = store.get();
-    const leave = leaves.find((l) => l.id === id);
-    if (!leave) return "Leave request not found";
-    if (leave.status !== "Pending") return "This request is already decided";
-    const decider = employees.find((e) => e.id === byId);
-    if (!decider || !can(decider, "leave.approve"))
-      return "You do not have permission to decide leave requests";
-    if (leave.empId === byId) return "You cannot decide your own leave request";
-    const applicant = employees.find((e) => e.id === leave.empId);
-    if (status === "Approved") {
-      if (!applicant) return "The applicant is not in the staff list";
-      const left = leaveLeft(applicant, leave.type, leaves, leaveYear(leave));
-      if (leave.days > left)
-        return `Only ${left} ${leave.type.toLowerCase()} leave day(s) left in ${leaveYear(leave)}`;
-    }
-    store.set((s) => ({
-      ...s,
-      leaves: s.leaves.map((l) => (l.id === id ? { ...l, status, decidedBy: decider.name } : l)),
-    }));
-    return null;
-  },
-  cancelLeave(id: string) {
-    store.set((s) => ({
-      ...s,
-      leaves: s.leaves.filter((l) => !(l.id === id && l.status === "Pending")),
-    }));
-  },
   upsertEmployee(e: Employee) {
     store.set((s) => ({
       ...s,

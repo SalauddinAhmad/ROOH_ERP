@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Card, Pill } from "@/components/app/ui";
-import { HRPage, MonthSelect, useMonth } from "@/components/app/hr-ui";
+import { HRPage, MonthSelect, useMonth, useStaff } from "@/components/app/hr-ui";
 import { DataTable, FilterSelect, PrintBtn } from "@/components/app/forms";
-import { useHR } from "@/lib/hr-store";
 import { PAY_TYPES, profileOf, salarySheet, sheetStatus, usePayroll } from "@/lib/payroll-store";
 import { monthLabel } from "@/lib/fee-store";
 import { taka } from "@/lib/portal-data";
@@ -16,7 +15,7 @@ export const Route = createFileRoute("/staff/hr/bank-salary")({
 });
 
 function BankSalary() {
-  const emps = useHR((s) => s.employees);
+  const emps = useStaff();
   const ps = usePayroll((s) => s);
   const [month, setMonth] = useMonth();
   const [type, setType] = useState<string>("Bank Account");

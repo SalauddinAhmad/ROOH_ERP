@@ -10,21 +10,30 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { hr, leaveLeft, leaveTone, leaveUsed, leaveYear, useHR } from "@/lib/hr-store";
+import { HrData } from "@/components/app/HrData";
+import { leaveLeft, leaveTone, leaveUsed, leaveYear } from "@/lib/hr-store";
+import { payrollServer } from "@/lib/hr-payroll-client";
+import { usePayroll } from "@/lib/payroll-store";
 import { fmtDate } from "@/lib/portal-data";
 import type { LeaveType } from "@/lib/staff-data";
 import { isoDate } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/leave")({
   head: () => ({ meta: [{ title: "My Leave — ROOH Staff Workspace" }] }),
-  component: Leave,
+  component: () => (
+    <HrData>
+      <Leave />
+    </HrData>
+  ),
 });
 
 const TYPES: LeaveType[] = ["Annual", "Special", "Short", "Early"];
 
 function Leave() {
-  const e = useEmployeeCtx();
-  const all = useHR((s) => s.leaves);
+  const me = useEmployeeCtx();
+  // The leave quota is the one the school server holds for this person.
+  const e = usePayroll((s) => s.people?.employees.find((x) => x.id === me.id)) ?? me;
+  const all = usePayroll((s) => s.people?.leaves) ?? [];
   const mine = all.filter((l) => l.empId === e.id);
   const used = leaveUsed(e.id, all);
   const [open, setOpen] = useState(false);
@@ -92,9 +101,10 @@ function Leave() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => {
-                      hr.cancelLeave(l.id);
-                      toast("Application withdrawn");
+                    onClick={async () => {
+                      const err = await payrollServer.cancelLeave(l.id);
+                      if (err) toast.error(err);
+                      else toast("Application withdrawn");
                     }}
                   >
                     Withdraw
@@ -110,8 +120,9 @@ function Leave() {
         open={open}
         onOpenChange={setOpen}
         remaining={(type, from) => leaveLeft(e, type, all, leaveYear({ from }))}
-        onSubmit={(r) => {
-          hr.applyLeave({ ...r, empId: e.id });
+        onSubmit={async ({ type, from, to, reason, contact }) => {
+          const err = await payrollServer.requestLeave({ type, from, to, reason, contact });
+          if (err) return void toast.error(err);
           toast.success("Leave application sent to HR");
           setOpen(false);
         }}
@@ -133,7 +144,7 @@ function ApplyDialog({
   remaining: (type: LeaveType, from: string) => number;
   defaultContact: string;
   onSubmit: (r: {
-    type: LeaveType;
+    type: "Annual" | "Special" | "Short" | "Early";
     from: string;
     to: string;
     days: number;

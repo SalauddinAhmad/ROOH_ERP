@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
-import { EmpCell, HRPage } from "@/components/app/hr-ui";
+import { EmpCell, HRPage, useStaff } from "@/components/app/hr-ui";
 import { DataTable, GhostBtn } from "@/components/app/forms";
 import { approvalTone } from "@/components/app/fees-ui";
-import { useHR } from "@/lib/hr-store";
-import { payroll, usePayroll } from "@/lib/payroll-store";
+import { usePayroll } from "@/lib/payroll-store";
+import { payrollServer } from "@/lib/hr-payroll-client";
 import { fmtDate } from "@/lib/portal-data";
 import { useEmployee } from "@/lib/session";
 
@@ -19,10 +19,11 @@ export const Route = createFileRoute("/staff/hr/resign-management")({
 function ResignManagement() {
   const me = useEmployee();
   const list = usePayroll((s) => s.resigns);
-  const emps = useHR((s) => s.employees);
+  const emps = useStaff();
   const emp = (id: string) => emps.find((e) => e.id === id) ?? { id, name: id };
-  const decide = (id: string, status: "Approved" | "Rejected") => {
-    const err = payroll.decideResign(id, status, me?.id ?? "");
+  const decide = async (id: string, status: "Approved" | "Rejected") => {
+    const decision = status === "Approved" ? "Approve" : "Reject";
+    const err = await payrollServer.decideResign(id, decision);
     if (err) return void toast.error(err);
     toast.success(`Resignation ${status.toLowerCase()}`);
   };
@@ -43,7 +44,7 @@ function ResignManagement() {
             {
               label: "Action",
               cell: (r) =>
-                r.status === "Pending" && r.empId !== me?.id ? (
+                r.status === "Pending" && r.empId !== me?.id && r.createdBy !== me?.id ? (
                   <div className="flex gap-1">
                     <GhostBtn tone="success" onClick={() => decide(r.id, "Approved")}>
                       Approve

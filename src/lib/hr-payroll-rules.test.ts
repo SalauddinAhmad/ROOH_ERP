@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  decisionProblem,
+  accountProblem,
   leaveDaysOf,
+  monthInputsProblem,
   nextSalaryProblem,
-  overtimeProblem,
   ratingProblem,
-  timeProblem,
+  settingsProblem,
+  settlementProblem,
 } from "./hr-payroll-rules";
 
 describe("salary change arithmetic", () => {
@@ -17,18 +18,6 @@ describe("salary change arithmetic", () => {
   it("refuses a change above 10,000,000 taka", () => {
     expect(nextSalaryProblem(0, 10_000_000)).toBeNull();
     expect(nextSalaryProblem(0, 10_000_001)).toBe("The change is too large.");
-  });
-});
-
-describe("maker and checker", () => {
-  it("lets another person decide a pending item", () => {
-    expect(decisionProblem("EMP-002", "EMP-014", "Pending")).toBeNull();
-  });
-  it("refuses the maker and a decided item", () => {
-    expect(decisionProblem("EMP-014", "EMP-014", "Pending")).toBe(
-      "You cannot approve your own request.",
-    );
-    expect(decisionProblem("EMP-002", "EMP-014", "Approved")).toBe("This is already decided.");
   });
 });
 
@@ -45,17 +34,31 @@ describe("leave days", () => {
   });
 });
 
-describe("attendance and other inputs", () => {
-  it("checks HH:MM and that check-out is not before check-in", () => {
-    expect(timeProblem("08:05", "16:00")).toBeNull();
-    expect(timeProblem("8:05", null)).toBe("Use the time as HH:MM.");
-    expect(timeProblem("16:00", "08:00")).toBe("Check-out is before check-in.");
+describe("month amounts and payroll rules", () => {
+  it("allows 120 hours of overtime a month, not 121", () => {
+    expect(monthInputsProblem({ overtimeHours: 120 })).toBeNull();
+    expect(monthInputsProblem({ overtimeHours: 121 })).toBe(
+      "Overtime cannot be more than 120 hours a month",
+    );
+    expect(monthInputsProblem({ festival: -1 })).toBe("Amounts cannot be negative or too large");
   });
-  it("bounds overtime hours and the exit rating", () => {
-    expect(overtimeProblem(300)).toBeNull();
-    expect(overtimeProblem(301)).toBe("Overtime is 0 to 300 hours.");
+  it("keeps the tax and late rules in range", () => {
+    const ait = { exemptPct: 33, maleThreshold: 350000, femaleThreshold: 400000, ratePct: 5 };
+    expect(settingsProblem(ait, 150, 3)).toBeNull();
+    expect(settingsProblem({ ...ait, ratePct: 51 }, 150, 3)).toBe("Percentages look wrong");
+    expect(settingsProblem(ait, 150, 11)).toBe("Late rule must be between 1 and 10");
+  });
+  it("checks pay details, settlement amounts and the exit rating", () => {
+    expect(accountProblem({ accountNo: "123456" }, "Bank Account")).toBeNull();
+    expect(accountProblem({ accountNo: "12345" }, "Bank Account")).toBe(
+      "Enter a valid account number",
+    );
+    expect(accountProblem({ basicPct: 101 }, "Cash")).toBe(
+      "Basic must be a whole percentage from 0 to 100",
+    );
+    expect(settlementProblem(1000, 0)).toBeNull();
+    expect(settlementProblem(-1, 0)).toBe("Enter valid amounts");
     expect(ratingProblem(5)).toBeNull();
-    expect(ratingProblem(0)).toBe("Rating is 1 to 5.");
     expect(ratingProblem(3.5)).toBe("Rating is 1 to 5.");
   });
 });

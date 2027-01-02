@@ -32,6 +32,7 @@ import { useStudents } from "@/lib/student-store";
 import { useFees, balanceOf, monthLabel } from "@/lib/fee-store";
 import { useFinance } from "@/lib/finance-store";
 import { monthsWithSheet, usePayroll } from "@/lib/payroll-store";
+import { useHrData } from "@/lib/hr-payroll-client";
 import { leadStats, STAGES } from "@/lib/lead-rules";
 import { refreshLeads, useLeadData } from "@/lib/lead-client";
 import { ServerState } from "./settings-ui";
@@ -143,7 +144,9 @@ export function AdminDashboard() {
   const e = useEmployeeCtx();
   const employees = useHR((s) => s.employees);
   const nameOf = useEmployeeName();
-  const leaves = useHR((s) => s.leaves);
+  // Leave, check-ins and salary sheets are on the school server; until it answers they are unknown.
+  const hrKnown = !!useHrData().data;
+  const leaves = usePayroll((s) => s.people?.leaves) ?? [];
   const { branches, loaded: branchesLoaded } = useBranches();
   const students = useStudents((s) => s.students);
   const applicants = useStudents((s) => s.applicants);
@@ -166,7 +169,7 @@ export function AdminDashboard() {
 
   // Today's attendance (students from Academics, staff from HR)
   const acad = useAcademics((s) => s);
-  const checkins = useHR((s) => s.checkins);
+  const checkins = usePayroll((s) => s.people?.checkins);
   const dow = dayOf(now);
   // Null until the server answers; then the card says so instead of showing zero as a fact.
   const attToday = useAttendanceDay(now);
@@ -174,7 +177,7 @@ export function AdminDashboard() {
   const presentToday = attToday?.present ?? 0;
   const studentPct = marksToday ? Math.round((presentToday / marksToday) * 100) : 0;
   const staffPresent = employees.filter((emp) => {
-    const row = attendanceLog(emp, checkins[emp.id] ?? []).find((r) => r.date === now);
+    const row = attendanceLog(emp, checkins?.[emp.id] ?? []).find((r) => r.date === now);
     return !!row && row.status !== "Absent" && row.status !== "Leave";
   }).length;
   const staffPct = employees.length ? Math.round((staffPresent / employees.length) * 100) : 0;
@@ -444,7 +447,7 @@ export function AdminDashboard() {
         <StatCard
           icon={CalendarOff}
           label="Pending leave"
-          value={String(pendingLeave.length)}
+          value={hrKnown ? String(pendingLeave.length) : "—"}
           sub="Waiting for decision"
           tone={pendingLeave.length ? "brand" : "success"}
         />
@@ -464,7 +467,7 @@ export function AdminDashboard() {
                   <Ring
                     pct={staffPct}
                     label="Staff"
-                    sub={`${staffPresent}/${employees.length} present`}
+                    sub={hrKnown ? `${staffPresent}/${employees.length} present` : "—"}
                   />
                 </div>
                 <p className="border-t pt-2.5 text-xs text-muted-foreground">
@@ -681,7 +684,9 @@ export function AdminDashboard() {
       <div className="grid gap-4 sm:grid-cols-3">
         <Card title="Pending leave" link="/staff/leave-requests">
           {pendingLeave.length === 0 ? (
-            <p className="py-3 text-center text-sm text-muted-foreground">Nothing waiting</p>
+            <p className="py-3 text-center text-sm text-muted-foreground">
+              {hrKnown ? "Nothing waiting" : "Not loaded from the school server"}
+            </p>
           ) : (
             <ul className="divide-y">
               {pendingLeave.slice(0, 4).map((l) => (

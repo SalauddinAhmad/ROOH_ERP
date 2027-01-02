@@ -16,6 +16,9 @@ import {
 } from "./staff-directory-rules";
 import { isRole } from "./hr-store";
 import { grantRoleProblem } from "./role-grant-rules";
+import { lockPayroll } from "./hr-payroll.server";
+import { loadPayrollState } from "./hr-state.server";
+import { joiningDateProblem } from "./payroll-store";
 
 export type DirectoryResult = { ok: true } | { ok: false; message: string };
 
@@ -144,6 +147,14 @@ export async function updateStaffProfile(
   const { id: _id, role: _role, ...profile } = record;
   const { db } = getDb();
   return db.transaction(async (tx) => {
+    // A joining date after a last working day starts a new job, so the old one must be finished first.
+    await lockPayroll(tx);
+    const state = await loadPayrollState(tx);
+    const before = state.people!.employees.find((e) => e.id === employeeId);
+    if (before && before.joined !== record.joined) {
+      const problem = joiningDateProblem(employeeId, record.joined, state);
+      if (problem) return { ok: false as const, message: problem };
+    }
     await tx
       .update(employees)
       .set({

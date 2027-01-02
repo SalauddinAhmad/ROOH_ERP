@@ -1,7 +1,6 @@
 // Pure rules for the salary sheet workflow (F30–F31). No database here, so the same checks run in
 // tests and in payroll-run.server.ts, where they are enforced before anything is written.
-// The salary maths itself (payslipOf, salarySheet) is NOT repeated here; this only checks that a
-// submitted sheet is well formed and matches its own totals.
+// The salary maths itself is payroll-store.ts, which the server runs on its own records.
 
 export type RunStatus = "Draft" | "Waiting" | "Approved";
 
@@ -14,15 +13,6 @@ export interface RunActor {
 
 /** The Managing Director is the Super Admin role, as in payroll-store.ts `isManagingDirector`. */
 export const isMd = (a: RunActor) => a.role === "super_admin" && a.loginActive;
-
-/** Only the fields the server checks. Everything else on a row is kept as the sheet sent it. */
-export interface SubmittedRow {
-  empId: string;
-  totalEarning: number;
-  totalDeduction: number;
-  net: number;
-  payableDays: number;
-}
 
 /** Month must be YYYY-MM and not later than the current month (F30: a salary cannot be paid before its month starts). */
 export function monthProblem(month: string, currentMonth: string): string | null {
@@ -44,26 +34,6 @@ export function submitProblem(
   if (m) return m;
   if (status === "Approved") return "This month's salary is already approved";
   if (status === "Waiting") return "This month's salary is already sent for approval";
-  return null;
-}
-
-const money = (n: number) => Number.isFinite(n) && Math.abs(n) < 1e12;
-
-/** Well-formed rows: unique employees, finite amounts, and net = earning − deduction (to the paisa). */
-export function rowsProblem(rows: readonly SubmittedRow[]): string | null {
-  if (rows.length === 0) return "The salary sheet has no rows";
-  const seen = new Set<string>();
-  for (const r of rows) {
-    if (!r.empId) return "A row has no Employee ID";
-    if (seen.has(r.empId)) return `${r.empId} appears twice on the sheet`;
-    seen.add(r.empId);
-    if (![r.totalEarning, r.totalDeduction, r.net].every(money))
-      return `${r.empId}: amounts must be numbers`;
-    if (!Number.isFinite(r.payableDays) || r.payableDays < 0)
-      return `${r.empId}: payable days cannot be negative`;
-    if (Math.abs(r.totalEarning - r.totalDeduction - r.net) > 0.005)
-      return `${r.empId}: net pay does not equal earning minus deduction`;
-  }
   return null;
 }
 
