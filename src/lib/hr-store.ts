@@ -33,6 +33,8 @@ export const PERMISSIONS = [
   { key: "finance.delete", label: "Remove unposted accounts records", group: "Finance" },
   { key: "finance.reports", label: "Accounts reports & exports", group: "Finance" },
   { key: "fees.discount", label: "Recommend fee discounts", group: "Finance" },
+  // Narrow on purpose: HR signs one Karz step without seeing balances, entries or the ledger.
+  { key: "finance.karz_hr", label: "Karz approval page: sign the HR step", group: "Finance" },
   { key: "roles.manage", label: "Change roles & permissions", group: "System" },
   { key: "canteen.sell", label: "Canteen POS & cash shifts", group: "Canteen" },
   { key: "canteen.stock", label: "Canteen menu & stock movements", group: "Canteen" },
@@ -80,6 +82,7 @@ const DEFAULT_ROLE_PERMS: Record<Role, Permission[]> = {
     "staff.view",
     "staff.manage",
     "leave.approve",
+    "finance.karz_hr",
     "module.hr",
     "module.front-office",
   ],
@@ -164,6 +167,8 @@ interface State extends WithArchive {
   homework: Record<string, Homework[]>; // by class
   /** Highest amount (৳) a non-Super-Admin approver may approve; larger entries go to the Chairman. Set by the Chairman. */
   financeLimit: number;
+  /** Set once HR's Karz permission has been added to role lists saved before it existed. */
+  karzHrAdded?: boolean;
 }
 
 const seed = (): State => ({
@@ -191,12 +196,16 @@ function migrate(saved: State): State {
   const accountant = saved.rolePerms.accountant ?? DEFAULT_ROLE_PERMS.accountant;
   // The first demo version had a placeholder address for the main branch.
   const mainBranchAddress = seed().branches[0]!.address;
+  const hr = saved.rolePerms.hr_admin ?? DEFAULT_ROLE_PERMS.hr_admin;
   return {
     ...saved,
+    karzHrAdded: true,
     rolePerms: {
       ...DEFAULT_ROLE_PERMS,
       ...saved.rolePerms,
       accountant,
+      // Added once, so that switching it off by hand later stays.
+      hr_admin: saved.karzHrAdded ? hr : [...new Set<Permission>([...hr, "finance.karz_hr"])],
     },
     employees: saved.employees.map((e) =>
       !hadAccountantRole && e.id === "EMP-014" && e.role === "staff"
@@ -508,6 +517,7 @@ export const hr = {
     if (role === "super_admin") return;
     store.set((s) => ({
       ...s,
+      karzHrAdded: true,
       rolePerms: {
         ...s.rolePerms,
         [role]: on

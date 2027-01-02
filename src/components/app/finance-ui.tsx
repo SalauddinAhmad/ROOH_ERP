@@ -11,13 +11,17 @@ import {
   Wallet,
 } from "lucide-react";
 import { ModulePage } from "./ModulePage";
-import { Card, Pill, StatCard } from "./ui";
+import { Card, PageHeader, Pill, StatCard } from "./ui";
+import { RequirePerm } from "./RequirePerm";
+import { useEmployeeCtx } from "./context";
 import { DataTable, FilterSelect, GhostBtn, PrintBtn, inputCls } from "./forms";
 import { DateField } from "./DateField";
 import { EmpCell, empOptions } from "./hr-ui";
 import { StudentIdLink } from "./StudentId";
 import { useEmployee } from "@/lib/session";
-import { approvalCheck, can as can_, useEmployeeName, useHR } from "@/lib/hr-store";
+import { approvalCheck, can as can_, permsOf, useEmployeeName, useHR } from "@/lib/hr-store";
+import { karzHrQueueFn, signKarzFn } from "@/lib/finance-karz.functions";
+import type { KarzHrRow } from "@/lib/finance-karz.server";
 import { CURRENT_SESSION, fullName, useStudents } from "@/lib/student-store";
 import { useOps } from "@/lib/ops-store";
 import { fmtDate, taka } from "@/lib/portal-data";
@@ -2303,7 +2307,111 @@ function KarzTable({ rows, sign, manage }: { rows: Karz[]; sign?: boolean; manag
     />
   );
 }
+/** Finance users see every loan; HR gets only the requests waiting for its own step. */
 export function KarzApprovalPage() {
+  const me = useEmployeeCtx(),
+    rolePerms = useHR((s) => s.rolePerms);
+  const perms = permsOf(me, { rolePerms });
+  return !perms.includes("module.finance") && perms.includes("finance.karz_hr") ? (
+    <HrKarzApproval />
+  ) : (
+    <FinanceKarzApproval />
+  );
+}
+const HR_KARZ_FAILED =
+  "Karz requests could not be loaded from the server. Nothing is shown until they load. Try again.";
+function HrKarzApproval() {
+  const [rows, setRows] = useState<KarzHrRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    setFailed(false);
+    setRows(null);
+    try {
+      setRows(await karzHrQueueFn());
+    } catch {
+      setFailed(true);
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const sign = async (id: string, decision: "Approved" | "Rejected") => {
+    setBusy(true);
+    try {
+      const r = await signKarzFn({ data: { loanId: id, step: "HR", decision } });
+      if (r.ok) toast.success(`HR ${decision.toLowerCase()}`);
+      else toast.error(r.message);
+    } catch {
+      toast.error("Could not save. Check the connection and try again.");
+    }
+    await load();
+    setBusy(false);
+  };
+  return (
+    <RequirePerm perm="finance.karz_hr">
+      <div className="space-y-5">
+        <PageHeader
+          title="Karz Approval"
+          subtitle="Requests waiting for the HR step. Nobody can approve their own request."
+        />
+        {failed ? (
+          <ServerDataNotice message={HR_KARZ_FAILED} onRetry={() => void load()} />
+        ) : rows === null ? (
+          <Card>
+            <p className="text-sm text-muted-foreground">Loading Karz requests…</p>
+          </Card>
+        ) : (
+          <Card>
+            <DataTable
+              rowKey={(k) => k.id}
+              rows={rows}
+              empty="No Karz request is waiting for HR"
+              cols={[
+                {
+                  label: "Employee",
+                  cell: (k) => <EmpCell e={{ id: k.empId, name: k.name }} />,
+                  primary: true,
+                },
+                { label: "Designation", cell: (k) => k.designation || "—" },
+                { label: "Date", cell: (k) => fmtDate(k.date) },
+                { label: "Reason", cell: (k) => <span className="text-xs">{k.reason}</span> },
+                {
+                  label: "Amount",
+                  cell: (k) => (
+                    <span>
+                      <b>{taka(k.amount)}</b>
+                      <span className="block text-xs text-muted-foreground">
+                        {k.months} mo · {taka(k.monthly)}/mo
+                      </span>
+                    </span>
+                  ),
+                },
+                {
+                  label: "HR",
+                  cell: (k) =>
+                    k.canSign ? (
+                      <span className="flex gap-1">
+                        <GhostBtn tone="success" onClick={() => !busy && sign(k.id, "Approved")}>
+                          ✓
+                        </GhostBtn>
+                        <GhostBtn tone="danger" onClick={() => !busy && sign(k.id, "Rejected")}>
+                          ✕
+                        </GhostBtn>
+                      </span>
+                    ) : (
+                      <Pill tone="brand">Pending</Pill>
+                    ),
+                },
+              ]}
+            />
+          </Card>
+        )}
+      </div>
+    </RequirePerm>
+  );
+}
+function FinanceKarzApproval() {
   const list = useFinance((s) => s.karz);
   const [status, setStatus] = useState("Pending");
   return (

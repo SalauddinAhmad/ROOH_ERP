@@ -31,6 +31,14 @@ export const requestKarzFn = createServerFn({ method: "POST" })
     return requestKarz(data, context.staff, `KZ-${crypto.randomUUID()}`);
   });
 
+/** HR's narrow read: requests waiting for the HR step, nothing else from Finance. */
+export const karzHrQueueFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff("finance.karz_hr")])
+  .handler(async ({ context }) => {
+    const { loadKarzHrQueue } = await import("./finance-karz.server");
+    return loadKarzHrQueue(context.staff);
+  });
+
 export const signKarzFn = createServerFn({ method: "POST" })
   .middleware([requireStaff()])
   .inputValidator((d: unknown) =>

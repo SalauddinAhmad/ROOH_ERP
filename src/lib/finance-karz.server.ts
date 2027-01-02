@@ -2,9 +2,16 @@
 // Admin), then one payout from an account, then repayments. Every step is an insert-only row, locked
 // in a transaction, so a decision or payout cannot happen twice. Callers must already be signed in
 // (see finance-karz.functions.ts).
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, notExists, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
-import { auditLog, financeLedger, karzApprovals, karzLoans, karzRepayments } from "./db/schema";
+import {
+  auditLog,
+  employees,
+  financeLedger,
+  karzApprovals,
+  karzLoans,
+  karzRepayments,
+} from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
 import { serverPermsOf } from "./hr-store";
 import { getLatestClosedMonth } from "./finance-controls.server";
@@ -119,6 +126,54 @@ export async function requestKarz(
   });
 }
 
+/** One request waiting for HR: only what is needed to decide it. No money balances or ledger rows. */
+export interface KarzHrRow {
+  id: string;
+  empId: string;
+  name: string;
+  designation: string;
+  date: string;
+  reason: string;
+  amount: number;
+  months: number;
+  monthly: number;
+  session: string;
+  /** False on HR's own loan, or one HR entered: another person must sign it. */
+  canSign: boolean;
+}
+
+/** Requests with no decision yet. HR signs first, so any decision means HR's step is over. */
+export async function loadKarzHrQueue(actor: StaffIdentity): Promise<KarzHrRow[]> {
+  if (!serverPermsOf(actor.role).includes("finance.karz_hr")) return [];
+  const { db } = getDb();
+  const rows = await db
+    .select({ loan: karzLoans, name: employees.name })
+    .from(karzLoans)
+    .innerJoin(employees, eq(employees.employeeId, karzLoans.empId))
+    .where(
+      notExists(
+        db
+          .select({ id: karzApprovals.id })
+          .from(karzApprovals)
+          .where(eq(karzApprovals.loanId, karzLoans.id)),
+      ),
+    )
+    .orderBy(asc(karzLoans.day), asc(karzLoans.id));
+  return rows.map(({ loan, name }) => ({
+    id: loan.id,
+    empId: loan.empId,
+    name,
+    designation: loan.designation,
+    date: loan.day,
+    reason: loan.reason,
+    amount: Number(loan.amount),
+    months: loan.months,
+    monthly: Number(loan.monthly),
+    session: loan.session,
+    canSign: loan.empId !== actor.employeeId && loan.requestedBy !== actor.employeeId,
+  }));
+}
+
 /** Record one approval or rejection for a loan step. The loan row is locked while it is decided. */
 export async function signKarz(
   loanId: string,
@@ -141,6 +196,7 @@ export async function signKarz(
       role: actor.role,
       requesterId: state.loan.empId,
       actorId: actor.employeeId,
+      enteredById: state.loan.requestedBy,
       alreadyDecided: await stepDecided(tx, loanId, step),
       earlierStepsApproved: KARZ_STEP_LIST.slice(0, stepIndex).every((s) => state.approved.has(s)),
     });

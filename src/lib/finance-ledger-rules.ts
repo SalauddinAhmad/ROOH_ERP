@@ -190,18 +190,25 @@ export function karzRequestProblem(
   return null;
 }
 
-/** Only HR signs the HR step; the Chairman (super_admin) signs the Manager and Super Admin steps. */
+/**
+ * Only HR signs the HR step; the Chairman (super_admin) signs the Manager and Super Admin steps.
+ * Nobody signs their own loan, and HR does not sign a request it entered for somebody else.
+ */
 export function karzSignerProblem(input: {
   step: KarzStepName;
   role: string;
   requesterId: string;
   actorId: string;
+  /** Who entered the request (the borrower, or somebody entering it for them). */
+  enteredById?: string;
   alreadyDecided: boolean;
   earlierStepsApproved: boolean;
 }): string | null {
   if (input.requesterId === input.actorId) return "You cannot approve your own request";
   const allowed = input.step === "HR" ? input.role === "hr_admin" : input.role === "super_admin";
   if (!allowed) return `You cannot sign the ${input.step} step`;
+  if (input.step === "HR" && input.enteredById === input.actorId)
+    return "You entered this request — another person must approve it";
   if (input.alreadyDecided) return "Already decided";
   if (!input.earlierStepsApproved) return "Earlier approvals are still pending";
   return null;
