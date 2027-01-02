@@ -4,8 +4,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PortalPage } from "@/components/app/portal-ui";
 import { Card } from "@/components/app/ui";
 import { DayList, Legend, MonthGrid, MONTHS } from "@/components/app/calendar-ui";
-import { forGuardian, iso, useCalendarItems } from "@/lib/calendar-store";
-import { usePortalStudent } from "@/components/app/context";
+import { useGuardianCalendar } from "@/lib/calendar-client";
+import { iso } from "@/lib/calendar-rules";
 
 export const Route = createFileRoute("/portal/calendar")({
   head: () => ({
@@ -18,11 +18,12 @@ export const Route = createFileRoute("/portal/calendar")({
 });
 
 function Cal() {
-  const st = usePortalStudent();
   const now = new Date();
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [day, setDay] = useState(iso(now));
-  const items = useCalendarItems().filter((i) => forGuardian(i, st.className));
+  // Already limited to this student's class by the server.
+  const got = useGuardianCalendar();
+  const items = got?.items ?? [];
   const shift = (d: number) =>
     setYm(({ y, m }) => {
       const n = new Date(y, m + d, 1);
@@ -56,7 +57,7 @@ function Cal() {
         </div>
       </Card>
       <Card>
-        <DayList day={day} items={items} />
+        <DayList day={day} items={items} empty={got ? undefined : "Loading…"} />
       </Card>
     </PortalPage>
   );

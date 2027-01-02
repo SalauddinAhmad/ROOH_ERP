@@ -90,7 +90,7 @@ Object.assign(globalThis, {
 });
 const { __resetGuardians, getGuardians, guardians, refreshGuardianDeletes, refreshGuardians } =
   await import("./guardian-store");
-const { forGuardian } = await import("./calendar-store");
+const { forGuardian } = await import("./calendar-rules");
 
 describe("guardian logins", () => {
   beforeEach(() => {

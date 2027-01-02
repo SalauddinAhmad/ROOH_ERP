@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Megaphone } from "lucide-react";
 import { CrudPage, FileChip, FrontGate, Pill } from "@/components/app/front-ui";
-import { front, NOTICE_FOR, useFront, type Draft, type Notice } from "@/lib/front-store";
+import { front, useFront, type Draft } from "@/lib/front-client";
+import { NOTICE_FOR, type Notice } from "@/lib/front-rules";
 import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/front/event-news")({
@@ -16,7 +17,8 @@ export const Route = createFileRoute("/staff/front/event-news")({
 });
 
 function Page() {
-  const rows = useFront((s) => s.notices);
+  const notices = useFront((s) => s.notices);
+  const rows = notices ?? [];
   const t = today();
   return (
     <CrudPage<Notice>
@@ -24,7 +26,8 @@ function Page() {
       subtitle="Publish notices to students, academic or admin staff"
       icon={Megaphone}
       noun="Notice"
-      rows={rows}
+      rows={notices}
+      fileList="notices"
       stats={[
         {
           label: "Running now",
@@ -58,7 +61,7 @@ function Page() {
           cell: (r) => (
             <>
               <p className="font-medium">{r.name}</p>
-              <FileChip f={r.file} />
+              <FileChip f={r.file} list="notices" id={r.id} />
             </>
           ),
         },
@@ -72,7 +75,7 @@ function Page() {
       ]}
       filter={{ label: "Event for", options: NOTICE_FOR, get: (r) => r.for }}
       search={(r) => `${r.name} ${r.description} ${r.for}`}
-      save={(d, by) => front.saveNotice(d as Draft<Omit<Notice, "smsStatus">>, by)}
+      save={(d) => front.saveNotice(d as Draft<Omit<Notice, "smsStatus">>)}
       remove={(id) => front.remove("notices", id)}
     />
   );

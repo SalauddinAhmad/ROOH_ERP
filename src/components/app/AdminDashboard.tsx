@@ -32,8 +32,8 @@ import { useFees, balanceOf, monthLabel } from "@/lib/fee-store";
 import { useFinance } from "@/lib/finance-store";
 import { monthsWithSheet, usePayroll } from "@/lib/payroll-store";
 import { useLeads, stats as leadStats, STAGES } from "@/lib/lead-store";
-import { useFront } from "@/lib/front-store";
-import { useCalendarItems } from "@/lib/calendar-store";
+import { useCalendarItems } from "@/lib/calendar-client";
+import { useFront } from "@/lib/front-client";
 import { MiniCalendar } from "./calendar-ui";
 import { ChairmanPanels } from "./workflow-ui";
 import { addMonths, dateOf, today } from "@/lib/dates";
@@ -136,7 +136,7 @@ function Donut({ segments }: { segments: { value: number; cls: string }[] }) {
 
 /** Super Admin home: live whole-school overview, money, pipeline and every section. */
 export function AdminDashboard() {
-  const calItems = useCalendarItems();
+  const { items: calItems, loaded: calLoaded } = useCalendarItems();
   const e = useEmployeeCtx();
   const employees = useHR((s) => s.employees);
   const nameOf = useEmployeeName();
@@ -278,8 +278,9 @@ export function AdminDashboard() {
   const pendingApplicants = applicants.filter((a) => a.status === "Pending").length;
 
   // Front office
-  const openComplaints = front.complaints.filter((c) => c.status === "Open").length;
-  const upcoming = front.events
+  // Null until the server answers; the events card then says so instead of "none".
+  const openComplaints = front?.complaints.filter((c) => c.status === "Open").length ?? 0;
+  const upcoming = (front?.events ?? [])
     .filter((ev) => ev.date >= now)
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 4);
@@ -550,7 +551,7 @@ export function AdminDashboard() {
           </Card>
         </div>
 
-        <MiniCalendar items={calItems} />
+        <MiniCalendar items={calItems} loaded={calLoaded} />
       </div>
 
       <ChairmanPanels />
@@ -633,7 +634,9 @@ export function AdminDashboard() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Upcoming events" link="/staff/front/events" className="lg:col-span-3">
           {upcoming.length === 0 ? (
-            <p className="py-4 text-center text-sm text-muted-foreground">No event scheduled</p>
+            <p className="py-4 text-center text-sm text-muted-foreground">
+              {front ? "No event scheduled" : "Loading…"}
+            </p>
           ) : (
             <ul className="divide-y">
               {upcoming.map((ev) => (

@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LogOut, UserRound } from "lucide-react";
 import { CrudPage, FrontGate, Pill } from "@/components/app/front-ui";
 import { report } from "@/components/app/settings-ui";
-import { front, useFront, type Draft, type Visitor } from "@/lib/front-store";
+import { front, useFront, type Draft } from "@/lib/front-client";
+import type { Visitor } from "@/lib/front-rules";
 import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/front/visitors")({
@@ -19,7 +20,8 @@ export const Route = createFileRoute("/staff/front/visitors")({
 const now = () => new Date().toTimeString().slice(0, 5);
 
 function Page() {
-  const rows = useFront((s) => s.visitors);
+  const visitors = useFront((s) => s.visitors);
+  const rows = visitors ?? [];
   const t = today();
   return (
     <CrudPage<Visitor>
@@ -27,7 +29,7 @@ function Page() {
       subtitle="Sign visitors in and out of the school"
       icon={UserRound}
       noun="Visitor"
-      rows={rows}
+      rows={visitors}
       stats={[
         { label: "Today", value: String(rows.filter((r) => r.date === t).length), tone: "brand" },
         {
@@ -81,7 +83,9 @@ function Page() {
       rowActions={(r) =>
         !r.outTime ? (
           <button
-            onClick={() => report(front.checkOut(r.id, now()), `${r.name} checked out`)}
+            onClick={() =>
+              void front.checkOut(r.id, now()).then((err) => report(err, `${r.name} checked out`))
+            }
             className="rounded-full p-2 text-brand hover:bg-brand-soft"
             aria-label={`Check out ${r.name}`}
           >
@@ -90,7 +94,7 @@ function Page() {
         ) : null
       }
       search={(r) => `${r.name} ${r.mobile} ${r.purpose} ${r.meet}`}
-      save={(d, by) => front.saveVisitor(d as Draft<Visitor>, by)}
+      save={(d) => front.saveVisitor(d as Draft<Visitor>)}
       remove={(id) => front.remove("visitors", id)}
     />
   );

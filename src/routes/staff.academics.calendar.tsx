@@ -5,7 +5,6 @@ import { z } from "zod";
 import { CalendarRange, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { Card } from "@/components/app/ui";
 import { AcademicsPage } from "@/components/app/academics-ui";
-import { useEmployeeCtx } from "@/components/app/context";
 import { DateField } from "@/components/app/DateField";
 import { Field, GhostBtn, SelectField, SubmitBtn, TextArea } from "@/components/app/forms";
 import { DayList, Legend, MONTHS, MonthGrid } from "@/components/app/calendar-ui";
@@ -16,15 +15,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  CAL_KINDS,
-  KIND_STYLE,
-  calendar,
-  iso,
-  useCalendarItems,
-  type CalEntry,
-  type CalKind,
-} from "@/lib/calendar-store";
+import { KIND_STYLE, calendar, useCalendarItems } from "@/lib/calendar-client";
+import { CAL_KINDS, iso, type CalEntry, type CalKind } from "@/lib/calendar-rules";
 import { fmtDate } from "@/lib/portal-data";
 
 const search = z.object({
@@ -52,9 +44,9 @@ export const Route = createFileRoute("/staff/academics/calendar")({
 });
 
 function CalendarPage() {
-  const me = useEmployeeCtx();
   const q = Route.useSearch();
-  const items = useCalendarItems();
+  const { items, loaded } = useCalendarItems();
+  const [busy, setBusy] = useState(false);
   const [year, setYear] = useState(q.year ?? new Date().getFullYear());
   const [month, setMonth] = useState<number | null>(() => {
     if (q.month !== undefined) return q.month;
@@ -95,30 +87,30 @@ function CalendarPage() {
     setKey((k) => k + 1);
     setOpen(true);
   };
-  const save = (ev: FormEvent<HTMLFormElement>) => {
+  const save = async (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
+    if (busy) return;
     const f = new FormData(ev.currentTarget);
-    const err = calendar.save(
-      {
-        id: edit?.id,
-        kind: String(f.get("kind")) as CalKind,
-        title: String(f.get("title") ?? ""),
-        from,
-        to: to || from,
-        audience: String(f.get("audience") ?? ""),
-        note: String(f.get("note") ?? ""),
-      },
-      me.id,
-    );
+    setBusy(true);
+    const err = await calendar.save({
+      id: edit?.id,
+      kind: String(f.get("kind")) as CalKind,
+      title: String(f.get("title") ?? ""),
+      from,
+      to: to || from,
+      audience: String(f.get("audience") ?? ""),
+      note: String(f.get("note") ?? ""),
+    });
+    setBusy(false);
     if (err) return void toast.error(err);
     toast.success(edit ? "Calendar entry updated" : "Added to the calendar");
     setOpen(false);
   };
-  const remove = (e: CalEntry) => {
-    if (confirm(`Delete "${e.title}"?`)) {
-      calendar.remove(e.id);
-      toast.success("Entry deleted");
-    }
+  const remove = async (e: CalEntry) => {
+    if (!confirm(`Delete "${e.title}"?`)) return;
+    const err = await calendar.remove(e.id);
+    if (err) return void toast.error(err);
+    toast.success("Entry deleted");
   };
 
   return (
@@ -261,7 +253,7 @@ function CalendarPage() {
               </button>
             }
           >
-            <DayList day={day} items={shown} />
+            <DayList day={day} items={shown} empty={loaded ? undefined : "Loading…"} />
           </Card>
         </div>
       </div>
@@ -283,7 +275,7 @@ function CalendarPage() {
               {yearList.length === 0 && (
                 <tr>
                   <td colSpan={6} className="py-6 text-center text-muted-foreground">
-                    No entries
+                    {loaded ? "No entries" : "Loading…"}
                   </td>
                 </tr>
               )}
@@ -317,7 +309,7 @@ function CalendarPage() {
                         <button
                           type="button"
                           aria-label="Delete"
-                          onClick={() => remove(x)}
+                          onClick={() => void remove(x)}
                           className="grid size-8 place-items-center rounded-lg text-destructive hover:bg-destructive/10"
                         >
                           <Trash2 className="size-4" />

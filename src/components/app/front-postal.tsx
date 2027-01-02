@@ -1,12 +1,13 @@
 import { Mail } from "lucide-react";
 import { CrudPage, FileChip } from "@/components/app/front-ui";
-import { front, useFront, type Draft, type Post } from "@/lib/front-store";
+import { front, useFront, type Draft } from "@/lib/front-client";
+import type { Post } from "@/lib/front-rules";
 import { thisMonth, today } from "@/lib/dates";
 
 /** Postal Dispatch and Postal Receive share one page; only direction and field order differ. */
 export function PostalPage({ kind }: { kind: Post["kind"] }) {
   const all = useFront((s) => s.posts);
-  const rows = all.filter((p) => p.kind === kind);
+  const rows = (all ?? []).filter((p) => p.kind === kind);
   const out = kind === "dispatch";
   const month = thisMonth();
   const party = out
@@ -25,7 +26,8 @@ export function PostalPage({ kind }: { kind: Post["kind"] }) {
       }
       icon={Mail}
       noun={out ? "Dispatch" : "Receipt"}
-      rows={rows}
+      rows={all && rows}
+      fileList="posts"
       stats={[
         { label: "Total", value: String(rows.length), tone: "brand" },
         { label: "This month", value: String(rows.filter((r) => r.date.startsWith(month)).length) },
@@ -58,14 +60,14 @@ export function PostalPage({ kind }: { kind: Post["kind"] }) {
           cell: (r) => (
             <>
               <p className="font-medium">{r[party.key]}</p>
-              <FileChip f={r.file} />
+              <FileChip f={r.file} list="posts" id={r.id} />
             </>
           ),
         },
         { label: self.label, cell: (r) => r[self.key] },
       ]}
       search={(r) => `${r.ref} ${r.from} ${r.to} ${r.address} ${r.note}`}
-      save={(d, by) => front.savePost({ ...(d as Draft<Post>), kind }, by)}
+      save={(d) => front.savePost({ ...(d as Draft<Post>), kind })}
       remove={(id) => front.remove("posts", id)}
     />
   );

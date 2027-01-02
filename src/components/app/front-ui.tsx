@@ -5,7 +5,8 @@ import { Card, PageHeader, Pill, StatCard } from "@/components/app/ui";
 import { DateField } from "@/components/app/DateField";
 import { RequirePerm } from "@/components/app/RequirePerm";
 import { report, sBtn, sInput } from "@/components/app/settings-ui";
-import { checkFile, FILE_TYPES, type FileInfo } from "@/lib/front-store";
+import { front } from "@/lib/front-client";
+import { FILE_TYPES, fileProblem, type FileInfo, type FileList } from "@/lib/front-rules";
 import { useEmployee } from "@/lib/session";
 import type { LucideIcon } from "lucide-react";
 
@@ -30,13 +31,16 @@ export interface CrudConfig<T extends { id: string }> {
   subtitle: string;
   icon: LucideIcon;
   noun: string;
-  rows: T[];
+  /** Null until the server has answered. */
+  rows: T[] | null;
   blank: () => Record<string, unknown>;
   fields: FieldDef<T>[];
   cols: Col<T>[];
   search: (r: T) => string;
-  save: (draft: Record<string, unknown>, by: string) => string | null;
-  remove: (id: string) => void;
+  save: (draft: Record<string, unknown>) => Promise<string | null>;
+  remove: (id: string) => Promise<string | null>;
+  /** Where the attachments of these records are downloaded from. */
+  fileList?: FileList;
   stats?: { label: string; value: string; tone?: "brand" | "success" | "danger" }[];
   filter?: { label: string; options: readonly string[]; get: (r: T) => string };
   rowActions?: (r: T) => ReactNode;
@@ -45,7 +49,16 @@ export interface CrudConfig<T extends { id: string }> {
 
 const fileSize = (n: number) =>
   n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`;
-export const FileChip = ({ f }: { f?: FileInfo | undefined }) => {
+export const FileChip = ({
+  f,
+  list,
+  id,
+}: {
+  f?: FileInfo | undefined;
+  /** With `id`: the saved record the file is downloaded from. */
+  list?: FileList | undefined;
+  id?: string | undefined;
+}) => {
   if (!f) return null;
   const inner = (
     <>
@@ -53,6 +66,17 @@ export const FileChip = ({ f }: { f?: FileInfo | undefined }) => {
       {f.name} · {fileSize(f.size)}
     </>
   );
+  if (f.stored && !f.data && list && id)
+    return (
+      <button
+        type="button"
+        onClick={() => void front.download(list, id).then((err) => err && report(err, ""))}
+        className="inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-2 hover:underline"
+        title="Download attachment"
+      >
+        {inner}
+      </button>
+    );
   return safeDataUrl(f.dataUrl) ? (
     <a
       href={f.dataUrl}
@@ -65,7 +89,7 @@ export const FileChip = ({ f }: { f?: FileInfo | undefined }) => {
   ) : (
     <span
       className="inline-flex items-center gap-1 text-xs text-muted-foreground"
-      title="File stored on school server"
+      title={f.stored === false ? "Only the file name was kept" : "Attachment"}
     >
       {inner}
     </span>
@@ -89,6 +113,7 @@ export const readDataUrl = (file: File) =>
 
 export function CrudPage<T extends { id: string }>(c: CrudConfig<T>) {
   const me = useEmployee();
+  const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Record<string, unknown>>(c.blank);
   const [sure, setSure] = useState(false);
   const [q, setQ] = useState("");
@@ -98,7 +123,7 @@ export function CrudPage<T extends { id: string }>(c: CrudConfig<T>) {
 
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return c.rows.filter(
+    return (c.rows ?? []).filter(
       (r) =>
         (!t || c.search(r).toLowerCase().includes(t)) &&
         (!c.filter || fv === "All" || c.filter.get(r) === fv),
@@ -109,14 +134,17 @@ export function CrudPage<T extends { id: string }>(c: CrudConfig<T>) {
     setDraft(c.blank());
     setSure(false);
   };
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!me) return;
+    if (!me || busy) return;
     if (!sure) {
       report("Tick “Are you sure to submit?” first", "");
       return;
     }
-    if (report(c.save(draft, me.id), editing ? `${c.noun} updated` : `${c.noun} saved`)) reset();
+    setBusy(true);
+    const err = await c.save(draft);
+    setBusy(false);
+    if (report(err, editing ? `${c.noun} updated` : `${c.noun} saved`)) reset();
   };
   const setF = (k: string, v: unknown) => setDraft((d) => ({ ...d, [k]: v }));
 
@@ -137,7 +165,14 @@ export function CrudPage<T extends { id: string }>(c: CrudConfig<T>) {
     >
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
         {c.fields.map((f) => (
-          <FieldInput key={f.key} f={f} value={draft[f.key]} onChange={(v) => setF(f.key, v)} />
+          <FieldInput
+            key={f.key}
+            f={f}
+            value={draft[f.key]}
+            onChange={(v) => setF(f.key, v)}
+            list={c.fileList}
+            id={typeof draft["id"] === "string" ? draft["id"] : undefined}
+          />
         ))}
         <label className="flex items-center gap-2 text-sm sm:col-span-2">
           <input
@@ -148,7 +183,7 @@ export function CrudPage<T extends { id: string }>(c: CrudConfig<T>) {
           />{" "}
           Are you sure to submit?
         </label>
-        <button className={`${sBtn} sm:col-span-2`} disabled={!me}>
+        <button className={`${sBtn} sm:col-span-2`} disabled={!me || busy}>
           {editing ? (
             "Save changes"
           ) : (
@@ -171,7 +206,7 @@ export function CrudPage<T extends { id: string }>(c: CrudConfig<T>) {
               key={s.label}
               icon={c.icon}
               label={s.label}
-              value={s.value}
+              value={c.rows ? s.value : "—"}
               tone={s.tone ?? "default"}
             />
           ))}
@@ -252,11 +287,11 @@ export function CrudPage<T extends { id: string }>(c: CrudConfig<T>) {
                         </button>
                         <button
                           onClick={() => {
-                            if (confirm(`Delete this ${c.noun.toLowerCase()}?`)) {
-                              c.remove(r.id);
+                            if (!confirm(`Delete this ${c.noun.toLowerCase()}?`)) return;
+                            void c.remove(r.id).then((err) => {
+                              if (!report(err, `${c.noun} deleted`)) return;
                               if (draft["id"] === r.id) reset();
-                              report(null, `${c.noun} deleted`);
-                            }
+                            });
                           }}
                           className="rounded-full p-2 text-destructive hover:bg-destructive/10"
                           aria-label="Delete"
@@ -269,7 +304,9 @@ export function CrudPage<T extends { id: string }>(c: CrudConfig<T>) {
                 </tbody>
               </table>
               {!rows.length && (
-                <p className="py-8 text-center text-sm text-muted-foreground">No records found</p>
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  {c.rows ? "No records found" : "Loading…"}
+                </p>
               )}
             </div>
           </Card>
@@ -277,21 +314,29 @@ export function CrudPage<T extends { id: string }>(c: CrudConfig<T>) {
         <div className={c.formOnly ? "" : "xl:col-span-2"}>{form}</div>
       </div>
       {view && (
-        <ViewDialog title={c.noun} fields={c.fields} row={view} onClose={() => setView(null)} />
+        <ViewDialog
+          title={c.noun}
+          fields={c.fields}
+          row={view}
+          list={c.fileList}
+          onClose={() => setView(null)}
+        />
       )}
     </div>
   );
 }
 
-function ViewDialog<T>({
+function ViewDialog<T extends { id: string }>({
   title,
   fields,
   row,
+  list,
   onClose,
 }: {
   title: string;
   fields: FieldDef<T>[];
   row: T;
+  list?: FileList | undefined;
   onClose: () => void;
 }) {
   const r = row as Record<string, unknown>;
@@ -326,7 +371,7 @@ function ViewDialog<T>({
                 <dd className="whitespace-pre-wrap break-words">
                   {f.kind === "file" ? (
                     v ? (
-                      <FileChip f={v as FileInfo} />
+                      <FileChip f={v as FileInfo} list={list} id={row.id} />
                     ) : (
                       "—"
                     )
@@ -353,10 +398,14 @@ function FieldInput<T>({
   f,
   value,
   onChange,
+  list,
+  id,
 }: {
   f: FieldDef<T>;
   value: unknown;
   onChange: (v: unknown) => void;
+  list?: FileList | undefined;
+  id?: string | undefined;
 }) {
   const label = (
     <span className="text-xs font-semibold text-muted-foreground">
@@ -447,21 +496,28 @@ function FieldInput<T>({
               const file = e.target.files?.[0];
               if (!file) return;
               const info = { name: file.name.slice(0, 120), size: file.size, type: file.type };
-              const err = checkFile(info);
+              const err = fileProblem(info);
               if (err) {
                 report(err, "");
                 e.target.value = "";
                 return;
               }
-              // Small files are kept inline (demo) so they can be downloaded; the real server must store files privately.
-              void readDataUrl(file).then((dataUrl) =>
-                onChange(safeDataUrl(dataUrl) ? { ...info, dataUrl } : info),
-              );
+              // The whole file goes to the school server with the record.
+              const r = new FileReader();
+              r.onload = () => {
+                const url = typeof r.result === "string" ? r.result : "";
+                onChange({ ...info, data: url.slice(url.indexOf(",") + 1) });
+              };
+              r.onerror = () => {
+                report("Could not read that file", "");
+                e.target.value = "";
+              };
+              r.readAsDataURL(file);
             }}
           />
           {fi && (
             <>
-              <FileChip f={fi} />
+              <FileChip f={fi} list={list} id={id} />
               <button
                 type="button"
                 onClick={() => onChange(undefined)}

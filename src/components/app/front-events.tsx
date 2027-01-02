@@ -1,11 +1,13 @@
 import { CalendarDays } from "lucide-react";
 import { CrudPage, Pill } from "@/components/app/front-ui";
-import { EVENT_TYPES, front, useFront, type Draft, type SchoolEvent } from "@/lib/front-store";
+import { front, useFront, type Draft } from "@/lib/front-client";
+import { EVENT_TYPES, type SchoolEvent } from "@/lib/front-rules";
 import { today } from "@/lib/dates";
 
 /** Events List (records first) and Create Events (form first) share one implementation. */
 export function EventsPage({ create }: { create?: boolean }) {
-  const rows = useFront((s) => s.events);
+  const events = useFront((s) => s.events);
+  const rows = events ?? [];
   const t = today();
   const sorted = [...rows].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
   return (
@@ -18,7 +20,7 @@ export function EventsPage({ create }: { create?: boolean }) {
       }
       icon={CalendarDays}
       noun="Event"
-      rows={sorted}
+      rows={events && sorted}
       formOnly={create}
       stats={[
         { label: "Upcoming", value: String(rows.filter((r) => r.date >= t).length), tone: "brand" },
@@ -90,7 +92,7 @@ export function EventsPage({ create }: { create?: boolean }) {
       ]}
       filter={{ label: "Type", options: EVENT_TYPES, get: (r) => r.type }}
       search={(r) => `${r.name} ${r.venue} ${r.organizer} ${r.audience} ${r.description}`}
-      save={(d, by) => front.saveEvent(d as Draft<SchoolEvent>, by)}
+      save={(d) => front.saveEvent(d as Draft<SchoolEvent>)}
       remove={(id) => front.remove("events", id)}
     />
   );

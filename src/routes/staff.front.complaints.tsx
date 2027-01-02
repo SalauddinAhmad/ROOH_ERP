@@ -1,14 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { MessageSquareWarning } from "lucide-react";
 import { CrudPage, FileChip, FrontGate, Pill } from "@/components/app/front-ui";
-import {
-  COMPLAINT_STATUS,
-  COMPLAINT_TYPES,
-  front,
-  useFront,
-  type Complaint,
-  type Draft,
-} from "@/lib/front-store";
+import { front, useFront, type Draft } from "@/lib/front-client";
+import { COMPLAINT_STATUS, COMPLAINT_TYPES, type Complaint } from "@/lib/front-rules";
 import { today } from "@/lib/dates";
 
 export const Route = createFileRoute("/staff/front/complaints")({
@@ -26,14 +20,16 @@ const tone = (s: Complaint["status"]) =>
   s === "Resolved" ? "success" : s === "Open" ? "danger" : "brand";
 
 function Page() {
-  const rows = useFront((s) => s.complaints);
+  const complaints = useFront((s) => s.complaints);
+  const rows = complaints ?? [];
   return (
     <CrudPage<Complaint>
       title="Complain Box"
       subtitle="Record, track and resolve complaints"
       icon={MessageSquareWarning}
       noun="Complaint"
-      rows={rows}
+      rows={complaints}
+      fileList="complaints"
       stats={[
         {
           label: "Open",
@@ -91,7 +87,7 @@ function Page() {
           cell: (r) => (
             <>
               <p className="font-medium">{r.by}</p>
-              <FileChip f={r.file} />
+              <FileChip f={r.file} list="complaints" id={r.id} />
             </>
           ),
         },
@@ -100,7 +96,7 @@ function Page() {
       ]}
       filter={{ label: "Status", options: COMPLAINT_STATUS, get: (r) => r.status }}
       search={(r) => `${r.by} ${r.mobile} ${r.type} ${r.details}`}
-      save={(d, by) => front.saveComplaint(d as Draft<Complaint>, by)}
+      save={(d) => front.saveComplaint(d as Draft<Complaint>)}
       remove={(id) => front.remove("complaints", id)}
     />
   );

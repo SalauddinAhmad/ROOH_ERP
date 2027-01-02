@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, CalendarRange } from "lucide-react";
-import { CAL_KINDS, KIND_STYLE, iso, onDay, type CalItem } from "@/lib/calendar-store";
+import { KIND_STYLE } from "@/lib/calendar-client";
+import { CAL_KINDS, iso, onDay, type CalItem } from "@/lib/calendar-rules";
 import { fmtDate } from "@/lib/portal-data";
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -106,7 +107,7 @@ export function DayList({
 }: {
   day: string;
   items: CalItem[];
-  empty?: string;
+  empty?: string | undefined;
 }) {
   const list = onDay(items, day);
   return (
@@ -138,7 +139,7 @@ export function DayList({
 }
 
 /** Dashboard widget: month name and "Full year" open the Academic Calendar page. */
-export function MiniCalendar({ items }: { items: CalItem[] }) {
+export function MiniCalendar({ items, loaded }: { items: CalItem[]; loaded: boolean }) {
   const now = new Date();
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [day, setDay] = useState(iso(now));
@@ -187,7 +188,7 @@ export function MiniCalendar({ items }: { items: CalItem[] }) {
         <Legend />
       </div>
       <div className="mt-3">
-        <DayList day={day} items={items} />
+        <DayList day={day} items={items} empty={loaded ? undefined : "Loading…"} />
       </div>
       <Link
         to="/staff/academics/calendar"

@@ -11,7 +11,9 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/components/app/context", () => ({
   usePortalStudent: () => ({ id: "S-1", className: "Grade 4" }),
 }));
-vi.mock("@/lib/calendar-store", () => ({ useCalendarItems: () => [], forGuardian: () => true }));
+vi.mock("@/lib/calendar-client", () => ({
+  useGuardianCalendar: () => (loaded ? { items: [], notices: [] } : null),
+}));
 vi.mock("@/lib/exam-store", () => ({
   useExams: (select: (s: { schedules: never[] }) => unknown) => select({ schedules: [] }),
 }));

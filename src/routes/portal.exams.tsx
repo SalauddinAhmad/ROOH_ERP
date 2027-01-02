@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { refreshGuardianExams } from "@/lib/exam-snapshot-client";
 import { usePortalStudent } from "@/components/app/context";
 import { Empty, ListCard, PortalPage, dmy } from "@/components/app/portal-ui";
-import { forGuardian, useCalendarItems } from "@/lib/calendar-store";
+import { useGuardianCalendar } from "@/lib/calendar-client";
 import { useExams } from "@/lib/exam-store";
 
 export const Route = createFileRoute("/portal/exams")({
@@ -21,9 +21,8 @@ function Exams() {
   const s = usePortalStudent();
   // False when the exam records could not be read: an empty list then says nothing about schedules.
   const loaded = Route.useLoaderData();
-  const dates = useCalendarItems()
-    .filter((i) => i.kind === "Exam" && forGuardian(i, s.className))
-    .sort((a, b) => a.from.localeCompare(b.from));
+  const got = useGuardianCalendar();
+  const dates = (got?.items ?? []).filter((i) => i.kind === "Exam");
   const sched = useExams((x) => x.schedules.filter((e) => e.className === s.className));
   return (
     <PortalPage title="Exam Schedule" subtitle={s.className}>
@@ -52,7 +51,7 @@ function Exams() {
           ))}
         </ListCard>
       ) : (
-        loaded && !sched.length && <Empty text="No exam schedule available" />
+        loaded && got && !sched.length && <Empty text="No exam schedule available" />
       )}
     </PortalPage>
   );

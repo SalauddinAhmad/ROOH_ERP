@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Empty, ListCard, PortalPage, dmy } from "@/components/app/portal-ui";
-import { KIND_STYLE, forGuardian, iso, useCalendarItems } from "@/lib/calendar-store";
-import { usePortalStudent } from "@/components/app/context";
-import { useFront } from "@/lib/front-store";
+import { KIND_STYLE, useGuardianCalendar } from "@/lib/calendar-client";
+import { iso } from "@/lib/calendar-rules";
 
 export const Route = createFileRoute("/portal/events")({
   head: () => ({
@@ -16,14 +15,10 @@ export const Route = createFileRoute("/portal/events")({
 
 function Events() {
   const today = iso(new Date());
-  const st = usePortalStudent();
-  const all = useCalendarItems().filter((i) => i.kind !== "Exam" && forGuardian(i, st.className));
-  // Front Office notices addressed to students, while they are current.
-  const notices = useFront((f) =>
-    f.notices
-      .filter((n) => n.for === "Student" && (n.to || n.from) >= today)
-      .sort((a, b) => a.from.localeCompare(b.from)),
-  );
+  // Already limited to this student by the server, including which notices are current.
+  const got = useGuardianCalendar();
+  const all = (got?.items ?? []).filter((i) => i.kind !== "Exam");
+  const notices = got?.notices ?? [];
   const up = all.filter((i) => i.to >= today).sort((a, b) => a.from.localeCompare(b.from));
   const past = all.filter((i) => i.to < today).sort((a, b) => b.from.localeCompare(a.from));
   const list = (rows: typeof all) => (
@@ -65,7 +60,7 @@ function Events() {
         </>
       )}
       <h2 className="font-semibold text-primary">Upcoming</h2>
-      {up.length ? list(up) : <Empty text="No upcoming events" />}
+      {up.length ? list(up) : got && <Empty text="No upcoming events" />}
       {past.length > 0 && (
         <>
           <h2 className="font-semibold text-primary">Past</h2>
