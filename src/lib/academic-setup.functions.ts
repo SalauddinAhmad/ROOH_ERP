@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireStaff } from "./require-staff";
 import { DAYS, TERMS, WEEKS } from "./academic-rules";
 import { CLASSES, SECTIONS_LIST, SESSIONS } from "./student-store";
+import { guardianSafe } from "./guardian-fault";
 
 const ID = z.string().min(1).max(60);
 const ISO = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -116,15 +117,17 @@ export const academicDataFn = createServerFn({ method: "GET" })
   .handler(async ({ context }) => (await server()).academicData(context.staff));
 
 /** Guardian portal: the signed-in student's class. Null when not signed in. */
-export const guardianAcademicsFn = createServerFn({ method: "GET" }).handler(async () => {
-  const { dbConfigured } = await import("./db/client.server");
-  if (!dbConfigured()) return null;
-  const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
-  const { unlockedGuardian } = await import("./portal.server");
-  const g = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
-  if (!g) return null;
-  return (await server()).guardianAcademics(g.studentId);
-});
+export const guardianAcademicsFn = createServerFn({ method: "GET" }).handler(async () =>
+  guardianSafe("academics read", async () => {
+    const { dbConfigured } = await import("./db/client.server");
+    if (!dbConfigured()) return null;
+    const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
+    const { unlockedGuardian } = await import("./portal.server");
+    const g = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
+    if (!g) return null;
+    return (await server()).guardianAcademics(g.studentId);
+  }),
+);
 
 export const addSectionFn = createServerFn({ method: "POST" })
   .middleware([requireStaff()])

@@ -26,9 +26,15 @@ function Del() {
   const [last, setLast] = useState<{ status: string; requestedAt: string } | null>(null);
   const sent = last?.status === "Pending";
   useEffect(() => {
-    void guardianDeleteStatusFn().then((r) => {
-      if (r.status === "ok") setLast(r.last);
-    });
+    void guardianDeleteStatusFn()
+      .then((r) => {
+        if (r.status === "ok") setLast(r.last);
+      })
+      .catch(() => {
+        toast.error("Could not load your last request from the school server", {
+          id: "portal-load",
+        });
+      });
   }, []);
   const submit = async () => {
     const err = await guardians.requestDelete(reason);

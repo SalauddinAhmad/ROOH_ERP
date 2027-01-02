@@ -6,6 +6,7 @@ import { getCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireStaff } from "./require-staff";
 import { PROGRAMS } from "./spr-rules";
+import { guardianSafe } from "./guardian-fault";
 
 const ID = z.string().min(1).max(80);
 const IDS = z.array(ID).max(500);
@@ -31,14 +32,16 @@ export const studentSprFn = createServerFn({ method: "GET" })
   });
 
 /** Null when not signed in, and while overdue fees keep the portal locked. */
-export const guardianSprFn = createServerFn({ method: "GET" }).handler(async () => {
-  const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
-  const { unlockedGuardian } = await import("./portal.server");
-  const guardian = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
-  if (!guardian) return null;
-  const { guardianSpr } = await import("./spr.server");
-  return guardianSpr(guardian.studentId);
-});
+export const guardianSprFn = createServerFn({ method: "GET" }).handler(async () =>
+  guardianSafe("SPR read", async () => {
+    const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
+    const { unlockedGuardian } = await import("./portal.server");
+    const guardian = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
+    if (!guardian) return null;
+    const { guardianSpr } = await import("./spr.server");
+    return guardianSpr(guardian.studentId);
+  }),
+);
 
 export const addHalaqaFn = createServerFn({ method: "POST" })
   .middleware(ACADEMICS)

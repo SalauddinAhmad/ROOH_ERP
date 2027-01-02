@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireStaff } from "./require-staff";
+import { guardianSafe } from "./guardian-fault";
 
 const ID = z.string().min(1).max(80);
 const KEY = z.string().min(8).max(120);
@@ -173,13 +174,15 @@ export const submitSettlementFn = createServerFn({ method: "POST" })
   });
 
 /** Guardian portal: the signed-in student's wallet and purchases. Null when not signed in. */
-export const guardianCanteenFn = createServerFn({ method: "GET" }).handler(async () => {
-  const { dbConfigured } = await import("./db/client.server");
-  if (!dbConfigured()) return null;
-  const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
-  const { unlockedGuardian } = await import("./portal.server");
-  const g = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
-  if (!g) return null;
-  const { guardianCanteen } = await import("./canteen.server");
-  return guardianCanteen(g.studentId);
-});
+export const guardianCanteenFn = createServerFn({ method: "GET" }).handler(async () =>
+  guardianSafe("canteen read", async () => {
+    const { dbConfigured } = await import("./db/client.server");
+    if (!dbConfigured()) return null;
+    const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
+    const { unlockedGuardian } = await import("./portal.server");
+    const g = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
+    if (!g) return null;
+    const { guardianCanteen } = await import("./canteen.server");
+    return guardianCanteen(g.studentId);
+  }),
+);

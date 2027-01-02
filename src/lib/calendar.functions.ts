@@ -5,6 +5,7 @@ import { getCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { CAL_KINDS } from "./calendar-rules";
 import { requireStaff } from "./require-staff";
+import { guardianSafe } from "./guardian-fault";
 
 const ID = z.string().min(1).max(80);
 const KEY = z.string().min(8).max(120);
@@ -39,12 +40,14 @@ export const archiveCalendarEntryFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => (await server()).archiveEntry(data, context.staff));
 
 /** Guardian portal. Null when not signed in, and while overdue fees keep the portal locked. */
-export const guardianCalendarFn = createServerFn({ method: "GET" }).handler(async () => {
-  const { dbConfigured } = await import("./db/client.server");
-  if (!dbConfigured()) return null;
-  const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
-  const { unlockedGuardian } = await import("./portal.server");
-  const guardian = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
-  if (!guardian) return null;
-  return (await server()).guardianCalendar(guardian.studentId);
-});
+export const guardianCalendarFn = createServerFn({ method: "GET" }).handler(async () =>
+  guardianSafe("calendar read", async () => {
+    const { dbConfigured } = await import("./db/client.server");
+    if (!dbConfigured()) return null;
+    const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
+    const { unlockedGuardian } = await import("./portal.server");
+    const guardian = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
+    if (!guardian) return null;
+    return (await server()).guardianCalendar(guardian.studentId);
+  }),
+);

@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireStaff } from "./require-staff";
+import { guardianSafe } from "./guardian-fault";
 
 // Cookie for the guardian portal. Not the staff cookie: the two logins never share a token.
 const guardianCookieOpts = (days: number) => ({
@@ -146,41 +147,47 @@ export const guardianSignOutFn = createServerFn({ method: "POST" }).handler(asyn
 
 /** The guardian asks the office to close the app login. Only the signed-in guardian's own student is used. */
 /** Guardian portal: class coursework for the signed-in student, with only that student's marks. */
-export const guardianCourseworkFn = createServerFn({ method: "GET" }).handler(async () => {
-  const { dbConfigured } = await import("./db/client.server");
-  if (!dbConfigured()) return null;
-  const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
-  const { unlockedGuardian } = await import("./portal.server");
-  const g = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
-  if (!g) return null;
-  const { listCourseworkForStudent } = await import("./academic-tasks.server");
-  return listCourseworkForStudent(g.studentId);
-});
+export const guardianCourseworkFn = createServerFn({ method: "GET" }).handler(async () =>
+  guardianSafe("coursework read", async () => {
+    const { dbConfigured } = await import("./db/client.server");
+    if (!dbConfigured()) return null;
+    const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
+    const { unlockedGuardian } = await import("./portal.server");
+    const g = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
+    if (!g) return null;
+    const { listCourseworkForStudent } = await import("./academic-tasks.server");
+    return listCourseworkForStudent(g.studentId);
+  }),
+);
 
 export const requestGuardianDeleteFn = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ reason: z.string().max(500) }).parse(d))
-  .handler(async ({ data }) => {
-    const { dbConfigured } = await import("./db/client.server");
-    if (!dbConfigured())
-      return { ok: false as const, message: "The school server is not available" };
-    const { guardianFromToken, GUARDIAN_COOKIE } = await import("./guardian-session.server");
-    const g = await guardianFromToken(getCookie(GUARDIAN_COOKIE));
-    if (!g) return { ok: false as const, message: "Please sign in again" };
-    const { requestGuardianDelete } = await import("./guardian-delete.server");
-    return requestGuardianDelete(g.studentId, data.reason);
-  });
+  .handler(async ({ data }) =>
+    guardianSafe("delete request", async () => {
+      const { dbConfigured } = await import("./db/client.server");
+      if (!dbConfigured())
+        return { ok: false as const, message: "The school server is not available" };
+      const { guardianFromToken, GUARDIAN_COOKIE } = await import("./guardian-session.server");
+      const g = await guardianFromToken(getCookie(GUARDIAN_COOKIE));
+      if (!g) return { ok: false as const, message: "Please sign in again" };
+      const { requestGuardianDelete } = await import("./guardian-delete.server");
+      return requestGuardianDelete(g.studentId, data.reason);
+    }),
+  );
 
 /** The guardian's latest request, so the portal can show whether it is still waiting. */
-export const guardianDeleteStatusFn = createServerFn({ method: "GET" }).handler(async () => {
-  const { dbConfigured } = await import("./db/client.server");
-  if (!dbConfigured()) return { status: "no-db" as const };
-  const { guardianFromToken, GUARDIAN_COOKIE } = await import("./guardian-session.server");
-  const g = await guardianFromToken(getCookie(GUARDIAN_COOKIE));
-  if (!g) return { status: "signed-out" as const };
-  const { latestGuardianDelete } = await import("./guardian-delete.server");
-  const last = await latestGuardianDelete(g.studentId);
-  return { status: "ok" as const, last };
-});
+export const guardianDeleteStatusFn = createServerFn({ method: "GET" }).handler(async () =>
+  guardianSafe("delete status read", async () => {
+    const { dbConfigured } = await import("./db/client.server");
+    if (!dbConfigured()) return { status: "no-db" as const };
+    const { guardianFromToken, GUARDIAN_COOKIE } = await import("./guardian-session.server");
+    const g = await guardianFromToken(getCookie(GUARDIAN_COOKIE));
+    if (!g) return { status: "signed-out" as const };
+    const { latestGuardianDelete } = await import("./guardian-delete.server");
+    const last = await latestGuardianDelete(g.studentId);
+    return { status: "ok" as const, last };
+  }),
+);
 
 export const listGuardianDeleteRequestsFn = createServerFn({ method: "GET" })
   .middleware([requireStaff("module.settings")])

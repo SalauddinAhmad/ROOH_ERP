@@ -267,7 +267,7 @@ describe("guardian portal read", () => {
     for (const [file, names] of Object.entries(reads)) {
       const text = readFileSync(join(process.cwd(), "src", "lib", `${file}.functions.ts`), "utf8");
       for (const name of names) {
-        const body = text.slice(text.indexOf(`export const ${name} `)).split("\n});")[0];
+        const body = text.slice(text.indexOf(`export const ${name} `)).split("\nexport const ")[0];
         expect(body, name).toContain("await unlockedGuardian(getCookie(GUARDIAN_COOKIE))");
       }
     }

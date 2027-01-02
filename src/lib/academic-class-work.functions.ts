@@ -5,6 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireStaff } from "./require-staff";
+import { guardianSafe } from "./guardian-fault";
 
 const TERM = z.enum(["Mid Term", "Final Term"]);
 const ID = z.string().min(1).max(40);
@@ -149,25 +150,29 @@ export const listGroupsFn = createServerFn({ method: "POST" })
   });
 
 /** Guardian portal: the signed-in student's own diary notes. Null when not signed in. */
-export const guardianDiaryFn = createServerFn({ method: "GET" }).handler(async () => {
-  const { dbConfigured } = await import("./db/client.server");
-  if (!dbConfigured()) return null;
-  const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
-  const { unlockedGuardian } = await import("./portal.server");
-  const g = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
-  if (!g) return null;
-  const { listDiaryForGuardian } = await import("./academic-class-work.server");
-  return listDiaryForGuardian(g.studentId);
-});
+export const guardianDiaryFn = createServerFn({ method: "GET" }).handler(async () =>
+  guardianSafe("diary read", async () => {
+    const { dbConfigured } = await import("./db/client.server");
+    if (!dbConfigured()) return null;
+    const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
+    const { unlockedGuardian } = await import("./portal.server");
+    const g = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
+    if (!g) return null;
+    const { listDiaryForGuardian } = await import("./academic-class-work.server");
+    return listDiaryForGuardian(g.studentId);
+  }),
+);
 
 /** Guardian portal: approved lesson plans of the signed-in student's class. Null when not signed in. */
-export const guardianLessonsFn = createServerFn({ method: "GET" }).handler(async () => {
-  const { dbConfigured } = await import("./db/client.server");
-  if (!dbConfigured()) return null;
-  const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
-  const { unlockedGuardian } = await import("./portal.server");
-  const g = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
-  if (!g) return null;
-  const { listApprovedLessonsForStudent } = await import("./academic-class-work.server");
-  return listApprovedLessonsForStudent(g.studentId);
-});
+export const guardianLessonsFn = createServerFn({ method: "GET" }).handler(async () =>
+  guardianSafe("lessons read", async () => {
+    const { dbConfigured } = await import("./db/client.server");
+    if (!dbConfigured()) return null;
+    const { GUARDIAN_COOKIE } = await import("./guardian-session.server");
+    const { unlockedGuardian } = await import("./portal.server");
+    const g = await unlockedGuardian(getCookie(GUARDIAN_COOKIE));
+    if (!g) return null;
+    const { listApprovedLessonsForStudent } = await import("./academic-class-work.server");
+    return listApprovedLessonsForStudent(g.studentId);
+  }),
+);
