@@ -520,7 +520,7 @@ function FieldInput<T>({
               <FileChip f={fi} list={list} id={id} />
               <button
                 type="button"
-                onClick={() => onChange(undefined)}
+                onClick={() => onChange(null)}
                 className="rounded-full p-1 hover:bg-muted"
                 aria-label="Remove attachment"
               >

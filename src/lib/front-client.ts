@@ -102,16 +102,17 @@ async function send(
 }
 
 /**
- * The attachment part of a save: a newly chosen file is uploaded, a removed one is taken off, and a
- * saved one that was left alone is not sent again.
+ * The attachment part of a save: a newly chosen file is uploaded, one the user removed (null) is
+ * taken off, and otherwise the saved one is left alone. A form that simply has no file must not
+ * remove one that someone else attached after it was opened.
  */
-async function attachment(file: FileInfo | undefined) {
+async function attachment(file: FileInfo | null | undefined) {
   const upload = file?.data
     ? { name: file.name, type: file.type as "application/pdf", size: file.size, data: file.data }
     : undefined;
   return {
-    send: { file: upload, removeFile: !file },
-    key: upload ? await digest(upload.data) : file ? "keep" : "none",
+    send: { file: upload, removeFile: file === null },
+    key: upload ? await digest(upload.data) : file === null ? "none" : "keep",
   };
 }
 

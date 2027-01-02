@@ -177,6 +177,28 @@ describe("front office records", () => {
     );
   });
 
+  it("does not let a form opened before the check-out erase it", async () => {
+    const visit = (more: object = {}) => ({
+      date: "2026-12-01",
+      name: "Test Visitor",
+      purpose: "Admission",
+      mobile: "01711000010",
+      meet: "",
+      inTime: "09:00",
+      outTime: "",
+      idempotencyKey: key(),
+      ...more,
+    });
+    const id = idOf(await front.saveVisitor(visit(), office));
+    await front.checkOutVisitor({ id, outTime: "10:15", idempotencyKey: key() }, office);
+    expect(msgOf(await front.saveVisitor(visit({ id }), office))).toBe(
+      "Already checked out at 10:15. Enter the out time",
+    );
+    expect((await front.saveVisitor(visit({ id, outTime: "10:30" }), office)).ok).toBe(true);
+    const got = (await front.frontData(office))!.visitors.find((v) => v.id === id);
+    expect(got?.outTime).toBe("10:30");
+  });
+
   it("gives nothing to a login without module.front-office", async () => {
     expect(await front.frontData(outsider)).toBeNull();
     const r = await front.archiveRecord(

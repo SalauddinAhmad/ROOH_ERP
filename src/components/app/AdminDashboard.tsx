@@ -558,7 +558,9 @@ export function AdminDashboard() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Needs your attention" className="lg:col-span-2">
-          {attention.length === 0 ? (
+          {attention.length === 0 && !front ? (
+            <p className="py-6 text-sm text-muted-foreground">Loading…</p>
+          ) : attention.length === 0 ? (
             <div className="flex items-center gap-3 py-6 text-sm text-muted-foreground">
               <ClipboardCheck className="size-5 text-success" /> Everything is up to date — nothing
               waiting on you.

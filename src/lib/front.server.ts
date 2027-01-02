@@ -266,6 +266,15 @@ export async function saveVisitor(
         outTime: input.outTime || null,
       };
       const id = input.id ?? newId("VS");
+      // A form opened before the check-out still shows no out time; saving it must not erase it.
+      if (input.id && !values.outTime) {
+        const [row] = await tx
+          .select({ outTime: foVisitors.outTime })
+          .from(foVisitors)
+          .where(eq(foVisitors.id, id))
+          .for("update");
+        if (row?.outTime) refuse(`Already checked out at ${row.outTime}. Enter the out time`);
+      }
       if (input.id) await change(tx, foVisitors, id, values, "Visitor");
       else await tx.insert(foVisitors).values({ id, ...values, createdBy: actorId });
       return {
