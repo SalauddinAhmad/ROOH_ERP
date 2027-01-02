@@ -52,7 +52,10 @@ describe("guardian logins on the server", () => {
 
   it("stores only a PBKDF2 hash and signs in with the right password", async () => {
     ok(await setGuardianPassword("g-001", "123456", admin));
-    const [row] = await testDb.select().from(guardianLogins).where(eq(guardianLogins.studentId, "G-001"));
+    const [row] = await testDb
+      .select()
+      .from(guardianLogins)
+      .where(eq(guardianLogins.studentId, "G-001"));
     expect(row?.passwordHash?.startsWith("pbkdf2:")).toBe(true);
     expect(row?.passwordHash).not.toContain("123456");
     expect(await guardianSignIn("G-001", "123456")).toEqual({

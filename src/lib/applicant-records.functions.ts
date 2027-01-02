@@ -10,7 +10,10 @@ export const saveApplicantFn = createServerFn({ method: "POST" })
     z
       .object({
         mode: z.enum(["submit", "update"]),
-        record: z.string().min(2).max(RECORD_MAX_BYTES * 4),
+        record: z
+          .string()
+          .min(2)
+          .max(RECORD_MAX_BYTES * 4),
       })
       .parse(d),
   )
