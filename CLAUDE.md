@@ -8,7 +8,7 @@ A school ERP for ROOH International School (Uttara, Dhaka; multi-branch). It rep
 - Staff panel `/staff/*` — 9 ERP sections + Canteen + Workflow, filtered by permission.
 - Guardian/Student portal `/portal/*` — fees, due popup/lock, attendance, results, diary, canteen.
 - One login screen `/` — Student ID → portal, Employee ID → staff panel.
-- Live: `https://portal.roohschool.edu.bd` on the school's own VPS.
+- Live: `https://erp.roohschool.edu.bd` on the school's own VPS.
 
 ## 2. Stack (do not change)
 | Layer | Choice |
