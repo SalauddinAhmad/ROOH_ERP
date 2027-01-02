@@ -111,11 +111,15 @@ function ClassRoutinePage() {
                             key={`start-${p.start}`}
                             type="time"
                             defaultValue={p.start}
-                            onBlur={(e) => {
-                              if (e.target.value === p.start) return;
-                              void show(
-                                academicSetup.updatePeriod(p.no, { start: e.target.value }),
-                              );
+                            onBlur={async (e) => {
+                              const box = e.target;
+                              if (box.value === p.start) return;
+                              const err = await academicSetup.updatePeriod(p.no, {
+                                start: box.value,
+                              });
+                              if (!err) return;
+                              toast.error(err);
+                              box.value = p.start;
                             }}
                             className="w-full rounded bg-background px-1 text-foreground"
                             aria-label="Start"
@@ -124,9 +128,15 @@ function ClassRoutinePage() {
                             key={`end-${p.end}`}
                             type="time"
                             defaultValue={p.end}
-                            onBlur={(e) => {
-                              if (e.target.value === p.end) return;
-                              void show(academicSetup.updatePeriod(p.no, { end: e.target.value }));
+                            onBlur={async (e) => {
+                              const box = e.target;
+                              if (box.value === p.end) return;
+                              const err = await academicSetup.updatePeriod(p.no, {
+                                end: box.value,
+                              });
+                              if (!err) return;
+                              toast.error(err);
+                              box.value = p.end;
                             }}
                             className="w-full rounded bg-background px-1 text-foreground"
                             aria-label="End"

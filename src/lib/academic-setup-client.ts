@@ -120,7 +120,11 @@ export function useGuardianAcademics(): GuardianAcademics | null {
         if (live) setGot(r);
       })
       .catch(() => {
-        if (live) setGot(null);
+        if (!live) return;
+        setGot(null);
+        toast.error("Could not load academic data from the school server", {
+          id: "academics-load",
+        });
       });
     return () => {
       live = false;

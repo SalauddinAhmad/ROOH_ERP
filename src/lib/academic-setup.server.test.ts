@@ -9,7 +9,8 @@ import type { StaffIdentity } from "./auth.server";
 // The academic setup on an in-memory PostgreSQL (PGlite) with every committed migration applied, so the
 // seeded defaults, the unique indexes, the audit rows and the archive flags are the real ones.
 const pg = new PGlite();
-const testDb = drizzle(pg, { schema });
+const queries: string[] = [];
+const testDb = drizzle(pg, { schema, logger: { logQuery: (q) => void queries.push(q) } });
 
 vi.mock("./db/client.server", () => ({
   getDb: () => ({ db: testDb }),
@@ -403,5 +404,85 @@ describe("academic setup on the server", () => {
       { date: "2026-10-11", mark: "L" },
     ]);
     expect((await server.guardianAcademics("S-9")).attendance).toEqual([]);
+  });
+
+  it("keeps a subject with saved exam marks after the student is promoted", async () => {
+    const records = await import("./academic-records.server");
+    await pg.query(`INSERT INTO students (student_id, name, status, class_name, section)
+      VALUES ('S-20', 'Mina', 'Active', 'Grade 10', 'A')`);
+    const id = idOf(
+      await server.addSubject(teacherA, {
+        session: "2026-2027",
+        className: "Grade 10",
+        name: "Statistics",
+        examEligible: true,
+      }),
+    );
+    expect(
+      await records.saveExamMarks(teacherA, {
+        term: "Mid Term",
+        className: "Grade 10",
+        section: "A",
+        subject: "Statistics",
+        marks: { "S-20": 71 },
+      }),
+    ).toMatchObject({ ok: true });
+    await pg.query("UPDATE students SET class_name = 'Grade 9' WHERE student_id = 'S-20'");
+    expect(await server.removeSubject(teacherA, id)).toMatchObject({
+      ok: false,
+      message: "Used in exam marks — cannot delete",
+    });
+    expect(
+      await server.editSubject(teacherA, id, {
+        className: "Grade 10",
+        name: "Data Handling",
+        examEligible: true,
+      }),
+    ).toMatchObject({ message: "Used in exam marks — the class and name cannot change" });
+  });
+
+  it("holds the subject row while a routine slot is saved", async () => {
+    queries.length = 0;
+    const saved = await server.saveRoutineSlot(teacherA, {
+      className: "Grade 5",
+      section: "B",
+      day: "Thursday",
+      period: 6,
+      subject: "English",
+    });
+    expect(saved).toMatchObject({ ok: true });
+    const read = queries.find((q) => q.includes('from "academic_subjects"'));
+    expect(read).toMatch(/for share/);
+  });
+
+  it("shows a guardian the current class attendance only", async () => {
+    await pg.query(`INSERT INTO students (student_id, name, status, class_name, section)
+      VALUES ('S-30', 'Tuli', 'Active', 'Grade 2', 'A')`);
+    // A register from the class before promotion, one of this class, and one saved without a class.
+    await pg.query(`INSERT INTO attendance (student_id, day, status, class_name, section) VALUES
+      ('S-30', '2026-03-01', 'absent', 'Grade 1', 'A'),
+      ('S-30', '2026-09-01', 'present', 'Grade 2', 'A'),
+      ('S-30', '2026-08-02', 'late', NULL, NULL)`);
+    expect((await server.guardianAcademics("S-30")).attendance).toEqual([
+      { date: "2026-09-01", mark: "P" },
+      { date: "2026-08-02", mark: "L" },
+    ]);
+    // The staff record keeps the whole history.
+    const records = await import("./academic-records.server");
+    expect(await records.studentAttendance(teacherA, "S-30")).toHaveLength(3);
+  });
+});
+
+describe("result actions without subjects", () => {
+  it("names the problem when a class has no exam subjects", async () => {
+    const { examSubjectsProblem } = await import("./academic-setup-rules");
+    const { termResult, getExams } = await import("./exam-store");
+    // The trap this guards: with no subjects the result counts as complete and not failed.
+    const empty = termResult("Final Term", "S-1", "Grade 4", "A", [], [], getExams());
+    expect(empty).toMatchObject({ complete: true, failed: false });
+    expect(examSubjectsProblem([])).toBe(
+      "No exam subjects. Add them in Academics → Class & Subject.",
+    );
+    expect(examSubjectsProblem(["English"])).toBeNull();
   });
 });

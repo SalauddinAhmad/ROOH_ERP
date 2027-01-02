@@ -128,6 +128,14 @@ export function nextPeriod(last: Period | undefined): Period {
   };
 }
 
+/**
+ * A term result with no subjects counts as complete with nothing failed, so passing students or
+ * publishing must not start while the subjects are missing (none set up, or not loaded).
+ */
+export function examSubjectsProblem(subjects: readonly string[]): string | null {
+  return subjects.length ? null : "No exam subjects. Add them in Academics → Class & Subject.";
+}
+
 export type SubstituteInput = Omit<Substitute, "id" | "status" | "subject" | "teacherId">;
 
 /**

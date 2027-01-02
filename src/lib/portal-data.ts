@@ -46,7 +46,7 @@ export interface Student {
       }
     | undefined;
   /** Day-by-day attendance marked by teachers, newest first. */
-  attendanceDays?: { date: string; mark: "P" | "A" | "L" }[];
+  attendanceDays?: { date: string; mark: "P" | "A" | "L" }[] | undefined;
   placeOfBirth?: string;
   nationality?: string;
   religion?: string;

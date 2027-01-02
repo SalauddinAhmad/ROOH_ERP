@@ -24,17 +24,19 @@ function Results() {
   const published = useExams((x) => x.published);
   useExams((x) => x.examMarks); // re-render when marks change
   const tasks = useMyCoursework();
-  const subjects = (useGuardianAcademics()?.subjects ?? [])
-    .filter((x) => x.examEligible)
-    .map((x) => x.name);
+  // Null until the server answers: no result is worked out without the school's subject list.
+  const school = useGuardianAcademics();
+  const subjects = (school?.subjects ?? []).filter((x) => x.examEligible).map((x) => x.name);
   // Only terms the school has published for this class & section are shown.
-  const terms = TERMS.filter((t) => published[rKey(t, s.className, s.section)]);
+  const terms = school ? TERMS.filter((t) => published[rKey(t, s.className, s.section)]) : [];
   return (
     <PortalPage
       title="Results"
       subtitle={`${s.className} · Section ${s.section} · Session ${s.session}`}
     >
-      {!terms.length && <Empty text="Results will appear here once the school publishes them" />}
+      {school && !terms.length && (
+        <Empty text="Results will appear here once the school publishes them" />
+      )}
       {terms.map((t) => {
         const r = termResult(t, s.id, s.className, s.section, subjects, tasks, getExams());
         return (

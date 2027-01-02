@@ -160,7 +160,8 @@ export function useStudent(): Student | null | undefined {
         absent: days.filter((d) => d.mark === "A").length,
         late: days.filter((d) => d.mark === "L").length,
       },
-      attendanceDays: days,
+      // Undefined until the server answers, so the portal does not report "nothing marked".
+      attendanceDays: school?.studentId === r.id ? days : undefined,
       photo: r.photo,
       placeOfBirth: r.profile?.placeOfBirth ?? "",
       nationality: r.nationality,

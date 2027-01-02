@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
 import { ExamsPage, useExamSubjects } from "@/components/app/exams-ui";
+import { examSubjectsProblem } from "@/lib/academic-setup-rules";
 import {
   PickFirst,
   StudentChips,
@@ -44,7 +45,9 @@ function Promotion() {
     setSure(false);
   }, [pick.cls, pick.sec]);
   const final = TERMS[TERMS.length - 1]!;
-  const selectPassed = () =>
+  const selectPassed = () => {
+    const problem = examSubjectsProblem(subs);
+    if (problem) return void toast.error(problem);
     setSel(
       students
         .filter((s) => {
@@ -53,6 +56,7 @@ function Promotion() {
         })
         .map((s) => s.id),
     );
+  };
   const submit = async () => {
     if (!sel.length) return void toast.error("Select at least one student");
     const cls = type === "Failed" ? pick.cls : toClass || next;

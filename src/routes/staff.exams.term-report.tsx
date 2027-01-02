@@ -4,6 +4,7 @@ import { refreshStaffExams } from "@/lib/exam-snapshot-client";
 import { toast } from "sonner";
 import { Card, Pill } from "@/components/app/ui";
 import { ExamsPage, ReportCard, useExamSubjects, useTermClass } from "@/components/app/exams-ui";
+import { examSubjectsProblem } from "@/lib/academic-setup-rules";
 import { PickFirst, useClassStudents } from "@/components/app/academics-ui";
 import { DataTable, PrintBtn } from "@/components/app/forms";
 import { StudentIdLink } from "@/components/app/StudentId";
@@ -45,6 +46,8 @@ function TermReport() {
     .map((s) => ({ s, r: termResult(f.term, s.id, f.cls, f.sec, subs, tasks, ex) }))
     .sort((a, b) => b.r.gpa - a.r.gpa || b.r.avg - a.r.avg);
   const toggle = async () => {
+    const problem = published ? null : examSubjectsProblem(subs);
+    if (problem) return void toast.error(problem);
     if (!published && ranked.some((x) => !x.r.complete))
       return void toast.error("Some term exam marks are missing — complete Make Term Result first");
     const r = await setPublished(f.term as Term, f.cls, f.sec, !published);

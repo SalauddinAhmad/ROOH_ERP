@@ -4,7 +4,7 @@
 // record archives it. The clash rules also exist as unique indexes, and the routine and substitutes
 // share one lock, so two people saving at once cannot put a teacher in two places. Guardian reads take
 // a Student ID only after the caller has verified the guardian session.
-import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import {
   academicClassStaff,
@@ -374,7 +374,21 @@ async function subjectUse(tx: Tx, className: string, name: string): Promise<stri
     .innerJoin(students, eq(students.studentId, examMarks.studentId))
     .where(and(eq(students.className, className), eq(examMarks.subject, name)))
     .limit(1);
-  return perf || mark ? "exam marks" : null;
+  if (perf || mark) return "exam marks";
+  // A mark row has no class of its own and the student may have been promoted since, so also read the
+  // class the marks were saved for (entity id: term|class|section|subject).
+  const [saved] = await tx
+    .select({ id: auditLog.id })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.action, "exam_marks.saved"),
+        sql`split_part(${auditLog.entityId}, '|', 2) = ${className}`,
+        sql`split_part(${auditLog.entityId}, '|', 4) = ${name}`,
+      ),
+    )
+    .limit(1);
+  return saved ? "exam marks" : null;
 }
 
 export async function addSubject(
@@ -592,6 +606,7 @@ export async function saveRoutineSlot(
       .limit(1);
     if (!period) return deny("Period not found");
     if (d.subject) {
+      // The row is held: a rename or removal of this subject waits, then sees the routine slot.
       const [subject] = await tx
         .select({ id: academicSubjects.id })
         .from(academicSubjects)
@@ -603,6 +618,7 @@ export async function saveRoutineSlot(
             isNull(academicSubjects.archivedAt),
           ),
         )
+        .for("share")
         .limit(1);
       if (!subject) return deny(`${d.subject} is not an approved subject of ${d.className}`);
     }
@@ -1065,7 +1081,7 @@ export interface GuardianAcademics {
   /** Names of the teachers in the routine, by Employee ID. */
   teachers: Record<string, string>;
   classTeacher: string;
-  /** The student's own attendance, newest first. */
+  /** The student's own attendance in the current class and section, newest first. */
   attendance: { date: string; mark: "P" | "L" | "A" }[];
 }
 
@@ -1074,10 +1090,28 @@ const MARK_OF = { present: "P", late: "L", absent: "A", leave: "A" } as const;
 /** Only the given student's class and records. The caller must already have verified the session. */
 export async function guardianAcademics(studentId: string): Promise<GuardianAcademics> {
   const { db } = getDb();
+  const [st] = await db
+    .select({ className: students.className, section: students.section })
+    .from(students)
+    .where(eq(students.studentId, studentId))
+    .limit(1);
+  // The portal shows the current class and section only, as it always has. Registers saved before the
+  // class was kept have none and still count.
   const days = await db
     .select({ date: attendance.day, status: attendance.status })
     .from(attendance)
-    .where(eq(attendance.studentId, studentId));
+    .where(
+      and(
+        eq(attendance.studentId, studentId),
+        or(
+          isNull(attendance.className),
+          and(
+            eq(attendance.className, st?.className ?? ""),
+            eq(attendance.section, st?.section ?? ""),
+          ),
+        ),
+      ),
+    );
   const out: GuardianAcademics = {
     studentId,
     subjects: [],
@@ -1089,11 +1123,6 @@ export async function guardianAcademics(studentId: string): Promise<GuardianAcad
       .map((d) => ({ date: d.date, mark: MARK_OF[d.status as keyof typeof MARK_OF] }))
       .sort((a, b) => b.date.localeCompare(a.date)),
   };
-  const [st] = await db
-    .select({ className: students.className, section: students.section })
-    .from(students)
-    .where(eq(students.studentId, studentId))
-    .limit(1);
   if (!st?.className || !st.section) return out;
   const subjects = await db
     .select()

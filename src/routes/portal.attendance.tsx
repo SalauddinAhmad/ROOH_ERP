@@ -34,7 +34,7 @@ function Attendance() {
       title="Attendance"
       subtitle={`${s.className} · Section ${s.section} · Session ${s.session}`}
     >
-      {total ? (
+      {!s.attendanceDays ? null : total ? (
         <>
           <Card>
             <p className="text-4xl font-bold text-primary">{pct}%</p>
