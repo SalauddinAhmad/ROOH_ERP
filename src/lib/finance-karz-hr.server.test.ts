@@ -209,6 +209,61 @@ describe("HR's narrow Karz access", () => {
     expect(ledger).toEqual([]);
   });
 
+  // loadStudentFeesFn is not here: HR has students.view, which shows one student's fee position.
+  it("the fee functions refuse hr_admin: the fee list, collection, approval and discounts", async () => {
+    const fees = await import("./finance-fees.functions");
+    const { today } = await import("./dates");
+    const day = today();
+    const month = day.slice(0, 7);
+    const calls: [Call, unknown][] = [
+      [fees.loadFeeStateFn as unknown as Call, undefined],
+      [
+        fees.addChargesFn as unknown as Call,
+        {
+          items: [
+            {
+              studentId: "S-1",
+              month,
+              typeName: "Tuition",
+              description: "",
+              amount: 1,
+              dueDate: day,
+              kind: "Regular",
+            },
+          ],
+        },
+      ],
+      [fees.voidChargeFn as unknown as Call, { id: "c" }],
+      [
+        fees.collectFeeFn as unknown as Call,
+        {
+          studentId: "S-1",
+          day,
+          mode: "Cash",
+          reference: "",
+          note: "",
+          lines: [{ chargeId: "c", amount: 1 }],
+        },
+      ],
+      [fees.decideFeeReceiptFn as unknown as Call, { id: "r", decision: "Approved" }],
+      [
+        fees.recommendConcessionFn as unknown as Call,
+        {
+          studentId: "S-1",
+          discountType: "Sibling",
+          applicableFor: "Tuition",
+          mode: "%",
+          value: 1,
+          reason: "x",
+        },
+      ],
+      [fees.decideConcessionFn as unknown as Call, { id: "d", decision: "Approved" }],
+    ];
+    signInAs("emp-4");
+    for (const [fn, data] of calls) expect(await fn({ data })).toMatchObject({ ok: false });
+    expect(await testDb.select().from(schema.feeCharges)).toEqual([]);
+  });
+
   it("HR signs only the HR step, and not its own loan or one it entered", async () => {
     const { signKarzFn, disburseKarzFn, repayKarzFn } = await import("./finance-karz.functions");
     const sign = signKarzFn as unknown as Call;
