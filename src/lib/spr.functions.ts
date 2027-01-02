@@ -152,6 +152,7 @@ export const editItemFn = createServerFn({ method: "POST" })
         category: z.string().max(100),
         price: z.number(),
         qty: z.number(),
+        seenQty: z.number(),
       })
       .parse(d),
   )

@@ -85,6 +85,8 @@ function StudentRecordPage() {
   const studentDiary = useStudentDiary(id);
   const studentSpr = useStudentSpr(id);
   const pst = studentSpr ?? EMPTY_SPR;
+  // Until the server answers, nothing here may read as "this student has none".
+  const sprEmpty = (none: string) => (studentSpr ? none : "Not loaded from the school server");
   const est = useExams((s) => s);
   const [tab, setTab] = useState<Tab>("Overview");
   const [receipt, setReceipt] = useState<Payment | null>(null);
@@ -276,7 +278,7 @@ function StudentRecordPage() {
           <StatCard
             icon={Sparkles}
             label="Halaqa & clubs"
-            value={String(halaqas.length + clubs.length)}
+            value={studentSpr ? String(halaqas.length + clubs.length) : "—"}
           />
         </div>
 
@@ -628,7 +630,7 @@ function StudentRecordPage() {
               <DataTable
                 rowKey={(d) => `${d.program}|${d.halaqaId}|${d.date}`}
                 rows={daily}
-                empty="No daily progress yet"
+                empty={sprEmpty("No daily progress yet")}
                 cols={[
                   { label: "Date", cell: (d) => fmtDate(d.date), primary: true },
                   { label: "Program", cell: (d) => <Pill tone="brand">{d.program}</Pill> },
@@ -653,15 +655,17 @@ function StudentRecordPage() {
                       </Pill>
                     ))}
                   </div>
-                ) : (
+                ) : studentSpr ? (
                   <Empty />
+                ) : (
+                  <p className="text-sm text-muted-foreground">{sprEmpty("")}</p>
                 )}
               </Card>
               <Card title="Library loans & returns">
                 <DataTable
                   rowKey={(i) => i.id}
                   rows={loans}
-                  empty="No books borrowed"
+                  empty={sprEmpty("No books borrowed")}
                   cols={[
                     {
                       label: "Item",
@@ -966,6 +970,7 @@ function StudentRecordPage() {
               <DataTable
                 rows={targets}
                 rowKey={(t) => `${t.program}-${t.halaqaId}-${t.period}`}
+                empty={sprEmpty("No records found")}
                 cols={[
                   { label: "Program", cell: (t) => t.program },
                   {
@@ -986,6 +991,7 @@ function StudentRecordPage() {
               <DataTable
                 rows={buys}
                 rowKey={(b) => b.id}
+                empty={sprEmpty("No records found")}
                 cols={[
                   { label: "Date", cell: (b) => fmtDate(b.date) },
                   { label: "Item", cell: (b) => item(b.itemId), primary: true },

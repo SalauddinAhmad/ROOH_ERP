@@ -476,14 +476,20 @@ async function onLoan(tx: Tx, itemId: string): Promise<number> {
   return outOnLoan(itemId, { issues: open.map((i) => ({ itemId, qty: i.qty, returnedOn: "" })) });
 }
 
+/**
+ * `seenQty` is the total the edit form was opened with. The form sends the total back, so without
+ * this a save made after a sale or a receipt would put the sold copies back, or drop the new ones.
+ */
 export async function editItem(
   actor: StaffIdentity,
   id: string,
-  d: { title: string; category: string; price: number; qty: number },
+  d: { title: string; category: string; price: number; qty: number; seenQty: number },
 ): Promise<SprResult> {
   return write(actor, async (tx) => {
     const item = await lockItem(tx, id);
     if (!item) return deny("Item not found");
+    if (item.qty !== d.seenQty)
+      return deny("The stock changed while you were editing. Close this and open the item again.");
     const problem = itemProblem(d, await onLoan(tx, id));
     if (problem) return deny(problem);
     const next = {

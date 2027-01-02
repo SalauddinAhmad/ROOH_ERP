@@ -179,8 +179,10 @@ export const spr = {
   setMemberActive: (d: { clubId: string; studentId: string; session: string; active: boolean }) =>
     send(() => setMemberActiveFn({ data: d })),
   approveReceipt: (id: string) => send(() => approveReceiptFn({ data: { id } })),
-  editItem: (id: string, d: { title: string; category: string; price: number; qty: number }) =>
-    send(() => editItemFn({ data: { id, ...d } })),
+  editItem: (
+    id: string,
+    d: { title: string; category: string; price: number; qty: number; seenQty: number },
+  ) => send(() => editItemFn({ data: { id, ...d } })),
   removeItem: (id: string) => send(() => removeItemFn({ data: { id } })),
   sell: (itemId: string, buyerId: string, qty: number) =>
     sendOnce({ sale: [itemId, buyerId, qty] }, (idempotencyKey) =>

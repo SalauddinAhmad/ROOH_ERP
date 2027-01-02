@@ -235,7 +235,7 @@ describe("Library", () => {
   });
 
   it("protects an item with loans or history", async () => {
-    const edit = { title: "Qaida Book", category: "Books", price: 100, qty: 2 };
+    const edit = { title: "Qaida Book", category: "Books", price: 100, qty: 2, seenQty: 3 };
     expect(await server.editItem(teacher, item, edit)).toMatchObject({
       message: "Quantity cannot be less than copies on loan (3)",
     });
@@ -246,6 +246,19 @@ describe("Library", () => {
       message: "This item has issue or sale history and cannot be deleted",
     });
     expect(await server.removeItem(teacher, "nope")).toMatchObject({ message: "Item not found" });
+  });
+
+  it("refuses an edit made from an older stock figure", async () => {
+    // Opened at 5 copies, before the sale of 2: saving it would put the sold copies back.
+    const stale = { title: "Qaida Book", category: "Books", price: 130, qty: 5, seenQty: 5 };
+    expect(await server.editItem(teacher, item, stale)).toMatchObject({
+      message: "The stock changed while you were editing. Close this and open the item again.",
+    });
+    expect(await stock()).toBe(3);
+    expect(await server.editItem(teacher, item, { ...stale, qty: 4, seenQty: 3 })).toMatchObject({
+      ok: true,
+    });
+    expect(await stock()).toBe(4);
   });
 
   it("works out ৳10 per late day and stores it beside the fine charged", async () => {

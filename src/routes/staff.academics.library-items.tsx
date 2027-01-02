@@ -114,6 +114,7 @@ function LibraryItemsPage() {
                   category: String(f.get("category") ?? ""),
                   price: Number(f.get("price")),
                   qty: Number(f.get("qty")),
+                  seenQty: edit.qty,
                 });
                 if (err) return void toast.error(err);
                 toast.success("Item updated");
