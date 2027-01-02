@@ -1,4 +1,5 @@
-// Transport routes and who rides them.
+// Transport routes and who rides them. The records are on the school server (transport-client.ts),
+// which keeps a full route full and one route per person.
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Boxes, Bus, Plus } from "lucide-react";
@@ -6,20 +7,27 @@ import { Card, Pill, StatCard } from "./ui";
 import { DataTable, FilterSelect, GhostBtn, inputCls } from "./forms";
 import { empOptions } from "./hr-ui";
 import { StudentIdLink } from "./StudentId";
-import { Sel, Txt, btn, lbl, ok } from "./finance-ui";
+import { Sel, Txt, btn, lbl } from "./finance-ui";
 import { OpsPage, RowActions, addBtn, useEmpName } from "./ops-shared";
-import { useEmployee } from "@/lib/session";
+import { ServerState, report } from "./settings-ui";
 import { useHR } from "@/lib/hr-store";
 import { fullName, useStudents } from "@/lib/student-store";
 import { fmtDate } from "@/lib/portal-data";
-import { ops, useOps } from "@/lib/ops-store";
+import { refreshTransport, transport, useTransport } from "@/lib/transport-client";
 
-// ===================== Transport =====================
+/** Routes and riders from the school server; `pending` stands in until they have loaded. */
+function useTransportPage() {
+  const { data, failed } = useTransport();
+  return {
+    routes: data?.routes ?? [],
+    riders: data?.riders ?? [],
+    pending: data ? null : <ServerState failed={failed} onRetry={() => void refreshTransport()} />,
+  };
+}
+
 export function MakeRoutePage() {
-  const me = useEmployee(),
-    emps = useHR((s) => s.employees),
-    routes = useOps((s) => s.routes),
-    members = useOps((s) => s.members),
+  const emps = useHR((s) => s.employees),
+    { routes, riders, pending } = useTransportPage(),
     nm = useEmpName();
   const blank = {
     name: "",
@@ -33,16 +41,25 @@ export function MakeRoutePage() {
     capacity: 30,
   };
   const [f, setF] = useState<typeof blank & { id?: string }>(blank),
+    [busy, setBusy] = useState(false),
     [cp, setCp] = useState("");
   const up = (k: keyof typeof blank) => (v: string) => setF((x) => ({ ...x, [k]: v }));
-  const save = () => {
-    if (me && ok(ops.saveRoute({ ...f, name: f.name.trim() }, me.id), "Route saved")) setF(blank);
+  const save = async () => {
+    const { id, ...fields } = f;
+    setBusy(true);
+    const saved = report(await transport.saveRoute(fields, id), "Route saved");
+    setBusy(false);
+    if (saved) setF(blank);
+  };
+  const remove = async (id: string) => {
+    if (report(await transport.removeRoute(id), "Route deleted") && f.id === id) setF(blank);
   };
   return (
     <OpsPage
       title="Make Route"
       subtitle="School transport routes with times, supervisor, seats and checkpoints."
     >
+      {pending}
       <Card title={f.id ? `Edit ${f.id}` : "New route"}>
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -117,7 +134,7 @@ export function MakeRoutePage() {
             </div>
           </div>
           <div className="flex gap-2">
-            <button type="button" onClick={save} className={btn}>
+            <button type="button" disabled={busy} onClick={() => void save()} className={btn}>
               Save route
             </button>
             {f.id && <GhostBtn onClick={() => setF(blank)}>Cancel edit</GhostBtn>}
@@ -147,7 +164,7 @@ export function MakeRoutePage() {
             {
               label: "Seats",
               cell: (r) => {
-                const n = members.filter((m) => m.routeId === r.id).length;
+                const n = riders.filter((m) => m.routeId === r.id).length;
                 return (
                   <Pill tone={n >= r.capacity ? "danger" : "success"}>
                     {n}/{r.capacity}
@@ -164,10 +181,7 @@ export function MakeRoutePage() {
                     setF({ ...r });
                     window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
-                  onDelete={() => {
-                    if (me && ok(ops.removeRoute(r.id, me.id), "Route deleted") && f.id === r.id)
-                      setF(blank);
-                  }}
+                  onDelete={() => void remove(r.id)}
                 />
               ),
             },
@@ -178,47 +192,45 @@ export function MakeRoutePage() {
   );
 }
 export function AssignRoutePage() {
-  const me = useEmployee(),
-    emps = useHR((s) => s.employees),
+  const emps = useHR((s) => s.employees),
     students = useStudents((s) => s.students),
-    routes = useOps((s) => s.routes),
-    members = useOps((s) => s.members);
+    { routes, riders, pending } = useTransportPage();
   const [kind, setKind] = useState<"Student" | "Employee">("Student"),
     [person, setPerson] = useState(""),
     [routeId, setRoute] = useState(""),
     [cp, setCp] = useState(""),
+    [busy, setBusy] = useState(false),
     [filter, setFilter] = useState("");
   const route = routes.find((r) => r.id === routeId);
   const sid = person.trim().toUpperCase(),
     stu = students.find((s) => s.id === sid);
-  const add = () => {
-    if (!me) return;
-    const id = kind === "Student" ? stu?.id : person;
+  const add = async () => {
+    const id = kind === "Student" ? sid : person;
     if (!id)
       return void toast.error(
         kind === "Student" ? "Enter a valid Student ID" : "Choose an employee",
       );
-    if (ok(ops.assign({ routeId, kind, personId: id, checkpoint: cp }, me.id), "Added to route")) {
+    setBusy(true);
+    const saved = report(
+      await transport.assign({ routeId, kind, personId: id, checkpoint: cp }),
+      "Added to route",
+    );
+    setBusy(false);
+    if (saved) {
       setPerson("");
       setCp("");
     }
   };
-  const label = (m: { kind: string; personId: string }) =>
-    m.kind === "Student"
-      ? (() => {
-          const s = students.find((x) => x.id === m.personId);
-          return s ? fullName(s) : m.personId;
-        })()
-      : (emps.find((e) => e.id === m.personId)?.name ?? m.personId);
   const rows = useMemo(
-    () => members.filter((m) => !filter || m.routeId === filter),
-    [members, filter],
+    () => riders.filter((m) => !filter || m.routeId === filter),
+    [riders, filter],
   );
   return (
     <OpsPage
       title="Assign Route"
       subtitle="Put a student (by Student ID) or an employee on a route. One route per person; a full route cannot take more."
     >
+      {pending}
       <Card>
         <div className="grid gap-3 sm:grid-cols-5">
           <Sel
@@ -265,7 +277,7 @@ export function AssignRoutePage() {
           />
           <Sel label="Checkpoint" value={cp} onChange={setCp} options={route?.checkpoints ?? []} />
           <div className="flex items-end">
-            <button type="button" onClick={add} className={btn}>
+            <button type="button" disabled={busy} onClick={() => void add()} className={btn}>
               Add
             </button>
           </div>
@@ -276,7 +288,7 @@ export function AssignRoutePage() {
         <StatCard
           icon={Boxes}
           label="People on routes"
-          value={String(members.length)}
+          value={String(riders.length)}
           tone="brand"
         />
       </div>
@@ -291,7 +303,7 @@ export function AssignRoutePage() {
         }
       >
         <DataTable
-          rowKey={(m) => m.personId}
+          rowKey={(m) => m.id}
           rows={rows}
           empty="Nobody assigned yet"
           cols={[
@@ -299,7 +311,7 @@ export function AssignRoutePage() {
               label: "Person",
               cell: (m) => (
                 <span>
-                  <b className="text-primary">{label(m)}</b>
+                  <b className="text-primary">{m.name || m.personId}</b>
                   <span className="block text-xs">
                     {m.kind === "Student" ? <StudentIdLink id={m.personId} /> : m.personId}
                   </span>
@@ -319,12 +331,9 @@ export function AssignRoutePage() {
               cell: (m) => (
                 <GhostBtn
                   tone="danger"
-                  onClick={() => {
-                    if (me) {
-                      ops.unassign(m.personId, me.id);
-                      toast.success("Removed");
-                    }
-                  }}
+                  onClick={() =>
+                    void transport.unassign(m.id).then((err) => report(err, "Removed"))
+                  }
                 >
                   Remove
                 </GhostBtn>

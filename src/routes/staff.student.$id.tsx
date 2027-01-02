@@ -44,7 +44,7 @@ import {
   useFees,
   type Payment,
 } from "@/lib/fee-store";
-import { useOps } from "@/lib/ops-store";
+import { useStudentTransport } from "@/lib/transport-client";
 import { useStudentLead } from "@/lib/lead-client";
 import { DAYS, TERMS, classKey } from "@/lib/academic-store";
 import { useStudentAttendance } from "@/lib/academic-records-client";
@@ -1192,33 +1192,25 @@ function StudentIncomeCard({ id }: { id: string }) {
 }
 
 function StudentTransportCard({ id }: { id: string }) {
-  const m = useOps((s) => s.members.find((x) => x.kind === "Student" && x.personId === id));
-  const r = useOps((s) => s.routes.find((x) => x.id === m?.routeId));
+  const { data, failed, retry } = useStudentTransport(id);
+  const ride = data?.ride;
   return (
     <Card title="Transport route">
-      {m && r ? (
+      {!data ? (
+        <ServerState failed={failed} onRetry={retry} />
+      ) : ride ? (
         <KV
           rows={[
-            ["Route", r.name],
-            ["Checkpoint", m.checkpoint || "—"],
-            ["Pick-up / drop-off", `${r.pickup} / ${r.drop}`],
-            ["Since", fmtDate(m.since)],
+            ["Route", ride.route],
+            ["Checkpoint", ride.checkpoint || "—"],
+            ["Pick-up / drop-off", `${ride.pickup} / ${ride.drop}`],
+            ["Since", fmtDate(ride.since)],
           ]}
         />
       ) : (
         <Empty />
       )}
-      <BrowserOnly />
     </Card>
-  );
-}
-
-/** For the two lists that are not on the school server yet. */
-function BrowserOnly() {
-  return (
-    <p className="mt-3 text-xs text-muted-foreground">
-      Read from this browser only; not on the school server yet.
-    </p>
   );
 }
 

@@ -3526,3 +3526,62 @@ export const libraryIssues = pgTable(
     index("library_issues_person_idx").on(t.personId),
   ],
 );
+
+// ---------- School transport: routes and riders ----------
+// A route is archived, never deleted. A ride is ended, never deleted, so who rode when stays known.
+// Capacity is checked under a lock on the route row (transport.server.ts).
+
+export const transportRoutes = pgTable(
+  "transport_routes",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    startAddress: text("start_address").notNull(),
+    endAddress: text("end_address").notNull(),
+    pickupTime: text("pickup_time").notNull(), // HH:MM
+    dropTime: text("drop_time").notNull(), // HH:MM
+    supervisorId: text("supervisor_id").references(() => employees.employeeId),
+    checkpoints: jsonb("checkpoints").$type<string[]>().notNull().default([]),
+    capacity: integer("capacity").notNull(),
+    ...opsArchive,
+    ...stamps,
+  },
+  (t) => [
+    uniqueIndex("transport_routes_name_uq")
+      .on(sql`lower(${t.name})`)
+      .where(sql`${t.archivedAt} is null`),
+    check("transport_routes_capacity_ck", sql`${t.capacity} > 0`),
+  ],
+);
+
+export const transportRiders = pgTable(
+  "transport_riders",
+  {
+    id: text("id").primaryKey(),
+    routeId: text("route_id")
+      .notNull()
+      .references(() => transportRoutes.id),
+    studentId: text("student_id").references(() => students.studentId),
+    employeeId: text("employee_id").references(() => employees.employeeId),
+    checkpoint: text("checkpoint").notNull().default(""),
+    since: date("since").notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    endedBy: text("ended_by").references(() => employees.employeeId),
+    byId: text("by_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    ...stamps,
+  },
+  (t) => [
+    check("transport_riders_person_ck", sql`(${t.studentId} is null) <> (${t.employeeId} is null)`),
+    // One route per person at a time.
+    uniqueIndex("transport_riders_student_uq")
+      .on(t.studentId)
+      .where(sql`${t.endedAt} is null`),
+    uniqueIndex("transport_riders_employee_uq")
+      .on(t.employeeId)
+      .where(sql`${t.endedAt} is null`),
+    index("transport_riders_route_idx").on(t.routeId),
+  ],
+);

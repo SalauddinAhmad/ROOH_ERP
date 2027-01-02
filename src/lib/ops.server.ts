@@ -25,6 +25,7 @@ import {
   opsRequisitions,
   opsStockMoves,
   opsSuppliers,
+  transportRoutes,
 } from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
 import { serverPermsOf, type Permission } from "./hr-store";
@@ -87,6 +88,7 @@ const NUMBERED = {
   cs: opsCs,
   pos: opsPos,
   frs: opsFrs,
+  routes: transportRoutes,
 };
 
 /**

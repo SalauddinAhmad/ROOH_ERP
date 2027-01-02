@@ -365,6 +365,13 @@
       "when": 1798901908630,
       "tag": "0051_wakeful_vargas",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798902155817,
+      "tag": "0052_violet_sabretooth",
+      "breakpoints": true
     }
   ]
 }

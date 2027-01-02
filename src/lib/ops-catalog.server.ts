@@ -45,7 +45,7 @@ const lockList = (tx: Tx, list: string) =>
   tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`ops:list:${list}`}))`);
 
 /** Removing needs the delete permission, and accountants never remove records. */
-function mayRemove(role: string) {
+export function mayRemove(role: string) {
   const perms = serverPermsOf(role as Parameters<typeof serverPermsOf>[0]);
   if (role === "accountant" || !perms.includes("finance.delete"))
     refuse("You do not have permission to delete accounts records");
