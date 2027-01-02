@@ -4,6 +4,8 @@
 // submit, comment on return/reject, re-approval when an approved payload changes, restricted incident access.
 import { createBrowserStore } from "./browser-store";
 import { addDays, today } from "./dates";
+import { getEmployee } from "./hr-store";
+import { FINANCE_APP_ROLES } from "./workflow-rules";
 
 export const ROLES = [
   { code: "CHAIRMAN", name: "Chairman", reportsTo: null },
@@ -628,7 +630,7 @@ export function createRequest(type: RequestType, by: string, payload: Record<str
       requester: by,
       createdAt: at,
       priority: "routine",
-      confidentiality: "normal",
+      confidentiality: "restricted_finance",
       approval: { status: "pending", approverRole },
     };
     notices = notify(
@@ -891,6 +893,18 @@ export function acknowledge(id: string, by: string, comment = ""): Res {
 // ---------- visibility ----------
 /** Restricted safety records: reporter, DSL and Chairman only; never the accused. */
 export function canSee(s: State, empId: string, r: Request) {
+  // A discount names a student's fee concession, also one saved before it was marked restricted.
+  if (r.type === "discount" || r.confidentiality === "restricted_finance") {
+    const rs = rolesOf(s, empId);
+    const appRole: string = getEmployee(empId)?.role ?? "";
+    return (
+      r.requester === empId ||
+      (!!r.approval && rs.includes(r.approval.approverRole)) ||
+      rs.includes("CHAIRMAN") ||
+      rs.includes("ACCOUNTS_OFFICER") ||
+      (FINANCE_APP_ROLES as readonly string[]).includes(appRole)
+    );
+  }
   if (r.confidentiality === "restricted_hr") {
     const rs = rolesOf(s, empId);
     return (

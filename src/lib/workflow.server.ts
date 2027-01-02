@@ -230,7 +230,8 @@ export async function createRequest(
       row = {
         type: input.type,
         title,
-        confidentiality: "normal",
+        // A discount names a student's fee concession, which HR and other staff may not see.
+        confidentiality: input.type === "discount" ? "restricted_finance" : "normal",
         priority: "routine",
         approverRole: decided.approverRole,
         approvalStatus: "pending",

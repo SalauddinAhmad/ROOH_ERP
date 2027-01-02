@@ -534,4 +534,28 @@ describe("workflow and settings on the server", () => {
     );
     expect(bad.ok).toBe(false);
   });
+
+  it("a fee discount request is hidden from HR and other staff, old rows included", async () => {
+    const hr = who("EMP-107", "Outsider", "hr_admin");
+    const made = await wf.createRequest(
+      {
+        type: "discount",
+        payload: { studentId: "S-77", percent: "40" },
+        idempotencyKey: "disc-private-1",
+      },
+      teacher,
+    );
+    const id = idOf(made);
+    expect((await requestRow(id)).confidentiality).toBe("restricted_finance");
+    const seenBy = async (viewer: StaffIdentity) =>
+      (await wf.listRequests(viewer)).some((r) => r.id === id);
+    expect(await seenBy(hr)).toBe(false);
+    expect(await wf.readRequest(id, hr)).toEqual({ ok: false, message: "Not found" });
+    expect(await seenBy(teacher)).toBe(true);
+    expect(await seenBy(chairman)).toBe(true);
+
+    await pg.query(`UPDATE wf_requests SET confidentiality='normal' WHERE id='${id}'`);
+    await pg.exec(readFileSync(join(DRIZZLE_DIR, "0044_discount_requests_restricted.sql"), "utf8"));
+    expect(await seenBy(hr)).toBe(false);
+  });
 });

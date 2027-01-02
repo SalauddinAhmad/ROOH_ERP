@@ -145,6 +145,18 @@ describe("R1.1 rules", () => {
     createRequest("discount", "EMP-014", { studentId: "RIS-2026-001", percent: "50" });
     expect(getWorkflow().requests[0]!.approval!.approverRole).toBe("CHAIRMAN");
   });
+  it("a discount request is read only by its maker, its approver and finance", () => {
+    createRequest("discount", "EMP-014", { studentId: "RIS-2026-001", percent: "10" });
+    const r = getWorkflow().requests[0]!;
+    expect(r.confidentiality).toBe("restricted_finance");
+    const saved = { ...r, confidentiality: "normal" as const };
+    for (const row of [r, saved]) {
+      expect(canSee(getWorkflow(), "EMP-014", row)).toBe(true); // maker
+      expect(canSee(getWorkflow(), "EMP-004", row)).toBe(true); // Principal approves
+      expect(canSee(getWorkflow(), "EMP-000", row)).toBe(true); // Chairman
+      expect(canSee(getWorkflow(), "EMP-001", row)).toBe(false); // class teacher
+    }
+  });
   it("zero-tolerance warning is urgent, Chairman decides, show-cause goes to staff", () => {
     expect(
       createRequest("warning", "EMP-002", {

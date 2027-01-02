@@ -594,7 +594,7 @@ export function AuditLogPage() {
       [...s.audit].reverse().filter((a) => {
         if (roles.includes("CHAIRMAN")) return true;
         const r = s.requests.find((x) => x.id === a.entityId);
-        return !r || r.confidentiality === "normal";
+        return !r || (r.confidentiality === "normal" && r.type !== "discount");
       }),
     [s, roles],
   );
