@@ -309,10 +309,12 @@ export function GhostBtn({
   children,
   onClick,
   tone = "default",
+  disabled,
 }: {
   children: ReactNode;
   onClick: () => void;
   tone?: "default" | "danger" | "success";
+  disabled?: boolean;
 }) {
   const cls = {
     default: "border text-primary hover:bg-muted",
@@ -323,7 +325,8 @@ export function GhostBtn({
     <button
       type="button"
       onClick={onClick}
-      className={`h-9 rounded-xl px-3 text-xs font-semibold transition ${cls}`}
+      disabled={disabled}
+      className={`h-9 rounded-xl px-3 text-xs font-semibold transition disabled:opacity-50 ${cls}`}
     >
       {children}
     </button>

@@ -124,6 +124,29 @@ The code was left as it is, because `CLAUDE.md` asks for approval for these rule
 - Until a limit is saved, finance, fee and store approvals use the built-in ৳25,000, but canteen refunds are refused.
 - `.github/workflows/sync-from-academy.yml` can push to `main` (every 15 minutes, upstream changes win). Whether it is switched off on GitHub must be checked there.
 
+## Wave 2, `feat/erp-server-wave2` (2 Jan 2027; not merged, not deployed)
+Fixed on this branch:
+- **Guardian sign-in crashed on PostgreSQL and showed the SQL error.** `main` has the same code, so the live site is expected to be affected (not tested on live). Commit `de91a89`.
+- Simultaneous requests could open several Karz loans or petty advances for one person, overdraw Cash or Bank, and save a discount or salary sheet twice.
+- A database error could reach the browser as raw text.
+- A parent's new phone could not open the portal; results, attendance and fees came from the browser.
+- Make Budget double-click made two budgets; petty cash, Karz, bill and budget pages opened empty on another computer; HR could not sign the Karz step.
+
+Not done or not verified:
+- **No browser check of the new screens** (1440px and 390px), including guardian sign-in on a new phone. | H
+- Browser-held data is not imported: academics, exams, Hifz/ECA/library, front office, calendar, guardian and student copies. It does not show on the new screens. | H
+- No screen creates a library receipt or item, so the server library stays empty. | M
+- Late fine: the server computes ৳10 per day but accepts the amount staff enter (owner decision). | M
+- Replacing or removing an attachment overwrites the stored file (owner decision on the no-delete rule). | M
+- One pending salary increment and one pending resignation per employee are enforced only in the browser. | M
+- The Chairman can sign both the Manager and Super Admin Karz steps on a request he entered for someone else; HR Admin can still read one student's fee position through `students.view` (owner decisions). | M
+- Closing a month does not lock out a posting that arrives during the close (from code reading). | M
+- A repeated class overwrites last year's marks (A15); publishing completeness is checked only in the browser. | M
+- Edits in Front Office, SPR lists and similar are last-save-wins. | L
+- Accountants get the petty cash staff list from browser data. | L
+- Server logs for database errors include query values (names, phones, password hashes); the browser never gets them. | M
+- Still browser-only: Settings, Admission Leads, Talent, Store/Ops, Workflow; parts of HR, Payroll, Finance heads. | H
+
 ## Functionality gaps
 Thermal receipt layout; staff CSV import page (the command `scripts/staff-import.ts` exists); biometric attendance; real SMS; multi-computer sync; real data migration; absence reason tracker (partial); fee advance wallet; CSV row-level error report; policy sign-offs.
 

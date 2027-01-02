@@ -8,6 +8,30 @@ Newest first. Added by `scripts/sync.py --log`. Keep entries short and true: don
 
 <!-- entries -->
 
+## 2027-01-02 — Wave 2 finished on feat/erp-server-wave2: five module groups on PostgreSQL, finance and concurrency fixes, docs updated.
+- Pending: Browser check of the new screens; owner decisions in docs/KNOWN_ISSUES.md; next wave (settings, leads, talent, ops, workflow, HR/payroll/finance remainder, data import). Not merged, not deployed.
+- Checks: vitest 115 files / 1075 tests; tsc; eslint .; node-server build; PostgreSQL 17 migration scratch and upgrade; concurrency 131/131
+
+## 2027-01-02 — Wave 2 verification started: finance fixes done; tests, tsc, eslint, build and PostgreSQL 17 migration (scratch and upgrade, identical schema) passed.
+- Pending: Concurrency and browser flow results, fixes from them, docs, push. Not pushed, merged or deployed.
+- Checks: vitest 113 files / 1056 tests; tsc; eslint .; node-server build; migrations 0000-0043 on temp PostgreSQL 17
+
+## 2027-01-02 — Wave 2: academics, exams, guardian portal, SPR/library and front office/calendar moved to the server and reviewed (commits up to bb9e75e). Karz HR step access and finance screen fixes started.
+- Pending: Finance fixes; real PostgreSQL migration, upgrade and concurrency checks; build and browser flows; docs; push. Not pushed, merged or deployed.
+- Checks: Reported by the module review agent at bb9e75e: 108 files / 1031 tests, tsc clean. No build, browser or real PostgreSQL run yet.
+
+## 2027-01-02 — Wave 2 in progress: commits so far 4 on feat/erp-server-wave2, including academics on the server and the guardian sign-in crash fix (de91a89, checked on a broken temp database: only a generic message reaches the screen).
+- Pending: Remaining module steps; then Karz HR step-only access, budget duplicate guard, server load on petty/karz/bill/budget pages; full checks, docs, push. Not pushed, merged or deployed.
+- Checks: Targeted guardian/rate-limit tests 29 passed and the masking check above. Full suite not run by me on the work in progress.
+
+## 2027-01-02 — Wave 2 in progress: academics setup moved to the server (4bfddfb); guardian sign-in crash on PostgreSQL fixed (de91a89); finance and guardian screen test done and found finance screen bugs that are not yet fixed.
+- Pending: Finish academics review, exams, guardian portal, SPR/library, front office/calendar; fix finance screen bugs (budget double-click, pages not loading server data, bill form reset, stale balance cards; Karz HR access needs the owner's decision); verification, docs, push. Not pushed, merged or deployed.
+- Checks: Guardian and rate-limit tests 29 passed; rate limit checked on PostgreSQL 17. Full suite not run on the current work in progress.
+
+## 2027-01-02 — Wave 2 started on feat/erp-server-wave2 (in progress, nothing committed yet): module audit done; academics tables and migrations being written; finance and guardian screen tests running.
+- Pending: Finish academics, exams, guardian portal, SPR/library, front office/calendar, verification, docs. Not merged, not deployed.
+- Checks: Baseline before the changes: bunx vitest run 100 files / 963 tests and node-server build passed. The work in progress is not yet verified.
+
 ## 2027-01-01 — Approval limit is re-read on page change and tab focus; fee approval page redraws when it arrives.
 - Pending: Draft PR to main; pre-merge VPS steps. Not merged, not deployed.
 - Checks: bunx vitest run 100 files / 963 tests; tsc; eslint; node-server build

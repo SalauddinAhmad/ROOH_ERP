@@ -17,7 +17,8 @@ import {
 import { usePortalStudent } from "@/components/app/context";
 import { Empty, dmy } from "@/components/app/portal-ui";
 import { feeSummary, fmtDate, taka } from "@/lib/portal-data";
-import { forGuardian, useCalendarItems, iso } from "@/lib/calendar-store";
+import { useGuardianCalendar } from "@/lib/calendar-client";
+import { iso } from "@/lib/calendar-rules";
 import { useGuardianLessons } from "@/lib/academic-class-work-client";
 
 export const Route = createFileRoute("/portal/")({
@@ -100,8 +101,9 @@ function PortalHome() {
   const s = usePortalStudent();
   const fs = feeSummary(s);
   const today = iso(new Date());
-  const items = useCalendarItems().filter((i) => forGuardian(i, s.className));
-  const lessons = useGuardianLessons().slice(0, 3);
+  const got = useGuardianCalendar();
+  const items = got?.items ?? [];
+  const lessons = useGuardianLessons()?.slice(0, 3);
   const events = items
     .filter((i) => i.kind !== "Exam" && i.to >= today)
     .sort((a, b) => a.from.localeCompare(b.from))
@@ -176,7 +178,7 @@ function PortalHome() {
       </section>
 
       <Section title="Daily lesson" to="/portal/lessons">
-        {lessons.length ? (
+        {!lessons ? null : lessons.length ? (
           <div className="divide-y rounded-3xl border bg-card px-4 shadow-soft">
             {lessons.map((l) => (
               <div key={l.id} className="py-3">
@@ -193,7 +195,7 @@ function PortalHome() {
       </Section>
 
       <Section title="Events & news" to="/portal/events">
-        {events.length ? (
+        {!got ? null : events.length ? (
           <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0">
             {events.map((e) => (
               <div
@@ -217,7 +219,7 @@ function PortalHome() {
       </Section>
 
       <Section title="Exam schedule" to="/portal/exams">
-        {exams.length ? (
+        {!got ? null : exams.length ? (
           <div className="divide-y rounded-3xl border bg-card px-4 shadow-soft">
             {exams.map((e) => (
               <div key={e.id} className="flex items-center justify-between gap-3 py-3">

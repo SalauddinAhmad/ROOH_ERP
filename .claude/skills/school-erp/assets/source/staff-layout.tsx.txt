@@ -14,6 +14,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   ShieldCheck,
+  HandCoins,
 } from "lucide-react";
 import { AppShell, type NavItem } from "@/components/app/AppShell";
 import { StudentIdSearch } from "@/components/app/StudentId";
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/staff")({
 });
 
 /** `personal` items are self-service pages; Super Admins (MD/owner) don't get them. */
-type Item = NavItem & { perm?: Permission; personal?: boolean };
+type Item = NavItem & { perm?: Permission; unless?: Permission; personal?: boolean };
 
 const NAV: Item[] = [
   { to: "/staff", label: "Dashboard", icon: LayoutDashboard, exact: true, group: "My work" },
@@ -79,6 +80,15 @@ const NAV: Item[] = [
     group: "Sections",
     perm: sectionPerm(s.id),
   })),
+  // HR signs Karz without the Finance section, so it gets its own link there.
+  {
+    to: "/staff/finance/karz-approval",
+    label: "Karz Approval",
+    icon: HandCoins,
+    group: "Administration",
+    perm: "finance.karz_hr",
+    unless: "module.finance",
+  },
   { to: "/staff/team", label: "Staff", icon: Users, group: "Administration", perm: "staff.view" },
   {
     to: "/staff/leave-requests",
@@ -151,7 +161,10 @@ function StaffLayout() {
   const perms = permsOf(emp, { rolePerms });
   const isOwner = emp.role === "super_admin";
   const nav = NAV.filter(
-    (n) => (!n.perm || perms.includes(n.perm)) && !(isOwner && n.personal),
+    (n) =>
+      (!n.perm || perms.includes(n.perm)) &&
+      !(n.unless && perms.includes(n.unless)) &&
+      !(isOwner && n.personal),
   ).map((n) => (isOwner && n.group === "My work" ? { ...n, group: "Overview" } : n));
   const logout = () => {
     clearSession();

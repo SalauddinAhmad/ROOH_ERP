@@ -22,7 +22,9 @@ import { CURRENT_SESSION } from "@/lib/student-store";
 import { Card, HeroCard, IconTile, Pill, StatCard } from "./ui";
 import { useEmployeeCtx } from "./context";
 import { attendanceLog, useEmployeeName, useHR } from "@/lib/hr-store";
-import { dayOf, useAcademics } from "@/lib/academic-store";
+import { dayOf } from "@/lib/academic-store";
+import { useAttendanceDay } from "@/lib/academic-records-client";
+import { useAcademics } from "@/lib/academic-setup-client";
 import { SECTIONS, pageCount } from "@/lib/modules";
 import { fmtDate } from "@/lib/portal-data";
 import { useStudents } from "@/lib/student-store";
@@ -30,8 +32,8 @@ import { useFees, balanceOf, monthLabel } from "@/lib/fee-store";
 import { useFinance } from "@/lib/finance-store";
 import { monthsWithSheet, usePayroll } from "@/lib/payroll-store";
 import { useLeads, stats as leadStats, STAGES } from "@/lib/lead-store";
-import { useFront } from "@/lib/front-store";
-import { useCalendarItems } from "@/lib/calendar-store";
+import { useCalendarItems } from "@/lib/calendar-client";
+import { useFront } from "@/lib/front-client";
 import { MiniCalendar } from "./calendar-ui";
 import { ChairmanPanels } from "./workflow-ui";
 import { addMonths, dateOf, today } from "@/lib/dates";
@@ -134,7 +136,7 @@ function Donut({ segments }: { segments: { value: number; cls: string }[] }) {
 
 /** Super Admin home: live whole-school overview, money, pipeline and every section. */
 export function AdminDashboard() {
-  const calItems = useCalendarItems();
+  const { items: calItems, loaded: calLoaded } = useCalendarItems();
   const e = useEmployeeCtx();
   const employees = useHR((s) => s.employees);
   const nameOf = useEmployeeName();
@@ -160,10 +162,11 @@ export function AdminDashboard() {
   const acad = useAcademics((s) => s);
   const checkins = useHR((s) => s.checkins);
   const dow = dayOf(now);
-  const attToday = Object.entries(acad.attendance).filter(([k]) => k.endsWith(`|${now}`));
-  const marksToday = attToday.flatMap(([, m]) => Object.values(m));
-  const presentToday = marksToday.filter((m) => m !== "A").length;
-  const studentPct = marksToday.length ? Math.round((presentToday / marksToday.length) * 100) : 0;
+  // Null until the server answers; then the card says so instead of showing zero as a fact.
+  const attToday = useAttendanceDay(now);
+  const marksToday = attToday?.total ?? 0;
+  const presentToday = attToday?.present ?? 0;
+  const studentPct = marksToday ? Math.round((presentToday / marksToday) * 100) : 0;
   const staffPresent = employees.filter((emp) => {
     const row = attendanceLog(emp, checkins[emp.id] ?? []).find((r) => r.date === now);
     return !!row && row.status !== "Absent" && row.status !== "Leave";
@@ -275,8 +278,9 @@ export function AdminDashboard() {
   const pendingApplicants = applicants.filter((a) => a.status === "Pending").length;
 
   // Front office
-  const openComplaints = front.complaints.filter((c) => c.status === "Open").length;
-  const upcoming = front.events
+  // Null until the server answers; the events card then says so instead of "none".
+  const openComplaints = front?.complaints.filter((c) => c.status === "Open").length ?? 0;
+  const upcoming = (front?.events ?? [])
     .filter((ev) => ev.date >= now)
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 4);
@@ -443,7 +447,7 @@ export function AdminDashboard() {
                   <Ring
                     pct={studentPct}
                     label="Students"
-                    sub={`${presentToday}/${marksToday.length} present`}
+                    sub={attToday ? `${presentToday}/${marksToday} present` : "—"}
                   />
                   <Ring
                     pct={staffPct}
@@ -452,7 +456,7 @@ export function AdminDashboard() {
                   />
                 </div>
                 <p className="border-t pt-2.5 text-xs text-muted-foreground">
-                  Recorded for {attToday.length} of {acad.sections.length} classes
+                  Recorded for {attToday?.classes ?? "—"} of {acad.sections.length} classes
                 </p>
               </>
             ) : (
@@ -547,14 +551,16 @@ export function AdminDashboard() {
           </Card>
         </div>
 
-        <MiniCalendar items={calItems} />
+        <MiniCalendar items={calItems} loaded={calLoaded} />
       </div>
 
       <ChairmanPanels />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Needs your attention" className="lg:col-span-2">
-          {attention.length === 0 ? (
+          {attention.length === 0 && !front ? (
+            <p className="py-6 text-sm text-muted-foreground">Loading…</p>
+          ) : attention.length === 0 ? (
             <div className="flex items-center gap-3 py-6 text-sm text-muted-foreground">
               <ClipboardCheck className="size-5 text-success" /> Everything is up to date — nothing
               waiting on you.
@@ -630,7 +636,9 @@ export function AdminDashboard() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Upcoming events" link="/staff/front/events" className="lg:col-span-3">
           {upcoming.length === 0 ? (
-            <p className="py-4 text-center text-sm text-muted-foreground">No event scheduled</p>
+            <p className="py-4 text-center text-sm text-muted-foreground">
+              {front ? "No event scheduled" : "Loading…"}
+            </p>
           ) : (
             <ul className="divide-y">
               {upcoming.map((ev) => (
