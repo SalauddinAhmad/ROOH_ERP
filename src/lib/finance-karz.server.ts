@@ -201,6 +201,8 @@ export async function signKarz(
       enteredById: state.loan.requestedBy,
       alreadyDecided: await stepDecided(tx, loanId, step),
       earlierStepsApproved: KARZ_STEP_LIST.slice(0, stepIndex).every((s) => state.approved.has(s)),
+      // Read under the loan lock above, so two signatures by one person cannot both pass.
+      signedAnotherStep: await signedBy(tx, loanId, actor.employeeId),
     });
     if (problem) return { ok: false as const, message: problem };
     await tx.insert(karzApprovals).values({ loanId, step, decision, byId: actor.employeeId });
@@ -213,6 +215,15 @@ export async function signKarz(
     });
     return { ok: true as const };
   });
+}
+
+async function signedBy(tx: Tx, loanId: string, employeeId: string): Promise<boolean> {
+  const rows = await tx
+    .select({ id: karzApprovals.id })
+    .from(karzApprovals)
+    .where(and(eq(karzApprovals.loanId, loanId), eq(karzApprovals.byId, employeeId)))
+    .limit(1);
+  return rows.length > 0;
 }
 
 async function stepDecided(tx: Tx, loanId: string, step: string): Promise<boolean> {

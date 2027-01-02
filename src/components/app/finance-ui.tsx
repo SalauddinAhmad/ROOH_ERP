@@ -2257,7 +2257,7 @@ export function KarzRequestPage() {
   return (
     <FinancePage
       title="Karz Request"
-      subtitle="Interest-free loan (Karz-e-Hassana) for staff. Approval order: HR → Manager → Super Admin."
+      subtitle="Interest-free loan (Karz-e-Hassana) for staff. Approval order: HR → Manager → Super Admin, each signed by a different person."
     >
       <Card title="New request">
         <div className="space-y-4">
@@ -2321,6 +2321,14 @@ function KarzTable({ rows, sign, manage }: { rows: Karz[]; sign?: boolean; manag
     const a = k.approvals[s];
     const mineToSign =
       sign && me && a === "Pending" && canSignKarz(me.role, s) && k.empId !== me.id;
+    // One person never signs two steps of a loan; the server refuses it too.
+    if (mineToSign && Object.values(k.signedBy ?? {}).includes(me.id))
+      return (
+        <span className="flex flex-col items-start gap-1">
+          <Pill tone={tone(a)}>{a}</Pill>
+          <span className="text-xs text-muted-foreground">Needs another signer</span>
+        </span>
+      );
     return mineToSign ? (
       <span className="flex gap-1">
         <GhostBtn

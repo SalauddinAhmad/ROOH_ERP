@@ -23,6 +23,7 @@ const accountant: StaffIdentity = {
   name: "Accountant",
   role: "head_accountant",
 };
+const chairman2: StaffIdentity = { employeeId: "emp-5", name: "Director", role: "super_admin" };
 const teacher: StaffIdentity = { employeeId: "emp-3", name: "Teacher", role: "teacher" };
 const hr: StaffIdentity = { employeeId: "emp-4", name: "HR", role: "hr_admin" };
 
@@ -45,7 +46,8 @@ describe("retried money writes do not post twice", () => {
       ('emp-1', 'Chairman', 'super_admin'),
       ('emp-2', 'Accountant', 'head_accountant'),
       ('emp-3', 'Teacher', 'teacher'),
-      ('emp-4', 'HR', 'hr_admin')`);
+      ('emp-4', 'HR', 'hr_admin'),
+      ('emp-5', 'Director', 'super_admin')`);
     await pg.query(`INSERT INTO finance_ledger (day, account, head, direction, amount, source_type, source_id, posted_by, approved_by)
       VALUES ('2026-01-01', 'Cash', 'Opening balance', 'in', 100000, 'opening', 'OPEN-cash', 'emp-1', 'emp-1')`);
   }, 60_000);
@@ -87,7 +89,7 @@ describe("retried money writes do not post twice", () => {
     ).toEqual({ ok: true });
     expect(await signKarz("KZ-1", "HR", "Approved", hr)).toEqual({ ok: true });
     expect(await signKarz("KZ-1", "Manager", "Approved", chairman)).toEqual({ ok: true });
-    expect(await signKarz("KZ-1", "Super Admin", "Approved", chairman)).toEqual({ ok: true });
+    expect(await signKarz("KZ-1", "Super Admin", "Approved", chairman2)).toEqual({ ok: true });
     expect(await disburseKarz("KZ-1", "Cash", chairman)).toEqual({ ok: true });
 
     expect(await repayKarz("KZ-1", 1000, accountant, "repay-key-0001")).toEqual({ ok: true });

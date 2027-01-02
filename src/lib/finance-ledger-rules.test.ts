@@ -284,6 +284,17 @@ describe("karzSignerProblem", () => {
       "Earlier approvals are still pending",
     );
   });
+
+  it("refuses a second step of the same loan by the same person", () => {
+    expect(
+      karzSignerProblem({
+        ...base,
+        step: "Super Admin",
+        role: "super_admin",
+        signedAnotherStep: true,
+      }),
+    ).toBe("You already signed a step of this loan — another person must sign this one");
+  });
 });
 
 describe("karzDisburseProblem", () => {

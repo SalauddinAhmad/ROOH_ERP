@@ -25,6 +25,7 @@ const accountant: StaffIdentity = {
   name: "Accountant",
   role: "head_accountant",
 };
+const chairman2: StaffIdentity = { employeeId: "emp-5", name: "Director", role: "super_admin" };
 const teacher: StaffIdentity = { employeeId: "emp-3", name: "Teacher", role: "teacher" };
 const hr: StaffIdentity = { employeeId: "emp-4", name: "HR", role: "hr_admin" };
 
@@ -45,7 +46,8 @@ describe("petty cash and karz on the server", () => {
       ('emp-1', 'Chairman', 'super_admin'),
       ('emp-2', 'Accountant', 'head_accountant'),
       ('emp-3', 'Teacher', 'teacher'),
-      ('emp-4', 'HR', 'hr_admin')`);
+      ('emp-4', 'HR', 'hr_admin'),
+      ('emp-5', 'Director', 'super_admin')`);
     // 1000 of cash in hand, so the petty cash of 500 is covered. Dated before today so it posts.
     await pg.query(`INSERT INTO finance_ledger (day, account, head, direction, amount, source_type, source_id, posted_by, approved_by)
       VALUES ('2026-01-01', 'Cash', 'Opening balance', 'in', 1000, 'opening', 'OPEN-cash', 'emp-1', 'emp-1')`);
@@ -111,5 +113,21 @@ describe("petty cash and karz on the server", () => {
     expect(await signKarz("KZ-1", "HR", "Approved", hr)).toEqual({ ok: true });
     expect(await signKarz("KZ-1", "HR", "Rejected", hr)).toMatchObject({ ok: false });
     expect(await signKarz("KZ-1", "Manager", "Approved", chairman)).toEqual({ ok: true });
+
+    // The Manager signer cannot also sign the Super Admin step, not even to reject it.
+    for (const decision of ["Approved", "Rejected"] as const)
+      expect(await signKarz("KZ-1", "Super Admin", decision, chairman)).toEqual({
+        ok: false,
+        message: "You already signed a step of this loan — another person must sign this one",
+      });
+    expect(await signKarz("KZ-1", "Super Admin", "Approved", chairman2)).toEqual({ ok: true });
+    const rows = await pg.query<{ step: string; by_id: string }>(
+      `SELECT step, by_id FROM karz_approvals WHERE loan_id = 'KZ-1' ORDER BY step`,
+    );
+    expect(rows.rows).toEqual([
+      { step: "HR", by_id: "emp-4" },
+      { step: "Manager", by_id: "emp-1" },
+      { step: "Super Admin", by_id: "emp-5" },
+    ]);
   });
 });
