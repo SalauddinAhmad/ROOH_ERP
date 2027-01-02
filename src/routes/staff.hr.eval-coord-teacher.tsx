@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { EvaluationPage } from "@/components/app/talent-ui";
+import { EvaluationPage } from "@/components/app/talent-eval-ui";
 
 export const Route = createFileRoute("/staff/hr/eval-coord-teacher")({
   head: () => ({

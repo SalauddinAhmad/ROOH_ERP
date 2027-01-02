@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TaskManagementPage } from "@/components/app/talent-ui";
+import { TaskManagementPage } from "@/components/app/talent-task-ui";
 
 export const Route = createFileRoute("/staff/hr/task-management")({
   head: () => ({

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { RecruitmentRequestPage } from "@/components/app/talent-ui";
+import { RecruitmentRequestPage } from "@/components/app/talent-recruit-ui";
 
 export const Route = createFileRoute("/staff/hr/recruit-requests")({
   head: () => ({
