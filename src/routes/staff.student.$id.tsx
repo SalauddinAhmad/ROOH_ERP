@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { refreshStaffExams } from "@/lib/exam-snapshot-client";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   BookOpen,
   CalendarCheck,
@@ -21,16 +21,29 @@ import { permsOf, useHR } from "@/lib/hr-store";
 import { useEmployeeCtx } from "@/components/app/context";
 import { ProfileView, SchoolList } from "@/components/app/AdmissionExtras";
 import { DataTable, useCampusName } from "@/components/app/forms";
-import { ageOf, fullName, recordTabs, studentRecordAccess, useStudents } from "@/lib/student-store";
+import {
+  ageOf,
+  fullName,
+  getStudentSync,
+  recordTabs,
+  refreshApplicants,
+  refreshStudentDesk,
+  refreshStudents,
+  studentRecordAccess,
+  subscribeStudentSync,
+  useStudents,
+} from "@/lib/student-store";
+import { ServerState } from "@/components/app/settings-ui";
+import { useStudentIncome } from "@/lib/student-income-client";
 import {
   getFeeSync,
   monthLabel,
+  refreshFees,
   studentDues,
   subscribeFeeSync,
   useFees,
   type Payment,
 } from "@/lib/fee-store";
-import { useFinance } from "@/lib/finance-store";
 import { useOps } from "@/lib/ops-store";
 import { useLeads } from "@/lib/lead-store";
 import { DAYS, TERMS, classKey } from "@/lib/academic-store";
@@ -83,6 +96,13 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number];
 
+/** Reads the student lists again; the record shows what the server answers. */
+function reloadStudentLists() {
+  void refreshStudents();
+  void refreshStudentDesk();
+  void refreshApplicants();
+}
+
 function StudentRecordPage() {
   const { id } = Route.useParams();
   const sst = useStudents((s) => s);
@@ -111,6 +131,26 @@ function StudentRecordPage() {
   const money = access === "full";
   const cash = (n: number) => (money ? taka(n) : "—");
   const tabs = recordTabs(TABS, access);
+  const sync = useSyncExternalStore(subscribeStudentSync, getStudentSync, getStudentSync);
+  useEffect(() => reloadStudentLists(), [id]);
+  useEffect(() => {
+    if (money) void refreshFees();
+  }, [id, money]);
+  const loadFailed = [sync.students, sync.desk, sync.applicants].includes("failed");
+  // Exits, TCs, incidents and sold forms: an empty list means "none" only after the server answered.
+  const deskNote =
+    sync.desk === "ready"
+      ? null
+      : sync.desk === "denied"
+        ? "Not available to your login."
+        : "Not loaded from the school server.";
+
+  if (!s && sync.students !== "ready")
+    return (
+      <Card>
+        <ServerState failed={sync.students !== "loading"} onRetry={reloadStudentLists} />
+      </Card>
+    );
 
   if (!s)
     return (
@@ -262,6 +302,15 @@ function StudentRecordPage() {
           </div>
         </section>
 
+        {loadFailed && <ServerState failed onRetry={reloadStudentLists} />}
+        {sync.students === "ready" && !sync.serverIds.has(id) && (
+          <p
+            role="alert"
+            className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          >
+            This record is saved only in this browser. It is not on the school server yet.
+          </p>
+        )}
         {money && <FeeSyncNotice />}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {money && (
@@ -453,7 +502,7 @@ function StudentRecordPage() {
                 <DataTable
                   rowKey={(r) => r.inv.id}
                   rows={dues.rows}
-                  empty="No fees forwarded yet"
+                  empty={feesKnown ? "No fees forwarded yet" : "Not loaded from the school server"}
                   cols={[
                     { label: "Month", cell: (r) => monthLabel(r.inv.month) },
                     {
@@ -491,7 +540,7 @@ function StudentRecordPage() {
                   <DataTable
                     rowKey={(p) => p.id}
                     rows={pays}
-                    empty="No payments yet"
+                    empty={feesKnown ? "No payments yet" : "Not loaded from the school server"}
                     cols={[
                       {
                         label: "Receipt",
@@ -532,7 +581,7 @@ function StudentRecordPage() {
                   <DataTable
                     rowKey={(d) => d.id}
                     rows={discounts}
-                    empty="No discounts"
+                    empty={feesKnown ? "No discounts" : "Not loaded from the school server"}
                     cols={[
                       {
                         label: "Type",
@@ -566,7 +615,7 @@ function StudentRecordPage() {
               <DataTable
                 rows={att}
                 rowKey={(a) => a.date}
-                empty="No attendance recorded"
+                empty={attendance ? "No attendance recorded" : "Not loaded from the school server"}
                 cols={[
                   { label: "Date", cell: (a) => fmtDate(a.date), primary: true },
                   {
@@ -619,7 +668,9 @@ function StudentRecordPage() {
                 />
               </Card>
               <Card title="Diary" className="lg:col-span-2">
-                {!diary.length ? (
+                {!studentDiary ? (
+                  <p className="text-sm text-muted-foreground">Not loaded from the school server</p>
+                ) : !diary.length ? (
                   <Empty />
                 ) : (
                   <ul className="space-y-2">
@@ -719,8 +770,10 @@ function StudentRecordPage() {
 
           {tab === "Records" && (
             <div className="grid gap-5 lg:grid-cols-2">
-              <Card title={`Incidents (${incidents.length})`}>
-                {!incidents.length ? (
+              <Card title={deskNote ? "Incidents" : `Incidents (${incidents.length})`}>
+                {deskNote ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">{deskNote}</p>
+                ) : !incidents.length ? (
                   <Empty />
                 ) : (
                   <ul className="space-y-2">
@@ -741,7 +794,9 @@ function StudentRecordPage() {
                 )}
               </Card>
               <Card title="Exit & TC">
-                {!exits.length && !tcs.length ? (
+                {deskNote ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">{deskNote}</p>
+                ) : !exits.length && !tcs.length ? (
                   <Empty />
                 ) : (
                   <ul className="space-y-2 text-sm">
@@ -765,7 +820,7 @@ function StudentRecordPage() {
               <StudentLeadCard id={id} />
             </div>
           )}
-          {tab === "Fees" && <StudentIncomeCard id={id} />}
+          {tab === "Fees" && perms.includes("module.finance") && <StudentIncomeCard id={id} />}
           {tab === "Fees" && <StudentTransportCard id={id} />}
           {tab === "Fees" && (
             <Card title="Facility enrolments">
@@ -1100,8 +1155,13 @@ function Empty() {
 }
 
 function StudentIncomeCard({ id }: { id: string }) {
-  const all = useFinance((s) => s.incomes);
-  const rows = all.filter((i) => i.studentId === id);
+  const { rows, failed, retry } = useStudentIncome(id);
+  if (!rows)
+    return (
+      <Card title="Items bought — Student Income">
+        <ServerState failed={failed} onRetry={retry} />
+      </Card>
+    );
   return (
     <Card title={`Items bought — Student Income (${rows.length})`}>
       <DataTable
@@ -1148,7 +1208,17 @@ function StudentTransportCard({ id }: { id: string }) {
       ) : (
         <Empty />
       )}
+      <BrowserOnly />
     </Card>
+  );
+}
+
+/** For the two lists that are not on the school server yet. */
+function BrowserOnly() {
+  return (
+    <p className="mt-3 text-xs text-muted-foreground">
+      Read from this browser only; not on the school server yet.
+    </p>
   );
 }
 
@@ -1177,6 +1247,7 @@ function StudentLeadCard({ id }: { id: string }) {
       ) : (
         <Empty />
       )}
+      <BrowserOnly />
     </Card>
   );
 }

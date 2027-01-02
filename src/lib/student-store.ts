@@ -339,10 +339,38 @@ interface DeskWire {
   cert: { title: string; body: string; sign1: string; sign2: string } | null;
 }
 
+// ---------- What has been read from the server in this page session ----------
+/** "denied": the server answered that this login may not read the list. */
+export type LoadState = "loading" | "ready" | "denied" | "failed";
+export interface StudentSync {
+  students: LoadState;
+  desk: LoadState;
+  applicants: LoadState;
+  /** Student IDs the server returned or accepted. Anything else is only in this browser. */
+  serverIds: ReadonlySet<string>;
+}
+let sync: StudentSync = {
+  students: "loading",
+  desk: "loading",
+  applicants: "loading",
+  serverIds: new Set(),
+};
+const syncListeners = new Set<() => void>();
+const setSync = (next: Partial<StudentSync>) => {
+  sync = { ...sync, ...next };
+  syncListeners.forEach((l) => l());
+};
+export const getStudentSync = () => sync;
+export const subscribeStudentSync = (listener: () => void) => {
+  syncListeners.add(listener);
+  return () => void syncListeners.delete(listener);
+};
+
 /** Loads the desk lists (exits, TCs, incidents, houses, sold forms, certificate wording) from the server. */
 export async function refreshStudentDesk(): Promise<void> {
-  const res = (await loadStudentDeskFn().catch(() => null)) as DeskWire | null;
-  if (!res) return;
+  const res = (await loadStudentDeskFn().catch(() => undefined)) as DeskWire | null | undefined;
+  // The server answers null to a login that may not read the desk; no answer at all is a failure.
+  if (!res) return setSync({ desk: res === null ? "denied" : "failed" });
   store.set((s) => ({
     ...s,
     exits: res.exits,
@@ -367,6 +395,7 @@ export async function refreshStudentDesk(): Promise<void> {
     })),
     cert: res.cert ?? s.cert,
   }));
+  setSync({ desk: "ready" });
 }
 
 export const students = {
@@ -509,6 +538,7 @@ export async function saveStudentOnServer(
   }).catch(() => null);
   if (!res) return "Could not reach the server. Nothing was saved.";
   if (!res.ok) return res.message;
+  setSync({ serverIds: new Set([...sync.serverIds, rec.id]) });
   store.set((s) => {
     const exists = s.students.some((x) => x.id === rec.id);
     return {
@@ -533,7 +563,8 @@ export const isDuplicateChild = (rec: StudentRec) =>
 
 export async function refreshStudents(): Promise<void> {
   const res = await listStudentsFn().catch(() => null);
-  if (!res || !res.ok) return;
+  if (!res) return setSync({ students: "failed" });
+  if (!res.ok) return setSync({ students: "denied" });
   store.set((s) => {
     const local = new Map(s.students.map((x) => [x.id, x]));
     const fromServer = res.rows.map((row): StudentRec => {
@@ -549,6 +580,7 @@ export async function refreshStudents(): Promise<void> {
     const localOnly = s.students.filter((x) => !serverIds.has(x.id));
     return { ...s, students: [...fromServer, ...localOnly] };
   });
+  setSync({ students: "ready", serverIds: new Set(res.rows.map((r) => r.studentId)) });
 }
 
 /** Saves an application on the server first, then mirrors it locally. "submit" creates; "update" changes it. */
@@ -579,7 +611,7 @@ export async function saveApplicantOnServer(
 /** Loads applications from the server. Rows the user may not read in full keep their local copy. */
 export async function refreshApplicants(): Promise<void> {
   const res = await listApplicantsFn().catch(() => null);
-  if (!res) return;
+  if (!res) return setSync({ applicants: "failed" });
   store.set((s) => {
     const fromServer: Applicant[] = [];
     const serverForms = new Set<string>();
@@ -591,6 +623,7 @@ export async function refreshApplicants(): Promise<void> {
     const localOnly = s.applicants.filter((a) => !serverForms.has(a.formNo));
     return { ...s, applicants: [...fromServer, ...localOnly] };
   });
+  setSync({ applicants: "ready" });
 }
 
 /**

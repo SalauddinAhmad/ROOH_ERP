@@ -79,6 +79,15 @@ export const listMoneyEntriesFn = createServerFn({ method: "GET" })
     return listMoneyEntries(data.kind);
   });
 
+/** One student's income rows, for the student record. Same permission as the Finance screens. */
+export const studentIncomeFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff("module.finance")])
+  .inputValidator((d: unknown) => z.object({ studentId: z.string().min(1).max(40) }).parse(d))
+  .handler(async ({ data }) => {
+    const { listMoneyEntries } = await import("./finance-entries.server");
+    return listMoneyEntries("income", data.studentId);
+  });
+
 export const listTransfersFn = createServerFn({ method: "GET" })
   .middleware([requireStaff("module.finance")])
   .handler(async () => {

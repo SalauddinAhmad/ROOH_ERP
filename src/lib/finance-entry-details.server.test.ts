@@ -114,6 +114,26 @@ describe("finance entries keep their detail fields on the server", () => {
     expect(incomes.map((r) => r.id)).toEqual(["ME-detail-1"]);
   });
 
+  it("gives the student record only that student's income", async () => {
+    const { createMoneyEntry, listMoneyEntries } = await import("./finance-entries.server");
+    const day = (await import("./dates")).today();
+    const sale = { kind: "income" as const, day, account: "Cash" as const, description: "" };
+    await createMoneyEntry(
+      { ...sale, head: "Books", studentId: "RIS-2026-001", amount: 800 },
+      actor,
+      "ME-student-1",
+    );
+    await createMoneyEntry(
+      { ...sale, head: "Uniform", studentId: "RIS-2026-002", amount: 900 },
+      actor,
+      "ME-student-2",
+    );
+    const rows = await listMoneyEntries("income", "RIS-2026-001");
+    expect(rows.map((r) => [r.id, r.amount])).toEqual([["ME-student-1", 800]]);
+    expect(await listMoneyEntries("expense", "RIS-2026-001")).toEqual([]);
+    await pg.query(`DELETE FROM money_entries WHERE id LIKE 'ME-student-%'`);
+  });
+
   it("rejects a non-positive quantity at the database", async () => {
     await expect(
       pg.query(

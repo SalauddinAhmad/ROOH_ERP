@@ -3,7 +3,7 @@
 // overdraw check are all enforced here, inside one transaction with the row locked, so a double
 // click cannot approve the same entry twice. Callers must already be signed in with the permission
 // checked (see finance-entries.functions.ts).
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import { auditLog, canteenShifts, financeLedger, moneyEntries, transferEntries } from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
@@ -310,12 +310,16 @@ export interface MoneyEntryRow {
 }
 
 /** Income or expense entries, newest first. Read-only; the list never changes a row. */
-export async function listMoneyEntries(kind: "income" | "expense"): Promise<MoneyEntryRow[]> {
+export async function listMoneyEntries(
+  kind: "income" | "expense",
+  studentId?: string,
+): Promise<MoneyEntryRow[]> {
   const { db } = getDb();
+  const ofKind = eq(moneyEntries.kind, kind);
   const rows = await db
     .select()
     .from(moneyEntries)
-    .where(eq(moneyEntries.kind, kind))
+    .where(studentId ? and(ofKind, eq(moneyEntries.studentId, studentId)) : ofKind)
     .orderBy(desc(moneyEntries.day), desc(moneyEntries.createdAt));
   return rows.map((r) => ({
     id: r.id,
