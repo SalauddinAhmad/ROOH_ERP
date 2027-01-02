@@ -38,6 +38,7 @@ import { useStudentDiary } from "@/lib/academic-class-work-client";
 import { CanteenStudentRecord } from "@/components/app/canteen-ui";
 
 export const Route = createFileRoute("/staff/student/$id")({
+  ssr: false,
   loader: () => refreshStaffExams(),
   head: ({ params }) => ({
     meta: [

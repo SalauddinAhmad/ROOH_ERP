@@ -12,6 +12,7 @@ import { fetchBehaviour, saveBehaviour } from "@/lib/exam-config-client";
 import type { Term } from "@/lib/academic-rules";
 
 export const Route = createFileRoute("/staff/exams/performance-summary")({
+  ssr: false,
   loader: () => refreshStaffExams(),
   head: () => ({
     meta: [{ title: "Performance Summary — ROOH ERP" }, { name: "robots", content: "noindex" }],

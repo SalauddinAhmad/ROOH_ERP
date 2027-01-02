@@ -10,6 +10,7 @@ import { useExams } from "@/lib/exam-store";
 import { fmtDate } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/exams/promoted-list")({
+  ssr: false,
   loader: () => refreshStaffExams(),
   head: () => ({
     meta: [{ title: "Promoted Student List — ROOH ERP" }, { name: "robots", content: "noindex" }],

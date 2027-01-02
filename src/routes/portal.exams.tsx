@@ -6,6 +6,7 @@ import { forGuardian, useCalendarItems } from "@/lib/calendar-store";
 import { useExams } from "@/lib/exam-store";
 
 export const Route = createFileRoute("/portal/exams")({
+  ssr: false,
   loader: () => refreshGuardianExams(),
   head: () => ({
     meta: [

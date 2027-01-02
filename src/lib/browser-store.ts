@@ -12,6 +12,11 @@ interface BrowserStoreOptions<S> {
   seed: () => S;
   /** Upgrades data saved by an older version of the app. */
   migrate?: (saved: S) => S;
+  /**
+   * For a module the school server owns: the copy lives only as long as the page and starts from the
+   * seed. Nothing is read from or written to localStorage, so old browser data is left as it is.
+   */
+  memoryOnly?: boolean;
 }
 
 export interface BrowserStore<S> {
@@ -28,7 +33,7 @@ export interface BrowserStore<S> {
 }
 
 export function createBrowserStore<S extends object>(options: BrowserStoreOptions<S>) {
-  const { key, seed, migrate } = options;
+  const { key, seed, migrate, memoryOnly } = options;
   const listeners = new Set<() => void>();
   let state: S | null = null;
   let serverState: S | null = null;
@@ -49,6 +54,7 @@ export function createBrowserStore<S extends object>(options: BrowserStoreOption
   }
 
   function read(): S {
+    if (memoryOnly) return seed();
     const raw = localStorage.getItem(key);
     if (!raw) return seed();
     try {
@@ -91,6 +97,10 @@ export function createBrowserStore<S extends object>(options: BrowserStoreOption
   function set(change: (current: S) => S): boolean {
     state = apply(change);
     let saved = true;
+    if (memoryOnly) {
+      notify();
+      return saved;
+    }
     try {
       localStorage.setItem(key, JSON.stringify(state));
     } catch {
@@ -103,7 +113,7 @@ export function createBrowserStore<S extends object>(options: BrowserStoreOption
 
   function setOrThrow(change: (current: S) => S): void {
     const next = apply(change);
-    localStorage.setItem(key, JSON.stringify(next));
+    if (!memoryOnly) localStorage.setItem(key, JSON.stringify(next));
     state = next;
     notify();
   }

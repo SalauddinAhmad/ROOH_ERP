@@ -11,6 +11,7 @@ import { DEFAULT_GRADES, useExams, type GradeBand } from "@/lib/exam-store";
 import { clearClassGrades, saveGrades } from "@/lib/exam-config-client";
 
 export const Route = createFileRoute("/staff/exams/grading")({
+  ssr: false,
   loader: () => refreshStaffExams(),
   head: () => ({
     meta: [{ title: "Grading Settings — ROOH ERP" }, { name: "robots", content: "noindex" }],

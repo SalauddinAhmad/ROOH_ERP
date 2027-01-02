@@ -11,6 +11,7 @@ import { useExams, weightsOf, type Weights } from "@/lib/exam-store";
 import { saveWeights } from "@/lib/exam-config-client";
 
 export const Route = createFileRoute("/staff/exams/report-parameter")({
+  ssr: false,
   loader: () => refreshStaffExams(),
   head: () => ({
     meta: [{ title: "Report Parameter — ROOH ERP" }, { name: "robots", content: "noindex" }],

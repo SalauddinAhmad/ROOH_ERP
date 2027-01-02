@@ -54,8 +54,10 @@ function TempPass() {
   const all = useStudents((s) => s.students);
   // Passes come from the server, so an approver on another device sees the same decisions.
   const [passes, setPasses] = useState<PassView[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const reload = async () => {
     const rows = await fetchPasses();
+    setFailed(!rows);
     setPasses(rows ?? []);
   };
   useEffect(() => {
@@ -118,7 +120,7 @@ function TempPass() {
           <DataTable
             rowKey={(p) => p.id}
             rows={shown}
-            empty="No temporary pass yet"
+            empty={failed ? "Could not load from the school server" : "No temporary pass yet"}
             cols={[
               { label: "St. ID", cell: (p) => <StudentIdLink id={p.studentId} /> },
               {

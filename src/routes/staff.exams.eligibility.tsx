@@ -15,6 +15,7 @@ import type { Term } from "@/lib/academic-rules";
 import { taka } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/exams/eligibility")({
+  ssr: false,
   loader: () => refreshStaffExams(),
   head: () => ({
     meta: [{ title: "Exam Eligibility — ROOH ERP" }, { name: "robots", content: "noindex" }],

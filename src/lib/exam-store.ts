@@ -1,6 +1,6 @@
 // Exams & Results (old ERP "Student Progress Report" + "Examination" menus).
-// Demo store in localStorage; the school's server must apply the same result maths,
-// eligibility and promotion rules. Every record is keyed by Student ID.
+// The school server owns this data; the browser keeps an in-memory copy from the server snapshot so the
+// result maths below run on it. Every record is keyed by Student ID.
 import { createBrowserStore } from "./browser-store";
 import { archiveRow, type WithArchive } from "./archive";
 import type { Task, Term } from "./academic-store";
@@ -123,7 +123,7 @@ const seed = (): State => ({
   schedules: [],
 });
 
-const store = createBrowserStore<State>({ key: "rooh-exam-store-v1", seed });
+const store = createBrowserStore<State>({ key: "rooh-exam-store-v1", seed, memoryOnly: true });
 export const useExams = store.use;
 export const getExams = store.get;
 
@@ -289,6 +289,10 @@ export function canSit(term: string, studentId: string, on = today(), s: State =
 
 // ---------- Actions ----------
 export const exams = {
+  /** Empties the copy, so an unanswered or refused load never leaves older data on screen. */
+  clear() {
+    store.set(() => seed());
+  },
   /**
    * Replaces the server-owned slices with a fresh snapshot (exam-snapshot.server.ts). The default
    * grade scale falls back to DEFAULT_GRADES only when the school has none saved yet.

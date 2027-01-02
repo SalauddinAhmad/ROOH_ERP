@@ -9,6 +9,7 @@ import { getExams, rKey, termResult, useExams } from "@/lib/exam-store";
 import { useMyCoursework } from "@/lib/academic-tasks-client";
 
 export const Route = createFileRoute("/portal/results")({
+  ssr: false,
   loader: () => refreshGuardianExams(),
   head: () => ({
     meta: [

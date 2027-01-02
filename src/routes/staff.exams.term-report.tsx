@@ -15,6 +15,7 @@ import { useClassTasks } from "@/lib/academic-tasks-client";
 import type { Term } from "@/lib/academic-rules";
 
 export const Route = createFileRoute("/staff/exams/term-report")({
+  ssr: false,
   loader: () => refreshStaffExams(),
   head: () => ({
     meta: [{ title: "Term Report — ROOH ERP" }, { name: "robots", content: "noindex" }],

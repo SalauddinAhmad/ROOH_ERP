@@ -19,6 +19,7 @@ import { promoteStudents } from "@/lib/exam-config-client";
 import { useClassTasks } from "@/lib/academic-tasks-client";
 
 export const Route = createFileRoute("/staff/exams/promotion")({
+  ssr: false,
   loader: () => refreshStaffExams(),
   head: () => ({
     meta: [{ title: "Student Promotion — ROOH ERP" }, { name: "robots", content: "noindex" }],

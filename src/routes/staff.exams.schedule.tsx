@@ -68,6 +68,7 @@ function saveBlob(name: string, type: string, data: string) {
 }
 
 export const Route = createFileRoute("/staff/exams/schedule")({
+  ssr: false,
   loader: () => refreshStaffExams(),
   head: () => ({
     meta: [{ title: "Exam Schedule — ROOH ERP" }, { name: "robots", content: "noindex" }],
@@ -85,8 +86,11 @@ const schema = z.object({
 function Schedule() {
   // Timetable entries come from the server; removing one archives it on the server.
   const [all, setAll] = useState<ScheduleView[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const reload = async () => {
-    setAll((await fetchSchedules()) ?? []);
+    const got = await fetchSchedules();
+    setFailed(!got);
+    setAll(got ?? []);
   };
   useEffect(() => {
     void reload();
@@ -166,7 +170,7 @@ function Schedule() {
           <DataTable
             rowKey={(x) => x.id}
             rows={rows}
-            empty="No schedule uploaded"
+            empty={failed ? "Could not load from the school server" : "No schedule uploaded"}
             cols={[
               { label: "Title", cell: (x) => x.title, primary: true },
               { label: "Exam", cell: (x) => x.examType },
