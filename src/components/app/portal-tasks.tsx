@@ -14,12 +14,13 @@ export function TaskList({
   fallback?: { subject: string; title: string; due: string; done: boolean }[];
 }) {
   const s = usePortalStudent();
-  const tasks = useMyCoursework()
+  const all = useMyCoursework();
+  const tasks = (all ?? [])
     .filter((t) => t.kind === kind && t.className === s.className && t.section === s.section)
     .sort((x, y) => y.date.localeCompare(x.date));
   return (
     <PortalPage title={title} subtitle={`${s.className} · Section ${s.section}`}>
-      {tasks.length ? (
+      {!all ? null : tasks.length ? (
         <ListCard>
           {tasks.map((t) => {
             const m = t.marks[s.id];

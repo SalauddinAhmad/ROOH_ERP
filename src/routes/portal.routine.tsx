@@ -36,7 +36,7 @@ function Routine() {
           </button>
         ))}
       </div>
-      {rows.length ? (
+      {!school ? null : rows.length ? (
         <ListCard>
           {rows.map(({ p, slot }) => (
             <div key={p.no} className="flex items-center gap-4 py-3.5">

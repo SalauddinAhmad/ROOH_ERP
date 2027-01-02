@@ -19,7 +19,7 @@ function Lessons() {
   const rows = useGuardianLessons();
   return (
     <PortalPage title="Daily Lessons" subtitle={s.className}>
-      {rows.length ? (
+      {!rows ? null : rows.length ? (
         <ListCard>
           {rows.map((l) => (
             <div key={l.id} className="py-3.5">

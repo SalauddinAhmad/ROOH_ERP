@@ -14,12 +14,11 @@ export const Route = createFileRoute("/portal/diary")({
 
 function Diary() {
   // The server returns only this student's own notes (guardian cookie), newest first.
-  const rows = useGuardianDiary()
-    .slice()
-    .sort((x, y) => y.date.localeCompare(x.date));
+  const notes = useGuardianDiary();
+  const rows = [...(notes ?? [])].sort((x, y) => y.date.localeCompare(x.date));
   return (
     <PortalPage title="eDiary" subtitle="Notes from teachers">
-      {rows.length ? (
+      {!notes ? null : rows.length ? (
         <ListCard>
           {rows.map((d) => (
             <div key={d.id} className="py-3.5">

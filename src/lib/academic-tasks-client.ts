@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { archiveTaskFn, listTasksFn, saveTaskFn, setTaskMarksFn } from "./academic-tasks.functions";
 import { guardianCourseworkFn } from "./guardian-login.functions";
+import { useGuardianList } from "./guardian-read";
 import type { Task } from "./academic-store";
 import type { Term, TaskKind } from "./academic-rules";
 
@@ -75,30 +76,8 @@ export async function archiveTask(id: string): Promise<TaskOutcome> {
 }
 
 /** Live (non-archived) coursework for one class and section, or null when refused or offline. */
-/** Guardian portal: the signed-in student's class coursework (their own marks only). Null when not signed in. */
-export async function fetchMyCoursework(): Promise<Task[] | null> {
-  try {
-    const rows = await guardianCourseworkFn();
-    return rows ?? null;
-  } catch {
-    return null;
-  }
-}
-
-/** Guardian portal: the signed-in student's coursework, loaded once from the server. */
-export function useMyCoursework(): Task[] {
-  const [rows, setRows] = useState<Task[]>([]);
-  useEffect(() => {
-    let live = true;
-    void fetchMyCoursework().then((r) => {
-      if (live && r) setRows(r);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-  return rows;
-}
+/** Guardian portal: the signed-in student's class coursework (their own marks only). Null until loaded. */
+export const useMyCoursework = (): Task[] | null => useGuardianList(guardianCourseworkFn);
 
 /**
  * Staff pages: a class & section's coursework, read from the server. Empty until the first load.

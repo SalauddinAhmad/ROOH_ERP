@@ -101,7 +101,7 @@ function PortalHome() {
   const fs = feeSummary(s);
   const today = iso(new Date());
   const items = useCalendarItems().filter((i) => forGuardian(i, s.className));
-  const lessons = useGuardianLessons().slice(0, 3);
+  const lessons = useGuardianLessons()?.slice(0, 3);
   const events = items
     .filter((i) => i.kind !== "Exam" && i.to >= today)
     .sort((a, b) => a.from.localeCompare(b.from))
@@ -176,7 +176,7 @@ function PortalHome() {
       </section>
 
       <Section title="Daily lesson" to="/portal/lessons">
-        {lessons.length ? (
+        {!lessons ? null : lessons.length ? (
           <div className="divide-y rounded-3xl border bg-card px-4 shadow-soft">
             {lessons.map((l) => (
               <div key={l.id} className="py-3">

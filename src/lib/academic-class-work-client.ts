@@ -20,6 +20,7 @@ import {
 } from "./academic-class-work.functions";
 import type { DiaryOut, GroupOut, LessonOut } from "./academic-class-work.server";
 import type { LessonInput, DiaryInput, GroupInput } from "./academic-class-work-rules";
+import { useGuardianList } from "./guardian-read";
 
 export type ClassWorkOutcome = { ok: true; id?: string } | { ok: false; message: string };
 export type { LessonOut, DiaryOut, GroupOut };
@@ -91,20 +92,8 @@ export async function removeLessonPlan(id: string): Promise<ClassWorkOutcome> {
   }
 }
 
-/** Guardian portal: approved plans of the signed-in student's class. Empty when not signed in. */
-export function useGuardianLessons(): LessonOut[] {
-  const [rows, setRows] = useState<LessonOut[]>([]);
-  useEffect(() => {
-    let live = true;
-    void guardianLessonsFn().then((r) => {
-      if (live && r) setRows(r);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-  return rows;
-}
+/** Guardian portal: approved plans of the signed-in student's class. Null until loaded. */
+export const useGuardianLessons = (): LessonOut[] | null => useGuardianList(guardianLessonsFn);
 
 // ---------- Diary ----------
 
@@ -147,20 +136,8 @@ export function useStudentDiary(studentId: string) {
   return got;
 }
 
-/** Guardian portal: the signed-in student's own diary notes. Empty when not signed in. */
-export function useGuardianDiary(): DiaryOut[] {
-  const [rows, setRows] = useState<DiaryOut[]>([]);
-  useEffect(() => {
-    let live = true;
-    void guardianDiaryFn().then((r) => {
-      if (live && r) setRows(r);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-  return rows;
-}
+/** Guardian portal: the signed-in student's own diary notes. Null until loaded. */
+export const useGuardianDiary = (): DiaryOut[] | null => useGuardianList(guardianDiaryFn);
 
 /** Whether the school has a diary note today. Used by the daily task list. False until answered. */
 export function useDiaryWrittenToday(date: string): boolean {

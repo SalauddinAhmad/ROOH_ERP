@@ -25,21 +25,25 @@ function Results() {
   const published = useExams((x) => x.published);
   useExams((x) => x.examMarks); // re-render when marks change
   const tasks = useMyCoursework();
+  // False when the exam records could not be read (the loader has already said so).
+  const loaded = Route.useLoaderData();
   // Null until the server answers: no result is worked out without the school's subject list.
   const school = useGuardianAcademics();
   const subjects = (school?.subjects ?? []).filter((x) => x.examEligible).map((x) => x.name);
-  // Only terms the school has published for this class & section are shown.
-  const terms = school ? TERMS.filter((t) => published[rKey(t, s.className, s.section)]) : [];
+  // Only terms the school has published for this class & section are shown, and only once the
+  // coursework has arrived: a result worked out without it would show the wrong total.
+  const ready = loaded && !!school && !!tasks;
+  const terms = ready ? TERMS.filter((t) => published[rKey(t, s.className, s.section)]) : [];
   return (
     <PortalPage
       title="Results"
       subtitle={`${s.className} · Section ${s.section} · Session ${s.session}`}
     >
-      {school && !terms.length && (
+      {ready && !terms.length && (
         <Empty text="Results will appear here once the school publishes them" />
       )}
       {terms.map((t) => {
-        const r = termResult(t, s.id, s.className, s.section, subjects, tasks, getExams());
+        const r = termResult(t, s.id, s.className, s.section, subjects, tasks!, getExams());
         return (
           <div key={t} className="space-y-3">
             <Card>
