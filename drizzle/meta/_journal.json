@@ -407,6 +407,13 @@
       "when": 1798903783767,
       "tag": "0057_seed_finance_heads",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798906254745,
+      "tag": "0058_hr_eval_decision_kind",
+      "breakpoints": true
     }
   ]
 }

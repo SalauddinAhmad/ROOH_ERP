@@ -125,6 +125,37 @@ describe("Batch 5 on the server", () => {
     expect(row).toEqual({ score: 100, band: "Excellent", approval: "Pending" });
   });
 
+  it("saves each of the four other evaluation kinds as Approved with no decider", async () => {
+    for (const kind of ["teacher-hod", "teacher-coord", "hod-teacher", "coord-teacher"] as const) {
+      const r = await talent.submitEvaluation(
+        {
+          kind,
+          targetId: "EMP-101",
+          month: "2027-01",
+          shareDate: "",
+          lines: EVAL_CRITERIA[kind].map((criterion) => ({
+            criterion,
+            rating: "Excellent" as const,
+          })),
+          idempotencyKey: `EV-KIND-${kind}`,
+        },
+        principal,
+      );
+      expect(msgOf(r)).toBe("");
+      const [row] = await q<{ approval: string; decided_by: string | null }>(
+        `SELECT approval, decided_by FROM hr_evaluations WHERE id='${idOf(r)}'`,
+      );
+      expect(row).toEqual({ approval: "Approved", decided_by: null });
+    }
+    // An admin-hr evaluation still cannot be Approved without a decider.
+    await expect(
+      pg.query(
+        `INSERT INTO hr_evaluations (id, kind, target_id, by_id, month, lines, score, band, approval)
+         VALUES ('EV-X','admin-hr','EMP-102','EMP-103','2027-02','[]',100,'Excellent','Approved')`,
+      ),
+    ).rejects.toThrow(/hr_evals_decision_ck/);
+  });
+
   it("allows only one evaluation per (kind, target, evaluator, month)", async () => {
     const r = await talent.submitEvaluation(
       {

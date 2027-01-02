@@ -2853,10 +2853,11 @@ export const hrEvaluations = pgTable(
       "hr_evals_approval_kind_ck",
       sql`(${t.kind} = 'admin-hr') or (${t.approval} = 'Approved')`,
     ),
-    // A decision exists exactly when the evaluation is no longer Pending, and the decider is neither party.
+    // An admin-hr decision exists exactly when it is no longer Pending (the other kinds are approved on
+    // save, with no decider), and a decider is neither party.
     check(
       "hr_evals_decision_ck",
-      sql`((${t.approval} = 'Pending') = (${t.decidedBy} is null))
+      sql`(${t.kind} <> 'admin-hr' or (${t.approval} = 'Pending') = (${t.decidedBy} is null))
         and (${t.decidedBy} is null or (upper(${t.decidedBy}) <> upper(${t.byId})
           and upper(${t.decidedBy}) <> upper(${t.targetId})))`,
     ),
