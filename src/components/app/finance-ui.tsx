@@ -33,7 +33,7 @@ import { listStaffDirectoryFn } from "@/lib/staff-directory.functions";
 import { karzHrQueueFn, signKarzFn } from "@/lib/finance-karz.functions";
 import type { KarzHrRow } from "@/lib/finance-karz.server";
 import { CURRENT_SESSION, fullName, useStudents } from "@/lib/student-store";
-import { useOps } from "@/lib/ops-store";
+import { refreshPayees, usePayees } from "@/lib/ops-client";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { amountInWords, printPad } from "@/lib/print-pad";
 import {
@@ -1709,12 +1709,13 @@ export function PurchaseBillPage() {
     [head, setHead] = useState(""),
     [file, setFile] = useState<File | undefined>(undefined);
   const [payFrom, setPayFrom] = useState<Record<string, Account>>({});
-  const vendorList = useOps((s) => s.vendors),
-    supplierList = useOps((s) => s.suppliers);
+  // Saved suppliers and vendors from the school server; one entry per name, suppliers first.
+  const payees = usePayees();
   const vendors = useMemo(() => {
     const seen = new Set<string>();
-    return [...supplierList, ...vendorList].filter((x) => !seen.has(x.name) && seen.add(x.name));
-  }, [vendorList, supplierList]);
+    const rows = payees.data ?? [];
+    return rows.filter((x) => !seen.has(x.name) && seen.add(x.name));
+  }, [payees.data]);
   const headNames = heads
     .filter((h) => h.active)
     .map((h) => (h.parent ? `${h.parent} / ${h.name}` : h.name));
@@ -1799,7 +1800,7 @@ export function PurchaseBillPage() {
                   const v = e.target.value.slice(0, 120);
                   setSup(v);
                   const m = vendors.find((x) => x.name === v);
-                  if (m && !contact && "phone" in m) setContact(String(m.phone));
+                  if (m && !contact) setContact(m.phone);
                 }}
                 className={inputCls}
               />
@@ -1808,6 +1809,14 @@ export function PurchaseBillPage() {
                   <option key={x.id} value={x.name} />
                 ))}
               </datalist>
+              {payees.failed && (
+                <span role="alert" className="block text-destructive">
+                  Saved vendors could not be loaded.{" "}
+                  <button type="button" onClick={() => void refreshPayees()} className="underline">
+                    Try again
+                  </button>
+                </span>
+              )}
             </label>
             <Txt
               label="Contact"

@@ -50,24 +50,6 @@ describe("accounting controls", () => {
     hr.setRolePerm("accountant", "finance.delete", true);
     expect(deletionCheck("EMP-014")).not.toBeNull();
   });
-  test("Accountant cannot delete suppliers", async () => {
-    await setup();
-    const { ops, getOps } = await import("./ops-store");
-    expect(
-      ops.addSupplier({
-        category: "Stationery",
-        name: "Pen House",
-        phone: "01812345678",
-        email: "pen@house.test",
-        location: "Dhaka",
-        poc: "",
-        pocPhone: "",
-      }).ok,
-    ).toBe(true);
-    const supplierId = getOps().suppliers[0]?.id ?? "";
-    expect(ops.removeSupplier(supplierId, "EMP-014").ok).toBe(false);
-    expect(getOps().suppliers.some((s) => s.id === supplierId)).toBe(true);
-  });
   test("Accountant cannot close the month", async () => {
     const { finance } = await setup();
     expect(finance.closeMonth("2020-01", "EMP-014").ok).toBe(false);

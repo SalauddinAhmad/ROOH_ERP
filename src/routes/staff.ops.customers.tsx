@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PartyPage } from "@/components/app/ops-ui";
+import { PartyPage } from "@/components/app/ops-catalog-ui";
 
 export const Route = createFileRoute("/staff/ops/customers")({
   head: () => ({

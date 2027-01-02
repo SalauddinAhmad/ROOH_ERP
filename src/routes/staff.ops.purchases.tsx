@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { DealListPage } from "@/components/app/ops-ui";
+import { DealListPage } from "@/components/app/ops-trade-ui";
 
 export const Route = createFileRoute("/staff/ops/purchases")({
   head: () => ({

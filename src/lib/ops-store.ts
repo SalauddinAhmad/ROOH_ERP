@@ -1,63 +1,16 @@
-// Store & Operations from the old ERP: store (customers, vendors, products, sales, purchases),
-// procurement (requisition → CS → PO → FR → SP, with audit trail) and transport routes.
-// Demo store in localStorage. Stock, approval-order and payment-limit rules here must be
-// enforced the same way by the school's server. Money paid/received is sent to Finance as a
-// pending entry so it still needs maker–checker approval there.
+// Procurement (requisition → CS → PO → FR → SP, with audit trail) and transport routes, still saved in
+// this browser. Customers, vendors, suppliers, products, sales and purchases are on the school server
+// (ops.server.ts, ops-catalog.server.ts, ops-client.ts); the lists saved here earlier are kept, not
+// read for new work. Approval-order and payment-limit rules here must be enforced the same way by the
+// school's server. Money paid is sent to Finance as a pending entry, so it still needs maker–checker.
 import { createBrowserStore } from "./browser-store";
 import { archiveRow, type WithArchive } from "./archive";
 import { createIdMaker, repairIds } from "./record-ids";
-import {
-  entryDateError,
-  postingError,
-  submitServerExpense,
-  submitServerIncome,
-  type Account,
-} from "./finance-store";
-import { deletionCheck } from "./hr-store";
+import { postingError, submitServerExpense } from "./finance-store";
+import type { Deal, Party, Product, Supplier } from "./ops-rules";
 import { today } from "./dates";
 
 export type Approval = "Pending" | "Approved" | "Rejected";
-export interface Party {
-  id: string;
-  name: string;
-  address: string;
-  deliveryAddress: string;
-  mobile: string;
-  whatsapp: string;
-  district: string;
-  email: string;
-  policeStation: string;
-  notes: string;
-}
-export interface Product {
-  id: string;
-  name: string;
-  description: string;
-  qty: number;
-  buy: number;
-  sell: number;
-  reorder: number;
-}
-export interface Line {
-  productId: string;
-  description: string;
-  qty: number;
-  price: number;
-  discount: number;
-}
-export interface Deal {
-  id: string;
-  kind: "Sale" | "Purchase";
-  partyId: string;
-  date: string;
-  lines: Line[];
-  extraDiscount: number;
-  discType: "৳" | "%";
-  paid: number;
-  account: Account;
-  byId: string;
-  payments: { date: string; amount: number }[];
-}
 export const UNITS = ["Piece", "Kilogram", "Box", "Ream", "Set", "Litre"] as const;
 export const REQ_STATUS = [
   "Pending",
@@ -88,16 +41,6 @@ export interface Requisition {
   createdOn: string;
   byId: string;
   checkedBy: string;
-}
-export interface Supplier {
-  id: string;
-  category: string;
-  name: string;
-  phone: string;
-  email: string;
-  location: string;
-  poc: string;
-  pocPhone: string;
 }
 export interface Quote {
   supplierId: string;
@@ -246,7 +189,7 @@ const store = createBrowserStore<State>({
 export const useOps = store.use;
 export const getOps = store.get;
 const nextId = createIdMaker(store);
-// Postings in flight, so a double click cannot post the same entry twice.
+// Decisions in flight, so a double click cannot post the same expense twice.
 const busy = new Set<string>();
 type R = { ok: true; id?: string } | { ok: false; error: string };
 const fail = (error: string): R => ({ ok: false, error });
@@ -255,18 +198,6 @@ const log = (byId: string, action: string, ref: string) =>
     ...s,
     audit: [{ at: new Date().toISOString(), byId, action, ref }, ...s.audit].slice(0, 1000),
   }));
-const isMobile = (m: string) => /^01\d{9}$/.test(m);
-
-// ---------- Maths ----------
-export const lineTotal = (l: Pick<Line, "qty" | "price" | "discount">) =>
-  Math.max(0, l.qty * l.price - l.discount);
-export function dealTotal(d: Pick<Deal, "lines" | "extraDiscount" | "discType">) {
-  const sub = d.lines.reduce((a, l) => a + lineTotal(l), 0);
-  const off = d.discType === "%" ? (sub * Math.min(100, d.extraDiscount)) / 100 : d.extraDiscount;
-  return Math.max(0, Math.round(sub - off));
-}
-export const dealPaid = (d: Deal) => d.payments.reduce((a, p) => a + p.amount, 0);
-export const dealDue = (d: Deal) => dealTotal(d) - dealPaid(d);
 export const poTotal = (p: Pick<PO, "lines" | "vatPct" | "taxPct">) => {
   const sub = p.lines.reduce((a, l) => a + l.amount, 0);
   return Math.round(sub * (1 + (p.vatPct + p.taxPct) / 100));
@@ -282,255 +213,7 @@ export const bestQuote = (it: CsItem) =>
   [...it.quotes].filter((q) => q.supplierId && q.price > 0).sort((a, b) => a.price - b.price)[0];
 
 export const ops = {
-  // ----- parties & products -----
-  addParty(kind: "customers" | "vendors", p: Omit<Party, "id">, editId?: string): R {
-    if (!p.name.trim() || !isMobile(p.mobile))
-      return fail("Name and an 11-digit mobile number (01XXXXXXXXX) are required");
-    if (kind === "vendors" && (!p.address.trim() || !/^\S+@\S+\.\S+$/.test(p.email)))
-      return fail("Vendor address and a valid email are required");
-    if (editId && !store.get()[kind].some((x) => x.id === editId)) return fail("Record not found");
-    if (store.get()[kind].some((x) => x.mobile === p.mobile && x.id !== editId))
-      return fail("This mobile number is already saved");
-    if (editId) {
-      store.set((s) => ({
-        ...s,
-        [kind]: s[kind].map((x) => (x.id === editId ? { ...p, id: editId } : x)),
-      }));
-      return { ok: true, id: editId };
-    }
-    const id = nextId(kind === "customers" ? "CU" : "VN");
-    store.set((s) => ({ ...s, [kind]: [{ ...p, id }, ...s[kind]] }));
-    return { ok: true, id };
-  },
-  /** Only parties never used in a sale/purchase can be deleted, so old bills keep their names. */
-  removeParty(kind: "customers" | "vendors", id: string, byId: string): R {
-    const denied = deletionCheck(byId);
-    if (denied) return fail(denied);
-    if (store.get().deals.some((d) => d.partyId === id))
-      return fail("Used in a sale or purchase — cannot delete");
-    store.set((s) => archiveRow(s, kind, id));
-    return { ok: true };
-  },
-  addProduct(p: Omit<Product, "id" | "qty">): R {
-    if (!p.name.trim()) return fail("Product name is required");
-    if (store.get().products.some((x) => x.name.toLowerCase() === p.name.trim().toLowerCase()))
-      return fail("This product already exists");
-    const id = nextId("PR");
-    store.set((s) => ({ ...s, products: [...s.products, { ...p, id, qty: 0 }] }));
-    return { ok: true };
-  },
-  updateProduct: (
-    id: string,
-    patch: Partial<Pick<Product, "name" | "description" | "sell" | "reorder">>,
-  ) =>
-    store.set((s) => ({
-      ...s,
-      products: s.products.map((p) => (p.id === id ? { ...p, ...patch } : p)),
-    })),
-  editProduct(id: string, p: Pick<Product, "name" | "description" | "sell" | "reorder">): R {
-    const name = p.name.trim();
-    if (!name) return fail("Product name is required");
-    if (p.sell < 0 || p.reorder < 0) return fail("Price and re-order level cannot be negative");
-    const s = store.get();
-    if (!s.products.some((x) => x.id === id)) return fail("Product not found");
-    if (s.products.some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase()))
-      return fail("This product already exists");
-    store.set((x) => ({
-      ...x,
-      products: x.products.map((o) => (o.id === id ? { ...o, ...p, name } : o)),
-    }));
-    return { ok: true };
-  },
-  /** Only a product never sold/bought and with no stock can be deleted, so history stays intact. */
-  removeProduct(id: string, byId: string): R {
-    const denied = deletionCheck(byId);
-    if (denied) return fail(denied);
-    const s = store.get(),
-      p = s.products.find((x) => x.id === id);
-    if (!p) return fail("Product not found");
-    if (s.deals.some((d) => d.lines.some((l) => l.productId === id)))
-      return fail("Used in a sale or purchase — cannot delete");
-    if (p.qty > 0) return fail("Product still has stock — cannot delete");
-    store.set((x) => archiveRow(x, "products", id));
-    return { ok: true };
-  },
-
-  // ----- sales & purchases (stock moves here only) -----
-  async saveDeal(d: Omit<Deal, "id" | "payments">, idempotencyKey?: string): Promise<R> {
-    if (busy.has("deal")) return fail("Another sale or purchase is being saved, wait a moment");
-    if (!d.partyId) return fail(`Choose a ${d.kind === "Sale" ? "customer" : "vendor"}`);
-    if (
-      !d.lines.length ||
-      d.lines.some(
-        (l) =>
-          !l.productId || l.qty <= 0 || l.price < 0 || l.discount < 0 || !Number.isInteger(l.qty),
-      )
-    )
-      return fail("Each line needs an item, whole quantity and price");
-    const s = store.get();
-    if (d.kind === "Sale") {
-      const need = new Map<string, number>();
-      d.lines.forEach((l) => need.set(l.productId, (need.get(l.productId) ?? 0) + l.qty));
-      for (const [pid, q] of need) {
-        const p = s.products.find((x) => x.id === pid);
-        if (!p || p.qty < q)
-          return fail(`Not enough stock of ${p?.name ?? pid} (have ${p?.qty ?? 0})`);
-      }
-    }
-    const total = dealTotal(d);
-    if (!(d.paid >= 0) || d.paid > total) return fail("Paid amount cannot be more than the total");
-    const refused = d.paid > 0 ? postingError(d.date, d.paid) : entryDateError(d.date);
-    if (refused) return fail(refused);
-    const id = nextId(d.kind === "Sale" ? "SL" : "PU");
-    // Finance is written first: if it refuses, no sale or purchase is saved and no stock moves.
-    if (d.paid > 0) {
-      busy.add("deal");
-      let posted: R;
-      try {
-        posted = await ops.toFinance(
-          d.kind,
-          id,
-          d.paid,
-          d.account,
-          d.date,
-          idempotencyKey ?? crypto.randomUUID(),
-        );
-      } finally {
-        busy.delete("deal");
-      }
-      if (!posted.ok) return posted;
-    }
-    const sign = d.kind === "Sale" ? -1 : 1;
-    store.set((x) => ({
-      ...x,
-      products: x.products.map((p) => {
-        const q = d.lines.filter((l) => l.productId === p.id).reduce((a, l) => a + l.qty, 0);
-        if (!q) return p;
-        const buy =
-          d.kind === "Purchase" ? d.lines.find((l) => l.productId === p.id)!.price : p.buy;
-        return { ...p, qty: p.qty + sign * q, buy };
-      }),
-      deals: [
-        { ...d, id, payments: d.paid > 0 ? [{ date: d.date, amount: d.paid }] : [] },
-        ...x.deals,
-      ],
-    }));
-    log(d.byId, `${d.kind} saved · ৳${total}`, id);
-    return { ok: true, id };
-  },
-  async payDeal(id: string, amount: number, byId: string): Promise<R> {
-    const d = store.get().deals.find((x) => x.id === id);
-    if (!d) return fail("Not found");
-    if (!(amount > 0) || amount > dealDue(d)) return fail("Amount is more than what is due");
-    const refused = postingError(today(), amount);
-    if (refused) return fail(refused);
-    if (busy.has(`pay:${id}`)) return fail("This payment is already being saved");
-    // The key is fixed by the deal and its payment count, so a retry after a lost reply cannot pay twice.
-    busy.add(`pay:${id}`);
-    let posted: R;
-    try {
-      posted = await ops.toFinance(
-        d.kind,
-        id,
-        amount,
-        d.account,
-        today(),
-        `pay:${id}:${d.payments.length}`,
-      );
-    } finally {
-      busy.delete(`pay:${id}`);
-    }
-    if (!posted.ok) return posted;
-    store.set((s) => ({
-      ...s,
-      deals: s.deals.map((x) =>
-        x.id === id ? { ...x, payments: [...x.payments, { date: today(), amount }] } : x,
-      ),
-    }));
-    log(byId, `${d.kind === "Sale" ? "Payment received" : "Bill paid"} · ৳${amount}`, id);
-    return { ok: true };
-  },
-  /** Pending entry in Finance, written on the server. The server also checks the date and amount. */
-  toFinance(
-    kind: Deal["kind"],
-    ref: string,
-    amount: number,
-    account: Account,
-    date: string,
-    idempotencyKey: string,
-  ): Promise<R> {
-    if (kind === "Sale")
-      return submitServerIncome(
-        {
-          kind: "General",
-          date,
-          head: "Store Sale",
-          studentId: "",
-          qty: 1,
-          amount,
-          account,
-          campus: "Main Campus",
-          note: ref,
-          receivedBy: "Store",
-        },
-        idempotencyKey,
-      );
-    return submitServerExpense(
-      {
-        date,
-        head: "Store Purchase",
-        subHead: "",
-        type: "Stock purchase",
-        to: ref,
-        campus: "Main Campus",
-        account,
-        description: `Purchase ${ref}`,
-        amount,
-      },
-      idempotencyKey,
-    );
-  },
-
   // ----- procurement -----
-  addSupplier(p: Omit<Supplier, "id">, editId?: string): R {
-    if (!p.name.trim() || !isMobile(p.phone))
-      return fail("Supplier name and an 11-digit phone are required");
-    if (p.pocPhone && !isMobile(p.pocPhone)) return fail("POC phone must be 11 digits");
-    if (editId && !store.get().suppliers.some((x) => x.id === editId))
-      return fail("Record not found");
-    if (
-      store
-        .get()
-        .suppliers.some(
-          (x) => x.id !== editId && x.name.toLowerCase() === p.name.trim().toLowerCase(),
-        )
-    )
-      return fail("This supplier already exists");
-    if (editId) {
-      store.set((s) => ({
-        ...s,
-        suppliers: s.suppliers.map((x) => (x.id === editId ? { ...p, id: editId } : x)),
-      }));
-      return { ok: true, id: editId };
-    }
-    const id = nextId("SU");
-    store.set((s) => ({ ...s, suppliers: [...s.suppliers, { ...p, id }] }));
-    return { ok: true };
-  },
-  /** Suppliers quoted in a CS, PO or FR/SP stay for the audit trail. */
-  removeSupplier(id: string, byId: string): R {
-    const denied = deletionCheck(byId);
-    if (denied) return fail(denied);
-    const s = store.get();
-    if (
-      s.cs.some((c) => c.items.some((it) => it.quotes.some((q) => q.supplierId === id))) ||
-      s.pos.some((p) => p.supplierId === id) ||
-      s.frs.some((f) => f.lines.some((l) => l.supplierId === id))
-    )
-      return fail("Used in a CS, PO or payment — cannot delete");
-    store.set((x) => archiveRow(x, "suppliers", id));
-    return { ok: true };
-  },
   addRequisition(r: Omit<Requisition, "id" | "status" | "createdOn" | "checkedBy">): R {
     if (!r.requester.trim() || !r.location.trim())
       return fail("Requester and specific location are required");
