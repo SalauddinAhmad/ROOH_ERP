@@ -3,7 +3,6 @@
 // (guardian-login.server.ts, sms-otp.server.ts, guardian-delete.server.ts). This browser keeps only
 // copies of the lists for the screens.
 import { createBrowserStore } from "./browser-store";
-import { findStudentRec } from "./student-store";
 import { today } from "./dates";
 import {
   guardianSignInFn,
@@ -191,10 +190,4 @@ export const guardians = {
     await Promise.all([refreshGuardianDeletes(), refreshGuardians()]);
     return null;
   },
-};
-
-/** Called by the student app on every load: a closed or missing login ends the session. */
-export const canUsePortal = (studentId: string) => {
-  const l = store.get().logins.find((x) => x.studentId === studentId);
-  return !!l?.active && findStudentRec(studentId)?.status === "Active";
 };

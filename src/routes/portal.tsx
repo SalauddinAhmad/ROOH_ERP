@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { clearSession, useStudent } from "@/lib/session";
-import { guardianMeFn, guardianSignOutFn } from "@/lib/guardian-login.functions";
+import { guardianSignOutFn } from "@/lib/guardian-login.functions";
 import { feeSummary, fmtDate, taka } from "@/lib/portal-data";
 import { AppShell, type NavItem } from "@/components/app/AppShell";
 import { PortalStudentContext as Ctx } from "@/components/app/context";
@@ -59,40 +59,35 @@ const NAV: NavItem[] = [
 ];
 
 function PortalLayout() {
-  const student = useStudent();
+  const portal = useStudent();
+  const student = portal.status === "ok" ? portal.student : null;
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [popup, setPopup] = useState(false);
   const [ribbon, setRibbon] = useState(false);
-  // The server's answer on this portal session. Only "signed-out" ends the browser login;
-  // a database outage leaves the guardian signed in, the same as for staff.
-  const [serverChecked, setServerChecked] = useState(false);
+
+  // Only "signed-out" ends the browser login; a database outage leaves the guardian signed in.
+  useEffect(() => {
+    if (portal.status === "signed-out") clearSession();
+    if (portal.status === "signed-out" || portal.status === "no-login")
+      navigate({ to: "/", replace: true });
+  }, [portal.status, navigate]);
 
   useEffect(() => {
-    let live = true;
-    guardianMeFn()
-      .catch(() => ({ status: "error" as const }))
-      .then((r) => {
-        if (!live) return;
-        if (r.status === "signed-out") {
-          clearSession();
-          navigate({ to: "/", replace: true });
-          return;
-        }
-        setServerChecked(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, [navigate]);
-
-  useEffect(() => {
-    if (student === null) navigate({ to: "/", replace: true });
     if (student && feeSummary(student).due.length)
       setRibbon(!sessionStorage.getItem("fee-ribbon-" + student.id));
   }, [student, navigate]);
 
-  if (!student || !serverChecked)
+  if (portal.status === "unavailable")
+    return (
+      <div className="grid min-h-screen place-content-center gap-4 px-4 text-center text-muted-foreground">
+        <p role="alert">The school server could not be reached. Please try again.</p>
+        <Button variant="outline" onClick={portal.retry}>
+          Try again
+        </Button>
+      </div>
+    );
+  if (!student)
     return (
       <div className="grid min-h-screen place-items-center text-muted-foreground">Loading…</div>
     );

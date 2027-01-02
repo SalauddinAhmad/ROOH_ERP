@@ -130,22 +130,6 @@ async function issueGuardianCookie(studentId: string): Promise<void> {
   setCookie(GUARDIAN_COOKIE, token, guardianCookieOpts(GUARDIAN_SESSION_DAYS));
 }
 
-/** The portal asks who is signed in. "error" and "no-db" never end a session: only "signed-out" does. */
-export const guardianMeFn = createServerFn({ method: "GET" }).handler(async () => {
-  const { dbConfigured } = await import("./db/client.server");
-  if (!dbConfigured()) return { status: "no-db" as const };
-  const { guardianFromToken, GUARDIAN_COOKIE } = await import("./guardian-session.server");
-  try {
-    const g = await guardianFromToken(getCookie(GUARDIAN_COOKIE));
-    return g
-      ? { status: "ok" as const, studentId: g.studentId }
-      : { status: "signed-out" as const };
-  } catch (e) {
-    console.error("[guardian] session check failed", e);
-    return { status: "error" as const };
-  }
-});
-
 export const guardianSignOutFn = createServerFn({ method: "POST" }).handler(async () => {
   const { dbConfigured } = await import("./db/client.server");
   const { endGuardianSession, GUARDIAN_COOKIE } = await import("./guardian-session.server");

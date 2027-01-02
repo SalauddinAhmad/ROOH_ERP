@@ -278,11 +278,13 @@ export const useFees = store.use;
 export const getFees = store.get;
 
 // ---------- Money maths (one place, the server must use the same rules) ----------
+/** The records the maths reads. The guardian portal fills it from the server for one student. */
+export type FeeFacts = Pick<State, "invoices" | "payments" | "discounts">;
 /**
  * Discount on an invoice from approved financial aid for the same fee type. Only bills made on or
  * after the day the discount was approved get it; older bills, paid or not, keep their amount.
  */
-export function discountOn(inv: Invoice, s: State = store.get()) {
+export function discountOn(inv: Invoice, s: FeeFacts = store.get()) {
   return s.discounts
     .filter(
       (d) =>
@@ -294,21 +296,21 @@ export function discountOn(inv: Invoice, s: State = store.get()) {
     .reduce((a, d) => a + (d.mode === "%" ? Math.round((inv.amount * d.value) / 100) : d.value), 0);
 }
 /** Paid balances use approved collections only. The explicit false option includes reservations. */
-export function paidOn(invId: string, s: State = store.get(), approvedOnly = true) {
+export function paidOn(invId: string, s: FeeFacts = store.get(), approvedOnly = true) {
   return s.payments
     .filter((p) => (approvedOnly ? p.status === "Approved" : p.status !== "Rejected"))
     .flatMap((p) => p.lines)
     .filter((l) => l.invoiceId === invId)
     .reduce((a, l) => a + l.amount, 0);
 }
-export function pendingOn(invId: string, s: State = store.get()) {
+export function pendingOn(invId: string, s: FeeFacts = store.get()) {
   return s.payments
     .filter((p) => p.status === "Pending")
     .flatMap((p) => p.lines)
     .filter((l) => l.invoiceId === invId)
     .reduce((a, l) => a + l.amount, 0);
 }
-export function balanceOf(inv: Invoice, s: State = store.get()) {
+export function balanceOf(inv: Invoice, s: FeeFacts = store.get()) {
   const net = Math.max(0, inv.amount - discountOn(inv, s));
   const paid = paidOn(inv.id, s);
   const pending = pendingOn(inv.id, s);
@@ -339,7 +341,7 @@ export function studentDues(studentId: string, s: State = store.get()) {
   };
 }
 /** Guardian-app view of a student's forwarded fees (same maths as staff pages). */
-export function portalFeeItems(studentId: string, s: State = store.get()) {
+export function portalFeeItems(studentId: string, s: FeeFacts = store.get()) {
   const today = isoDate();
   return s.invoices
     .filter((i) => i.studentId === studentId)

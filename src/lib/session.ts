@@ -1,15 +1,13 @@
 // Who is signed in in this browser. Two kinds of staff login share these keys:
 // - server login: made and re-checked by the central database (auth.functions.ts), marked with STAFF_SERVER_KEY;
 // - browser login: kept only until every staff member has a server account.
-// The guardian/student portal login is still browser only.
-import { useEffect, useMemo, useState } from "react";
+// The guardian/student portal login is a server session (guardian-session.server.ts).
+import { useCallback, useEffect, useState } from "react";
 import type { Student } from "./portal-data";
 import type { Employee } from "./staff-data";
 import { getEmployee, hr, useHR } from "./hr-store";
-import { portalFeeItems, useFees } from "./fee-store";
-import { fullName, useStudents } from "./student-store";
-import { useGuardianAcademics } from "./academic-setup-client";
-import { canUsePortal, useGuardians } from "./guardian-store";
+import { guardianPortalFn } from "./portal.functions";
+import { portalStudent } from "./portal-client";
 import { getSettings, useSettings } from "./settings-store";
 import type { StaffIdentity } from "./auth.server";
 
@@ -109,70 +107,39 @@ function useStoredId(key: string): string | null | undefined {
   return id;
 }
 
+export type PortalState =
+  | { status: "loading" | "no-login" | "signed-out" | "unavailable" }
+  | { status: "ok"; student: Student };
+
 /**
- * The signed-in student, built live from the staff side's records (Student List,
- * Attendance, Class teacher, Fees). Undefined while loading, null when signed out.
+ * The signed-in student, read from the school server with the guardian session cookie. Nothing about
+ * the student is kept in or read from browser storage; the stored ID only says a guardian signed in
+ * here, so that signing out or a staff login in another tab closes this one.
  */
-export function useStudent(): Student | null | undefined {
+export function useStudent(): PortalState & { retry: () => void } {
   const id = useStoredId(KEY);
-  const all = useStudents((s) => s.students);
-  const logins = useGuardians((s) => s.logins);
-  // Also closes a portal that is already open when the office turns the login off.
-  // `all` and `logins` are what canUsePortal reads, so a change in either checks again.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const allowed = useMemo(() => !!id && canUsePortal(id), [id, all, logins]);
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<PortalState>({ status: "loading" });
   useEffect(() => {
-    if (id && !allowed && localStorage.getItem(KEY) === id) localStorage.removeItem(KEY);
-  }, [id, allowed]);
-  const school = useGuardianAcademics();
-  const fees = useFees((st) => st);
-  return useMemo(() => {
-    if (id === undefined) return undefined;
-    const r = allowed ? all.find((x) => x.id === id) : undefined;
-    if (!r) return null;
-    const mates = all
-      .filter(
-        (x) => x.status === "Active" && x.className === r.className && x.section === r.section,
-      )
-      .sort((a, b) => a.id.localeCompare(b.id));
-    const days = school?.studentId === r.id ? school.attendance : [];
-    const x = r.profile?.extra;
-    return {
-      id: r.id,
-      name: fullName(r),
-      className: r.className,
-      section: r.section,
-      roll: mates.findIndex((m) => m.id === r.id) + 1,
-      session: r.session,
-      campus: "",
-      house: r.house,
-      dob: r.dob,
-      gender: r.gender,
-      bloodGroup: x?.bloodGroup ?? "",
-      father: r.fatherName,
-      fatherPhone: r.fatherPhone,
-      mother: r.motherName,
-      motherPhone: r.motherPhone,
-      address: r.address,
-      classTeacher: school?.studentId === r.id ? school.classTeacher : "",
-      attendance: {
-        present: days.filter((d) => d.mark === "P").length,
-        absent: days.filter((d) => d.mark === "A").length,
-        late: days.filter((d) => d.mark === "L").length,
-      },
-      // Undefined until the server answers, so the portal does not report "nothing marked".
-      attendanceDays: school?.studentId === r.id ? days : undefined,
-      photo: r.photo,
-      placeOfBirth: r.profile?.placeOfBirth ?? "",
-      nationality: r.nationality,
-      religion: r.religion,
-      guardianName: x?.guardianName ?? "",
-      guardianPhone: x?.guardianPhone ?? "",
-      admittedOn: r.admittedOn,
-      fees: portalFeeItems(r.id, fees),
-      graceDays: fees.settings.graceDays,
-    } satisfies Student;
-  }, [id, allowed, all, school, fees]);
+    if (id === undefined) return;
+    if (!id) return setState({ status: "no-login" });
+    let live = true;
+    setState({ status: "loading" });
+    void guardianPortalFn()
+      .then((r): PortalState => {
+        if (r.status === "ok") return { status: "ok", student: portalStudent(r) };
+        return { status: r.status === "signed-out" ? "signed-out" : "unavailable" };
+      })
+      .catch((): PortalState => ({ status: "unavailable" }))
+      .then((next) => {
+        if (live) setState(next);
+      });
+    return () => {
+      live = false;
+    };
+  }, [id, attempt]);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  return { ...state, retry };
 }
 
 /**
