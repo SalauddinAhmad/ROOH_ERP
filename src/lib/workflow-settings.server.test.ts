@@ -37,6 +37,7 @@ const idOf = (r: { ok: boolean; id?: string }): string => r.id ?? "";
 const replayedOf = (r: object): boolean => (r as { replayed?: boolean }).replayed === true;
 
 let wf: typeof import("./workflow.server");
+let reads: typeof import("./workflow-reads.server");
 let st: typeof import("./settings.server");
 
 const q = async <T>(sql: string) => (await pg.query<T>(sql)).rows;
@@ -74,6 +75,7 @@ describe("workflow and settings on the server", () => {
       ('AS-4', 'EMP-104', 'CHAIRMAN', 'school', '2000-01-01', false, false, 'EMP-104'),
       ('AS-5', 'EMP-108', 'ADMIN_OFFICER', 'school', '2000-01-01', false, true, 'EMP-104')`);
     wf = await import("./workflow.server");
+    reads = await import("./workflow-reads.server");
     st = await import("./settings.server");
   });
 
@@ -537,6 +539,7 @@ describe("workflow and settings on the server", () => {
 
   it("a fee discount request is hidden from HR and other staff, old rows included", async () => {
     const hr = who("EMP-107", "Outsider", "hr_admin");
+    await pg.query(`INSERT INTO students (student_id, name) VALUES ('S-77', 'Test Student')`);
     const made = await wf.createRequest(
       {
         type: "discount",
@@ -548,7 +551,7 @@ describe("workflow and settings on the server", () => {
     const id = idOf(made);
     expect((await requestRow(id)).confidentiality).toBe("restricted_finance");
     const seenBy = async (viewer: StaffIdentity) =>
-      (await wf.listRequests(viewer)).some((r) => r.id === id);
+      (await reads.listRequests(viewer)).some((r) => r.id === id);
     expect(await seenBy(hr)).toBe(false);
     expect(await wf.readRequest(id, hr)).toEqual({ ok: false, message: "Not found" });
     expect(await seenBy(teacher)).toBe(true);

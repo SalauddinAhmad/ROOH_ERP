@@ -4,7 +4,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireStaff } from "./require-staff";
-import { REQUEST_TYPES } from "./workflow-rules";
+import { REQUEST_TYPES, SEVERITIES } from "./workflow-rules";
 
 const ID = z.string().min(1).max(80);
 const KEY = z.string().min(8).max(120);
@@ -63,8 +63,79 @@ export const readRequestFn = createServerFn({ method: "GET" })
 export const listRequestsFn = createServerFn({ method: "GET" })
   .middleware([requireStaff()])
   .handler(async ({ context }) => {
-    const { listRequests } = await import("./workflow.server");
+    const { listRequests } = await import("./workflow-reads.server");
     return listRequests(context.staff);
+  });
+
+export const workflowDataFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff()])
+  .handler(async ({ context }) => {
+    const { loadWorkflow } = await import("./workflow-reads.server");
+    return loadWorkflow(context.staff);
+  });
+
+export const workflowAuditFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff()])
+  .handler(async ({ context }) => {
+    const { listAudit } = await import("./workflow-reads.server");
+    return { me: context.staff.employeeId, rows: await listAudit(context.staff) };
+  });
+
+// POST: reading a case writes "opened" to the audit trail.
+export const safetyCasesFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .handler(async ({ context }) => {
+    const { listSafetyCases } = await import("./workflow-reads.server");
+    return { me: context.staff.employeeId, cases: await listSafetyCases(context.staff) };
+  });
+
+export const urgentAlertsFn = createServerFn({ method: "GET" })
+  .middleware([requireStaff()])
+  .handler(async ({ context }) => {
+    const { urgentAlerts } = await import("./workflow-reads.server");
+    return urgentAlerts(context.staff);
+  });
+
+export const markAlertsHeardFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .inputValidator((d: unknown) => z.object({ ids: z.array(ID).min(1).max(100) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { markAlertsHeard } = await import("./workflow-reads.server");
+    return markAlertsHeard(data.ids, context.staff);
+  });
+
+export const syncDailyTasksFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .handler(async ({ context }) => {
+    const { syncDailyTasks } = await import("./workflow-daily.server");
+    return syncDailyTasks(context.staff);
+  });
+
+export const markSeenFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .inputValidator((d: unknown) => z.object({ id: ID }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { markSeen } = await import("./workflow.server");
+    return markSeen(data.id, context.staff);
+  });
+
+export const updateSafetyCaseFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: ID,
+        action: TEXT,
+        severity: z.enum(SEVERITIES).optional(),
+        followUp: DAY.optional(),
+        close: z.boolean(),
+        idempotencyKey: KEY,
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { updateSafetyCase } = await import("./workflow.server");
+    return updateSafetyCase(data, context.staff);
   });
 
 export const startTaskFn = createServerFn({ method: "POST" })
@@ -123,6 +194,7 @@ export const addTemplateFn = createServerFn({ method: "POST" })
         evidenceType: z.string().min(1).max(40),
         evidenceRequired: z.boolean(),
         reviewerRole: ROLE.nullable().optional(),
+        idempotencyKey: KEY,
       })
       .parse(d),
   )
@@ -159,6 +231,7 @@ export const assignRoleFn = createServerFn({ method: "POST" })
         acting: z.boolean().optional(),
         dsl: z.boolean().optional(),
         scope: z.string().max(80).optional(),
+        idempotencyKey: KEY,
       })
       .parse(d),
   )

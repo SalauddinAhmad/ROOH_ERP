@@ -19,6 +19,7 @@ import { sql } from "drizzle-orm";
 import {
   ACK_STATUSES,
   APPROVAL_STATUSES,
+  AUTO_CHECKS,
   CONFIDENTIALITIES,
   EVIDENCE_TYPES,
   PRIORITIES,
@@ -2382,12 +2383,18 @@ export const wfTemplates = pgTable(
     evidenceRequired: boolean("evidence_required").notNull().default(true),
     reviewerRole: text("reviewer_role"),
     retired: boolean("retired").notNull().default(false),
+    /** The module record that completes this task by itself: attendance or class diary. */
+    autoCheck: text("auto_check"),
     createdBy: text("created_by")
       .notNull()
       .references(() => employees.employeeId),
     ...stamps,
   },
   (t) => [
+    check(
+      "wf_templates_auto_ck",
+      sql`${t.autoCheck} is null or ${t.autoCheck} in (${inList(AUTO_CHECKS)})`,
+    ),
     check("wf_templates_role_ck", sql`${t.role} in (${inList(WF_ROLE_CODES)})`),
     check("wf_templates_frequency_ck", sql`${t.frequency} in ('daily','weekly')`),
     check("wf_templates_evidence_ck", sql`${t.evidenceType} in (${inList(EVIDENCE_TYPES)})`),
@@ -2507,7 +2514,12 @@ export const wfTasks = pgTable(
       sql`${t.confidentiality} in (${inList(CONFIDENTIALITIES)})`,
     ),
     check("wf_tasks_evidence_ck", sql`${t.evidenceType} in (${inList(EVIDENCE_TYPES)})`),
-    check("wf_tasks_source_ck", sql`${t.source} in ('template','request')`),
+    check("wf_tasks_source_ck", sql`${t.source} in ('template','request','auto')`),
+    // One task per template and date, however many times the day's tasks are generated.
+    uniqueIndex("wf_tasks_template_day_uq")
+      .on(t.templateId, t.dueOn)
+      .where(sql`${t.templateId} is not null`),
+    index("wf_tasks_assignee_idx").on(t.assigneeId, t.dueOn),
     // Maker ≠ checker: the assignee never approves their own task.
     check(
       "wf_tasks_maker_checker_ck",
@@ -2526,9 +2538,8 @@ export const wfEvidence = pgTable(
       .references(() => wfTasks.id),
     type: text("type").notNull(),
     value: text("value").notNull(),
-    byId: text("by_id")
-      .notNull()
-      .references(() => employees.employeeId),
+    /** Null when the school server completed the task from another module's record. */
+    byId: text("by_id").references(() => employees.employeeId),
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
     fingerprint: text("fingerprint").notNull(),
     idempotencyKey: text("idempotency_key").notNull().unique(),
@@ -2549,9 +2560,8 @@ export const wfAudit = pgTable(
     field: text("field").notNull(),
     oldValue: text("old_value").notNull().default(""),
     newValue: text("new_value").notNull().default(""),
-    byId: text("by_id")
-      .notNull()
-      .references(() => employees.employeeId),
+    /** Null when the school server completed the task from another module's record. */
+    byId: text("by_id").references(() => employees.employeeId),
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
     reason: text("reason"),
   },
@@ -2562,6 +2572,21 @@ export const wfAudit = pgTable(
  * Idempotency keys for settings writes that can be retried. The same key with the same payload
  * fingerprint returns the stored result; a different payload under the same key is refused.
  */
+/** Which urgent alerts a person has already been shown, so each one sounds once. */
+export const wfNoticeReads = pgTable(
+  "wf_notice_reads",
+  {
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => employees.employeeId),
+    requestId: text("request_id")
+      .notNull()
+      .references(() => wfRequests.id),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.employeeId, t.requestId] })],
+);
+
 export const stWriteKeys = pgTable("st_write_keys", {
   key: text("key").primaryKey(),
   scope: text("scope").notNull(),

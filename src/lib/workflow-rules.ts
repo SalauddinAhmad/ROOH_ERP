@@ -1,23 +1,33 @@
-// Pure workflow rules (Batch 4). No database, no I/O: the server (workflow.server.ts) calls these
-// inside its transaction, and the DB CHECKs repeat the enum lists below. Keep the role list in step
-// with ROLES in workflow-store.ts (the browser demo copy).
+// Pure workflow rules (Batch 4). No database, no I/O: the server (workflow*.server.ts) calls these
+// inside its transaction, the DB CHECKs repeat the enum lists below, and the screens use the same
+// read-only selectors on what the server sent.
 
 export const WF_ROLES = [
-  { code: "CHAIRMAN", reportsTo: null },
-  { code: "PRINCIPAL", reportsTo: "CHAIRMAN" },
-  { code: "SECTION_HEAD", reportsTo: "PRINCIPAL" },
-  { code: "HEAD_OF_HIFZ", reportsTo: "PRINCIPAL" },
-  { code: "RESIDENTIAL_SUPERVISOR", reportsTo: "PRINCIPAL" },
-  { code: "ADMIN_OFFICER", reportsTo: "PRINCIPAL" },
-  { code: "ACCOUNTS_OFFICER", reportsTo: "PRINCIPAL" },
-  { code: "PARENT_SERVICE_LEAD", reportsTo: "PRINCIPAL" },
-  { code: "CLASS_TEACHER", reportsTo: "SECTION_HEAD" },
-  { code: "SUBJECT_TEACHER", reportsTo: "SECTION_HEAD" },
-  { code: "HIFZ_TEACHER", reportsTo: "HEAD_OF_HIFZ" },
-  { code: "QUALITY_REVIEWER", reportsTo: "CHAIRMAN" },
+  { code: "CHAIRMAN", name: "Chairman", reportsTo: null },
+  { code: "PRINCIPAL", name: "Principal", reportsTo: "CHAIRMAN" },
+  { code: "SECTION_HEAD", name: "Section Head", reportsTo: "PRINCIPAL" },
+  { code: "HEAD_OF_HIFZ", name: "Head of Hifz", reportsTo: "PRINCIPAL" },
+  { code: "RESIDENTIAL_SUPERVISOR", name: "Residential Supervisor", reportsTo: "PRINCIPAL" },
+  { code: "ADMIN_OFFICER", name: "Admin Officer", reportsTo: "PRINCIPAL" },
+  { code: "ACCOUNTS_OFFICER", name: "Accounts Officer", reportsTo: "PRINCIPAL" },
+  { code: "PARENT_SERVICE_LEAD", name: "Parent Service Lead", reportsTo: "PRINCIPAL" },
+  { code: "CLASS_TEACHER", name: "Class Teacher", reportsTo: "SECTION_HEAD" },
+  { code: "SUBJECT_TEACHER", name: "Subject Teacher", reportsTo: "SECTION_HEAD" },
+  { code: "HIFZ_TEACHER", name: "Hifz Teacher", reportsTo: "HEAD_OF_HIFZ" },
+  { code: "QUALITY_REVIEWER", name: "Quality Reviewer", reportsTo: "CHAIRMAN" },
 ] as const;
 export type WfRole = (typeof WF_ROLES)[number]["code"];
 export const WF_ROLE_CODES: readonly string[] = WF_ROLES.map((r) => r.code);
+export const roleName = (code: string) => WF_ROLES.find((r) => r.code === code)?.name ?? code;
+
+/** The app super_admin may fill only these two posts, so an empty school can be set up. */
+export const BOOTSTRAP_ROLES: readonly string[] = ["CHAIRMAN", "PRINCIPAL"];
+
+/** Which posts this person may assign or end: the Chairman and Principal all, the owner login two. */
+export function assignableRoles(roles: readonly string[], appRole: string): readonly string[] {
+  if (roles.includes("CHAIRMAN") || roles.includes("PRINCIPAL")) return WF_ROLE_CODES;
+  return appRole === "super_admin" ? BOOTSTRAP_ROLES : [];
+}
 
 export const TASK_STATUSES = [
   "open",
@@ -138,6 +148,7 @@ export function approverFor(
 export const FINANCE_APP_ROLES = ["super_admin", "head_accountant", "accountant"] as const;
 
 export interface RequestVisibility {
+  type?: string;
   confidentiality: string;
   requesterId: string;
   approverRole: string | null;
@@ -163,7 +174,8 @@ export function canSeeRequest(r: RequestVisibility, viewer: Viewer): boolean {
   const mine = r.requesterId === viewer.empId;
   const approves = !!r.approverRole && viewer.roles.includes(r.approverRole);
   const chairman = viewer.roles.includes("CHAIRMAN");
-  switch (r.confidentiality) {
+  // A discount names a student's fee concession, also one saved before it was marked restricted.
+  switch (r.type === "discount" ? "restricted_finance" : r.confidentiality) {
     case "normal":
       return true;
     case "restricted_hr":
@@ -184,4 +196,256 @@ export function canSeeRequest(r: RequestVisibility, viewer: Viewer): boolean {
     default:
       return false;
   }
+}
+
+// ---------- shapes the server sends ----------
+
+/** Tasks that finish themselves when the record already exists in another module. */
+export const AUTO_CHECKS = ["student_attendance", "diary"] as const;
+export type AutoCheck = (typeof AUTO_CHECKS)[number];
+export const AUTO_LABEL: Record<AutoCheck, string> = {
+  student_attendance: "attendance",
+  diary: "class diary",
+};
+export const SEVERITIES = ["Low", "Medium", "High", "Immediate danger"] as const;
+
+/** The standard routine tasks. They are added once; a retired one stays retired. */
+export const SEED_TEMPLATES = [
+  {
+    id: "TT-1",
+    role: "CLASS_TEACHER",
+    name: "Confirm student attendance",
+    expected: "Attendance recorded for the class before 1st period ends",
+    evidenceType: "linked_record",
+    evidenceRequired: false,
+    reviewerRole: null,
+    autoCheck: "student_attendance",
+  },
+  {
+    id: "TT-2",
+    role: "CLASS_TEACHER",
+    name: "Update guardian diary",
+    expected: "Diary note written for today's class",
+    evidenceType: "note",
+    evidenceRequired: true,
+    reviewerRole: "SECTION_HEAD",
+    autoCheck: "diary",
+  },
+  {
+    id: "TT-3",
+    role: "ADMIN_OFFICER",
+    name: "Check staff attendance & substitutes",
+    expected: "Late/absent list checked and substitutes arranged",
+    evidenceType: "number",
+    evidenceRequired: true,
+    reviewerRole: "PRINCIPAL",
+    autoCheck: null,
+  },
+  {
+    id: "TT-4",
+    role: "ACCOUNTS_OFFICER",
+    name: "Daily cash reconciliation",
+    expected: "Cash book matches the day's receipts",
+    evidenceType: "number",
+    evidenceRequired: true,
+    reviewerRole: "PRINCIPAL",
+    autoCheck: null,
+  },
+  {
+    id: "TT-5",
+    role: "PRINCIPAL",
+    name: "Walk-through & classroom observation",
+    expected: "At least one class observed with a short note",
+    evidenceType: "note",
+    evidenceRequired: true,
+    reviewerRole: null,
+    autoCheck: null,
+  },
+] as const;
+
+/** Weekly tasks fall on Sunday. `day` is YYYY-MM-DD. */
+export const runsOn = (frequency: string, day: string) =>
+  frequency !== "weekly" || new Date(`${day}T00:00:00Z`).getUTCDay() === 0;
+
+export interface WfAssignmentView {
+  id: string;
+  empId: string;
+  role: string;
+  scope: string;
+  startsOn: string;
+  endsOn: string | null;
+  acting: boolean;
+  dsl: boolean;
+}
+export interface WfTemplateView {
+  id: string;
+  role: string;
+  name: string;
+  expected: string;
+  frequency: string;
+  evidenceType: string;
+  evidenceRequired: boolean;
+  reviewerRole: string | null;
+  autoCheck: string | null;
+  retired: boolean;
+}
+export interface WfTaskView {
+  id: string;
+  requestId: string | null;
+  title: string;
+  expected: string;
+  role: string;
+  assigneeId: string;
+  dueOn: string;
+  priority: string;
+  confidentiality: string;
+  status: string;
+  note: string;
+  blockedReason: string | null;
+  blockedTold: string | null;
+  blockedSince: string | null;
+  reviewerRole: string | null;
+  reviewComment: string | null;
+  evidenceType: string;
+  evidenceRequired: boolean;
+  source: string;
+  evidence: { value: string; at: string }[];
+}
+export interface WfRequestView {
+  id: string;
+  type: string;
+  title: string;
+  /** Empty for child-safety cases: their details are read only through the safeguarding list. */
+  payload: Record<string, string>;
+  requesterId: string;
+  priority: string;
+  confidentiality: string;
+  approverRole: string | null;
+  approvalStatus: string;
+  ackToRole: string | null;
+  ackStatus: string;
+  closed: boolean;
+  createdAt: string;
+}
+export interface WfAuditView {
+  id: number;
+  entity: string;
+  entityId: string;
+  field: string;
+  oldValue: string;
+  newValue: string;
+  /** Employee ID, or "system" for an automatic completion. */
+  by: string;
+  at: string;
+  reason: string;
+}
+export interface WorkflowData {
+  me: string;
+  today: string;
+  roles: string[];
+  dsl: boolean;
+  /** Sees the school's tasks: Chairman, Principal, Quality Reviewer or the owner login. */
+  overseer: boolean;
+  canAssign: string[];
+  canEditTemplates: boolean;
+  openIncidents: number;
+  assignments: WfAssignmentView[];
+  templates: WfTemplateView[];
+  tasks: WfTaskView[];
+  requests: WfRequestView[];
+}
+export interface UrgentAlert {
+  id: string;
+  text: string;
+}
+
+// ---------- read-only selectors for the screens ----------
+
+export const isActiveOn = (a: { startsOn: string; endsOn: string | null }, day: string) =>
+  a.startsOn <= day && (!a.endsOn || a.endsOn >= day);
+const holdersOn = (assignments: WfAssignmentView[], day: string) =>
+  new Set(assignments.filter((a) => isActiveOn(a, day)).map((a) => a.role));
+
+export const isOverdue = (t: Pick<WfTaskView, "dueOn" | "status">, day: string) =>
+  t.dueOn < day && !["submitted", "verified", "cancelled"].includes(t.status);
+const isDone = (t: WfTaskView) =>
+  t.status === "verified" || (t.status === "submitted" && !t.reviewerRole);
+
+/** Tasks a reviewer should look at (own roles, plus vacant reviewer roles that roll up to them). */
+export function reviewQueue(data: WorkflowData): WfTaskView[] {
+  const holders = holdersOn(data.assignments, data.today);
+  return data.tasks.filter(
+    (t) =>
+      t.status === "submitted" &&
+      !!t.reviewerRole &&
+      t.assigneeId !== data.me &&
+      (data.roles.includes(t.reviewerRole) ||
+        (!holders.has(t.reviewerRole) &&
+          data.roles.includes(managerRoleOf(t.role, holders) ?? "CHAIRMAN"))),
+  );
+}
+
+export function chairmanView(data: WorkflowData, now: number = Date.now()) {
+  const urgent = [
+    ...data.requests
+      .filter(
+        (r) =>
+          r.priority === "urgent" &&
+          !r.closed &&
+          r.ackStatus !== "acknowledged" &&
+          (r.approvalStatus === "none" || r.approvalStatus === "pending"),
+      )
+      .map((r) => ({ id: r.id, text: r.title, at: r.createdAt })),
+    ...data.tasks
+      .filter(
+        (t) =>
+          t.status === "blocked" &&
+          t.blockedSince &&
+          now - Date.parse(t.blockedSince) > 24 * 3600e3 &&
+          t.confidentiality === "normal",
+      )
+      .map((t) => ({ id: t.id, text: `Blocked over 24h: ${t.title}`, at: t.blockedSince! })),
+  ];
+  const decisions = data.requests
+    .filter(
+      (r) =>
+        r.approvalStatus === "pending" &&
+        !!r.approverRole &&
+        data.roles.includes(r.approverRole) &&
+        r.requesterId !== data.me,
+    )
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const acks = data.requests.filter(
+    (r) => r.ackToRole && r.ackStatus !== "acknowledged" && data.roles.includes(r.ackToRole),
+  );
+  return { urgent, decisions, acks };
+}
+
+export function executionStats(tasks: WfTaskView[], from: string, to: string, day: string) {
+  const ts = tasks.filter(
+    (t) =>
+      t.dueOn >= from &&
+      t.dueOn <= to &&
+      t.status !== "cancelled" &&
+      t.confidentiality === "normal",
+  );
+  const done = ts.filter(isDone).length;
+  return {
+    total: ts.length,
+    done,
+    pct: ts.length ? Math.round((done / ts.length) * 100) : 0,
+    overdue: ts.filter((t) => isOverdue(t, day)).length,
+    blocked: ts.filter((t) => t.status === "blocked").length,
+  };
+}
+
+/** Days since `iso`, not counting Fridays. */
+export function workingDaysSince(iso: string, now: Date = new Date()): number {
+  let d = new Date(iso);
+  let count = 0;
+  while (d < now) {
+    d = new Date(d.getTime() + 864e5);
+    if (d.getDay() !== 5 && d <= now) count++;
+  }
+  return count;
 }

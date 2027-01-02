@@ -5,11 +5,13 @@
 // approver must hold the role and must not be the requester or the assignee (also a DB CHECK).
 // Restricted records are filtered here, not in the browser. Callers must already be signed in
 // (workflow.functions.ts).
-import { and, desc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import {
   auditLog,
   employees,
+  stWriteKeys,
+  students,
   wfAssignments,
   wfAudit,
   wfEvidence,
@@ -22,46 +24,35 @@ import { addDays, today } from "./dates";
 import { fingerprintOf } from "./ops.server";
 import {
   approverFor,
+  assignableRoles,
   canSeeRequest,
   EVIDENCE_TYPES,
   FINANCE_APP_ROLES,
   managerRoleOf,
   REQUEST_TYPES,
+  SEVERITIES,
   submitProblem,
   WARNING_LOOKBACK_DAYS,
   WF_ROLE_CODES,
   type RequestType,
   type Viewer,
+  type WfRequestView,
 } from "./workflow-rules";
 
 export type WfResult =
   | { ok: true; id?: string; replayed?: boolean; taskIds?: string[] }
   | { ok: false; message: string };
 export type WfRead = { ok: true; request: WfRequestView } | { ok: false; message: string };
-export interface WfRequestView {
-  id: string;
-  type: string;
-  title: string;
-  payload: Record<string, string>;
-  requesterId: string;
-  priority: string;
-  confidentiality: string;
-  approverRole: string | null;
-  approvalStatus: string;
-  ackToRole: string | null;
-  ackStatus: string;
-  createdAt: string;
-}
-
-type Tx = Parameters<Parameters<ReturnType<typeof getDb>["db"]["transaction"]>[0]>[0];
+export type { WfRequestView };
+export type Tx = Parameters<Parameters<ReturnType<typeof getDb>["db"]["transaction"]>[0]>[0];
 type NewTask = Omit<typeof wfTasks.$inferInsert, "id" | "createdBy" | "requestId" | "source">;
 const fail = (message: string): WfResult => ({ ok: false, message });
-const newId = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
+export const newId = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CLOSED_TASK: readonly string[] = ["submitted", "verified", "cancelled"];
 
 /** Serialises every write that carries the same key or touches the same row. */
-async function lockKey(tx: Tx, scope: string, key: string) {
+export async function lockKey(tx: Tx, scope: string, key: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`wf:${scope}:${key}`}))`);
 }
 
@@ -77,7 +68,7 @@ function replayOf(
 }
 
 /** The signed-in employee must still have an active login. Returns their Employee ID or null. */
-async function actorOf(tx: Tx, identity: StaffIdentity): Promise<string | null> {
+export async function actorOf(tx: Tx, identity: StaffIdentity): Promise<string | null> {
   const [row] = await tx
     .select({ loginActive: employees.loginActive })
     .from(employees)
@@ -85,20 +76,20 @@ async function actorOf(tx: Tx, identity: StaffIdentity): Promise<string | null> 
   return row?.loginActive ? identity.employeeId : null;
 }
 
-const activeOn = (day: string) =>
+export const activeOn = (day: string) =>
   and(
     lte(wfAssignments.startsOn, day),
     or(isNull(wfAssignments.endsOn), gte(wfAssignments.endsOn, day)),
   );
 
-interface Snapshot {
+export interface Snapshot {
   viewer: Viewer;
   holders: Set<string>;
   holderOf(role: string): string | undefined;
 }
 
 /** Who holds which workflow role today. Vacant roles roll up through managerRoleOf. */
-async function snapshot(tx: Tx, empId: string, day = today()): Promise<Snapshot> {
+export async function snapshot(tx: Tx, empId: string, day = today()): Promise<Snapshot> {
   const rows = await tx
     .select({
       employeeId: wfAssignments.employeeId,
@@ -106,7 +97,9 @@ async function snapshot(tx: Tx, empId: string, day = today()): Promise<Snapshot>
       dsl: wfAssignments.dsl,
     })
     .from(wfAssignments)
-    .where(activeOn(day));
+    .where(activeOn(day))
+    // The permanent holder comes before acting cover, the older assignment first.
+    .orderBy(asc(wfAssignments.acting), asc(wfAssignments.createdAt), asc(wfAssignments.id));
   const mine = rows.filter((r) => r.employeeId === empId);
   const [emp] = await tx
     .select({ role: employees.role })
@@ -125,9 +118,9 @@ async function snapshot(tx: Tx, empId: string, day = today()): Promise<Snapshot>
 }
 
 /** One audit row per changed field, plus one audit_log row for the action. */
-async function fieldLog(
+export async function fieldLog(
   tx: Tx,
-  byId: string,
+  byId: string | null,
   entityId: string,
   entity: string,
   changes: { field: string; oldValue?: string; newValue?: string; reason?: string | undefined }[],
@@ -146,7 +139,7 @@ async function fieldLog(
   );
 }
 
-async function auditLine(
+export async function auditLine(
   tx: Tx,
   actorId: string,
   action: string,
@@ -161,7 +154,7 @@ async function requestRow(tx: Tx, id: string) {
   return row;
 }
 
-function viewOf(r: typeof wfRequests.$inferSelect): WfRequestView {
+export function viewOf(r: typeof wfRequests.$inferSelect): WfRequestView {
   return {
     id: r.id,
     type: r.type,
@@ -174,8 +167,35 @@ function viewOf(r: typeof wfRequests.$inferSelect): WfRequestView {
     approvalStatus: r.approvalStatus,
     ackToRole: r.ackToRole,
     ackStatus: r.ackStatus,
+    closed: r.closed,
     createdAt: r.createdAt.toISOString(),
   };
+}
+
+/**
+ * Runs a write once per request key. A retry returns the first result; the same key with other
+ * details is refused. The key is locked before it is looked up.
+ */
+async function once(
+  tx: Tx,
+  scope: string,
+  key: string | undefined,
+  details: unknown,
+  run: () => Promise<WfResult>,
+): Promise<WfResult> {
+  if (!key) return run();
+  const fingerprint = fingerprintOf(details);
+  await lockKey(tx, "write", key);
+  const [prior] = await tx
+    .select({ fingerprint: stWriteKeys.fingerprint, id: stWriteKeys.resultId })
+    .from(stWriteKeys)
+    .where(eq(stWriteKeys.key, key));
+  const replay = replayOf(prior, fingerprint);
+  if (replay) return replay;
+  const done = await run();
+  if (done.ok)
+    await tx.insert(stWriteKeys).values({ key, scope, fingerprint, resultId: done.id ?? "" });
+  return done;
 }
 
 // ---------- requests ----------
@@ -221,6 +241,13 @@ export async function createRequest(
     if (input.type === "purchase" || input.type === "leave" || input.type === "discount") {
       const decided = approverFor(input.type, payload, requesterRole, snap.holders, 0);
       if ("problem" in decided) return fail(decided.problem);
+      if (input.type === "discount") {
+        const [student] = await tx
+          .select({ id: students.studentId })
+          .from(students)
+          .where(eq(students.studentId, payload["studentId"] ?? ""));
+        if (!student) return fail("Student ID not found");
+      }
       const title =
         input.type === "purchase"
           ? `Purchase: ${payload["item"]}${payload["qty"] ? ` (${payload["qty"]})` : ""}`
@@ -349,19 +376,20 @@ export async function createRequest(
       // incident: child-safety concern. Restricted; the accused never sees it; the Chairman acknowledges.
       if (!payload["details"]) return fail("Describe the concern");
       const accused = (payload["accusedId"] ?? "").toUpperCase();
-      const [accusedDsl] = accused
+      // A concern about the safeguarding lead or the Principal goes to the Chairman.
+      const [accusedReviewer] = accused
         ? await tx
             .select({ id: wfAssignments.id })
             .from(wfAssignments)
             .where(
               and(
                 eq(wfAssignments.employeeId, accused),
-                eq(wfAssignments.dsl, true),
+                or(eq(wfAssignments.dsl, true), eq(wfAssignments.role, "PRINCIPAL")),
                 activeOn(day),
               ),
             )
         : [];
-      const role = accusedDsl ? "CHAIRMAN" : "PRINCIPAL";
+      const role = accusedReviewer ? "CHAIRMAN" : "PRINCIPAL";
       row = {
         type: input.type,
         title: "Child-safety concern",
@@ -514,22 +542,6 @@ export async function readRequest(id: string, identity: StaffIdentity): Promise<
   });
 }
 
-/** Requests the viewer may see, newest first. Visibility is applied before the list is returned. */
-export async function listRequests(identity: StaffIdentity, limit = 200): Promise<WfRequestView[]> {
-  const { db } = getDb();
-  return db.transaction(async (tx) => {
-    const empId = await actorOf(tx, identity);
-    if (!empId) return [];
-    const snap = await snapshot(tx, empId);
-    const rows = await tx
-      .select()
-      .from(wfRequests)
-      .orderBy(desc(wfRequests.createdAt))
-      .limit(limit);
-    return rows.map(viewOf).filter((r) => canSeeRequest(r, snap.viewer));
-  });
-}
-
 // ---------- tasks ----------
 
 async function taskRow(tx: Tx, id: string) {
@@ -537,14 +549,15 @@ async function taskRow(tx: Tx, id: string) {
   return row;
 }
 
-/** A task the viewer may act on: its assignee, or anyone who may see its restricted request. */
+/** A task the viewer may act on: its assignee, any normal task, or the Chairman on a case they may see. */
 async function canSeeTask(
   tx: Tx,
   t: typeof wfTasks.$inferSelect,
   viewer: Viewer,
 ): Promise<boolean> {
   if (t.assigneeId === viewer.empId) return true;
-  if (!t.requestId) return t.confidentiality === "normal";
+  if (t.confidentiality === "normal") return true;
+  if (!t.requestId || !viewer.roles.includes("CHAIRMAN")) return false;
   const [r] = await tx.select().from(wfRequests).where(eq(wfRequests.id, t.requestId));
   return !!r && canSeeRequest(viewOf(r), viewer);
 }
@@ -571,6 +584,7 @@ export async function startTask(id: string, identity: StaffIdentity): Promise<Wf
     await fieldLog(tx, empId, id, "Task", [
       { field: "task_status", oldValue: t.taskStatus, newValue: "in_progress" },
     ]);
+    await auditLine(tx, empId, "workflow.task_started", id, {});
     return { ok: true, id };
   });
 }
@@ -595,7 +609,8 @@ export async function blockTask(
         taskStatus: "blocked",
         blockedReason: input.reason.trim(),
         blockedTold: input.told.trim(),
-        blockedSince: new Date(),
+        // Blocking again keeps the first time, so "blocked over 24h" is not reset.
+        blockedSince: t.blockedSince ?? new Date(),
       })
       .where(eq(wfTasks.id, input.id));
     await fieldLog(tx, empId, input.id, "Task", [
@@ -606,6 +621,7 @@ export async function blockTask(
         reason: input.reason.trim(),
       },
     ]);
+    await auditLine(tx, empId, "workflow.task_blocked", input.id, {});
     return { ok: true, id: input.id };
   });
 }
@@ -664,6 +680,7 @@ export async function submitTask(
     await fieldLog(tx, empId, input.id, "Task", [
       { field: "task_status", oldValue: t.taskStatus, newValue: "submitted" },
     ]);
+    await auditLine(tx, empId, "workflow.task_submitted", input.id, {});
     return { ok: true, id: input.id };
   });
 }
@@ -708,6 +725,7 @@ export async function reviewTask(
         reason: comment ?? undefined,
       },
     ]);
+    await auditLine(tx, empId, "workflow.task_reviewed", input.id, {});
     return { ok: true, id: input.id };
   });
 }
@@ -727,11 +745,12 @@ export async function acknowledgeTask(id: string, identity: StaffIdentity): Prom
     await fieldLog(tx, empId, id, "Task", [
       { field: "ack_status", oldValue: t.ackStatus, newValue: "acknowledged" },
     ]);
+    await auditLine(tx, empId, "workflow.task_acknowledged", id, {});
     return { ok: true, id };
   });
 }
 
-// ---------- templates and assignments (Chairman or Principal) ----------
+// ---------- templates (Chairman or Principal) ----------
 
 async function requireTopRole(tx: Tx, identity: StaffIdentity): Promise<string | Error> {
   const empId = await actorOf(tx, identity);
@@ -750,6 +769,7 @@ export interface TemplateInput {
   evidenceType: string;
   evidenceRequired: boolean;
   reviewerRole?: string | null | undefined;
+  idempotencyKey?: string | undefined;
 }
 
 export async function addTemplate(
@@ -767,21 +787,26 @@ export async function addTemplate(
   return db.transaction(async (tx) => {
     const actor = await requireTopRole(tx, identity);
     if (actor instanceof Error) return fail(actor.message);
-    const id = newId("TP");
-    await tx.insert(wfTemplates).values({
-      id,
-      role: input.role,
-      name: input.name.trim(),
-      expected: input.expected.trim(),
-      frequency: input.frequency,
-      evidenceType: input.evidenceType,
-      evidenceRequired: input.evidenceRequired,
-      reviewerRole: input.reviewerRole ?? null,
-      createdBy: actor,
+    const { idempotencyKey, ...details } = input;
+    return once(tx, "wf.template", idempotencyKey, details, async () => {
+      const id = newId("TP");
+      await tx.insert(wfTemplates).values({
+        id,
+        role: input.role,
+        name: input.name.trim(),
+        expected: input.expected.trim(),
+        frequency: input.frequency,
+        evidenceType: input.evidenceType,
+        evidenceRequired: input.evidenceType !== "none" && input.evidenceRequired,
+        reviewerRole: input.reviewerRole ?? null,
+        createdBy: actor,
+      });
+      await fieldLog(tx, actor, id, "Template", [
+        { field: "created", newValue: input.name.trim() },
+      ]);
+      await auditLine(tx, actor, "workflow.template_added", id, { role: input.role });
+      return { ok: true, id };
     });
-    await fieldLog(tx, actor, id, "Template", [{ field: "created", newValue: input.name.trim() }]);
-    await auditLine(tx, actor, "workflow.template_added", id, { role: input.role });
-    return { ok: true, id };
   });
 }
 
@@ -828,6 +853,13 @@ export async function createTaskFromTemplate(
     const assignee = await snapshot(tx, input.assigneeId, input.dueOn);
     if (!assignee.viewer.roles.includes(tpl.role))
       return fail("The assignee does not hold this role on the due date");
+    // The same lock the daily generation takes: one task per template and date.
+    await lockKey(tx, "tasks", "daily");
+    const [taken] = await tx
+      .select({ id: wfTasks.id })
+      .from(wfTasks)
+      .where(and(eq(wfTasks.templateId, tpl.id), eq(wfTasks.dueOn, input.dueOn)));
+    if (taken) return fail("This task is already assigned for that date");
     const id = newId("TK");
     await tx.insert(wfTasks).values({
       id,
@@ -852,6 +884,26 @@ export async function createTaskFromTemplate(
   });
 }
 
+// ---------- assignments ----------
+
+/** The actor, when they may assign or end this post (see assignableRoles). */
+async function requirePostAdmin(
+  tx: Tx,
+  identity: StaffIdentity,
+  role: string,
+): Promise<string | Error> {
+  const empId = await actorOf(tx, identity);
+  if (!empId) return new Error("You cannot do this");
+  const snap = await snapshot(tx, empId);
+  const [emp] = await tx
+    .select({ role: employees.role })
+    .from(employees)
+    .where(eq(employees.employeeId, empId));
+  if (!assignableRoles(snap.viewer.roles, emp?.role ?? "").includes(role))
+    return new Error("Only the Chairman or Principal can assign or end this post");
+  return empId;
+}
+
 export interface AssignRoleInput {
   empId: string;
   role: string;
@@ -860,6 +912,7 @@ export interface AssignRoleInput {
   acting?: boolean | undefined;
   dsl?: boolean | undefined;
   scope?: string | undefined;
+  idempotencyKey?: string | undefined;
 }
 
 /** Gives a person a workflow role. One permanent holder per role and scope; acting cover is extra. */
@@ -871,52 +924,102 @@ export async function assignRole(
   if (!DAY_RE.test(input.startsOn)) return fail("Choose the start date");
   if (input.endsOn && (!DAY_RE.test(input.endsOn) || input.endsOn < input.startsOn))
     return fail("End date must be on or after the start date");
+  const empId = input.empId.trim().toUpperCase();
+  const typed = input.scope?.trim() ?? "";
+  // "school" and blank are the same scope, whatever the capitals.
+  const scope = !typed || typed.toLowerCase() === "school" ? "school" : typed;
   const { db } = getDb();
   return db.transaction(async (tx) => {
-    const actor = await requireTopRole(tx, identity);
+    const actor = await requirePostAdmin(tx, identity, input.role);
     if (actor instanceof Error) return fail(actor.message);
-    const [person] = await tx
-      .select({ id: employees.employeeId })
-      .from(employees)
-      .where(eq(employees.employeeId, input.empId));
-    if (!person) return fail("Employee not found");
-    const scope = input.scope ?? "school";
-    await lockKey(tx, "role", `${scope}:${input.role}`);
-    if (!input.acting && !input.endsOn) {
-      const [holder] = await tx
-        .select({ id: wfAssignments.id })
-        .from(wfAssignments)
-        .where(
-          and(
-            eq(wfAssignments.role, input.role),
-            eq(wfAssignments.scope, scope),
-            isNull(wfAssignments.endsOn),
-            eq(wfAssignments.acting, false),
-          ),
-        );
-      if (holder) return fail("This role already has a holder; end the current assignment first");
-    }
-    const id = newId("AS");
-    await tx.insert(wfAssignments).values({
-      id,
-      employeeId: input.empId,
-      role: input.role,
-      scope,
-      startsOn: input.startsOn,
-      endsOn: input.endsOn ?? null,
-      acting: input.acting ?? false,
-      dsl: input.dsl ?? false,
-      createdBy: actor,
+    const { idempotencyKey, ...details } = input;
+    return once(tx, "wf.assign", idempotencyKey, details, async () => {
+      const [person] = await tx
+        .select({ id: employees.employeeId })
+        .from(employees)
+        .where(eq(employees.employeeId, empId));
+      if (!person) return fail("Employee not found");
+      await lockKey(tx, "role", `${scope}:${input.role}`);
+      if (!input.acting) {
+        const [holder] = await tx
+          .select({ id: wfAssignments.id })
+          .from(wfAssignments)
+          .where(
+            and(
+              eq(wfAssignments.role, input.role),
+              eq(wfAssignments.scope, scope),
+              eq(wfAssignments.acting, false),
+              or(isNull(wfAssignments.endsOn), gte(wfAssignments.endsOn, input.startsOn)),
+              input.endsOn ? lte(wfAssignments.startsOn, input.endsOn) : undefined,
+            ),
+          );
+        if (holder) return fail("This role already has a holder; end the current assignment first");
+      }
+      const id = newId("AS");
+      await tx.insert(wfAssignments).values({
+        id,
+        employeeId: empId,
+        role: input.role,
+        scope,
+        startsOn: input.startsOn,
+        endsOn: input.endsOn ?? null,
+        acting: input.acting ?? false,
+        dsl: input.dsl ?? false,
+        createdBy: actor,
+      });
+      await fieldLog(tx, actor, id, "Assignment", [
+        {
+          field: "created",
+          newValue: `${input.role} → ${empId}${input.acting ? " (acting)" : ""}`,
+        },
+      ]);
+      await auditLine(tx, actor, "workflow.role_assigned", id, { role: input.role, empId });
+      return { ok: true, id };
     });
-    await fieldLog(tx, actor, id, "Assignment", [
-      { field: "created", newValue: `${input.role} → ${input.empId}` },
-    ]);
-    await auditLine(tx, actor, "workflow.role_assigned", id, {
-      role: input.role,
-      empId: input.empId,
-    });
-    return { ok: true, id };
   });
+}
+
+/**
+ * Open tasks of an ended post move to whoever holds it the next day, else to the line manager.
+ * A personal reply (the person's own warning) stays, and nobody gets a case that is about them.
+ */
+async function moveOpenTasks(
+  tx: Tx,
+  actor: string,
+  a: { employeeId: string; role: string },
+  endsOn: string,
+) {
+  const next = await snapshot(tx, actor, addDays(endsOn, 1));
+  const heir =
+    next.holderOf(a.role) ?? next.holderOf(managerRoleOf(a.role, next.holders) ?? "CHAIRMAN");
+  if (!heir || heir === a.employeeId) return;
+  const open = await tx
+    .select()
+    .from(wfTasks)
+    .where(
+      and(
+        eq(wfTasks.assigneeId, a.employeeId),
+        eq(wfTasks.role, a.role),
+        inArray(wfTasks.taskStatus, ["open", "in_progress", "blocked", "returned"]),
+      ),
+    )
+    .for("update");
+  for (const t of open) {
+    if (t.requestId) {
+      const [r] = await tx.select().from(wfRequests).where(eq(wfRequests.id, t.requestId));
+      const payload = (r?.payload ?? {}) as Record<string, string>;
+      const about = [payload["staffId"], payload["accusedId"]].map((v) => v?.toUpperCase());
+      if (about.includes(heir) || about.includes(a.employeeId)) continue;
+    }
+    await tx
+      .update(wfTasks)
+      // An earlier "returned" mark by the new holder must not make them their own reviewer.
+      .set({ assigneeId: heir, approvalById: null, approvalAt: null })
+      .where(eq(wfTasks.id, t.id));
+    await fieldLog(tx, actor, t.id, "Task", [
+      { field: "assignee", oldValue: a.employeeId, newValue: heir, reason: "Post ended" },
+    ]);
+  }
 }
 
 /** Ends an assignment on a date. Nothing is deleted, so past decisions still show who held the role. */
@@ -928,13 +1031,14 @@ export async function endAssignment(
   if (!DAY_RE.test(endsOn)) return fail("Choose the end date");
   const { db } = getDb();
   return db.transaction(async (tx) => {
-    const actor = await requireTopRole(tx, identity);
-    if (actor instanceof Error) return fail(actor.message);
+    await lockKey(tx, "tasks", "daily");
     const [a] = await tx
       .select()
       .from(wfAssignments)
       .where(eq(wfAssignments.id, input.id))
       .for("update");
+    const actor = await requirePostAdmin(tx, identity, a?.role ?? "");
+    if (actor instanceof Error) return fail(actor.message);
     if (!a) return fail("Assignment not found");
     if (a.endsOn) return fail("Assignment already ended");
     if (endsOn < a.startsOn) return fail("End date is before the start date");
@@ -942,7 +1046,87 @@ export async function endAssignment(
     await fieldLog(tx, actor, input.id, "Assignment", [
       { field: "ends_on", oldValue: "", newValue: endsOn },
     ]);
+    await moveOpenTasks(tx, actor, a, endsOn);
     await auditLine(tx, actor, "workflow.role_ended", input.id, { endsOn });
     return { ok: true, id: input.id };
+  });
+}
+
+// ---------- safeguarding cases and acknowledgements ----------
+
+/** Records that the person to acknowledge has seen it. It changes neither approval nor acknowledgement. */
+export async function markSeen(id: string, identity: StaffIdentity): Promise<WfResult> {
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const empId = await actorOf(tx, identity);
+    if (!empId) return fail("You cannot do this");
+    const r = await requestRow(tx, id);
+    if (!r?.ackToRole) return fail("Nothing to acknowledge");
+    const snap = await snapshot(tx, empId);
+    if (!canSeeRequest(viewOf(r), snap.viewer) || !snap.viewer.roles.includes(r.ackToRole))
+      return fail("Not yours to acknowledge");
+    if (r.ackStatus !== "pending") return { ok: true, id };
+    await tx
+      .update(wfRequests)
+      .set({ ackStatus: "seen", ackSeenAt: new Date() })
+      .where(eq(wfRequests.id, id));
+    await fieldLog(tx, empId, id, "Request", [
+      { field: "ack_status", oldValue: "pending", newValue: "seen" },
+    ]);
+    await auditLine(tx, empId, "workflow.request_seen", id, {});
+    return { ok: true, id };
+  });
+}
+
+export interface SafetyInput {
+  id: string;
+  action: string;
+  severity?: string | undefined;
+  followUp?: string | undefined;
+  close: boolean;
+  idempotencyKey: string;
+}
+
+/** Adds a DSL action note to a child-safety case; closing needs an outcome. DSL or Chairman only. */
+export async function updateSafetyCase(
+  input: SafetyInput,
+  identity: StaffIdentity,
+): Promise<WfResult> {
+  const action = input.action.trim();
+  if (action.length < 5) return fail("Write the action taken (at least 5 characters)");
+  if (input.severity && !(SEVERITIES as readonly string[]).includes(input.severity))
+    return fail("Choose a valid severity");
+  if (input.followUp && !DAY_RE.test(input.followUp)) return fail("Choose the follow-up date");
+  const { db } = getDb();
+  return db.transaction(async (tx) => {
+    const empId = await actorOf(tx, identity);
+    if (!empId) return fail("You cannot do this");
+    const snap = await snapshot(tx, empId);
+    if (!snap.viewer.dsl && !snap.viewer.roles.includes("CHAIRMAN"))
+      return fail("Only the DSL or Chairman can update safety cases");
+    const { idempotencyKey, ...details } = input;
+    return once(tx, "wf.safety", idempotencyKey, details, async () => {
+      const r = await requestRow(tx, input.id);
+      if (!r || r.type !== "incident" || !canSeeRequest(viewOf(r), snap.viewer))
+        return fail("Case not found");
+      if (r.closed) return fail("Case is already closed");
+      const old = r.payload as Record<string, string>;
+      const n = Object.keys(old).filter((k) => k.startsWith("action_")).length + 1;
+      const payload: Record<string, string> = {
+        ...old,
+        [`action_${n}`]: `${new Date().toISOString()} · ${empId} · ${action}`,
+      };
+      if (input.severity) payload["severity"] = input.severity;
+      if (input.followUp) payload["followUp"] = input.followUp;
+      await tx
+        .update(wfRequests)
+        .set({ payload, closed: input.close })
+        .where(eq(wfRequests.id, input.id));
+      await fieldLog(tx, empId, input.id, "Request", [
+        { field: input.close ? "case_closed" : "dsl_action", newValue: action },
+      ]);
+      await auditLine(tx, empId, "workflow.safety_case_updated", input.id, { close: input.close });
+      return { ok: true, id: input.id };
+    });
   });
 }
