@@ -158,7 +158,7 @@ Not production-ready. What moved to the server and what was checked: `IMPLEMENTA
 - **The evaluation constraint bug is also on `main`.** The check on `hr_evaluations` from migration `0032` rejects four of the five evaluation kinds. Wave 3 relaxes it (`0058`). On `main` the HR screens still use the browser, so the server save is not reached from them.
 - **The guardian sign-in crash fix (`de91a89`) is not on `main`.** The live site is expected to be affected (not tested on live).
 - Run a backup and export the browser data below **before** anyone opens the new build.
-- A fresh database gets only branch `BR-1`, building `BL-1`, the HR lists and the finance heads. Schools, sessions, prefixes, periods, the Chairman and Principal posts, store masters and stock must be entered. Stock starts at 0 and enters only through purchases.
+- The migrations seed only default sections, subjects and periods, the official calendar entries, branch `BR-1`, building `BL-1`, the HR lists and the finance heads. Schools, sessions, prefixes, periods, the Chairman and Principal posts, store masters and stock must be entered. Stock starts at 0 and enters only through purchases.
 
 ### Browser data that needs an importer before merging to `main`
 On `main` these keys can hold school data in each user's browser. Wave 3 does not import them (except as noted), and every computer may hold a different copy. An importer must not post money again for records that already have Finance entries, and must skip demo seed rows. Method: `MIGRATION_SAFETY.md` section 3.
@@ -184,7 +184,7 @@ On `main` these keys can hold school data in each user's browser. Wave 3 does no
 | `rooh-fee-store-v1` | Any very old fee row that exists only in a browser | **Removed on the first sign-in or sign-out** by Wave 3. Export it first. Server fee records are not affected |
 | `rooh-checklist-<empId>-<date>` | Daily checklist submissions | Still browser-only |
 
-`rooh-admission-draft` (unfinished form) and the favourite, recent, remember-ID and alert-heard keys need no import.
+`rooh-admission-draft` (unfinished form) and the favourite, recent, remember-ID and alert-heard keys need no import. If a browser also holds a `<key>:unreadable` copy (data the app could not open), export it too.
 
 ### Decisions taken by agents, for the owner to confirm
 None of these was approved in advance. Several touch permissions or rules that `CLAUDE.md` lists as needing approval.
@@ -203,13 +203,13 @@ None of these was approved in advance. Several touch permissions or rules that `
 | Supplier money | The SP raiser cannot approve or reject the Pending money entry, and neither can the SP approver |
 | Transport | `students.view` (so any teacher) can read any student's route; only active students and staff can ride |
 | Workflow | Super Admin may assign and end only Chairman and Principal; nobody decides a warning about themselves; a warning about the Principal goes to the Chairman, and one the Chairman raises is refused without a second Chairman; ordinary staff see only what concerns them |
-| Students | A normal save cannot change status to or from Alumni |
+| Students | A normal save cannot change status to or from Alumni. The old-records upload keeps Alumni for a student the server does not hold yet |
 
 ### Policy conflicts and open owner decisions
 | # | Sev | Question |
 |---|---|---|
 | W1 | M | A Principal can give themselves the Chairman post (acting) or the DSL flag. Suggested: only the Chairman or owner login assigns Chairman, and nobody gives themselves either |
-| W2 | M | A warning about the Chairman stays Pending for ever. So does a final or zero-tolerance warning the Chairman raises about anyone, when there is one Chairman |
+| W2 | M | With one Chairman, a final or zero-tolerance warning about the Chairman, or one the Chairman raises about other staff, stays Pending for ever. A first, ordinary warning about the Chairman goes to the Principal |
 | W3 | M | A request whose only approver is the requester cannot be decided |
 | W4 | M | Who may approve supplier payments (today Super Admin, then another person for the money entry)? |
 | W5 | M | HR can change their own loan, deductions, allowances and month amounts, and correct their own attendance. The final settlement needs no second person and is not posted to Finance |
@@ -227,6 +227,9 @@ None of these was approved in advance. Several touch permissions or rules that `
 - The server does not check that an evaluated employee matches the evaluation kind. | L
 - The current session is still fixed in code (`CURRENT_SESSION`); configured sessions, prefixes and periods are not used elsewhere. | M
 - Some non-picker screens still take staff names from the browser list. | L
+- No screen or server function closes a parent complaint or a teacher absence request, so they stay open. | L
+- Editing an admission lead is last-save-wins. | L
+- A requisition attachment keeps only the file name. | L
 
 ## Functionality gaps
 Thermal receipt layout; staff CSV import page (the command `scripts/staff-import.ts` exists); biometric attendance; real SMS; multi-computer sync; real data migration; absence reason tracker (partial); fee advance wallet; CSV row-level error report; policy sign-offs.
@@ -248,7 +251,7 @@ Thermal receipt layout; staff CSV import page (the command `scripts/staff-import
 - DB container is mapped to a random host port; `.env` must match it after container recreation.
 
 ## Doc vs code contradictions
-- On `feat/erp-server-wave3`, `ops-store.ts`, `lead-store.ts`, `talent-store.ts`, `workflow-store.ts`, `ops-ui.tsx` and `talent-ui.tsx` are removed, but `BUSINESS_LOGIC.md`, `PROJECT_ARCHITECTURE.md`, `PROJECT_MASTER_BLUEPRINT.md`, `MIGRATION_SAFETY.md` and `DB_MIGRATION_INVENTORY.md` still describe them. `CODE_STANDARD.md` still says server code is staff login only and one browser store per module, and `src/lib/AGENTS.md` still places Settings in `settings-store.ts`.
+- On `feat/erp-server-wave3`, `ops-store.ts`, `lead-store.ts`, `talent-store.ts`, `workflow-store.ts`, `ops-ui.tsx` and `talent-ui.tsx` are removed (as are `spr-store.ts`, `front-store.ts` and `calendar-store.ts`), but `CLAUDE_HANDOVER.md`, `BUSINESS_LOGIC.md`, `PROJECT_ARCHITECTURE.md`, `PROJECT_MASTER_BLUEPRINT.md`, `MIGRATION_SAFETY.md` and `DB_MIGRATION_INVENTORY.md` still describe them. `CODE_STANDARD.md` still says server code is staff login only and one browser store per module, and `src/lib/AGENTS.md` still places Settings in `settings-store.ts`.
 - Blueprint says "~110 tests" → actual 347 in 34 files (27 Dec 2026).
 - Blueprint/roadmap mark sections "done" — true for UI and browser logic, **not** for server persistence.
 - Schema comment on `fee_payments` claims a DB check that does not exist (D1).
