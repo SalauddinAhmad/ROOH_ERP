@@ -104,7 +104,7 @@ The code was left as it is, because `CLAUDE.md` asks for approval for these rule
 |---|---|---|
 | A15 | H | Exam marks have no session in their key, so next year's marks would replace this year's |
 | A16 | M | The result treats a class without subjects, or an exam weight of zero, as a normal result |
-| A17 | H | An HR admin can give themselves the head accountant role; a principal can decide their own warning. An HR admin can also add a second HR admin on the Staff page, sign in as that person and approve their own salary change **Role-grant part fixed on `int/erp-server-core` (not merged, not deployed); the part about a principal deciding their own warning was not changed or rechecked.** |
+| A17 | H | An HR admin can give themselves the head accountant role; a principal can decide their own warning. An HR admin can also add a second HR admin on the Staff page, sign in as that person and approve their own salary change **Role-grant part fixed on `int/erp-server-core`; nobody can decide a warning about themselves since `feat/erp-server-wave3` (neither merged nor deployed). The second-HR-admin part was not rechecked.** |
 | A18 | M | When two people hold a role, only the first gets the tasks; some tasks are submitted automatically; a returned request cannot be corrected |
 | A19 | M | Decide who approves exits, transfer certificates, lesson plans and exam passes, and whether class teachers may change photos |
 | A20 | M | Student IDs typed in small letters are not recognised everywhere |
@@ -125,6 +125,7 @@ The code was left as it is, because `CLAUDE.md` asks for approval for these rule
 - `.github/workflows/sync-from-academy.yml` can push to `main` (every 15 minutes, upstream changes win). Whether it is switched off on GitHub must be checked there.
 
 ## Wave 2, `feat/erp-server-wave2` (2 Jan 2027; not merged, not deployed)
+Some of the open points below were closed by Wave 3; those are marked.
 Fixed on this branch:
 - **Guardian sign-in crashed on PostgreSQL and showed the SQL error.** `main` has the same code, so the live site is expected to be affected (not tested on live). Commit `de91a89`.
 - Simultaneous requests could open several Karz loans or petty advances for one person, overdraw Cash or Bank, and save a discount or salary sheet twice.
@@ -133,26 +134,99 @@ Fixed on this branch:
 - Make Budget double-click made two budgets; petty cash, Karz, bill and budget pages opened empty on another computer; HR could not sign the Karz step.
 
 Not done or not verified:
-- **No browser check of the new screens** (1440px and 390px), including guardian sign-in on a new phone. | H
-- Browser-held data is not imported: academics, exams, Hifz/ECA/library, front office, calendar, guardian and student copies. It does not show on the new screens. | H
-- No screen creates a library receipt or item, so the server library stays empty. | M
-- Late fine: the server computes ৳10 per day but accepts the amount staff enter (owner decision). | M
+- Browser check: partly done on Wave 3 (load check of staff routes, guardian new-device login). Not a visual review; see `IMPLEMENTATION_STATUS.md`. | H
+- Browser-held data is not imported: see the importer table below. | H
+- No screen creates a library receipt. Items can now be added with Add Book (Wave 3). | L
+- Late fine: the daily rate is now set by the Super Admin, but staff can still enter a different amount (owner decision). | M
 - Replacing or removing an attachment overwrites the stored file (owner decision on the no-delete rule). | M
-- One pending salary increment and one pending resignation per employee are enforced only in the browser. | M
-- The Chairman can sign both the Manager and Super Admin Karz steps on a request he entered for someone else; HR Admin can still read one student's fee position through `students.view` (owner decisions). | M
 - Closing a month does not lock out a posting that arrives during the close (from code reading). | M
 - A repeated class overwrites last year's marks (A15); publishing completeness is checked only in the browser. | M
 - Edits in Front Office, SPR lists and similar are last-save-wins. | L
-- Accountants get the petty cash staff list from browser data. | L
 - Server logs for database errors include query values (names, phones, password hashes); the browser never gets them. | M
-- Still browser-only: Settings, Admission Leads, Talent, Store/Ops, Workflow; parts of HR, Payroll, Finance heads. | H
+- The modules that were still browser-only are on the server since Wave 3; see below for what remains. | L
 
-## Wave 3 deployment checks (`feat/erp-server-wave3`; not merged, not deployed)
-- Migration `0037` replaces the unique keys that the live exam behaviour and class-performance saves use. Deploy when nobody is entering exam data. A rollback restores the old build but not the old keys, so fix forward.
-- Migrations `0053` and `0054` add unique indexes with no pre-check. Run these read-only queries on production first; each must return no rows:
+## Wave 3, `feat/erp-server-wave3` (2 Jan 2027; not merged, not deployed)
+Not production-ready. What moved to the server and what was checked: `IMPLEMENTATION_STATUS.md`.
+
+### Deployment checks
+- Migration `0037` (Wave 2) replaces the unique keys that the live exam behaviour and class-performance saves use. Deploy when nobody is entering exam data. A rollback restores the old build but not the old keys, so fix forward.
+- Migrations `0053` and `0054` add unique indexes with no pre-check. Run these read-only queries on production first; each must return no rows (`wf_tasks`, `resignations` and `salary_changes` must already exist there):
   - `select template_id, due_on from wf_tasks where template_id is not null group by 1,2 having count(*) > 1;`
   - `select employee_id from resignations where status = 'Pending' group by 1 having count(*) > 1;`
   - `select employee_id from salary_changes where status = 'Pending' group by 1 having count(*) > 1;`
+- **Karz needs two different Super Admin accounts.** One person signs at most one step, and the Manager and Super Admin steps are both Super Admin only. With one account, loans stop at the Super Admin step.
+- **The evaluation constraint bug is also on `main`.** The check on `hr_evaluations` from migration `0032` rejects four of the five evaluation kinds. Wave 3 relaxes it (`0058`). On `main` the HR screens still use the browser, so the server save is not reached from them.
+- **The guardian sign-in crash fix (`de91a89`) is not on `main`.** The live site is expected to be affected (not tested on live).
+- Run a backup and export the browser data below **before** anyone opens the new build.
+- A fresh database gets only branch `BR-1`, building `BL-1`, the HR lists and the finance heads. Schools, sessions, prefixes, periods, the Chairman and Principal posts, store masters and stock must be entered. Stock starts at 0 and enters only through purchases.
+
+### Browser data that needs an importer before merging to `main`
+On `main` these keys can hold school data in each user's browser. Wave 3 does not import them (except as noted), and every computer may hold a different copy. An importer must not post money again for records that already have Finance entries, and must skip demo seed rows. Method: `MIGRATION_SAFETY.md` section 3.
+
+| localStorage key | Data to import | State on Wave 3 |
+|---|---|---|
+| `rooh-academic-store-v1` | Attendance, routine, periods, sections, subjects, class staff, meetings, lesson plans, tasks, groups, extra classes, diary, weekly plans, substitutes | Not read |
+| `rooh-exam-store-v1` | Weights, grades, marks, class performance, behaviour, publishing, promotions, eligibility, passes, schedules, monthly reports | Memory only; old data not read |
+| `rooh-spr-store-v1` | Halaqas, targets, daily progress, ECA clubs and members, library items, receipts, sales, issues | Not read |
+| `rooh-front-store-v1` | Complaints, post, visitors, notices, events | Not read |
+| `rooh-calendar-store-v2` | Calendar entries | Not read |
+| `rooh-lead-store-v1` | Admission leads and timelines | Not read |
+| `rooh-talent-store-v1` | Evaluations, feedback (file names only), recruitment requests, applicants, interview sheets, daily tasks | Not read |
+| `rooh-workflow-v1` | Posts, templates, tasks, requests, audit, notices | Not read |
+| `rooh-ops-store-v1` | Customers, vendors, suppliers, products with stock and buying price, sales and purchases with payments, requisitions, CS, PO, FR, SP, audit, routes, riders | Not read |
+| `rooh-payroll-store-v1` | Titles, designations, departments, pay profiles, AIT, overtime and late rules, attendance corrections, month inputs, salary changes, salary sheets, resignations, letters, exit interviews | Memory only; old data not read |
+| `rooh-finance-store-v1` | Custom income and expense heads, reconciliations, and any entry or record that never reached the server (compare by number before importing) | Memory only; old data not read |
+| `rooh-canteen-store-v1` | Menu, stock, wallet balances and entries, sales, refunds, shifts | Not shown. A wallet balance entered again as a top-up counts as new cash in the drawer |
+| `rooh-settings-store-v1` | Schools, sessions, active session, ID prefixes, attendance periods, browser-only user list | Not imported |
+| `rooh-hr-store-v2` | Added branches and buildings, leave, check-ins, class attendance, homework, role permission changes, staff added only in a browser | Branches, leave and check-ins are read from the server; class attendance, homework and role changes are still written here |
+| `rooh-guardian-store-v1` | Which students had a guardian login, and delete requests | Server logins only. Do not import browser password hashes; set new passwords |
+| `rooh-student-store-v1` | Students and applications missing on the server; houses, exits, TCs, incidents, sold forms, certificate wording | The old-records button on the student list sends students and applications (a former student stays Alumni). The other lists are replaced by the server's copy when loaded (as on `main`) |
+| `rooh-fee-store-v1` | Any very old fee row that exists only in a browser | **Removed on the first sign-in or sign-out** by Wave 3. Export it first. Server fee records are not affected |
+| `rooh-checklist-<empId>-<date>` | Daily checklist submissions | Still browser-only |
+
+`rooh-admission-draft` (unfinished form) and the favourite, recent, remember-ID and alert-heard keys need no import.
+
+### Decisions taken by agents, for the owner to confirm
+None of these was approved in advance. Several touch permissions or rules that `CLAUDE.md` lists as needing approval.
+
+| Area | Decision in the code |
+|---|---|
+| Fees | Amounts only for `fees.collect` or `finance.approve`; exam eligibility shows only Due or Clear; discount requests are restricted to the finance and approval side (including whoever holds Principal or Accounts Officer) |
+| Karz | One person signs at most one step of a loan |
+| Library | Late fine rate ৳0–1,000 a day, Super Admin sets it; Add Book adds stock with no second approver |
+| Settings | Only `BR-1` and `BL-1` are seeded; remove means archive; the last school, last branch, active session and a branch with students cannot be removed |
+| Leads | Delete archives; Admitted needs only a Student ID; numbers `LD-1001` onward |
+| Talent | Recruitment requests decided by HR Admin or Super Admin, never the requester; Principal Approval by Super Admin only; nobody archives an evaluation or feedback about themselves |
+| HR, payroll | Leave decisions need `leave.approve`; overtime limit 120 hours a month (server was 300); approving a salary change no longer overwrites the profile gross; whoever files a resignation cannot decide it |
+| Finance | Adding or switching heads needs `finance.entry`; heads are switched off, never deleted |
+| Store, procurement | Requisition, CS, FR and SP are decided by the Super Admin only; one order per chosen supplier; new running numbers from 10001; head accountants have no SP approval |
+| Supplier money | The SP raiser cannot approve or reject the Pending money entry, and neither can the SP approver |
+| Transport | `students.view` (so any teacher) can read any student's route; only active students and staff can ride |
+| Workflow | Super Admin may assign and end only Chairman and Principal; nobody decides a warning about themselves; a warning about the Principal goes to the Chairman, and one the Chairman raises is refused without a second Chairman; ordinary staff see only what concerns them |
+| Students | A normal save cannot change status to or from Alumni |
+
+### Policy conflicts and open owner decisions
+| # | Sev | Question |
+|---|---|---|
+| W1 | M | A Principal can give themselves the Chairman post (acting) or the DSL flag. Suggested: only the Chairman or owner login assigns Chairman, and nobody gives themselves either |
+| W2 | M | A warning about the Chairman stays Pending for ever. So does a final or zero-tolerance warning the Chairman raises about anyone, when there is one Chairman |
+| W3 | M | A request whose only approver is the requester cannot be decided |
+| W4 | M | Who may approve supplier payments (today Super Admin, then another person for the money entry)? |
+| W5 | M | HR can change their own loan, deductions, allowances and month amounts, and correct their own attendance. The final settlement needs no second person and is not posted to Finance |
+| W6 | M | The same leave date can be requested and approved twice, using quota each time (older than Wave 3) |
+| W7 | L | A returned attendance or diary task is no longer submitted again automatically. Keep this? |
+| W8 | L | Attendance or a diary note by anyone completes all matching tasks for that date (old rule, kept) |
+| W9 | M | Teachers lack `module.hr`, so they cannot submit the two "by Teacher" evaluations. Any `module.hr` holder sees all evaluations, also their own |
+| W10 | M | Canteen: a cashier receives the whole canteen history and item cost, and a shift with a cash difference cannot be handed over from the screen (rows B7c and B7d). Keep? |
+| W11 | L | Overlapping attendance periods are accepted (the old sample shifts overlap) |
+
+### Other limits
+- `students.view` returns every student from the server list, not only a teacher's own class (older than Wave 3). | M
+- No screen or server function edits or cancels a workflow request or task; a returned request is raised again. | L
+- Lists are capped or unpaged: requests 200, audit 500, safety cases 200; HR, store, leads and procurement load everything. | L
+- The server does not check that an evaluated employee matches the evaluation kind. | L
+- The current session is still fixed in code (`CURRENT_SESSION`); configured sessions, prefixes and periods are not used elsewhere. | M
+- Some non-picker screens still take staff names from the browser list. | L
 
 ## Functionality gaps
 Thermal receipt layout; staff CSV import page (the command `scripts/staff-import.ts` exists); biometric attendance; real SMS; multi-computer sync; real data migration; absence reason tracker (partial); fee advance wallet; CSV row-level error report; policy sign-offs.
@@ -174,6 +248,7 @@ Thermal receipt layout; staff CSV import page (the command `scripts/staff-import
 - DB container is mapped to a random host port; `.env` must match it after container recreation.
 
 ## Doc vs code contradictions
+- On `feat/erp-server-wave3`, `ops-store.ts`, `lead-store.ts`, `talent-store.ts`, `workflow-store.ts`, `ops-ui.tsx` and `talent-ui.tsx` are removed, but `BUSINESS_LOGIC.md`, `PROJECT_ARCHITECTURE.md`, `PROJECT_MASTER_BLUEPRINT.md`, `MIGRATION_SAFETY.md` and `DB_MIGRATION_INVENTORY.md` still describe them. `CODE_STANDARD.md` still says server code is staff login only and one browser store per module, and `src/lib/AGENTS.md` still places Settings in `settings-store.ts`.
 - Blueprint says "~110 tests" → actual 347 in 34 files (27 Dec 2026).
 - Blueprint/roadmap mark sections "done" — true for UI and browser logic, **not** for server persistence.
 - Schema comment on `fee_payments` claims a DB check that does not exist (D1).
@@ -181,5 +256,5 @@ Thermal receipt layout; staff CSV import page (the command `scripts/staff-import
 
 > Verified 10 Nov 2026: 13 tables (schema.ts), 111/111 tests (bunx vitest run); 27 Dec 2026: 347/347. Not production-grade: only staff auth is server-side. Concurrency, browser-storage migration, disaster recovery and unverified claims: see `docs/MIGRATION_SAFETY.md`. Rule precedence: AGENTS.md and src/lib/AGENTS.md win over this file if they ever differ.
 
-- Academic lesson plans, diary and project groups are on the server (migration `0027_b7_academic_class_work.sql`, not yet applied). The browser store still holds old `lessons`, `diary` and `groups` arrays; `subjectUse()` and `removeSection()` in `academic-store.ts` check those arrays, so they no longer see server-side records. Fix: move those checks to the server before a class or section can be removed.
+- Academic lesson plans, diary and project groups are on the server (migration `0027_b7_academic_class_work.sql`). The earlier gap, where class and subject removal checked only browser arrays, is closed: the server checks usage (`academic-usage.server.ts`).
 - Exams & Results reads come from the server now: every exam page (and the guardian results and exams pages) refreshes the browser copy from `exam-snapshot.server.ts` when it opens, so `termResult`, `gradeOf` and `canSit` run on school data. The browser copy is still the input to the result maths, so a page that stays open for a long time can show marks saved by another user until it is reopened. Writes still go server-first and then mirror into the browser copy. Fix later: run the result maths on the server and send only the computed result.

@@ -77,7 +77,7 @@ decideLeave(id: string, status: "Approved" | "Rejected", byId: string): string |
 - Files `kebab-case`, components `PascalCase`, functions and values `camelCase`, fixed lists `UPPER_CASE`. Use whole words: `invoice`, not `inv2`.
 - A comment says **why**, not what the line does. Put a short `/** … */` above every exported rule.
 - No `any`, no `as never`, no unused code, no commented-out code. An `eslint-disable` needs a reason on the line above.
-- Aim for files under about 500 lines. Older files above that (`ops-ui.tsx`, `finance-ui.tsx`, `workflow-ui.tsx`, `talent-ui.tsx`) are split when their module moves to the server, not before.
+- Aim for files under about 500 lines. Older files above that (for example `finance-ui.tsx`) are split when their module moves to the server, not before.
 
 ## 7. Tests
 
