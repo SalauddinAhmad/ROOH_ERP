@@ -71,7 +71,8 @@ function TermReport() {
                 <button
                   type="button"
                   onClick={toggle}
-                  className={`h-11 rounded-xl px-5 text-sm font-semibold ${published ? "border text-primary" : "bg-primary text-primary-foreground"}`}
+                  disabled={pub?.key !== key}
+                  className={`h-11 rounded-xl px-5 text-sm font-semibold disabled:opacity-50 ${published ? "border text-primary" : "bg-primary text-primary-foreground"}`}
                 >
                   {published ? "Unpublish" : "Publish"}
                 </button>

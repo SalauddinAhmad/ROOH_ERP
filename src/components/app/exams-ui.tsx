@@ -1,5 +1,5 @@
 // Shared building blocks for Exams & Results pages (same pattern as Academics).
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Award, ClipboardCheck, Users } from "lucide-react";
 import { ModulePage } from "./ModulePage";
@@ -11,7 +11,7 @@ import { TERMS } from "@/lib/academic-store";
 import { useAcademics } from "@/lib/academic-setup-client";
 import { useClassTasks } from "@/lib/academic-tasks-client";
 import { fullName, type StudentRec } from "@/lib/student-store";
-import { rKey, termResult, useExams, type CourseTask } from "@/lib/exam-store";
+import { blankedMarks, rKey, termResult, useExams, type CourseTask } from "@/lib/exam-store";
 
 export function ExamsPage(props: {
   title: string;
@@ -91,6 +91,8 @@ export function MarkEntry({
   const [marks, setMarks] = useState<Record<string, string>>(() =>
     Object.fromEntries(Object.entries(initial).map(([k, n]) => [k, String(n)])),
   );
+  // Student IDs that have a mark on the server, including ones saved since this sheet opened.
+  const saved = useRef(new Set(Object.keys(initial)));
   const vals = Object.values(marks)
     .filter((x) => x.trim() !== "")
     .map(Number)
@@ -99,6 +101,9 @@ export function MarkEntry({
     ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10
     : 0;
   const save = async () => {
+    const blank = blankedMarks(saved.current, marks);
+    if (blank.length)
+      return void toast.error(`A saved mark cannot be left empty: ${blank.join(", ")}`);
     const out: Record<string, number> = {};
     for (const [id, raw] of Object.entries(marks)) {
       if (raw.trim() === "") continue;
@@ -109,6 +114,7 @@ export function MarkEntry({
     }
     const error = await onSave(out);
     if (error) return void toast.error(error);
+    for (const id of Object.keys(out)) saved.current.add(id);
     toast.success("Marks saved");
   };
   if (!students.length) return <PickFirst what="a class with active students" />;

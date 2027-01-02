@@ -252,10 +252,13 @@ export function pastResults(studentId: string, cls: string, sec: string, s: Stat
   const add = (key: string, rows: Record<string, unknown>) => {
     const [term, className, section] = key.split("|") as [string, string, string];
     if (rows[studentId] === undefined || (className === cls && section === sec)) return;
-    const move = s.promotions.find(
-      (p) =>
-        p.studentId === studentId && p.from.className === className && p.from.section === section,
-    );
+    // A repeated class has two promotions out of it; the saved rows are from the latest of them.
+    const move = s.promotions
+      .filter(
+        (p) =>
+          p.studentId === studentId && p.from.className === className && p.from.section === section,
+      )
+      .sort((a, b) => b.to.session.localeCompare(a.to.session))[0];
     found.set(rKey(term, className, section), {
       term,
       className,
@@ -268,6 +271,11 @@ export function pastResults(studentId: string, cls: string, sec: string, s: Stat
   return [...found.values()].sort((a, b) =>
     rKey(a.className, a.section, a.term).localeCompare(rKey(b.className, b.section, b.term)),
   );
+}
+
+/** Student IDs whose saved mark was left blank. Saving would keep the old mark, so it is refused. */
+export function blankedMarks(saved: Iterable<string>, entered: Record<string, string>) {
+  return [...saved].filter((id) => entered[id]?.trim() === "");
 }
 
 /** Can sit the exam: eligibility approved, or a valid temporary pass on that date. */

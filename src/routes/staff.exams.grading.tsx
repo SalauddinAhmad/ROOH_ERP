@@ -16,12 +16,18 @@ export const Route = createFileRoute("/staff/exams/grading")({
   head: () => ({
     meta: [{ title: "Grading Settings — ROOH ERP" }, { name: "robots", content: "noindex" }],
   }),
-  component: Grading,
+  component: GradingRoute,
 });
 
 const ALL = "__default";
 
-function Grading() {
+/** The editor mounts only with the school's scales: after a failed load it would offer the defaults. */
+function GradingRoute() {
+  const loaded = Route.useLoaderData();
+  return <Grading key={String(loaded)} loaded={loaded} />;
+}
+
+function Grading({ loaded }: { loaded: boolean }) {
   const st = useExams((s) => s);
   const [scope, setScope] = useState(ALL);
   const own = scope !== ALL && !!st.classGrades?.[scope]?.length;
@@ -45,6 +51,21 @@ function Grading() {
     if (!r.ok) toast.error(r.message);
     else toast.success(scope === ALL ? "Default grading saved" : `Grading saved for ${scope}`);
   };
+
+  if (!loaded)
+    return (
+      <ModulePage
+        perm="module.settings"
+        section="settings"
+        sectionLabel="Settings"
+        title="Grading Settings"
+      >
+        <p className="text-sm text-destructive">
+          Could not load exam data from the school server. Check your connection and reload the
+          page.
+        </p>
+      </ModulePage>
+    );
 
   return (
     <ModulePage

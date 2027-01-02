@@ -12,6 +12,7 @@ const deny = (message: string) => ({ ok: false as const, message });
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const canEdit = (actor: StaffIdentity) => serverPermsOf(actor.role).includes("module.exams");
 const NO_ACCESS = "You do not have access to exams.";
+const GONE = "This report period was not found. Reload the page.";
 
 export interface MonthlyInput {
   term: Term;
@@ -90,11 +91,13 @@ export async function setMonthlyPublished(
 ): Promise<MonthlyResult> {
   if (!canEdit(actor)) return deny(NO_ACCESS);
   const { db } = getDb();
-  await db.transaction(async (tx) => {
-    await tx
+  const found = await db.transaction(async (tx) => {
+    const changed = await tx
       .update(examMonthlyReports)
       .set({ published, updatedAt: new Date() })
-      .where(and(eq(examMonthlyReports.id, id), isNull(examMonthlyReports.archivedAt)));
+      .where(and(eq(examMonthlyReports.id, id), isNull(examMonthlyReports.archivedAt)))
+      .returning({ id: examMonthlyReports.id });
+    if (!changed.length) return false;
     await tx.insert(auditLog).values({
       actorId: actor.employeeId,
       action: published ? "monthly_report.published" : "monthly_report.unpublished",
@@ -102,19 +105,22 @@ export async function setMonthlyPublished(
       entityId: id,
       details: {},
     });
+    return true;
   });
-  return { ok: true, id };
+  return found ? { ok: true, id } : deny(GONE);
 }
 
 /** Archives a monthly period. The row is kept. */
 export async function archiveMonthly(actor: StaffIdentity, id: string): Promise<MonthlyResult> {
   if (!canEdit(actor)) return deny(NO_ACCESS);
   const { db } = getDb();
-  await db.transaction(async (tx) => {
-    await tx
+  const found = await db.transaction(async (tx) => {
+    const changed = await tx
       .update(examMonthlyReports)
       .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(examMonthlyReports.id, id));
+      .where(and(eq(examMonthlyReports.id, id), isNull(examMonthlyReports.archivedAt)))
+      .returning({ id: examMonthlyReports.id });
+    if (!changed.length) return false;
     await tx.insert(auditLog).values({
       actorId: actor.employeeId,
       action: "monthly_report.archived",
@@ -122,8 +128,9 @@ export async function archiveMonthly(actor: StaffIdentity, id: string): Promise<
       entityId: id,
       details: {},
     });
+    return true;
   });
-  return { ok: true, id };
+  return found ? { ok: true, id } : deny(GONE);
 }
 
 /** Active monthly periods. Null when the actor has no exam access. */

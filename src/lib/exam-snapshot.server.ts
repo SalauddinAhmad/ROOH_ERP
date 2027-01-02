@@ -219,7 +219,8 @@ async function readSnapshot(scope: Scope): Promise<ExamSnapshot> {
   for (const r of eligRows) {
     snap.eligibility[key(r.term, r.studentId)] = {
       status: r.status as Eligibility["status"],
-      by: r.decidedBy ?? "",
+      // Guardians get no staff Employee IDs.
+      by: scope ? "" : (r.decidedBy ?? ""),
       date: day(r.updatedAt),
     };
   }
@@ -236,7 +237,7 @@ async function readSnapshot(scope: Scope): Promise<ExamSnapshot> {
     start: r.startDate,
     end: r.endDate,
     status: r.status as TempPass["status"],
-    ...(r.decidedBy ? { decidedBy: r.decidedBy } : {}),
+    ...(r.decidedBy && !scope ? { decidedBy: r.decidedBy } : {}),
   }));
 
   const monthlyRows = await db

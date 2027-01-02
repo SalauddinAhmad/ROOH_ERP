@@ -653,11 +653,13 @@ export async function addSchedule(
 export async function removeSchedule(actor: StaffIdentity, id: string): Promise<ConfigResult> {
   if (!canEdit(actor)) return deny(NO_ACCESS);
   const { db } = getDb();
-  await db.transaction(async (tx) => {
-    await tx
+  const found = await db.transaction(async (tx) => {
+    const changed = await tx
       .update(examSchedules)
       .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(and(eq(examSchedules.id, id), isNull(examSchedules.archivedAt)));
+      .where(and(eq(examSchedules.id, id), isNull(examSchedules.archivedAt)))
+      .returning({ id: examSchedules.id });
+    if (!changed.length) return false;
     await tx.insert(auditLog).values({
       actorId: actor.employeeId,
       action: "exam_schedule.archived",
@@ -665,8 +667,9 @@ export async function removeSchedule(actor: StaffIdentity, id: string): Promise<
       entityId: id,
       details: {},
     });
+    return true;
   });
-  return ok(id);
+  return found ? ok(id) : deny("This schedule was not found. Reload the page.");
 }
 
 export async function listSchedules(actor: StaffIdentity) {

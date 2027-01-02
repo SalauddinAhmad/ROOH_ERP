@@ -274,6 +274,13 @@
       "when": 1798889417696,
       "tag": "0038_exam_record_class_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798889910342,
+      "tag": "0039_promoted_profile_repair",
+      "breakpoints": true
     }
   ]
 }

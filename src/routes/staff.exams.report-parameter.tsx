@@ -27,6 +27,8 @@ const PARTS: [keyof Weights, string][] = [
 ];
 
 function ParamPage() {
+  // After a failed load the store holds default weights, which must not be shown or saved.
+  const loaded = Route.useLoaderData();
   const [type, setType] = useState(""),
     [cls, setCls] = useState("");
   const subjects = useExamSubjects(cls);
@@ -55,7 +57,12 @@ function ParamPage() {
           />
         </div>
       </Card>
-      {!cls ? (
+      {!loaded ? (
+        <p className="text-sm text-destructive">
+          Could not load exam data from the school server. Check your connection and reload the
+          page.
+        </p>
+      ) : !cls ? (
         <PickFirst what="a class" />
       ) : (
         <Card title={`${cls} — subject weights`}>

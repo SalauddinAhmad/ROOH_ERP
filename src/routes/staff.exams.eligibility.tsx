@@ -27,18 +27,19 @@ function Eligibility() {
   const f = useTermClass();
   const [q, setQ] = useState("");
   // Decisions come from the server; the list shows nothing as decided until they arrive.
-  const [el, setEl] = useState<{ term: string; map: Record<string, Approval> } | null>(null);
+  const [el, setEl] = useState<{ term: string; map: Record<string, Approval> | null } | null>(null);
   useEffect(() => {
     if (!f.ready) return;
     let alive = true;
     void fetchEligibility(f.term as Term).then((m) => {
-      if (alive) setEl({ term: f.term, map: (m ?? {}) as Record<string, Approval> });
+      if (alive) setEl({ term: f.term, map: m as Record<string, Approval> | null });
     });
     return () => {
       alive = false;
     };
   }, [f.ready, f.term]);
-  const decisions = el?.term === f.term ? el.map : {};
+  const failed = el?.term === f.term && !el.map;
+  const decisions = (el?.term === f.term ? el.map : null) ?? {};
   const students = useClassStudents(f.cls, f.sec).filter((s) => matches(q, s.id, fullName(s)));
   const fees = useFees((s) => s);
   const clear = students.filter((s) => studentDues(s.id, fees).due === 0).map((s) => s.id);
@@ -49,7 +50,7 @@ function Eligibility() {
     setEl((cur) => ({
       term: f.term,
       map: {
-        ...(cur?.term === f.term ? cur.map : {}),
+        ...(cur?.term === f.term ? cur.map : null),
         ...Object.fromEntries(ids.map((id) => [id, status])),
       },
     }));
@@ -76,6 +77,11 @@ function Eligibility() {
             </button>
           }
         >
+          {failed && (
+            <p className="mb-4 text-sm text-destructive">
+              Could not load the saved decisions. Check your connection and reload the page.
+            </p>
+          )}
           <div className="mb-4">
             <SearchBar value={q} onChange={setQ} placeholder="Search student…" />
           </div>
@@ -107,7 +113,7 @@ function Eligibility() {
                             : "neutral"
                       }
                     >
-                      {e?.status ?? "Not decided"}
+                      {e?.status ?? (failed ? "—" : "Not decided")}
                     </Pill>
                   );
                 },
