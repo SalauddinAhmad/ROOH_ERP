@@ -137,6 +137,7 @@ export function createBrowserStore<S extends object>(options: BrowserStoreOption
     state = null;
     serverState = null;
     if (typeof localStorage !== "undefined") localStorage.removeItem(key);
+    notify();
   }
 
   return { get, set, setOrThrow, use, reload, reset } satisfies BrowserStore<S>;

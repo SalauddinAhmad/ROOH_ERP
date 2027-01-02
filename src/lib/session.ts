@@ -9,6 +9,7 @@ import { getEmployee, hr, useHR } from "./hr-store";
 import { guardianPortalFn } from "./portal.functions";
 import { portalStudent } from "./portal-client";
 import { getSettings, useSettings } from "./settings-store";
+import { clearFeeCache } from "./fee-store";
 import type { StaffIdentity } from "./auth.server";
 
 const KEY = "rooh-portal-student";
@@ -18,6 +19,7 @@ const STAFF_VERSION_KEY = "rooh-staff-session-version";
 const STAFF_SERVER_KEY = "rooh-staff-server-login";
 
 const clearStaffKeys = () => {
+  clearFeeCache();
   for (const k of [STAFF_KEY, STAFF_VERSION_KEY, STAFF_SERVER_KEY]) localStorage.removeItem(k);
 };
 
@@ -39,6 +41,7 @@ export function saveStaffSession(id: string): boolean {
   return true;
 }
 function writeStaffKeys(id: string, employee: Employee) {
+  clearFeeCache();
   localStorage.removeItem(KEY);
   localStorage.setItem(STAFF_KEY, id);
   localStorage.setItem(STAFF_VERSION_KEY, String(employee.authVersion ?? 0));

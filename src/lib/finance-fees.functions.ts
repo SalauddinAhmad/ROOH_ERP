@@ -113,6 +113,16 @@ export const loadStudentFeesFn = createServerFn({ method: "GET" })
     return loadStudentFees(data.studentId, context.staff);
   });
 
+export const loadDueFlagsFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff("module.exams")])
+  .inputValidator((d: unknown) =>
+    z.object({ studentIds: z.array(STUDENT_ID).min(1).max(500) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { loadDueFlags } = await import("./finance-fees.server");
+    return loadDueFlags(data.studentIds, context.staff);
+  });
+
 export const loadFeeStateFn = createServerFn({ method: "GET" })
   .middleware([requireStaff()])
   .handler(async ({ context }) => {

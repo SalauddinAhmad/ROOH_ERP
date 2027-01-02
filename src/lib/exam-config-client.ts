@@ -27,6 +27,7 @@ import {
   promoteStudentsFn,
   listPromotionsFn,
 } from "./exam-config.functions";
+import { loadDueFlagsFn } from "./finance-fees.functions";
 import {
   exams,
   rKey,
@@ -157,6 +158,19 @@ export async function fetchClassPerf(term: Term, cls: string, sec: string, subje
 export async function fetchEligibility(term: Term) {
   try {
     return (await loadEligibilityFn({ data: { term } })) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export type DueFlags = Record<string, "due" | "clear">;
+
+/** Clear or due per Student ID, with no amounts. Null when the server refuses or does not answer. */
+export async function fetchDueFlags(studentIds: string[]): Promise<DueFlags | null> {
+  if (!studentIds.length) return {};
+  try {
+    const res = await loadDueFlagsFn({ data: { studentIds } });
+    return res.ok ? res.flags : null;
   } catch {
     return null;
   }

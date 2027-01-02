@@ -209,7 +209,6 @@ describe("HR's narrow Karz access", () => {
     expect(ledger).toEqual([]);
   });
 
-  // loadStudentFeesFn is not here: HR has students.view, which shows one student's fee position.
   it("the fee functions refuse hr_admin: the fee list, collection, approval and discounts", async () => {
     const fees = await import("./finance-fees.functions");
     const { today } = await import("./dates");
@@ -217,6 +216,7 @@ describe("HR's narrow Karz access", () => {
     const month = day.slice(0, 7);
     const calls: [Call, unknown][] = [
       [fees.loadFeeStateFn as unknown as Call, undefined],
+      [fees.loadStudentFeesFn as unknown as Call, { studentId: "S-1" }],
       [
         fees.addChargesFn as unknown as Call,
         {
@@ -262,6 +262,43 @@ describe("HR's narrow Karz access", () => {
     signInAs("emp-4");
     for (const [fn, data] of calls) expect(await fn({ data })).toMatchObject({ ok: false });
     expect(await testDb.select().from(schema.feeCharges)).toEqual([]);
+  });
+
+  it("teachers see no fee amounts; exam staff get only clear or due", async () => {
+    const fees = await import("./finance-fees.functions");
+    const state = fees.loadFeeStateFn as unknown as Call;
+    const one = fees.loadStudentFeesFn as unknown as Call;
+    const flags = fees.loadDueFlagsFn as unknown as Call;
+    const { today } = await import("./dates");
+    await testDb.insert(schema.students).values([
+      { studentId: "S-DUE", name: "Owes", status: "Active" },
+      { studentId: "S-OK", name: "Paid", status: "Active" },
+    ]);
+    await testDb.insert(schema.feeCharges).values({
+      id: "IN-DUE",
+      studentId: "S-DUE",
+      month: "2026-12",
+      typeName: "Tuition Fee",
+      description: "",
+      amount: "5500",
+      dueDate: today(),
+      kind: "Regular",
+      createdOn: today(),
+      createdBy: "emp-1",
+    });
+    signInAs("emp-3");
+    for (const answer of [await state(), await one({ data: { studentId: "S-DUE" } })])
+      expect(answer).toEqual({ ok: false, message: expect.stringMatching(/permission/) });
+    const got = await flags({ data: { studentIds: ["S-DUE", "S-OK", "NOBODY"] } });
+    expect(got).toEqual({ ok: true, flags: { "S-DUE": "due", "S-OK": "clear" } });
+    signInAs("emp-4");
+    await expect(flags({ data: { studentIds: ["S-DUE"] } })).rejects.toThrow(REFUSED);
+    signInAs("emp-1");
+    expect(await one({ data: { studentId: "S-DUE" } })).toMatchObject({
+      ok: true,
+      charges: [{ id: "IN-DUE", due: 5500 }],
+    });
+    await testDb.delete(schema.feeCharges);
   });
 
   it("HR signs only the HR step, and not its own loan or one it entered", async () => {

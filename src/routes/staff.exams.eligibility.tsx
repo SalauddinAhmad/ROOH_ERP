@@ -8,11 +8,14 @@ import { PickFirst, useClassStudents } from "@/components/app/academics-ui";
 import { DataTable, GhostBtn, SearchBar, matches } from "@/components/app/forms";
 import { StudentIdLink } from "@/components/app/StudentId";
 import { fullName } from "@/lib/student-store";
-import { studentDues, useFees } from "@/lib/fee-store";
 import type { Approval } from "@/lib/exam-store";
-import { fetchEligibility, setEligibility } from "@/lib/exam-config-client";
+import {
+  fetchDueFlags,
+  fetchEligibility,
+  setEligibility,
+  type DueFlags,
+} from "@/lib/exam-config-client";
 import type { Term } from "@/lib/academic-rules";
-import { taka } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/exams/eligibility")({
   ssr: false,
@@ -40,9 +43,24 @@ function Eligibility() {
   }, [f.ready, f.term]);
   const failed = el?.term === f.term && !el.map;
   const decisions = (el?.term === f.term ? el.map : null) ?? {};
-  const students = useClassStudents(f.cls, f.sec).filter((s) => matches(q, s.id, fullName(s)));
-  const fees = useFees((s) => s);
-  const clear = students.filter((s) => studentDues(s.id, fees).due === 0).map((s) => s.id);
+  const roster = useClassStudents(f.cls, f.sec);
+  const students = roster.filter((s) => matches(q, s.id, fullName(s)));
+  // Clear or due comes from the server without amounts. Until it answers, nobody counts as clear.
+  const idList = roster.map((s) => s.id).join("\n");
+  const [due, setDue] = useState<{ ids: string; flags: DueFlags | null } | null>(null);
+  useEffect(() => {
+    if (!idList) return;
+    let alive = true;
+    void fetchDueFlags(idList.split("\n")).then((flags) => {
+      if (alive) setDue({ ids: idList, flags });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [idList]);
+  const flags = due?.ids === idList ? due.flags : null;
+  const duesFailed = due?.ids === idList && !due.flags;
+  const clear = students.filter((s) => flags?.[s.id] === "clear").map((s) => s.id);
   const decide = async (ids: string[], status: "Approved" | "Rejected") => {
     if (!ids.length) return void toast.error("Nobody to update");
     const r = await setEligibility(f.term as Term, ids, status);
@@ -71,15 +89,21 @@ function Eligibility() {
             <button
               type="button"
               onClick={() => decide(clear, "Approved")}
-              className="h-10 rounded-xl bg-brand px-4 text-xs font-semibold text-brand-foreground"
+              disabled={!flags}
+              className="h-10 rounded-xl bg-brand px-4 text-xs font-semibold text-brand-foreground disabled:opacity-50"
             >
-              Approve all with no dues ({clear.length})
+              Approve all with no dues ({flags ? clear.length : "—"})
             </button>
           }
         >
           {failed && (
             <p className="mb-4 text-sm text-destructive">
               Could not load the saved decisions. Check your connection and reload the page.
+            </p>
+          )}
+          {duesFailed && (
+            <p className="mb-4 text-sm text-destructive">
+              Could not check fee dues. Nobody is shown as clear. Reload the page to try again.
             </p>
           )}
           <div className="mb-4">
@@ -95,8 +119,14 @@ function Eligibility() {
               {
                 label: "Fee due",
                 cell: (s) => {
-                  const d = studentDues(s.id, fees).due;
-                  return <Pill tone={d ? "danger" : "success"}>{d ? taka(d) : "Clear"}</Pill>;
+                  const flag = flags?.[s.id];
+                  if (!flag)
+                    return <Pill tone="neutral">{!flags && !duesFailed ? "Checking…" : "—"}</Pill>;
+                  return (
+                    <Pill tone={flag === "due" ? "danger" : "success"}>
+                      {flag === "due" ? "Due" : "Clear"}
+                    </Pill>
+                  );
                 },
               },
               {

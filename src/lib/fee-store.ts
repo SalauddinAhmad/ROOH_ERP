@@ -276,6 +276,8 @@ function migrate(saved: State): State {
 const store = createBrowserStore<State>({ key: "rooh-fee-store-v1", seed, migrate });
 export const useFees = store.use;
 export const getFees = store.get;
+/** Raised on sign-out, so an answer still on its way for the earlier login is not kept. */
+let login = 0;
 
 // ---------- Money maths (one place, the server must use the same rules) ----------
 /** The records the maths reads. The guardian portal fills it from the server for one student. */
@@ -399,7 +401,9 @@ export const FEE_SYNC_FAILED =
 
 /** Returns the problem, or null when the fee types and settings were loaded from the server. */
 export async function refreshFeeConfig(): Promise<string | null> {
+  const asked = login;
   const res = await loadFeeConfigFn().catch(() => null);
+  if (asked !== login) return FEE_SYNC_FAILED;
   if (!res) return FEE_SYNC_FAILED;
   if (!res.ok) return res.message;
   store.set((s) => ({
@@ -735,13 +739,25 @@ export const subscribeFeeSync = (listener: () => void) => {
 export const getFeeSync = () => feeSync;
 
 /**
+ * Forgets the fee records cached in this browser (memory and localStorage). Called on sign-in and
+ * sign-out, so the next person never sees what the last one loaded. The server keeps the records.
+ */
+export function clearFeeCache() {
+  login++;
+  store.reset();
+  setFeeSync({ loading: false, error: null });
+}
+
+/**
  * Reloads fee types, settings, charges and receipts from the server. On any failure the cached copy
  * is left alone and the problem is returned and kept in getFeeSync(), so no screen silently shows old data.
  */
 export async function refreshFees(): Promise<string | null> {
+  const asked = login;
   setFeeSync({ loading: true, error: null });
   const configError = await refreshFeeConfig();
   const res = await loadFeeStateFn().catch(() => null);
+  if (asked !== login) return FEE_SYNC_FAILED;
   const error = configError ?? (!res ? FEE_SYNC_FAILED : !res.ok ? res.message : null);
   if (error || !res || !res.ok) {
     setFeeSync({ loading: false, error: error ?? FEE_SYNC_FAILED });

@@ -24,6 +24,7 @@ const {
   staffSessionValid,
 } = await import("./session");
 const { seedStaff, staffFixture } = await import("./test-fixtures");
+const { getFees, clearFeeCache } = await import("./fee-store");
 beforeEach(() => {
   mem.clear();
   __resetSettings();
@@ -155,5 +156,29 @@ describe("staff login made by the central server", () => {
     settings.toggleUser("EMP-001");
     mem.set("rooh-staff-session-version", "99");
     expect(staffSessionValid("EMP-001")).toBe(false);
+  });
+});
+
+describe("fee records cached in this browser", () => {
+  const KEY = "rooh-fee-store-v1";
+  const cached = JSON.stringify({ invoices: [{ id: "IN-1", studentId: "S-1", amount: 5500 }] });
+  beforeEach(() => {
+    clearFeeCache();
+    mem.set(KEY, cached);
+    expect(getFees().invoices).toHaveLength(1);
+  });
+
+  it("are forgotten on sign-out", () => {
+    clearSession();
+    expect(mem.has(KEY)).toBe(false);
+    expect(getFees().invoices).toEqual([]);
+  });
+
+  it("are forgotten when somebody else signs in, staff or guardian", () => {
+    saveServerStaffSession({ employeeId: "EMP-900", name: "HR", role: "hr_admin" });
+    expect(getFees().invoices).toEqual([]);
+    mem.set(KEY, cached);
+    saveSession("S-2");
+    expect(mem.has(KEY)).toBe(false);
   });
 });

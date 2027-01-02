@@ -2,7 +2,7 @@
 // Pending until another approver accepts it; only then does money post to finance_ledger (insert-only).
 // Rules are in fee-payments-rules.ts. Callers must already be signed in (see finance-fees.functions.ts).
 import { randomUUID } from "node:crypto";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import {
   auditLog,
@@ -42,6 +42,7 @@ const deny = (message: string) => ({ ok: false as const, message });
 
 export interface ChargeState {
   id: string;
+  studentId: string;
   typeName: string;
   month: string;
   amount: number;
@@ -54,14 +55,19 @@ export interface ChargeState {
 
 /** Net, approved paid, pending paid and what is still collectible, for every active charge of one student. */
 export async function chargeStates(conn: Conn, studentId: string): Promise<ChargeState[]> {
+  return chargeStatesOf(conn, [studentId]);
+}
+
+/** The same figures for several students at once. */
+async function chargeStatesOf(conn: Conn, studentIds: string[]): Promise<ChargeState[]> {
   const charges = await conn
     .select()
     .from(feeCharges)
-    .where(and(eq(feeCharges.studentId, studentId), eq(feeCharges.status, "Active")));
+    .where(and(inArray(feeCharges.studentId, studentIds), eq(feeCharges.status, "Active")));
   const concessions = await conn
     .select()
     .from(feeConcessions)
-    .where(eq(feeConcessions.studentId, studentId));
+    .where(inArray(feeConcessions.studentId, studentIds));
   const paid = await conn
     .select({
       chargeId: feeReceiptLines.invoiceId,
@@ -71,7 +77,7 @@ export async function chargeStates(conn: Conn, studentId: string): Promise<Charg
     .from(feeReceiptLines)
     .innerJoin(feeReceipts, eq(feeReceiptLines.paymentId, feeReceipts.id))
     .innerJoin(feeCharges, eq(feeReceiptLines.invoiceId, feeCharges.id))
-    .where(eq(feeCharges.studentId, studentId));
+    .where(inArray(feeCharges.studentId, studentIds));
 
   const discounts: DiscountFacts[] = concessions.map((d) => ({
     studentId: d.studentId,
@@ -103,6 +109,7 @@ export async function chargeStates(conn: Conn, studentId: string): Promise<Charg
     const pendingPaid = sumPaid(c.id, "Pending");
     return {
       id: c.id,
+      studentId: c.studentId,
       typeName: c.typeName,
       month: c.month,
       amount: inv.amount,
@@ -563,10 +570,38 @@ export async function decideConcession(
   });
 }
 
+/** Who may read fee amounts: Accounts and the Super Admin. HR and teachers may not. */
+const seesFees = (actor: StaffIdentity) => {
+  const perms = serverPermsOf(actor.role);
+  return perms.includes("fees.collect") || perms.includes("finance.approve");
+};
+
+/**
+ * For the exam eligibility screen: only whether each student still owes a fee, never how much.
+ * A Student ID the school server does not hold is left out, so the screen shows it as unknown.
+ */
+export async function loadDueFlags(studentIds: string[], actor: StaffIdentity) {
+  if (!serverPermsOf(actor.role).includes("module.exams"))
+    return deny("You do not have access to exams.");
+  const { db } = getDb();
+  const known = await db
+    .select({ id: students.studentId })
+    .from(students)
+    .where(inArray(students.studentId, studentIds));
+  const owing = new Set(
+    (await chargeStatesOf(db, studentIds)).filter((c) => c.due > 0).map((c) => c.studentId),
+  );
+  return {
+    ok: true as const,
+    flags: Object.fromEntries(
+      known.map((s) => [s.id, owing.has(s.id) ? ("due" as const) : ("clear" as const)]),
+    ),
+  };
+}
+
 /** One student's fee position and receipts, for the student record and the fees screen. */
 export async function loadStudentFees(studentId: string, actor: StaffIdentity) {
-  if (!serverPermsOf(actor.role).includes("students.view"))
-    return deny("You do not have permission to view student fees");
+  if (!seesFees(actor)) return deny("You do not have permission to view student fees");
   const { db } = getDb();
   const charges = await chargeStates(db, studentId);
   const receipts = await db
@@ -589,9 +624,7 @@ export async function loadStudentFees(studentId: string, actor: StaffIdentity) {
  * this; the server stays the source of truth. Voided charges are left out.
  */
 export async function loadFeeState(actor: StaffIdentity) {
-  const perms = serverPermsOf(actor.role);
-  if (!perms.includes("fees.collect") && !perms.includes("finance.approve"))
-    return deny("You do not have permission to view fees");
+  if (!seesFees(actor)) return deny("You do not have permission to view fees");
   const { db } = getDb();
   const charges = await db.select().from(feeCharges).where(eq(feeCharges.status, "Active"));
   const receipts = await db.select().from(feeReceipts);
