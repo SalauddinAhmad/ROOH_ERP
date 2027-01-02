@@ -17,6 +17,7 @@ vi.mock("./db/client.server", () => ({
 
 const teacher: StaffIdentity = { employeeId: "EMP-TE", name: "Teacher", role: "teacher" };
 const otherTeacher: StaffIdentity = { employeeId: "EMP-T2", name: "Checker", role: "teacher" };
+const admin: StaffIdentity = { employeeId: "EMP-SA", name: "Admin", role: "super_admin" };
 const accountant: StaffIdentity = { employeeId: "EMP-AC", name: "Accounts", role: "accountant" };
 
 const cfg = await import("./exam-config.server");
@@ -32,7 +33,7 @@ beforeAll(async () => {
   }
   await pg.query(
     `INSERT INTO employees (employee_id, name, role) VALUES
-      ('EMP-TE','Teacher','teacher'),('EMP-T2','Checker','teacher'),('EMP-AC','Accounts','accountant')`,
+      ('EMP-TE','Teacher','teacher'),('EMP-T2','Checker','teacher'),('EMP-AC','Accounts','accountant'),('EMP-SA','Admin','super_admin')`,
   );
   await pg.query(`INSERT INTO branches (id, name) VALUES ('BR-1','Uttara')`);
   await pg.query(
@@ -99,7 +100,7 @@ describe("mark weights", () => {
 
 describe("grade scale", () => {
   it("derives max marks from the next band and falls back to the default scale", async () => {
-    const r = await cfg.saveGrades(teacher, "", DEFAULT_BANDS);
+    const r = await cfg.saveGrades(admin, "", DEFAULT_BANDS);
     expect(r.ok).toBe(true);
     const loaded = await cfg.loadGrades(teacher, "Class 4");
     expect(loaded?.source).toBe("default");
@@ -111,7 +112,7 @@ describe("grade scale", () => {
   it("a new default scale keeps the old rows inactive, never deleted", async () => {
     const before = await count(`SELECT count(*) AS n FROM exam_grade_bands WHERE scope=''`);
     await cfg.saveGrades(
-      teacher,
+      admin,
       "",
       DEFAULT_BANDS.map((b) => (b.grade === "A+" ? { ...b, min: 85 } : b)),
     );
@@ -124,7 +125,7 @@ describe("grade scale", () => {
   });
 
   it("a class scale overrides the default until it is cleared", async () => {
-    await cfg.saveGrades(teacher, "Class 4", [
+    await cfg.saveGrades(admin, "Class 4", [
       { grade: "Pass", min: 0, point: 0 },
       { grade: "Good", min: 50, point: 4 },
     ]);
@@ -132,17 +133,17 @@ describe("grade scale", () => {
       "Good",
       "Pass",
     ]);
-    await cfg.clearClassGrades(teacher, "Class 4");
+    await cfg.clearClassGrades(admin, "Class 4");
     expect((await cfg.loadGrades(teacher, "Class 4"))?.source).toBe("default");
   });
 
   it("refuses a scale with no band starting at 0, or a lower grade with a higher point", async () => {
-    expect(await cfg.saveGrades(teacher, "", [{ grade: "A", min: 40, point: 4 }])).toEqual({
+    expect(await cfg.saveGrades(admin, "", [{ grade: "A", min: 40, point: 4 }])).toEqual({
       ok: false,
       message: "One grade must start at 0",
     });
     expect(
-      await cfg.saveGrades(teacher, "", [
+      await cfg.saveGrades(admin, "", [
         { grade: "A", min: 70, point: 3 },
         { grade: "B", min: 0, point: 4 },
       ]),
@@ -362,5 +363,13 @@ describe("pass list", () => {
     const rows = await cfg.listPasses(teacher);
     expect(rows?.length ?? 0).toBeGreaterThan(0);
     expect(await cfg.listPasses(accountant)).toBeNull();
+  });
+});
+
+describe("permissions follow the screens", () => {
+  it("refuses a teacher changing a grade scale: the screen needs module.settings", async () => {
+    const refused = { ok: false, message: "You do not have access to grading settings." };
+    expect(await cfg.saveGrades(teacher, "", [{ grade: "A", min: 0, point: 4 }])).toEqual(refused);
+    expect(await cfg.clearClassGrades(teacher, "Class 4")).toEqual(refused);
   });
 });

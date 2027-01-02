@@ -1,6 +1,7 @@
 // Server-only: exam configuration and decisions (mark weights, grade scales, class performance,
 // behaviour, publication, term eligibility, temporary passes, timetable). Every call checks the
-// signed-in actor for module.exams. Every write is audited in the same transaction. Rules that
+// signed-in actor for module.exams; changing a grade scale needs module.settings, like the Grading
+// Settings screen. Every write is audited in the same transaction. Rules that
 // the browser also shows (weights total 100, grade band order, pass dates) are enforced here
 // again, and the database constraints are the final guard. Result maths (termResult, gradeOf,
 // canSit) are NOT here; they stay in exam-store.ts (CLAUDE.md §9).
@@ -28,6 +29,8 @@ const ok = (id?: string): ConfigResult => (id === undefined ? { ok: true } : { o
 
 const canEdit = (actor: StaffIdentity) => serverPermsOf(actor.role).includes("module.exams");
 const NO_ACCESS = "You do not have access to exams.";
+const canGrade = (actor: StaffIdentity) => serverPermsOf(actor.role).includes("module.settings");
+const NO_GRADING = "You do not have access to grading settings.";
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const RATINGS = ["", "Excellent", "Very Good", "Good", "Needs Improvement"] as const;
 export const EXAM_TYPE_LIST = ["Class Test", "Mid Term", "Final Term"] as const;
@@ -170,7 +173,7 @@ export async function saveGrades(
   scope: string,
   input: GradeBandInput[],
 ): Promise<ConfigResult> {
-  if (!canEdit(actor)) return deny(NO_ACCESS);
+  if (!canGrade(actor)) return deny(NO_GRADING);
   const err = gradeBandsOrError(input);
   if (err) return deny(err);
   const bands = deriveGradeBands(input);
@@ -236,7 +239,7 @@ export async function clearClassGrades(
   actor: StaffIdentity,
   className: string,
 ): Promise<ConfigResult> {
-  if (!canEdit(actor)) return deny(NO_ACCESS);
+  if (!canGrade(actor)) return deny(NO_GRADING);
   const { db } = getDb();
   await db.transaction(async (tx) => {
     await tx
@@ -555,8 +558,8 @@ export async function decidePass(
   if (!pass) return deny("Pass not found");
   if (pass.status !== "Pending") return deny("This pass is already decided");
   if (pass.requestedBy === actor.employeeId) return deny("You cannot decide a pass you requested.");
-  await db.transaction(async (tx) => {
-    await tx
+  const decided = await db.transaction(async (tx) => {
+    const changed = await tx
       .update(tempPasses)
       .set({ status: input.status, decidedBy: actor.employeeId, updatedAt: new Date() })
       .where(
@@ -565,7 +568,10 @@ export async function decidePass(
           eq(tempPasses.status, "Pending"),
           isNull(tempPasses.decidedBy),
         ),
-      );
+      )
+      .returning({ id: tempPasses.id });
+    // Someone else decided it between the read above and this write.
+    if (!changed.length) return false;
     await tx.insert(auditLog).values({
       actorId: actor.employeeId,
       action: `temp_pass.${input.status.toLowerCase()}`,
@@ -573,8 +579,9 @@ export async function decidePass(
       entityId: input.id,
       details: { requestedBy: pass.requestedBy },
     });
+    return true;
   });
-  return ok(input.id);
+  return decided ? ok(input.id) : deny("This pass is already decided");
 }
 
 // ---------- Exam timetable ----------

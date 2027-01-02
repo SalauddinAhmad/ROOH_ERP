@@ -167,7 +167,16 @@ describe("exam snapshot on the server", () => {
     const s = await snap.guardianExamSnapshot("S-9");
     expect(Object.keys(s.weights)).toEqual(["Grade 5"]);
     expect(s.schedules).toEqual([]);
-    expect(s.examMarks["Mid Term|Grade 5|A|English"]).toEqual({ "S-9": 40 });
+  });
+
+  it("never sends a guardian the marks of an unpublished result", async () => {
+    // Grade 5 A Mid Term is not published: S-9 scored 40, but only staff may see it.
+    const s = await snap.guardianExamSnapshot("S-9");
+    expect(s.published).toEqual({ "Mid Term|Grade 5|A": false });
+    expect(s.examMarks).toEqual({});
+    expect(
+      (await snap.staffExamSnapshot(teacher))!.examMarks["Mid Term|Grade 5|A|English"],
+    ).toEqual({ "S-9": 40 });
   });
 
   it("returns an empty snapshot for a student not on record", async () => {

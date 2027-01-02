@@ -92,6 +92,23 @@ export async function guardianExamSnapshot(studentId: string): Promise<ExamSnaps
 
 type Scope = { studentId: string; className: string; section: string } | null;
 
+/** "term|class|section" of every mark, class-performance and behaviour row in the snapshot. */
+const resultKeys = (snap: ExamSnapshot) =>
+  new Set(
+    [
+      ...Object.keys(snap.examMarks),
+      ...Object.keys(snap.classPerf),
+      ...Object.keys(snap.behaviour),
+    ].map((k) => k.split("|").slice(0, 3).join("|")),
+  );
+
+/** Guardians never receive marks or ratings of a result the school has not published. */
+function keepPublished(snap: ExamSnapshot) {
+  for (const rows of [snap.examMarks, snap.classPerf, snap.behaviour])
+    for (const k of Object.keys(rows))
+      if (!snap.published[k.split("|").slice(0, 3).join("|")]) delete rows[k];
+}
+
 async function readSnapshot(scope: Scope): Promise<ExamSnapshot> {
   const { db } = getDb();
   const snap = emptySnapshot();
@@ -182,18 +199,18 @@ async function readSnapshot(scope: Scope): Promise<ExamSnapshot> {
     };
   }
 
-  const pubRows = await db
-    .select()
-    .from(examPublications)
-    .where(
-      scope
-        ? and(
-            eq(examPublications.className, scope.className),
-            eq(examPublications.section, scope.section),
-          )
-        : undefined,
-    );
-  for (const r of pubRows) snap.published[key(r.term, r.className, r.section)] = r.published;
+  const pubRows = await db.select().from(examPublications);
+  for (const r of pubRows) {
+    // A guardian gets the flags of the current class, and of classes the student has results in.
+    const k = key(r.term, r.className, r.section);
+    if (
+      !scope ||
+      (r.className === scope.className && r.section === scope.section) ||
+      resultKeys(snap).has(k)
+    )
+      snap.published[k] = r.published;
+  }
+  if (scope) keepPublished(snap);
 
   const eligRows = await db
     .select()
@@ -232,6 +249,7 @@ async function readSnapshot(scope: Scope): Promise<ExamSnapshot> {
           ? and(
               eq(examMonthlyReports.className, scope.className),
               eq(examMonthlyReports.section, scope.section),
+              eq(examMonthlyReports.published, true),
             )
           : undefined,
       ),
