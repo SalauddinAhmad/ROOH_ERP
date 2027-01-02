@@ -29,7 +29,7 @@ import { EmpCell } from "./hr-ui";
 import { StudentIdLink } from "./StudentId";
 import { useEmployee } from "@/lib/session";
 import { approvalCheck, can as can_, permsOf, useEmployeeName, useHR } from "@/lib/hr-store";
-import { listStaffDirectoryFn } from "@/lib/staff-directory.functions";
+import { useStaffNames } from "@/lib/staff-names-client";
 import { karzHrQueueFn, signKarzFn } from "@/lib/finance-karz.functions";
 import type { KarzHrRow } from "@/lib/finance-karz.server";
 import { CURRENT_SESSION, fullName, useStudents } from "@/lib/student-store";
@@ -163,39 +163,6 @@ function ServerEntries({ children }: { children: ReactNode }) {
 }
 
 const STAFF_FAILED = "The staff list could not be loaded from the server. Try again.";
-
-/**
- * People who can receive petty cash. A role that may read the server's staff directory gets it from
- * there; the Accounts roles may not, so they still see the staff list this browser holds.
- */
-function usePettyStaff() {
-  const me = useEmployeeCtx(),
-    rolePerms = useHR((s) => s.rolePerms),
-    local = useHR((s) => s.employees);
-  const fromServer = permsOf(me, { rolePerms }).includes("staff.view");
-  const [server, setServer] = useState<{ id: string; name: string }[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const load = useCallback(async () => {
-    if (!fromServer) return;
-    setFailed(false);
-    try {
-      const rows = await listStaffDirectoryFn();
-      setServer(rows.map((r) => ({ id: r.record.id, name: r.record.name })));
-    } catch {
-      setServer(null);
-      setFailed(true);
-    }
-  }, [fromServer]);
-  useEffect(() => {
-    void load();
-  }, [load]);
-  return {
-    staff: fromServer ? (server ?? []) : local.map((e) => ({ id: e.id, name: e.name })),
-    loading: fromServer && server === null && !failed,
-    failed,
-    load,
-  };
-}
 
 export const ok = (r: { ok: boolean; error?: string }, msg: string) => {
   if (!r.ok) {
@@ -1574,7 +1541,7 @@ export function SummaryReportPage() {
 
 export function PettyCashPage() {
   const me = useEmployee(),
-    people = usePettyStaff(),
+    people = useStaffNames(),
     list = useFinance((s) => s.petty);
   const [emp, setEmp] = useState(""),
     [amount, setAmount] = useState(""),
@@ -1598,16 +1565,14 @@ export function PettyCashPage() {
       subtitle="Give small cash to a staff member, record what they spend, then settle — the rest comes back to Cash."
     >
       <ServerFinance>
-        {people.failed && (
-          <ServerDataNotice message={STAFF_FAILED} onRetry={() => void people.load()} />
-        )}
+        {people.failed && <ServerDataNotice message={STAFF_FAILED} onRetry={people.load} />}
         <Card title="Give petty cash">
           <div className="grid gap-3 sm:grid-cols-4">
             <Sel
               label="Employee *"
               value={emp}
               onChange={setEmp}
-              options={people.staff.map((e) => ({ value: e.id, label: `${e.name} (${e.id})` }))}
+              options={people.options}
               placeholder={people.loading ? "Loading staff…" : "Select"}
             />
             <DateField label="Date" value={date} onChange={setDate} />

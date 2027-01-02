@@ -5,12 +5,11 @@ import { toast } from "sonner";
 import { Boxes, Bus, Plus } from "lucide-react";
 import { Card, Pill, StatCard } from "./ui";
 import { DataTable, FilterSelect, GhostBtn, inputCls } from "./forms";
-import { empOptions } from "./hr-ui";
 import { StudentIdLink } from "./StudentId";
 import { Sel, Txt, btn, lbl } from "./finance-ui";
 import { OpsPage, RowActions, addBtn, useEmpName } from "./ops-shared";
 import { ServerState, report } from "./settings-ui";
-import { useHR } from "@/lib/hr-store";
+import { useStaffNames } from "@/lib/staff-names-client";
 import { fullName, useStudents } from "@/lib/student-store";
 import { fmtDate } from "@/lib/portal-data";
 import { refreshTransport, transport, useTransport } from "@/lib/transport-client";
@@ -26,7 +25,7 @@ function useTransportPage() {
 }
 
 export function MakeRoutePage() {
-  const emps = useHR((s) => s.employees),
+  const people = useStaffNames(),
     { routes, riders, pending } = useTransportPage(),
     nm = useEmpName();
   const blank = {
@@ -60,6 +59,7 @@ export function MakeRoutePage() {
       subtitle="School transport routes with times, supervisor, seats and checkpoints."
     >
       {pending}
+      {people.failed && <ServerState failed onRetry={people.load} />}
       <Card title={f.id ? `Edit ${f.id}` : "New route"}>
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -73,7 +73,7 @@ export function MakeRoutePage() {
               label="Supervisor"
               value={f.supervisorId}
               onChange={up("supervisorId")}
-              options={empOptions(emps)}
+              options={people.options}
               placeholder="-- Select supervisor --"
             />
             <Txt
@@ -192,7 +192,7 @@ export function MakeRoutePage() {
   );
 }
 export function AssignRoutePage() {
-  const emps = useHR((s) => s.employees),
+  const people = useStaffNames(),
     students = useStudents((s) => s.students),
     { routes, riders, pending } = useTransportPage();
   const [kind, setKind] = useState<"Student" | "Employee">("Student"),
@@ -231,6 +231,7 @@ export function AssignRoutePage() {
       subtitle="Put a student (by Student ID) or an employee on a route. One route per person; a full route cannot take more."
     >
       {pending}
+      {people.failed && <ServerState failed onRetry={people.load} />}
       <Card>
         <div className="grid gap-3 sm:grid-cols-5">
           <Sel
@@ -263,7 +264,7 @@ export function AssignRoutePage() {
               label="Select employee *"
               value={person}
               onChange={setPerson}
-              options={empOptions(emps)}
+              options={people.options}
             />
           )}
           <Sel

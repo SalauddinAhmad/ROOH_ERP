@@ -22,7 +22,7 @@ import { DateField } from "./DateField";
 import { CURRENT_SESSION } from "@/lib/student-store";
 import { Card, HeroCard, IconTile, Pill, StatCard } from "./ui";
 import { useEmployeeCtx } from "./context";
-import { attendanceLog, useEmployeeName, useHR } from "@/lib/hr-store";
+import { attendanceLog, useEmployeeName } from "@/lib/hr-store";
 import { dayOf } from "@/lib/academic-store";
 import { useAttendanceDay } from "@/lib/academic-records-client";
 import { useAcademics } from "@/lib/academic-setup-client";
@@ -143,7 +143,8 @@ function Donut({ segments }: { segments: { value: number; cls: string }[] }) {
 export function AdminDashboard() {
   const { items: calItems, loaded: calLoaded } = useCalendarItems();
   const e = useEmployeeCtx();
-  const employees = useHR((s) => s.employees);
+  // The staff list that check-ins are counted against is the server's, not this browser's.
+  const employees = usePayroll((s) => s.people?.employees) ?? [];
   const nameOf = useEmployeeName();
   // Leave, check-ins and salary sheets are on the school server; until it answers they are unknown.
   const hrKnown = !!useHrData().data;
@@ -424,7 +425,7 @@ export function AdminDashboard() {
         <StatCard
           icon={Users}
           label="Staff"
-          value={String(employees.length)}
+          value={hrKnown ? String(employees.length) : "—"}
           sub="Active employees"
         />
         <StatCard

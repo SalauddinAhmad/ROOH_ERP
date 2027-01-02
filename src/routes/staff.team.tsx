@@ -61,7 +61,7 @@ function Team() {
   const state = useHR((s) => s);
   const canManage = can(me, "staff.manage", state);
   // Today's check-ins and the resignation records are on the school server.
-  useHrData();
+  const hrKnown = !!useHrData().data;
   const checkins = usePayroll((s) => s.people?.checkins);
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Employee | null>(null);
@@ -158,7 +158,9 @@ function Team() {
                 </div>
                 <div className="hidden text-right text-xs sm:block">
                   <p className="text-muted-foreground">Today</p>
-                  <p className="font-medium">{t ? `In ${t.inTime}` : "Not checked in"}</p>
+                  <p className="font-medium">
+                    {t ? `In ${t.inTime}` : hrKnown ? "Not checked in" : "—"}
+                  </p>
                 </div>
                 {canManage && (e.role !== "super_admin" || me.role === "super_admin") && (
                   <Button

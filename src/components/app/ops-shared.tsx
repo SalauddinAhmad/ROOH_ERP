@@ -6,7 +6,8 @@ import { ModulePage } from "./ModulePage";
 import { inputCls } from "./forms";
 import { ServerState } from "./settings-ui";
 import { useEmployee } from "@/lib/session";
-import { deletionCheck, useHR } from "@/lib/hr-store";
+import { deletionCheck } from "@/lib/hr-store";
+import { useStaffNames } from "@/lib/staff-names-client";
 import { refreshOps, useOpsData } from "@/lib/ops-client";
 import type { OpsData, Supplier } from "@/lib/ops-rules";
 
@@ -30,7 +31,7 @@ export const rmBtn =
 export const addBtn =
   "inline-flex h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold text-primary hover:bg-muted";
 export function useEmpName() {
-  const e = useHR((s) => s.employees);
+  const { staff: e } = useStaffNames();
   return (id: string) => e.find((x) => x.id === id)?.name ?? (id || "—");
 }
 export function RowActions({
