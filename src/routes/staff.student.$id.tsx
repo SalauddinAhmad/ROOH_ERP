@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { refreshStaffExams } from "@/lib/exam-snapshot-client";
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   BookOpen,
   CalendarCheck,
@@ -14,7 +14,7 @@ import { Card, Pill, StatCard } from "@/components/app/ui";
 import { RequirePerm } from "@/components/app/RequirePerm";
 import { Button } from "@/components/ui/button";
 import { StudentPhoto } from "@/components/app/StudentPhoto";
-import { Receipt } from "@/components/app/fees-ui";
+import { FeeSyncNotice, Receipt } from "@/components/app/fees-ui";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { dateOf } from "@/lib/dates";
 import { permsOf, useHR } from "@/lib/hr-store";
@@ -22,7 +22,14 @@ import { useEmployeeCtx } from "@/components/app/context";
 import { ProfileView, SchoolList } from "@/components/app/AdmissionExtras";
 import { DataTable, useCampusName } from "@/components/app/forms";
 import { ageOf, fullName, recordTabs, studentRecordAccess, useStudents } from "@/lib/student-store";
-import { monthLabel, studentDues, useFees, type Payment } from "@/lib/fee-store";
+import {
+  getFeeSync,
+  monthLabel,
+  studentDues,
+  subscribeFeeSync,
+  useFees,
+  type Payment,
+} from "@/lib/fee-store";
 import { useFinance } from "@/lib/finance-store";
 import { useOps } from "@/lib/ops-store";
 import { useLeads } from "@/lib/lead-store";
@@ -80,6 +87,7 @@ function StudentRecordPage() {
   const { id } = Route.useParams();
   const sst = useStudents((s) => s);
   const fst = useFees((s) => s);
+  const feeSync = useSyncExternalStore(subscribeFeeSync, getFeeSync, getFeeSync);
   const ast = useAcademics((s) => s);
   const attendance = useStudentAttendance(id);
   const studentDiary = useStudentDiary(id);
@@ -117,6 +125,8 @@ function StudentRecordPage() {
 
   // Everything below is looked up by the one Student ID.
   const dues = studentDues(id, fst);
+  // An empty cache is not "nothing due": wait for the server.
+  const feesKnown = !feeSync.loading && !feeSync.error;
   const pays = fst.payments
     .filter((p) => p.studentId === id)
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -252,13 +262,20 @@ function StudentRecordPage() {
           </div>
         </section>
 
+        {money && <FeeSyncNotice />}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {money && (
             <StatCard
               icon={Wallet}
               label="Fees due"
-              value={cash(dues.due)}
-              sub={dues.months.length ? dues.months.map(monthLabel).join(", ") : "All clear"}
+              value={feesKnown ? cash(dues.due) : "—"}
+              sub={
+                !feesKnown
+                  ? "Not loaded from the school server"
+                  : dues.months.length
+                    ? dues.months.map(monthLabel).join(", ")
+                    : "All clear"
+              }
               tone={dues.due ? "danger" : "success"}
             />
           )}
