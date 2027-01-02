@@ -2,8 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Award } from "lucide-react";
 import { usePortalStudent } from "@/components/app/context";
 import { PortalPage, dmy } from "@/components/app/portal-ui";
-import { useSpr } from "@/lib/spr-store";
-import { CURRENT_SESSION } from "@/lib/student-store";
+import { useGuardianSpr } from "@/lib/spr-client";
 
 export const Route = createFileRoute("/portal/clubs")({
   head: () => ({
@@ -17,8 +16,10 @@ export const Route = createFileRoute("/portal/clubs")({
 
 function Clubs() {
   const s = usePortalStudent();
-  const { clubs, members: allMembers } = useSpr((x) => ({ clubs: x.clubs, members: x.members }));
-  const members = allMembers.filter((x) => x.session === CURRENT_SESSION);
+  // Own memberships of the current session only (guardian cookie); all clubs on offer.
+  const got = useGuardianSpr();
+  const clubs = got?.clubs ?? [];
+  const members = got?.members ?? [];
   const mine = members.filter((x) => x.studentId === s.id && x.active).length;
   // Member clubs first, then the rest on offer.
   const sorted = [...clubs].sort(
@@ -30,7 +31,11 @@ function Clubs() {
     <PortalPage
       title="ECA & Clubs"
       subtitle={
-        mine ? `Member of ${mine} club${mine > 1 ? "s" : ""}` : "Not a member of any club yet"
+        !got
+          ? ""
+          : mine
+            ? `Member of ${mine} club${mine > 1 ? "s" : ""}`
+            : "Not a member of any club yet"
       }
     >
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

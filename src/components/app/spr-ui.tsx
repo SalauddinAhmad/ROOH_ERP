@@ -32,7 +32,8 @@ import {
 } from "./forms";
 import { fullName, useStudents } from "@/lib/student-store";
 import { TERMS } from "@/lib/academic-store";
-import { getSpr, spr, useSpr, type DailyRow, type Program } from "@/lib/spr-store";
+import { getSpr, spr, useSpr } from "@/lib/spr-client";
+import type { DailyRow, Program } from "@/lib/spr-rules";
 import { fmtDate } from "@/lib/portal-data";
 import { today } from "@/lib/dates";
 
@@ -100,11 +101,11 @@ export function HalaqaAssignPage({ program }: { program: Program }) {
   const hs = useHalaqas(program);
   const teachers = useTeachers();
   const [key, setKey] = useState(0);
-  const add = (e: FormEvent<HTMLFormElement>) => {
+  const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
-    const err = spr.addHalaqa({ ...d, program });
+    const err = await spr.addHalaqa({ ...d, program });
     if (err) return void toast.error(err);
     toast.success("Halaqa created");
     setKey((k) => k + 1);
@@ -150,9 +151,9 @@ export function HalaqaAssignPage({ program }: { program: Program }) {
                 cell: (h) => (
                   <GhostBtn
                     tone="danger"
-                    onClick={() => {
+                    onClick={async () => {
                       if (!confirm(`Remove halaqa ${h.number}?`)) return;
-                      const error = spr.removeHalaqa(h.id);
+                      const error = await spr.removeHalaqa(h.id);
                       if (error) toast.error(error);
                       else toast.success("Halaqa removed");
                     }}
@@ -179,9 +180,9 @@ export function HalaqaStudentsPage({ program }: { program: Program }) {
     [sel, setSel] = useState<string[]>([]);
   useEffect(() => setSel(getSpr().halaqas.find((x) => x.id === hid)?.students ?? []), [hid]);
   const shown = students.filter((s) => matches(q, s.id, fullName(s)));
-  const save = () => {
+  const save = async () => {
     if (!h) return;
-    const err = spr.setStudents(h.id, sel);
+    const err = await spr.setStudents(h.id, sel);
     if (err) return void toast.error(err);
     toast.success(`${sel.length} students in halaqa ${h.number}`);
   };
@@ -284,9 +285,10 @@ export function TargetPage({ program, mode }: { program: Program; mode: "term" |
     [hid, period, program],
   );
   const [ok, setOk] = useState(false);
-  const save = () => {
+  const save = async () => {
     if (!ok) return void toast.error("Tick “Are you sure to submit?”");
-    spr.saveTargets(program, hid, period, map);
+    const err = await spr.saveTargets(hid, period, map);
+    if (err) return void toast.error(err);
     toast.success("Targets saved");
     setOk(false);
   };
@@ -385,14 +387,15 @@ export function DailyProgressPage({ program }: { program: Program }) {
     setRows(saved?.rows ?? {});
     if (saved) setTerm(saved.term);
   }, [hid, date, program]);
-  const save = () => {
+  const save = async () => {
     if (date > today()) return void toast.error("Can’t record progress for a future date");
     const filled = Object.fromEntries(
       Object.entries(rows).filter(([, r]) => Object.values(r).some((x) => x.trim())),
     );
     if (!Object.keys(filled).length)
       return void toast.error("Fill progress for at least one student");
-    spr.saveDaily({ program, halaqaId: hid, date, term, rows: filled });
+    const err = await spr.saveDaily({ halaqaId: hid, date, term, rows: filled });
+    if (err) return void toast.error(err);
     toast.success(`Progress saved for ${Object.keys(filled).length} students`);
   };
   return (

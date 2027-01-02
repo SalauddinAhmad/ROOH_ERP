@@ -14,8 +14,8 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import { outOnLoan, spr, useSpr } from "@/lib/spr-store";
-import { getStudents } from "@/lib/student-store";
+import { spr, useSpr } from "@/lib/spr-client";
+import { outOnLoan } from "@/lib/spr-rules";
 import { fmtDate, taka } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/academics/library-sell")({
@@ -34,13 +34,11 @@ const schema = z.object({
 function SellPage() {
   const st = useSpr((s) => s);
   const [key, setKey] = useState(0);
-  const sell = (e: FormEvent<HTMLFormElement>) => {
+  const sell = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
-    if (!getStudents().students.some((s) => s.id.toLowerCase() === d.buyerId.toLowerCase()))
-      return void toast.error("Student ID not found");
-    const err = spr.sell(d.itemId, d.buyerId.toUpperCase(), d.qty);
+    const err = await spr.sell(d.itemId, d.buyerId.toUpperCase(), d.qty);
     if (err) return void toast.error(err);
     toast.success("Sold");
     setKey((k) => k + 1);

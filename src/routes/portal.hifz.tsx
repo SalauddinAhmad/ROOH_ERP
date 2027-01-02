@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { usePortalStudent } from "@/components/app/context";
 import { Empty, ListCard, PortalPage, dmy } from "@/components/app/portal-ui";
 import { Card } from "@/components/app/ui";
-import { useSpr } from "@/lib/spr-store";
+import { useGuardianSpr } from "@/lib/spr-client";
 
 export const Route = createFileRoute("/portal/hifz")({
   head: () => ({
@@ -16,15 +16,14 @@ export const Route = createFileRoute("/portal/hifz")({
 
 function Hifz() {
   const s = usePortalStudent();
-  const { halaqas, targets, daily } = useSpr((x) => ({
-    halaqas: x.halaqas,
-    targets: x.targets,
-    daily: x.daily,
-  }));
-  const mine = halaqas.filter((h) => h.students.includes(s.id));
+  // The server returns only this student's halaqas, targets and progress (guardian cookie).
+  const got = useGuardianSpr();
+  const targets = got?.targets ?? [];
+  const daily = got?.daily ?? [];
+  const mine = (got?.halaqas ?? []).filter((h) => h.students.includes(s.id));
   return (
     <PortalPage title="Hifz & Arabic" subtitle="Progress from the halaqa">
-      {!mine.length && <Empty text="Not assigned to a Hifz or Arabic halaqa yet" />}
+      {got && !mine.length && <Empty text="Not assigned to a Hifz or Arabic halaqa yet" />}
       {mine.map((h) => {
         const t = targets.filter((x) => x.halaqaId === h.id && x.studentId === s.id);
         const logs = daily

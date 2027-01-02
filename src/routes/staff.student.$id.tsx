@@ -30,7 +30,8 @@ import { DAYS, TERMS, classKey } from "@/lib/academic-store";
 import { useStudentAttendance } from "@/lib/academic-records-client";
 import { useAcademics } from "@/lib/academic-setup-client";
 import { useClassTasks } from "@/lib/academic-tasks-client";
-import { useSpr } from "@/lib/spr-store";
+import { useStudentSpr } from "@/lib/spr-client";
+import { EMPTY_SPR } from "@/lib/spr-rules";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { PastReportCard, ReportCard } from "@/components/app/exams-ui";
 import { pastResults, useExams } from "@/lib/exam-store";
@@ -82,7 +83,8 @@ function StudentRecordPage() {
   const ast = useAcademics((s) => s);
   const attendance = useStudentAttendance(id);
   const studentDiary = useStudentDiary(id);
-  const pst = useSpr((s) => s);
+  const studentSpr = useStudentSpr(id);
+  const pst = studentSpr ?? EMPTY_SPR;
   const est = useExams((s) => s);
   const [tab, setTab] = useState<Tab>("Overview");
   const [receipt, setReceipt] = useState<Payment | null>(null);
@@ -621,7 +623,7 @@ function StudentRecordPage() {
 
           {tab === "Hifz & Arabic" && (
             <Card
-              title={`Halaqa: ${halaqas.map((h) => `${h.program} ${h.number}`).join(", ") || "not assigned"}`}
+              title={`Halaqa: ${halaqas.map((h) => `${h.program} ${h.number}`).join(", ") || (studentSpr ? "not assigned" : "—")}`}
             >
               <DataTable
                 rowKey={(d) => `${d.program}|${d.halaqaId}|${d.date}`}

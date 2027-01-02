@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Card, Pill } from "@/components/app/ui";
 import { AcademicsPage } from "@/components/app/academics-ui";
 import { DataTable, FilterSelect, GhostBtn } from "@/components/app/forms";
-import { spr, useSpr } from "@/lib/spr-store";
+import { spr, useSpr } from "@/lib/spr-client";
+import { toast } from "sonner";
 import { fmtDate } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/academics/library-receive")({
@@ -57,7 +58,13 @@ function ReceivePage() {
               label: "Action",
               cell: (r) =>
                 r.status === "Pending" ? (
-                  <GhostBtn tone="success" onClick={() => spr.approveReceipt(r.id)}>
+                  <GhostBtn
+                    tone="success"
+                    onClick={async () => {
+                      const err = await spr.approveReceipt(r.id);
+                      if (err) toast.error(err);
+                    }}
+                  >
                     Approve
                   </GhostBtn>
                 ) : (

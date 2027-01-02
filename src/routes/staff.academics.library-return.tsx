@@ -14,7 +14,8 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import { FINE_PER_DAY, lateFine, spr, useSpr } from "@/lib/spr-store";
+import { spr, useSpr } from "@/lib/spr-client";
+import { FINE_PER_DAY, lateFine } from "@/lib/spr-rules";
 import { fmtDate, taka } from "@/lib/portal-data";
 import { today } from "@/lib/dates";
 
@@ -38,11 +39,11 @@ function ReturnPage() {
   const open = st.issues.filter((i) => !i.returnedOn);
   const sel = open.find((i) => i.id === issueId);
   const title = (id: string) => st.items.find((i) => i.id === id)?.title ?? id;
-  const save = (e: FormEvent<HTMLFormElement>) => {
+  const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
-    const err = spr.returnIssue(d.issueId, d.returnedOn, d.fine);
+    const err = await spr.returnIssue(d.issueId, d.returnedOn, d.fine);
     if (err) return void toast.error(err);
     toast.success(d.fine ? `Returned — fine ${taka(d.fine)}` : "Returned");
     setIssueId("");

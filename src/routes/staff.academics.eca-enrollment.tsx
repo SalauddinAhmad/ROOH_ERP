@@ -20,7 +20,7 @@ import {
   v,
 } from "@/components/app/forms";
 import { CURRENT_SESSION } from "@/lib/student-store";
-import { spr, useSpr } from "@/lib/spr-store";
+import { spr, useSpr } from "@/lib/spr-client";
 
 export const Route = createFileRoute("/staff/academics/eca-enrollment")({
   head: () => ({
@@ -41,19 +41,21 @@ function EcaEnrollPage() {
   const students = useClassStudents(pick.cls, pick.sec);
   const clubId = clubs.find((c) => c.name === club)?.id ?? "";
   const already = new Set(members.filter((m) => m.clubId === clubId).map((m) => m.studentId));
-  const addClub = (e: FormEvent<HTMLFormElement>) => {
+  const addClub = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(clubSchema, e.currentTarget);
     if (!d) return;
-    const err = spr.addClub(d.name);
+    const err = await spr.addClub(d.name);
     if (err) return void toast.error(err);
     toast.success("Club added");
     setKey((k) => k + 1);
   };
-  const enroll = () => {
+  const enroll = async () => {
     if (!clubId) return void toast.error("Choose a club");
     if (!sel.length) return void toast.error("Pick students");
-    const n = spr.enroll(clubId, sel, CURRENT_SESSION);
+    const res = await spr.enroll(clubId, sel, CURRENT_SESSION);
+    if ("error" in res) return void toast.error(res.error);
+    const n = res.added;
     toast.success(n ? `${n} students enrolled in ${club}` : "Already enrolled");
     setSel([]);
   };

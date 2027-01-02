@@ -13,7 +13,8 @@ import {
   inputCls,
   matches,
 } from "@/components/app/forms";
-import { outOnLoan, spr, useSpr, type LibItem } from "@/lib/spr-store";
+import { spr, useSpr } from "@/lib/spr-client";
+import { outOnLoan, type LibItem } from "@/lib/spr-rules";
 import { taka } from "@/lib/portal-data";
 
 export const Route = createFileRoute("/staff/academics/library-items")({
@@ -28,9 +29,9 @@ function LibraryItemsPage() {
   const [q, setQ] = useState(""),
     [cat, setCat] = useState("");
   const [edit, setEdit] = useState<LibItem | null>(null);
-  const del = (i: LibItem) => {
+  const del = async (i: LibItem) => {
     if (!confirm(`Delete "${i.title}"?`)) return;
-    const err = spr.removeItem(i.id);
+    const err = await spr.removeItem(i.id);
     if (err) toast.error(err);
     else toast.success("Item deleted");
   };
@@ -105,10 +106,10 @@ function LibraryItemsPage() {
           {edit && (
             <form
               className="space-y-3"
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 const f = new FormData(e.currentTarget);
-                const err = spr.editItem(edit.id, {
+                const err = await spr.editItem(edit.id, {
                   title: String(f.get("title") ?? ""),
                   category: String(f.get("category") ?? ""),
                   price: Number(f.get("price")),

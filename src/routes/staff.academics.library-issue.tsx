@@ -14,9 +14,8 @@ import {
   parseForm,
   v,
 } from "@/components/app/forms";
-import { getHR } from "@/lib/hr-store";
-import { getStudents } from "@/lib/student-store";
-import { outOnLoan, spr, useSpr } from "@/lib/spr-store";
+import { spr, useSpr } from "@/lib/spr-client";
+import { outOnLoan } from "@/lib/spr-rules";
 import { fmtDate } from "@/lib/portal-data";
 import { addDays, today } from "@/lib/dates";
 
@@ -40,17 +39,11 @@ function IssuePage() {
   const st = useSpr((s) => s);
   const [kind, setKind] = useState<"Student" | "Teacher">("Student"),
     [key, setKey] = useState(0);
-  const save = (e: FormEvent<HTMLFormElement>) => {
+  const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = parseForm(schema, e.currentTarget);
     if (!d) return;
-    const pid = d.personId.toUpperCase();
-    const known =
-      kind === "Student"
-        ? getStudents().students.some((s) => s.id === pid)
-        : getHR().employees.some((x) => x.id === pid);
-    if (!known) return void toast.error(`${kind} ID not found`);
-    const err = spr.issue({ ...d, personId: pid, kind });
+    const err = await spr.issue({ ...d, personId: d.personId.toUpperCase(), kind });
     if (err) return void toast.error(err);
     toast.success("Item issued");
     setKey((k) => k + 1);
