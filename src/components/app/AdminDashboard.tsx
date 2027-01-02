@@ -22,7 +22,8 @@ import { CURRENT_SESSION } from "@/lib/student-store";
 import { Card, HeroCard, IconTile, Pill, StatCard } from "./ui";
 import { useEmployeeCtx } from "./context";
 import { attendanceLog, useEmployeeName, useHR } from "@/lib/hr-store";
-import { dayOf, useAcademicAttendance } from "@/lib/academic-store";
+import { dayOf } from "@/lib/academic-store";
+import { useAttendanceDay } from "@/lib/academic-records-client";
 import { useAcademics } from "@/lib/academic-setup-client";
 import { SECTIONS, pageCount } from "@/lib/modules";
 import { fmtDate } from "@/lib/portal-data";
@@ -159,13 +160,13 @@ export function AdminDashboard() {
 
   // Today's attendance (students from Academics, staff from HR)
   const acad = useAcademics((s) => s);
-  const attendance = useAcademicAttendance((a) => a);
   const checkins = useHR((s) => s.checkins);
   const dow = dayOf(now);
-  const attToday = Object.entries(attendance).filter(([k]) => k.endsWith(`|${now}`));
-  const marksToday = attToday.flatMap(([, m]) => Object.values(m));
-  const presentToday = marksToday.filter((m) => m !== "A").length;
-  const studentPct = marksToday.length ? Math.round((presentToday / marksToday.length) * 100) : 0;
+  // Null until the server answers; then the card says so instead of showing zero as a fact.
+  const attToday = useAttendanceDay(now);
+  const marksToday = attToday?.total ?? 0;
+  const presentToday = attToday?.present ?? 0;
+  const studentPct = marksToday ? Math.round((presentToday / marksToday) * 100) : 0;
   const staffPresent = employees.filter((emp) => {
     const row = attendanceLog(emp, checkins[emp.id] ?? []).find((r) => r.date === now);
     return !!row && row.status !== "Absent" && row.status !== "Leave";
@@ -445,7 +446,7 @@ export function AdminDashboard() {
                   <Ring
                     pct={studentPct}
                     label="Students"
-                    sub={`${presentToday}/${marksToday.length} present`}
+                    sub={attToday ? `${presentToday}/${marksToday} present` : "—"}
                   />
                   <Ring
                     pct={staffPct}
@@ -454,7 +455,7 @@ export function AdminDashboard() {
                   />
                 </div>
                 <p className="border-t pt-2.5 text-xs text-muted-foreground">
-                  Recorded for {attToday.length} of {acad.sections.length} classes
+                  Recorded for {attToday?.classes ?? "—"} of {acad.sections.length} classes
                 </p>
               </>
             ) : (

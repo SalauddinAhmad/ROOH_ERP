@@ -14,13 +14,7 @@ import { FilterSelect, GhostBtn } from "@/components/app/forms";
 import { fullName } from "@/lib/student-store";
 import { fetchRegister, saveRegister } from "@/lib/academic-records-client";
 import { autoComplete } from "@/lib/workflow-store";
-import {
-  TERMS,
-  attendanceStats,
-  classKey,
-  useAcademicAttendance,
-  type Mark,
-} from "@/lib/academic-store";
+import { TERMS, attendanceStats, classKey, type Mark } from "@/lib/academic-store";
 import { dayOf } from "@/lib/academic-rules";
 import { today } from "@/lib/dates";
 
@@ -44,13 +38,17 @@ function AttendancePage() {
     [date, setDate] = useState(today());
   const students = useClassStudents(pick.cls, pick.sec);
   const key = `${classKey(pick.cls, pick.sec)}|${date}`;
-  const saved = useAcademicAttendance((a) => a[key]);
+  // The class and date whose register the server holds. Nothing else may read "Saved".
+  const [savedKey, setSavedKey] = useState("");
+  const saved = savedKey === key;
   const [special, setSpecial] = useState(false);
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   useEffect(() => {
     let alive = true;
     void fetchRegister(pick.cls, pick.sec, date).then((m) => {
-      if (alive) setMarks(m ?? {});
+      if (!alive) return;
+      setMarks(m ?? {});
+      setSavedKey(m && Object.keys(m).length ? key : "");
     });
     return () => {
       alive = false;
@@ -61,6 +59,7 @@ function AttendancePage() {
   const save = async () => {
     const res = await saveRegister(pick.cls, pick.sec, date, special, marks);
     if (!res.ok) return void toast.error(res.message);
+    setSavedKey(key);
     const n = autoComplete(date, { attendanceTaken: true });
     toast.success(`Attendance saved — ${st.pct}% present${n ? " · My Day task done" : ""}`);
   };

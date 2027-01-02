@@ -2,7 +2,7 @@
 // Every call checks the signed-in actor: attendance needs module.academics, marks need module.exams.
 // The school-day rule and term list come from academic-rules.ts. Every write is audited, and a
 // whole class is saved in one transaction, so a half-saved register is never left behind.
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import { attendance, auditLog, examMarks, students } from "./db/schema";
 import type { StaffIdentity } from "./auth.server";
@@ -82,11 +82,18 @@ export async function saveAttendance(
           studentId: r.id,
           day: input.date,
           status: STATUS_OF[input.marks[r.id]!],
+          className: input.className,
+          section: input.section,
           markedBy: actor.employeeId,
         })
         .onConflictDoUpdate({
           target: [attendance.studentId, attendance.day],
-          set: { status: sql`excluded.status`, markedBy: actor.employeeId },
+          set: {
+            status: sql`excluded.status`,
+            className: input.className,
+            section: input.section,
+            markedBy: actor.employeeId,
+          },
         });
     }
     await tx.insert(auditLog).values({
@@ -130,6 +137,62 @@ export async function loadAttendance(
     if (m) out[row.studentId] = m;
   }
   return out;
+}
+
+/** One recorded day of one student. Class and section are blank for registers saved before they were kept. */
+export interface AttendanceDay {
+  date: string;
+  mark: Mark;
+  className: string;
+  section: string;
+}
+
+/** Every recorded day of one student, newest first, whatever class they were in. */
+export async function studentAttendance(
+  actor: StaffIdentity,
+  studentId: string,
+): Promise<AttendanceDay[] | null> {
+  const perms = serverPermsOf(actor.role);
+  if (!perms.includes("module.academics") && !perms.includes("module.students")) return null;
+  const { db } = getDb();
+  const rows = await db
+    .select()
+    .from(attendance)
+    .where(eq(attendance.studentId, studentId))
+    .orderBy(desc(attendance.day));
+  return rows.map((r) => ({
+    date: r.day,
+    mark: MARK_OF[r.status as keyof typeof MARK_OF],
+    className: r.className ?? "",
+    section: r.section ?? "",
+  }));
+}
+
+/** Students marked and present (late counts) on one date, and how many class-sections have a register. */
+export interface DaySummary {
+  total: number;
+  present: number;
+  classes: number;
+}
+
+/** Counts only, so every signed-in member of staff may read it (dashboard and daily task list). */
+export async function attendanceDaySummary(date: string): Promise<DaySummary | null> {
+  if (!ISO_DAY.test(date)) return null;
+  const { db } = getDb();
+  const rows = await db
+    .select({
+      status: attendance.status,
+      className: attendance.className,
+      section: attendance.section,
+    })
+    .from(attendance)
+    .where(eq(attendance.day, date));
+  return {
+    total: rows.length,
+    present: rows.filter((r) => MARK_OF[r.status as keyof typeof MARK_OF] !== "A").length,
+    classes: new Set(rows.filter((r) => r.className).map((r) => `${r.className}|${r.section}`))
+      .size,
+  };
 }
 
 export type MarksInput = {

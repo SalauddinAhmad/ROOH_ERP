@@ -8,7 +8,6 @@ import type { Employee } from "./staff-data";
 import { getEmployee, hr, useHR } from "./hr-store";
 import { portalFeeItems, useFees } from "./fee-store";
 import { fullName, useStudents } from "./student-store";
-import { classKey, useAcademicAttendance, type Mark } from "./academic-store";
 import { useGuardianAcademics } from "./academic-setup-client";
 import { canUsePortal, useGuardians } from "./guardian-store";
 import { getSettings, useSettings } from "./settings-store";
@@ -125,7 +124,6 @@ export function useStudent(): Student | null | undefined {
   useEffect(() => {
     if (id && !allowed && localStorage.getItem(KEY) === id) localStorage.removeItem(KEY);
   }, [id, allowed]);
-  const attendance = useAcademicAttendance((a) => a);
   const school = useGuardianAcademics();
   const fees = useFees((st) => st);
   return useMemo(() => {
@@ -137,11 +135,7 @@ export function useStudent(): Student | null | undefined {
         (x) => x.status === "Active" && x.className === r.className && x.section === r.section,
       )
       .sort((a, b) => a.id.localeCompare(b.id));
-    const prefix = `${classKey(r.className, r.section)}|`;
-    const days: { date: string; mark: Mark }[] = Object.entries(attendance)
-      .filter(([k, m]) => k.startsWith(prefix) && m[r.id])
-      .map(([k, m]) => ({ date: k.slice(prefix.length), mark: m[r.id]! }))
-      .sort((a, b) => b.date.localeCompare(a.date));
+    const days = school?.studentId === r.id ? school.attendance : [];
     const x = r.profile?.extra;
     return {
       id: r.id,
@@ -177,7 +171,7 @@ export function useStudent(): Student | null | undefined {
       fees: portalFeeItems(r.id, fees),
       graceDays: fees.settings.graceDays,
     } satisfies Student;
-  }, [id, allowed, all, attendance, school, fees]);
+  }, [id, allowed, all, school, fees]);
 }
 
 /**

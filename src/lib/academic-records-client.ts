@@ -1,13 +1,17 @@
 // Browser side of attendance and term marks. The server is the source of truth: every save goes to the
-// server first, and only a confirmed save is mirrored into the local cache that dashboards still read
-// (that cache is removed in B7). The browser never decides whether a save is allowed.
+// server first and attendance is never kept in browser storage. The browser never decides whether a
+// save is allowed.
+import { useEffect, useState } from "react";
 import {
+  attendanceDaySummaryFn,
   loadAttendanceFn,
   loadExamMarksFn,
   saveAttendanceFn,
   saveExamMarksFn,
+  studentAttendanceFn,
 } from "./academic-records.functions";
-import { academics, type Mark } from "./academic-store";
+import type { AttendanceDay, DaySummary } from "./academic-records.server";
+import type { Mark } from "./academic-rules";
 import { exams, rKey } from "./exam-store";
 import type { Term } from "./academic-rules";
 
@@ -16,7 +20,7 @@ export type SaveOutcome = { ok: true } | { ok: false; message: string };
 const errorText = (e: unknown) =>
   e instanceof Error ? e.message : "The school server did not respond.";
 
-/** Saves one class register for one date and mirrors it into the local cache on success. */
+/** Saves one class register for one date. */
 export async function saveRegister(
   cls: string,
   sec: string,
@@ -29,7 +33,6 @@ export async function saveRegister(
       data: { className: cls, section: sec, date, special, marks },
     });
     if (!res.ok) return { ok: false, message: res.message };
-    academics.saveAttendance(`${cls}|${sec}|${date}`, marks);
     return { ok: true };
   } catch (e) {
     return { ok: false, message: errorText(e) };
@@ -75,4 +78,38 @@ export async function fetchMarks(term: Term, cls: string, sec: string, subject: 
   } catch {
     return null;
   }
+}
+
+/** Student record: every recorded day of one student. Null until the server answers, or if refused. */
+export function useStudentAttendance(studentId: string): AttendanceDay[] | null {
+  const [got, setGot] = useState<{ id: string; days: AttendanceDay[] } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void studentAttendanceFn({ data: { studentId } })
+      .then((days) => {
+        if (live && days) setGot({ id: studentId, days });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [studentId]);
+  return got?.id === studentId ? got.days : null;
+}
+
+/** The school's attendance counts for a date. Null until the server answers, or if refused. */
+export function useAttendanceDay(date: string): DaySummary | null {
+  const [got, setGot] = useState<{ date: string; summary: DaySummary } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void attendanceDaySummaryFn({ data: { date } })
+      .then((summary) => {
+        if (live && summary) setGot({ date, summary });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [date]);
+  return got?.date === date ? got.summary : null;
 }

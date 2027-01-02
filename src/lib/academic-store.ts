@@ -1,7 +1,5 @@
-// Academics constants and shapes shared by the screens. The academic setup (sections, subjects,
-// routine, plans, meetings) is on the school server (academic-setup-client.ts). Only the local copy of
-// saved attendance is still kept in this browser (localStorage).
-import { createBrowserStore } from "./browser-store";
+// Academics constants, shapes and the attendance percentage shared by the screens. Nothing is kept in
+// this browser: the records are on the school server (academic-*-client.ts).
 import { type Mark, type TaskKind, type Term } from "./academic-rules";
 export {
   DAYS,
@@ -45,18 +43,6 @@ export interface Task {
   by: string;
 }
 
-interface State {
-  attendance: Record<string, Record<string, Mark>>;
-}
-
-const store = createBrowserStore<State>({
-  key: "rooh-academic-store-v1",
-  seed: () => ({ attendance: {} }),
-});
-export const useAcademicAttendance = <T>(select: (attendance: State["attendance"]) => T) =>
-  store.use((s) => select(s.attendance));
-export const getAcademics = store.get;
-
 /** Attendance % for a class over all recorded days (present + late count as attended). */
 export function attendanceStats(marks: Record<string, Mark>) {
   const v = Object.values(marks);
@@ -65,9 +51,3 @@ export function attendanceStats(marks: Record<string, Mark>) {
     a = v.filter((m) => m === "A").length;
   return { p, l, a, total: v.length, pct: v.length ? Math.round(((p + l) / v.length) * 100) : 0 };
 }
-
-export const academics = {
-  saveAttendance(key: string, marks: Record<string, Mark>) {
-    store.set((s) => ({ ...s, attendance: { ...s.attendance, [key]: marks } }));
-  },
-};

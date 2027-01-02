@@ -12,7 +12,7 @@ import {
 import { toast } from "sonner";
 import { Card, PageHeader, Pill, StatCard } from "./ui";
 import { useEmployeeCtx } from "./context";
-import { useAcademicAttendance } from "@/lib/academic-store";
+import { useAttendanceDay } from "@/lib/academic-records-client";
 import { useDiaryWrittenToday } from "@/lib/academic-class-work-client";
 import { useEmployeeName, useHR } from "@/lib/hr-store";
 import { fmtDate } from "@/lib/portal-data";
@@ -86,8 +86,8 @@ export function StatusPill({ label, value }: { label: string; value: string }) {
 
 /** Generate today's tasks once per visit; attendance tasks complete from the attendance module. */
 function useScheduler() {
-  const att = useAcademicAttendance((a) => a);
-  const taken = Object.keys(att).some((k) => k.endsWith(`|${today()}`));
+  // Any register saved today by the school (server), not only one taken on this computer.
+  const taken = (useAttendanceDay(today())?.total ?? 0) > 0;
   // Any diary note written today by the school (server), not only this browser's copy.
   const wrote = useDiaryWrittenToday(today());
   useEffect(() => {

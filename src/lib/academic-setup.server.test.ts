@@ -374,4 +374,34 @@ describe("academic setup on the server", () => {
     expect(mine.classTeacher).toBe("Teacher B");
     expect((await server.guardianAcademics("S-404")).subjects).toEqual([]);
   });
+
+  it("reads attendance back by Student ID, per day and for the guardian", async () => {
+    const records = await import("./academic-records.server");
+    const save = (date: string, mark: "P" | "L" | "A") =>
+      records.saveAttendance(teacherA, {
+        className: "Grade 4",
+        section: "A",
+        date,
+        special: false,
+        marks: { "S-1": mark },
+      });
+    expect(await save("2026-10-11", "L")).toMatchObject({ ok: true });
+    expect(await save("2026-10-12", "A")).toMatchObject({ ok: true });
+    expect(await records.studentAttendance(teacherA, "S-1")).toEqual([
+      { date: "2026-10-12", mark: "A", className: "Grade 4", section: "A" },
+      { date: "2026-10-11", mark: "L", className: "Grade 4", section: "A" },
+    ]);
+    expect(await records.studentAttendance(hr, "S-1")).toBeNull();
+    // Late counts as present; one class has a register that day.
+    expect(await records.attendanceDaySummary("2026-10-11")).toEqual({
+      total: 1,
+      present: 1,
+      classes: 1,
+    });
+    expect((await server.guardianAcademics("S-1")).attendance).toEqual([
+      { date: "2026-10-12", mark: "A" },
+      { date: "2026-10-11", mark: "L" },
+    ]);
+    expect((await server.guardianAcademics("S-9")).attendance).toEqual([]);
+  });
 });

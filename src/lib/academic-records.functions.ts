@@ -63,3 +63,21 @@ export const loadExamMarksFn = createServerFn({ method: "GET" })
     const { loadExamMarks } = await import("./academic-records.server");
     return loadExamMarks(context.staff, data.term, data.className, data.section, data.subject);
   });
+
+export const studentAttendanceFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .inputValidator((d: unknown) => z.object({ studentId: z.string().min(1).max(40) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { studentAttendance } = await import("./academic-records.server");
+    return studentAttendance(context.staff, data.studentId);
+  });
+
+export const attendanceDaySummaryFn = createServerFn({ method: "POST" })
+  .middleware([requireStaff()])
+  .inputValidator((d: unknown) =>
+    z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { attendanceDaySummary } = await import("./academic-records.server");
+    return attendanceDaySummary(data.date);
+  });
