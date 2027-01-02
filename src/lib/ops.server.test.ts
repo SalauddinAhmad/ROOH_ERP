@@ -33,7 +33,7 @@ const FUTURE_EXPECTED = "2027-12-31";
 const SALE_DAY = "2026-06-10";
 const CLOSED_DAY = "2026-03-15";
 
-let o: typeof import("./ops.server");
+let o: typeof import("./ops.server") & typeof import("./ops-procurement.server");
 
 const q = async <T>(sql: string) => (await pg.query<T>(sql)).rows;
 const qtyOf = async (id: string) =>
@@ -45,7 +45,6 @@ async function approvedRequisition(key: string): Promise<string> {
   const r = await o.createRequisition(
     {
       type: "Admin",
-      requester: "Office",
       designation: "Clerk",
       campus: "Uttara",
       location: "Main office",
@@ -93,7 +92,7 @@ describe("store, deals and procurement on the server", () => {
     await pg.query(`INSERT INTO ops_products (id, name, qty, buy, sell) VALUES
       ('P-1', 'Notebook', 0, 0, 50),
       ('P-2', 'Pen', 0, 0, 10)`);
-    o = await import("./ops.server");
+    o = { ...(await import("./ops.server")), ...(await import("./ops-procurement.server")) };
   }, 60_000);
 
   afterAll(async () => {
@@ -205,7 +204,6 @@ describe("store, deals and procurement on the server", () => {
     const r = await o.createRequisition(
       {
         type: "Admin",
-        requester: "Office",
         designation: "Clerk",
         campus: "Uttara",
         location: "Main office",
@@ -236,14 +234,11 @@ describe("store, deals and procurement on the server", () => {
         type: "Purchase Order",
         supplierId: "SUP-1",
         location: "Uttara",
-        contact: "",
-        poc: "",
         startDate: FUTURE_EXPECTED,
         endDate: FUTURE_EXPECTED,
         vatPct: 0,
         taxPct: 0,
         terms: "",
-        lines: [{ item: "Printer paper", description: "A4", brand: "A", qty: 5, amount: 500 }],
         idempotencyKey: "po-early-1",
       },
       maker,
@@ -276,14 +271,11 @@ describe("store, deals and procurement on the server", () => {
         type: "Purchase Order",
         supplierId: "SUP-1",
         location: "Uttara",
-        contact: "",
-        poc: "",
         startDate: FUTURE_EXPECTED,
         endDate: FUTURE_EXPECTED,
         vatPct: 0,
         taxPct: 0,
         terms: "",
-        lines: [{ item: "Printer paper", description: "A4", brand: "A", qty: 5, amount: 500 }],
         idempotencyKey: "po-before-cs-approval-1",
       },
       maker,
@@ -342,14 +334,11 @@ describe("store, deals and procurement on the server", () => {
         type: "Purchase Order",
         supplierId: "SUP-1",
         location: "Uttara",
-        contact: "",
-        poc: "",
         startDate: FUTURE_EXPECTED,
         endDate: FUTURE_EXPECTED,
         vatPct: 0,
         taxPct: 0,
         terms: "",
-        lines: [{ item: "Printer paper", description: "A4", brand: "A", qty: 5, amount: 40000 }],
         idempotencyKey: "po-sp-limit-1",
       },
       maker,
@@ -435,14 +424,11 @@ describe("store, deals and procurement on the server", () => {
         type: "Purchase Order",
         supplierId: "SUP-1",
         location: "Uttara",
-        contact: "",
-        poc: "",
         startDate: FUTURE_EXPECTED,
         endDate: FUTURE_EXPECTED,
         vatPct: 0,
         taxPct: 0,
         terms: "",
-        lines: [{ item: "Printer paper", description: "A4", brand: "A", qty: 5, amount: 500 }],
         idempotencyKey: "po-sp-post-1",
       },
       maker,
@@ -491,5 +477,139 @@ describe("store, deals and procurement on the server", () => {
         `SELECT count(*)::int AS n FROM money_entries WHERE status='Approved' AND idempotency_key LIKE 'ops-%'`,
       ),
     ).toBe(0);
+  });
+
+  /** A requisition for two items, quoted and approved, with a different supplier for each. */
+  async function splitCs(tag: string): Promise<{ reqId: string; csId: string }> {
+    const lines = [
+      { item: "Chair", description: "Plastic", qty: 4, unit: "Piece" },
+      { item: "Table", description: "Wood", qty: 2, unit: "Piece" },
+    ];
+    const req = await o.createRequisition(
+      {
+        type: "Admin",
+        designation: "Clerk",
+        campus: "Uttara",
+        location: "Room 2",
+        priority: "Regular",
+        expected: FUTURE_EXPECTED,
+        lines,
+        idempotencyKey: `mr-${tag}`,
+      },
+      maker,
+    );
+    if (!req.ok || !req.id) throw new Error("requisition");
+    await o.decideRequisition({ id: req.id, decision: "Approved" }, checker);
+    const cs = await o.createCs(
+      {
+        reqId: req.id,
+        items: [
+          { ...lines[0]!, chosenSupplierId: "SUP-1", quotes: quotes(100) },
+          // SUP-2 quotes 210 for the table.
+          { ...lines[1]!, chosenSupplierId: "SUP-2", quotes: quotes(200) },
+        ],
+        idempotencyKey: `cs-${tag}`,
+      },
+      maker,
+    );
+    if (!cs.ok || !cs.id) throw new Error(`cs ${JSON.stringify(cs)}`);
+    await o.decideCs({ id: cs.id, decision: "Approved" }, checker);
+    return { reqId: req.id, csId: cs.id };
+  }
+
+  const poInput = (csId: string, supplierId: string, key: string) => ({
+    csId,
+    type: "Purchase Order" as const,
+    supplierId,
+    location: "Uttara",
+    startDate: FUTURE_EXPECTED,
+    endDate: FUTURE_EXPECTED,
+    vatPct: 0,
+    taxPct: 0,
+    terms: "",
+    idempotencyKey: key,
+  });
+  const reqStatus = async (id: string) =>
+    (await q<{ status: string }>(`SELECT status FROM ops_requisitions WHERE id='${id}'`))[0]
+      ?.status;
+
+  it("a CS with two chosen suppliers gives one order each, priced from their own quotes", async () => {
+    const { reqId, csId } = await splitCs("split-1");
+    const first = await o.createPo(poInput(csId, "SUP-1", "po-split-1a"), maker);
+    expect(first).toMatchObject({ ok: true });
+    // One supplier still has no order, so the requisition is not finished.
+    expect(await reqStatus(reqId)).toBe("CS Done");
+    expect(await o.createPo(poInput(csId, "SUP-1", "po-split-1b"), maker)).toEqual({
+      ok: false,
+      message: "An order was already issued to this supplier",
+    });
+    expect(await o.createPo(poInput(csId, "SUP-3", "po-split-1c"), maker)).toEqual({
+      ok: false,
+      message: "Order must go to a supplier chosen in the CS",
+    });
+    const second = await o.createPo(poInput(csId, "SUP-2", "po-split-1d"), maker);
+    expect(second).toMatchObject({ ok: true });
+    expect(await reqStatus(reqId)).toBe("Ordered");
+    const lines = await q<{ supplier_id: string; item: string; amount: string }>(
+      `SELECT p.supplier_id, l.item, l.amount FROM ops_po_lines l JOIN ops_pos p ON p.id = l.po_id
+       WHERE p.cs_id='${csId}' ORDER BY p.supplier_id`,
+    );
+    // 4 chairs × 100 from SUP-1; 2 tables × 210 from SUP-2.
+    expect(lines).toEqual([
+      { supplier_id: "SUP-1", item: "Chair", amount: "400.00" },
+      { supplier_id: "SUP-2", item: "Table", amount: "420.00" },
+    ]);
+  });
+
+  it("pays only the order's supplier, by name, and refuses deciders without the right", async () => {
+    const { csId } = await splitCs("payee-1");
+    const po = await o.createPo(poInput(csId, "SUP-2", "po-payee-1"), maker);
+    if (!po.ok || !po.id) throw new Error("po");
+    await o.receivePo({ id: po.id }, maker);
+    const line = { item: "Table", campus: "Uttara", mop: "CASH" as const, amount: 420, remark: "" };
+    const fr = await o.createFr(
+      { poId: po.id, expected: FUTURE_EXPECTED, lines: [line], idempotencyKey: "fr-payee-1" },
+      maker,
+    );
+    if (!fr.ok || !fr.id) throw new Error("fr");
+    expect(await o.decideFr({ id: fr.id, decision: "Approved" }, headAcc)).toEqual({
+      ok: false,
+      message: "Only the Chairman (Super Admin) can decide this",
+    });
+    await o.decideFr({ id: fr.id, decision: "Approved" }, checker);
+    const pay = (supplierId: string, key: string) =>
+      o.createSp(
+        {
+          frId: fr.id!,
+          expected: FUTURE_EXPECTED,
+          lines: [{ ...line, supplierId }],
+          idempotencyKey: key,
+        },
+        maker,
+      );
+    expect(await pay("SUP-1", "sp-payee-wrong")).toEqual({
+      ok: false,
+      message: "Payment must go to the supplier of the order",
+    });
+    const sp = await pay("SUP-2", "sp-payee-right");
+    if (!sp.ok || !sp.id) throw new Error("sp");
+    expect((await o.decideFr({ id: sp.id, decision: "Approved" }, maker)).ok).toBe(false);
+    expect((await o.decideFr({ id: sp.id, decision: "Approved" }, headAcc)).ok).toBe(true);
+    const money = await q<{ payee: string; description: string; expense_type: string }>(
+      `SELECT payee, description, expense_type FROM money_entries WHERE idempotency_key='ops-sp:${sp.id}:1'`,
+    );
+    expect(money).toEqual([
+      { payee: "Supplier Two", description: `${sp.id} · Table`, expense_type: po.id },
+    ]);
+  });
+
+  it("reads back the whole chain, and gives nothing to someone without operations access", async () => {
+    const data = await o.procurementData(maker);
+    expect(data?.requisitions.every((r) => /^MR-\d+$/.test(r.id))).toBe(true);
+    expect(data?.cs.some((c) => c.items.length === 2 && c.items[0]?.quotes.length === 3)).toBe(
+      true,
+    );
+    expect(data?.pos.some((p) => p.lines[0]?.amount === 420)).toBe(true);
+    expect(await o.procurementData(staff)).toBeNull();
   });
 });

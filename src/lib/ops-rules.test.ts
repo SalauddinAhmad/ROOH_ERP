@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  chairmanProblem,
   csItemsProblem,
   csStepProblem,
   dealInputProblem,
@@ -8,10 +9,13 @@ import {
   frTotal,
   lineTotal,
   makerCheckerProblem,
+  opsAuditText,
+  poLinesFromCs,
   poStepProblem,
   poTotal,
   spProblem,
   stockProblem,
+  unorderedSuppliers,
 } from "./ops-rules";
 
 describe("ops maths", () => {
@@ -145,16 +149,50 @@ describe("step order", () => {
     ).toBeNull();
   });
 
-  it("a PO needs an approved CS and the chosen supplier", () => {
+  it("a PO needs an approved CS, a chosen supplier and no earlier order to them", () => {
+    const ok = {
+      csStatus: "Approved",
+      supplierId: "S1",
+      chosenSupplierIds: ["S1", "S2"],
+      orderedSupplierIds: ["S2"],
+    };
+    expect(poStepProblem({ ...ok, csStatus: "Pending" })).toMatch(/approved first/);
+    expect(poStepProblem({ ...ok, supplierId: "S3" })).toMatch(/chosen in the CS/);
+    expect(poStepProblem({ ...ok, supplierId: "S2" })).toMatch(/already issued/);
+    expect(poStepProblem(ok)).toBeNull();
+  });
+
+  it("splits a CS into one order per chosen supplier at their quoted price", () => {
+    const quote = (supplierId: string, price: number) => ({
+      supplierId,
+      price,
+      brand: supplierId,
+      delivery: "",
+    });
+    const items = [
+      { item: "Chair", description: "", qty: 4, unit: "Piece", chosen: "S1" },
+      { item: "Table", description: "", qty: 3, unit: "Piece", chosen: "S2" },
+    ].map((i) => ({ ...i, quotes: [quote("S1", 100), quote("S2", 210.5), quote("S3", 300)] }));
+    expect(poLinesFromCs(items, "S2")).toEqual([
+      { item: "Table", description: "", brand: "S2", qty: 3, amount: 631.5 },
+    ]);
+    expect(unorderedSuppliers(items, ["S1"])).toEqual(["S2"]);
+    expect(unorderedSuppliers(items, ["S1", "S2"])).toEqual([]);
+  });
+
+  it("refuses the same supplier quoted twice, and only the Chairman approves", () => {
+    const quote = (supplierId: string) => ({ supplierId, price: 10 });
     expect(
-      poStepProblem({ csStatus: "Pending", supplierId: "S1", chosenSupplierIds: ["S1"] }),
-    ).toMatch(/approved first/);
-    expect(
-      poStepProblem({ csStatus: "Approved", supplierId: "S2", chosenSupplierIds: ["S1"] }),
-    ).toMatch(/chosen in the CS/);
-    expect(
-      poStepProblem({ csStatus: "Approved", supplierId: "S1", chosenSupplierIds: ["S1"] }),
-    ).toBeNull();
+      csItemsProblem([
+        {
+          item: "Chalk",
+          quotes: [quote("S1"), quote("S1"), quote("S2"), quote("S3")],
+          chosenSupplierId: "S1",
+        },
+      ]),
+    ).toBe("Chalk: quote each supplier once");
+    expect(chairmanProblem("head_accountant")).toMatch(/Chairman/);
+    expect(chairmanProblem("super_admin")).toBeNull();
   });
 
   it("FR total across requests cannot exceed the PO total", () => {
@@ -182,6 +220,16 @@ describe("step order", () => {
     expect(spProblem({ ...ok, poStatus: "Open" })).toMatch(/Goods must be received/);
     expect(spProblem({ ...ok, spentOnFr: 300 })).toMatch(/exceed the approved FR/);
     expect(spProblem(ok)).toBeNull();
+  });
+});
+
+describe("audit sentences", () => {
+  it("names the paper and the amount", () => {
+    expect(opsAuditText("ops.fr_raised", { total: 420 })).toBe("FR raised · ৳420");
+    expect(opsAuditText("ops.cs_approved", {})).toBe("CS approved");
+    expect(opsAuditText("ops.rider_added", { personId: "RIS-2026-001" })).toBe(
+      "Rider added · RIS-2026-001",
+    );
   });
 });
 

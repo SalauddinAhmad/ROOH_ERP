@@ -1,7 +1,6 @@
-// Store & operations rules (Batch 3): pure maths and step-order checks, shared by the server
-// (src/lib/ops.server.ts) and its tests. No database or browser imports here. Each formula is
-// copied from the browser store (src/lib/ops-store.ts) so the two agree, and it is tested with
-// concrete numbers in ops-rules.test.ts.
+// Store & operations rules: record shapes, pure maths and step-order checks, shared by the server
+// (ops.server.ts, ops-procurement.server.ts), the screens and the tests. No database or browser
+// imports here. Each formula is tested with concrete numbers in ops-rules.test.ts.
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -99,7 +98,7 @@ export function csStepProblem(reqStatus: string | undefined): string | null {
   return null;
 }
 
-/** Each CS item needs ≥ 3 distinct supplier quotes with price > 0, and a chosen supplier. */
+/** Each CS item needs ≥ 3 quotes from different suppliers with price > 0, and a chosen supplier. */
 export function csItemsProblem(
   items: {
     item: string;
@@ -109,25 +108,65 @@ export function csItemsProblem(
 ): string | null {
   if (!items.length) return "Add at least one item";
   for (const it of items) {
-    const priced = it.quotes.filter((q) => q.price > 0);
+    const priced = it.quotes.filter((q) => q.supplierId && q.price > 0);
     const distinct = new Set(priced.map((q) => q.supplierId)).size;
     if (distinct < 3) return `${it.item} needs at least 3 supplier quotes`;
-    if (!it.quotes.some((q) => q.supplierId === it.chosenSupplierId))
+    if (distinct !== priced.length) return `${it.item}: quote each supplier once`;
+    if (!priced.some((q) => q.supplierId === it.chosenSupplierId))
       return `Choose a supplier for ${it.item}`;
   }
   return null;
 }
 
-/** A purchase order needs an Approved CS; its supplier must be the one chosen in that CS. */
+/**
+ * A purchase order needs an Approved CS and a supplier chosen for at least one of its items. A CS
+ * may choose different suppliers per item: each of them gets one order of their own.
+ */
 export function poStepProblem(input: {
   csStatus: string | undefined;
   supplierId: string;
   chosenSupplierIds: string[];
+  orderedSupplierIds: string[];
 }): string | null {
   if (input.csStatus !== "Approved") return "The comparative statement must be approved first";
-  if (!input.chosenSupplierIds.every((s) => s === input.supplierId))
-    return "Order must go to the supplier chosen in the CS";
+  if (!input.chosenSupplierIds.includes(input.supplierId))
+    return "Order must go to a supplier chosen in the CS";
+  if (input.orderedSupplierIds.includes(input.supplierId))
+    return "An order was already issued to this supplier";
   return null;
+}
+
+/** The suppliers chosen in a CS that still have no order. */
+export function unorderedSuppliers(
+  items: { chosen: string }[],
+  orderedSupplierIds: string[],
+): string[] {
+  return [...new Set(items.map((i) => i.chosen))].filter((id) => !orderedSupplierIds.includes(id));
+}
+
+/** The lines of one supplier's order: the items chosen for them, at their quoted unit price. */
+export function poLinesFromCs(items: CsItem[], supplierId: string): PoLine[] {
+  return items
+    .filter((it) => it.chosen === supplierId)
+    .map((it) => {
+      const quote = it.quotes.find((q) => q.supplierId === supplierId);
+      return {
+        item: it.item,
+        description: it.description,
+        brand: quote?.brand ?? "",
+        qty: it.qty,
+        amount: round2((quote?.price ?? 0) * it.qty),
+      };
+    });
+}
+
+/** Best quote for a CS item = lowest price. */
+export const bestQuote = (it: Pick<CsItem, "quotes">) =>
+  [...it.quotes].filter((q) => q.supplierId && q.price > 0).sort((a, b) => a.price - b.price)[0];
+
+/** Procurement approvals (requisition, CS, fund requisition) belong to the Chairman. */
+export function chairmanProblem(role: string): string | null {
+  return role === "super_admin" ? null : "Only the Chairman (Super Admin) can decide this";
 }
 
 /** An FR (fund requisition) needs a PO. Total of all non-rejected FRs must not exceed the PO total. */
@@ -160,6 +199,124 @@ export function spProblem(input: {
     return "This payment would exceed the approved FR amount";
   return null;
 }
+
+// ---------- Procurement records ----------
+
+export type Approval = "Pending" | "Approved" | "Rejected";
+export const UNITS = ["Piece", "Kilogram", "Box", "Ream", "Set", "Litre"] as const;
+export const REQ_STATUS = [
+  "Pending",
+  "Approved",
+  "Rejected",
+  "CS Done",
+  "Ordered",
+  "Closed",
+] as const;
+
+export interface ReqLine {
+  item: string;
+  description: string;
+  qty: number;
+  unit: string;
+}
+export interface Requisition {
+  id: string;
+  type: "Academic" | "Admin";
+  requester: string;
+  designation: string;
+  campus: string;
+  location: string;
+  priority: "Urgent" | "Regular";
+  expected: string;
+  lines: ReqLine[];
+  /** Name of the attached paper; the file itself is not stored. */
+  docName: string;
+  status: (typeof REQ_STATUS)[number];
+  createdOn: string;
+  byId: string;
+  checkedBy: string;
+}
+export interface Quote {
+  supplierId: string;
+  brand: string;
+  price: number;
+  delivery: string;
+}
+export interface CsItem extends ReqLine {
+  quotes: Quote[];
+  chosen: string;
+}
+export interface CS {
+  id: string;
+  reqId: string;
+  date: string;
+  items: CsItem[];
+  status: Approval;
+  byId: string;
+  checkedBy: string;
+}
+export interface PoLine {
+  item: string;
+  description: string;
+  brand: string;
+  qty: number;
+  amount: number;
+}
+export interface PO {
+  id: string;
+  type: "Purchase Order" | "Work Order";
+  date: string;
+  csId: string;
+  reqId: string;
+  supplierId: string;
+  location: string;
+  contact: string;
+  poc: string;
+  start: string;
+  end: string;
+  lines: PoLine[];
+  vatPct: number;
+  taxPct: number;
+  terms: string;
+  status: "Open" | "Received" | "Closed";
+  byId: string;
+}
+export interface FrLine {
+  item: string;
+  campus: string;
+  supplierId: string;
+  mop: "CHEQUE" | "CASH";
+  amount: number;
+  remark: string;
+}
+/** FR = fund requisition (ask Accounts for money); SP = supplier payment against an approved FR. */
+export interface FR {
+  id: string;
+  kind: "FR" | "SP";
+  reqId: string;
+  poId: string;
+  frId: string;
+  date: string;
+  expected: string;
+  lines: FrLine[];
+  status: Approval;
+  byId: string;
+  checkedBy: string;
+}
+export interface ProcurementData {
+  requisitions: Requisition[];
+  cs: CS[];
+  pos: PO[];
+  frs: FR[];
+}
+
+/** Paid so far by SPs against one approved FR. */
+export const spentOnFr = (frId: string, frs: FR[]) =>
+  round2(
+    frs
+      .filter((x) => x.kind === "SP" && x.frId === frId && x.status !== "Rejected")
+      .reduce((a, x) => a + frTotal(x), 0),
+  );
 
 // ---------- Records the school server holds (parties, suppliers, products, bills) ----------
 
@@ -279,7 +436,11 @@ export function opsAuditText(action: string, details: Record<string, unknown>): 
   if (action === "ops.purchase_saved") return `Purchase saved${money(details["total"])}`;
   if (action === "ops.deal_paid")
     return `${details["kind"] === "Sale" ? "Payment received" : "Bill paid"}${money(details["amount"])}`;
-  const words = action.replace(/^ops\./, "").replace(/_/g, " ");
+  const words = action
+    .replace(/^ops\./, "")
+    .replace(/_/g, " ")
+    .replace(/^(cs|po|fr|sp)\b/, (w) => w.toUpperCase());
   const text = words.charAt(0).toUpperCase() + words.slice(1);
-  return typeof details["name"] === "string" ? `${text} · ${details["name"]}` : text;
+  const who = details["name"] ?? details["personId"];
+  return `${text}${typeof who === "string" ? ` · ${who}` : ""}${money(details["total"])}`;
 }

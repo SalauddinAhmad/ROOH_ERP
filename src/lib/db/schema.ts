@@ -2101,6 +2101,7 @@ export const opsRequisitions = pgTable(
     location: text("location").notNull(),
     priority: text("priority").notNull(), // Urgent | Regular
     expected: date("expected").notNull(),
+    docName: text("doc_name").notNull().default(""), // name only; the file is not stored
     status: text("status").notNull().default("Pending"),
     createdOn: date("created_on").notNull(),
     fingerprint: text("fingerprint").notNull(),
@@ -2244,6 +2245,8 @@ export const opsPos = pgTable(
     ...stamps,
   },
   (t) => [
+    // A CS may choose different suppliers per item; each supplier gets at most one order from it.
+    uniqueIndex("ops_pos_cs_supplier_uq").on(t.csId, t.supplierId),
     check("ops_pos_type_ck", sql`${t.type} in ('Purchase Order','Work Order')`),
     check("ops_pos_status_ck", sql`${t.status} in ('Open','Received','Closed')`),
     check("ops_pos_dates_ck", sql`${t.endDate} >= ${t.startDate}`),
