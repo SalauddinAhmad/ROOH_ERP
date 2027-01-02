@@ -2730,6 +2730,15 @@ const fileColumns = {
   fileName: text("file_name"),
   fileType: text("file_type"),
   fileSize: integer("file_size"),
+  /** The attachment itself, base64 text. Never selected by list reads. */
+  fileData: text("file_data"),
+};
+
+/** Who entered the record, and who removed it. Front office and calendar records are never deleted. */
+const recordColumns = {
+  createdBy: text("created_by").notNull().default(""),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  archivedBy: text("archived_by"),
 };
 
 export const foComplaints = pgTable(
@@ -2744,6 +2753,7 @@ export const foComplaints = pgTable(
     status: text("status").notNull().default("Open"),
     resolution: text("resolution").notNull().default(""),
     ...fileColumns,
+    ...recordColumns,
     ...stamps,
   },
   (t) => [
@@ -2772,12 +2782,15 @@ export const foPostal = pgTable(
     address: text("address").notNull().default(""),
     note: text("note").notNull().default(""),
     ...fileColumns,
+    ...recordColumns,
     ...stamps,
   },
   (t) => [
     check("fo_postal_kind_ck", sql`${t.kind} in ('dispatch','receive')`),
     check("fo_postal_file_ck", sql`${t.fileSize} is null or ${t.fileSize} between 1 and 5242880`),
-    uniqueIndex("fo_postal_ref_uq").on(t.kind, sql`lower(${t.ref})`),
+    uniqueIndex("fo_postal_ref_uq")
+      .on(t.kind, sql`lower(${t.ref})`)
+      .where(sql`${t.archivedAt} is null`),
   ],
 );
 
@@ -2792,6 +2805,7 @@ export const foVisitors = pgTable(
     meet: text("meet").notNull().default(""),
     inTime: text("in_time").notNull(),
     outTime: text("out_time"),
+    ...recordColumns,
     ...stamps,
   },
   (t) => [
@@ -2811,6 +2825,7 @@ export const foNotices = pgTable(
     toDate: date("to_date").notNull(),
     smsStatus: text("sms_status").notNull().default("Not requested"),
     ...fileColumns,
+    ...recordColumns,
     ...stamps,
   },
   (t) => [
@@ -2833,6 +2848,7 @@ export const foEvents = pgTable(
     organizer: text("organizer").notNull().default(""),
     audience: text("audience").notNull().default(""),
     description: text("description").notNull().default(""),
+    ...recordColumns,
     ...stamps,
   },
   (t) => [
@@ -2842,6 +2858,35 @@ export const foEvents = pgTable(
       sql`${t.type} in ('Academic','Cultural','Sports','Religious','Meeting','Holiday','Other')`,
     ),
     index("fo_events_venue_date_idx").on(sql`lower(${t.venue})`, t.date),
+  ],
+);
+
+/** The school's own calendar entries. Front Office events and weekly meetings are read from their
+ * own tables and shown alongside these. */
+export const calendarEntries = pgTable(
+  "calendar_entries",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    fromDate: date("from_date").notNull(),
+    toDate: date("to_date").notNull(),
+    audience: text("audience").notNull().default(""),
+    note: text("note").notNull().default(""),
+    ...recordColumns,
+    ...stamps,
+  },
+  (t) => [
+    check(
+      "calendar_entries_kind_ck",
+      sql`${t.kind} in ('Holiday','Exam','Event','Tour','Meeting')`,
+    ),
+    check("calendar_entries_title_ck", sql`length(trim(${t.title})) between 1 and 120`),
+    check(
+      "calendar_entries_dates_ck",
+      sql`${t.toDate} between ${t.fromDate} and ${t.fromDate} + 120`,
+    ),
+    index("calendar_entries_from_idx").on(t.fromDate),
   ],
 );
 

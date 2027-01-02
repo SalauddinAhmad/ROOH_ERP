@@ -1,6 +1,5 @@
-// Pure Front Office rules. Mirror of the validation in front-store.ts.
-// Attachments are metadata only on the server (name, type, size): the file body is never stored here.
-// SMS is never sent by this module: a notice with SMS requested is recorded as "Waiting for SMS service".
+// Front Office rules and record shapes, shared by the screens and the school server. SMS is never sent
+// by this module: a notice with SMS requested is recorded as "Waiting for SMS service".
 
 export const COMPLAINT_TYPES = [
   "Academic Issues",
@@ -34,8 +33,91 @@ export interface FileMeta {
   size: number;
   type: string;
 }
+/** A new attachment on its way to the server: the description and the file itself, base64. */
+export interface FileUpload extends FileMeta {
+  data?: string | undefined;
+}
+/** What a saved record says about its attachment. `stored` is false when only the name was kept. */
+export interface FileInfo extends FileUpload {
+  dataUrl?: string | undefined;
+  stored?: boolean | undefined;
+}
 
-/** Refusal for an attachment's metadata, or null. */
+interface Entered {
+  id: string;
+  createdBy: string;
+}
+export interface Complaint extends Entered {
+  date: string;
+  type: (typeof COMPLAINT_TYPES)[number];
+  by: string;
+  mobile: string;
+  details: string;
+  file?: FileInfo | undefined;
+  status: (typeof COMPLAINT_STATUS)[number];
+  resolution: string;
+}
+export interface Post extends Entered {
+  kind: (typeof POST_KINDS)[number];
+  date: string;
+  from: string;
+  to: string;
+  ref: string;
+  address: string;
+  note: string;
+  file?: FileInfo | undefined;
+}
+export interface Visitor extends Entered {
+  date: string;
+  name: string;
+  purpose: string;
+  mobile: string;
+  meet: string;
+  inTime: string;
+  outTime: string;
+}
+export interface Notice extends Entered {
+  for: (typeof NOTICE_FOR)[number];
+  name: string;
+  description: string;
+  from: string;
+  to: string;
+  sms: boolean;
+  smsStatus: "Not requested" | "Waiting for SMS service";
+  file?: FileInfo | undefined;
+}
+export interface SchoolEvent extends Entered {
+  name: string;
+  type: (typeof EVENT_TYPES)[number];
+  date: string;
+  start: string;
+  end: string;
+  venue: string;
+  organizer: string;
+  audience: string;
+  description: string;
+}
+export interface FrontData {
+  complaints: Complaint[];
+  posts: Post[];
+  visitors: Visitor[];
+  notices: Notice[];
+  events: SchoolEvent[];
+}
+export const EMPTY_FRONT: FrontData = {
+  complaints: [],
+  posts: [],
+  visitors: [],
+  notices: [],
+  events: [],
+};
+/** The screens' record lists that can be removed, and the two that hold files. */
+export const FRONT_LISTS = ["complaints", "posts", "visitors", "notices", "events"] as const;
+export type FrontList = (typeof FRONT_LISTS)[number];
+export const FILE_LISTS = ["complaints", "posts", "notices"] as const;
+export type FileList = (typeof FILE_LISTS)[number];
+
+/** Refusal for an attachment's description, or null. */
 export function fileProblem(f?: FileMeta): string | null {
   if (!f) return null;
   if (!(FILE_TYPES as readonly string[]).includes(f.type))
@@ -43,6 +125,29 @@ export function fileProblem(f?: FileMeta): string | null {
   if (!Number.isInteger(f.size) || f.size < 1 || f.size > MAX_FILE)
     return "Attachment must be 5 MB or less";
   if (!f.name.trim() || f.name.length > 200) return "Attachment name is required (max 200)";
+  return null;
+}
+
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+/** The first bytes each allowed type starts with, as base64. */
+const SIGNATURE: Record<string, RegExp> = {
+  "image/jpeg": /^\/9j\//,
+  "image/png": /^iVBORw0KGgo/,
+  "image/webp": /^UklGR.{11}XRUJQ/,
+  "application/pdf": /^JVBERi/,
+};
+
+/** Refusal for a new attachment: the file must arrive whole, be the size it says and the type it says. */
+export function uploadProblem(f?: FileUpload): string | null {
+  const meta = fileProblem(f);
+  if (meta || !f) return meta;
+  const data = f.data ?? "";
+  if (!data) return "The attachment did not upload. Choose the file again";
+  if (data.length % 4 !== 0 || !BASE64.test(data)) return "The attachment is not a valid file";
+  const decoded = (data.length * 3) / 4 - (data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0);
+  if (decoded !== f.size) return "The attachment did not upload completely";
+  if (!SIGNATURE[f.type]?.test(data))
+    return "The file does not match its type (JPG, PNG, WebP or PDF)";
   return null;
 }
 
@@ -123,7 +228,7 @@ export function visitorProblem(v: {
   );
 }
 
-/** Check-out: only once, and only after the in time. Same rule as front-store checkOut. */
+/** Check-out: only once, and only after the in time. */
 export function checkOutProblem(
   v: { inTime: string; outTime: string },
   time: string,
@@ -181,7 +286,7 @@ export function eventProblem(e: {
   );
 }
 
-/** Venue clash: same date and venue (case-insensitive), overlapping times. Same as front-store saveEvent. */
+/** Venue clash: same date and venue (case-insensitive), overlapping times. */
 export function eventClashes(
   e: { date: string; venue: string; start: string; end: string },
   other: { date: string; venue: string; start: string; end: string },

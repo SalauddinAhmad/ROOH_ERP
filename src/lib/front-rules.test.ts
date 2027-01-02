@@ -7,6 +7,12 @@ import {
   checkOutProblem,
   smsStatusFor,
   eventClashes,
+  complaintProblem,
+  postProblem,
+  visitorProblem,
+  noticeProblem,
+  eventProblem,
+  uploadProblem,
 } from "./front-rules";
 
 describe("mobile numbers", () => {
@@ -25,7 +31,7 @@ describe("mobile numbers", () => {
   });
 });
 
-describe("attachments are metadata only", () => {
+describe("attachment description", () => {
   it("accepts a 1 KB PDF", () => {
     expect(fileProblem({ name: "letter.pdf", type: "application/pdf", size: 1024 })).toBeNull();
   });
@@ -96,5 +102,100 @@ describe("venue clash", () => {
     expect(
       eventClashes(ev("10:00", "12:00", "main field"), ev("09:00", "11:00", "MAIN FIELD")),
     ).toBe(true);
+  });
+});
+
+describe("an attachment upload", () => {
+  // "%PDF-1.4" is 8 bytes.
+  const pdf = { name: "a.pdf", type: "application/pdf", size: 8, data: "JVBERi0xLjQ=" };
+  it("accepts a whole file of the type it says", () => {
+    expect(uploadProblem(pdf)).toBeNull();
+  });
+  it("refuses a name without the file, a short file and a disguised one", () => {
+    expect(uploadProblem({ ...pdf, data: undefined })).toBe(
+      "The attachment did not upload. Choose the file again",
+    );
+    expect(uploadProblem({ ...pdf, size: 9 })).toBe("The attachment did not upload completely");
+    expect(uploadProblem({ ...pdf, type: "image/png" })).toBe(
+      "The file does not match its type (JPG, PNG, WebP or PDF)",
+    );
+    expect(uploadProblem({ ...pdf, data: "not base64!!" })).toBe(
+      "The attachment is not a valid file",
+    );
+  });
+});
+
+describe("form rules", () => {
+  const complaint = {
+    date: "2026-10-01",
+    type: "Technical Issues",
+    by: "Guardian",
+    mobile: "017 1100-0009",
+    details: "WiFi down",
+    status: "Open",
+    resolution: "",
+  };
+  it("complaint", () => {
+    expect(complaintProblem(complaint)).toBeNull();
+    expect(complaintProblem({ ...complaint, mobile: "12345" })).toMatch(/mobile/);
+    expect(complaintProblem({ ...complaint, details: " " })).toMatch(/details/);
+    expect(complaintProblem({ ...complaint, type: "X" })).toMatch(/type/);
+    expect(complaintProblem({ ...complaint, status: "Resolved" })).toMatch(/resolved/);
+  });
+  it("postal", () => {
+    const post = {
+      kind: "dispatch",
+      date: "2026-10-03",
+      from: "ROOH",
+      to: "Ministry",
+      ref: "R-1",
+      address: "",
+      note: "",
+    };
+    expect(postProblem(post)).toBeNull();
+    expect(postProblem({ ...post, ref: "" })).toMatch(/reference/);
+  });
+  it("visitor", () => {
+    const v = {
+      date: "2026-10-05",
+      name: "Karim",
+      purpose: "Meeting",
+      mobile: "01911000003",
+      meet: "",
+      inTime: "10:00",
+      outTime: "",
+      today: "2026-10-05",
+    };
+    expect(visitorProblem(v)).toBeNull();
+    expect(visitorProblem({ ...v, date: "2026-10-06" })).toMatch(/future/);
+    expect(visitorProblem({ ...v, outTime: "09:00" })).toMatch(/after/);
+    expect(visitorProblem({ ...v, inTime: "" })).toMatch(/in time/);
+  });
+  it("notice", () => {
+    const n = {
+      for: "Student",
+      name: "Exam notice",
+      description: "Exams start",
+      from: "2026-11-01",
+      to: "2026-11-05",
+    };
+    expect(noticeProblem(n)).toBeNull();
+    expect(noticeProblem({ ...n, to: "2026-10-01" })).toMatch(/before/);
+    expect(noticeProblem({ ...n, for: "" })).toMatch(/for/);
+  });
+  it("event", () => {
+    const e = {
+      name: "Science fair",
+      type: "Academic",
+      date: "2026-12-01",
+      start: "09:00",
+      end: "12:00",
+      venue: "Main Hall",
+      organizer: "",
+      audience: "",
+      description: "",
+    };
+    expect(eventProblem(e)).toBeNull();
+    expect(eventProblem({ ...e, end: "08:00" })).toMatch(/after/);
   });
 });
