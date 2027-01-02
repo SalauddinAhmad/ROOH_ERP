@@ -165,37 +165,36 @@ export async function loadWorkflow(identity: StaffIdentity): Promise<WorkflowDat
       .select()
       .from(wfTasks)
       .where(and(eq(t.assigneeId, empId), or(openStatus, eq(t.taskStatus, "submitted"), recent)));
-    // Other people's: what waits for this person's review, and for an overseer the school's.
-    // Restricted tasks of other people are never listed.
+    // Other people's. Restricted tasks of other people are never listed.
+    // The review queue (reviewQueue's rule: my roles, and vacant posts that roll up to me) is never cut.
     const covered = WF_ROLE_CODES.filter((role) =>
       roles.includes(managerRoleOf(role, snap.holders) ?? "CHAIRMAN"),
     );
     const vacant = snap.holders.size ? notInArray(t.reviewerRole, [...snap.holders]) : sql`true`;
-    const toReview = and(
-      eq(t.taskStatus, "submitted"),
-      sql`${t.reviewerRole} is not null`,
-      overseer
-        ? undefined
-        : or(
-            roles.length ? inArray(t.reviewerRole, [...roles]) : sql`false`,
-            covered.length ? and(inArray(t.role, covered), vacant) : sql`false`,
-          ),
-    );
-    const others = await tx
-      .select()
-      .from(wfTasks)
-      .where(
-        and(
-          ne(t.assigneeId, empId),
-          eq(t.confidentiality, "normal"),
-          or(toReview, and(flag(overseer), or(openStatus, recent))),
-        ),
-      )
-      // Newest first, so a long backlog cannot push today's tasks out.
-      .orderBy(desc(t.dueOn), desc(t.createdAt), desc(t.id))
-      .limit(OTHER_TASKS_LIMIT + 1);
+    const waiting = and(eq(t.taskStatus, "submitted"), sql`${t.reviewerRole} is not null`)!;
+    const mineToReview = and(
+      waiting,
+      or(
+        roles.length ? inArray(t.reviewerRole, [...roles]) : sql`false`,
+        covered.length ? and(inArray(t.role, covered), vacant) : sql`false`,
+      ),
+    )!;
+    const theirs = and(ne(t.assigneeId, empId), eq(t.confidentiality, "normal"))!;
+    const queue = await tx.select().from(wfTasks).where(and(theirs, mineToReview));
+    // An overseer also sees the rest of the school's.
+    const others = overseer
+      ? await tx
+          .select()
+          .from(wfTasks)
+          .where(
+            and(theirs, sql`not coalesce(${mineToReview}, false)`, or(waiting, openStatus, recent)),
+          )
+          // Newest first, so a long backlog cannot push today's tasks out.
+          .orderBy(desc(t.dueOn), desc(t.createdAt), desc(t.id))
+          .limit(OTHER_TASKS_LIMIT + 1)
+      : [];
     const tasksTruncated = others.length > OTHER_TASKS_LIMIT;
-    const tasks = [...own, ...others.slice(0, OTHER_TASKS_LIMIT)].sort(
+    const tasks = [...own, ...queue, ...others.slice(0, OTHER_TASKS_LIMIT)].sort(
       (a, b) =>
         a.dueOn.localeCompare(b.dueOn) ||
         a.createdAt.getTime() - b.createdAt.getTime() ||

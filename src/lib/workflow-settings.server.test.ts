@@ -612,7 +612,9 @@ describe("workflow and settings on the server", () => {
       VALUES ('TK-MINE', 'Today', 'Today', 'PRINCIPAL', 'EMP-103', '2099-01-01', 'template',
         'EMP-104')`);
     const data = (await reads.loadWorkflow(principal))!;
-    expect(data.tasksTruncated).toBe(true);
+    // The whole backlog waits for this viewer's review, so none of it is cut either.
+    expect(data.tasksTruncated).toBe(false);
+    expect(data.tasks.filter((t) => t.id.startsWith("TK-OLD-"))).toHaveLength(2001);
     expect(data.tasks.some((t) => t.id === "TK-MINE")).toBe(true);
     // Names and departments come with the data, from the server's staff records.
     expect(data.people.find((p) => p.id === "EMP-101")).toMatchObject({ name: "Subject Teacher" });

@@ -271,6 +271,24 @@ describe("workflow engine on the server", () => {
     ).toBe(true);
   });
 
+  it("never cuts the viewer's review queue, however many newer tasks the school has", async () => {
+    // Older than everything else: one for the Principal's role, one for a vacant post that rolls up.
+    await pg.query(`INSERT INTO wf_tasks
+      (id, title, role, assignee_id, due_on, task_status, reviewer_role, created_by) VALUES
+      ('TK-mine', 'Old report', 'CLASS_TEACHER', 'EMP-101', '2001-01-01', 'submitted', 'PRINCIPAL', 'EMP-000'),
+      ('TK-cover', 'Old log', 'ADMIN_OFFICER', 'EMP-108', '2001-01-01', 'submitted', 'HEAD_OF_HIFZ', 'EMP-000'),
+      ('TK-notmine', 'Old other', 'CLASS_TEACHER', 'EMP-101', '2001-01-01', 'submitted', 'CHAIRMAN', 'EMP-000')`);
+    await pg.query(`INSERT INTO wf_tasks (id, title, role, assignee_id, due_on, created_by)
+      SELECT 'TK-bulk-' || n, 'Bulk', 'CLASS_TEACHER', 'EMP-101', '${day}', 'EMP-000'
+      FROM generate_series(1, 2000) AS n`);
+    const seen = (await reads.loadWorkflow(principal))!;
+    expect(seen.tasksTruncated).toBe(true);
+    const ids = seen.tasks.map((t) => t.id);
+    expect(ids).toEqual(expect.arrayContaining(["TK-mine", "TK-cover"]));
+    expect(ids).not.toContain("TK-notmine");
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it("the workflow audit cannot be edited or deleted", async () => {
     await expect(pg.query("UPDATE wf_audit SET new_value='x'")).rejects.toThrow(/append-only/);
     await expect(pg.query("DELETE FROM wf_audit")).rejects.toThrow(/append-only/);
