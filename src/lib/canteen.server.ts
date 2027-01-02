@@ -873,6 +873,62 @@ export async function loadCanteen(identity: StaffIdentity) {
   };
 }
 
+/**
+ * Guardian portal: one student's own wallet, wallet entries and purchases. The caller must already
+ * have verified the guardian session. No staff ID, cost price, drawer or other person is returned.
+ */
+export async function guardianCanteen(studentId: string) {
+  const { db } = getDb();
+  const [wallet] = await db
+    .select()
+    .from(canteenWallets)
+    .where(eq(canteenWallets.personId, studentId));
+  const entries = await db
+    .select()
+    .from(canteenWalletEntries)
+    .where(eq(canteenWalletEntries.personId, studentId))
+    .orderBy(canteenWalletEntries.at);
+  const sales = await db
+    .select()
+    .from(canteenSales)
+    .where(eq(canteenSales.studentId, studentId))
+    .orderBy(canteenSales.at);
+  const lines = sales.length
+    ? await db
+        .select()
+        .from(canteenSaleLines)
+        .where(
+          inArray(
+            canteenSaleLines.saleId,
+            sales.map((x) => x.id),
+          ),
+        )
+    : [];
+  return {
+    studentId,
+    frozen: wallet?.frozen ?? false,
+    dailyLimit: wallet ? num(wallet.dailyLimit) : 0,
+    entries: entries.map((e) => ({
+      id: e.id,
+      kind: e.kind,
+      amount: num(e.amount),
+      ref: e.ref,
+      at: e.at.toISOString(),
+    })),
+    sales: sales.map((x) => ({
+      id: x.id,
+      day: x.day,
+      mode: x.mode,
+      total: num(x.total),
+      refunded: x.refunded,
+      at: x.at.toISOString(),
+      lines: lines
+        .filter((l) => l.saleId === x.id)
+        .map((l) => ({ itemId: l.itemId, name: l.name, qty: l.qty, price: num(l.price) })),
+    })),
+  };
+}
+
 /** Starts a cashier's drawer with its opening float. One open shift per cashier. */
 export async function openShift(
   input: { opening: number; idempotencyKey: string },

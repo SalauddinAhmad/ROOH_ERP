@@ -191,7 +191,7 @@ export function personOf(id: string) {
   );
   return employee ? { id: employee.id, name: employee.name, kind: "Staff" } : null;
 }
-export const walletBalance = (id: string, s = store.get()) =>
+export const walletBalance = (id: string, s: Pick<CanteenState, "entries"> = store.get()) =>
   round(s.entries.filter((e) => e.personId === id).reduce((n, e) => n + e.amount, 0));
 export const openShift = (byId: string, s = store.get()) =>
   s.shifts.find((x) => x.byId === byId && !x.closedAt);

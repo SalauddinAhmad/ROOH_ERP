@@ -18,6 +18,9 @@ vi.mock("./db/client.server", () => ({
 }));
 
 const { guardianPortal } = await import("./portal.server");
+const { guardianCanteen } = await import("./canteen.server");
+const { guardianCanteenView } = await import("./canteen-view");
+const { walletBalance } = await import("./canteen-store");
 
 const record = {
   session: "2026-2027",
@@ -179,5 +182,32 @@ describe("guardian portal read", () => {
     const got = (await guardianPortal("S-1"))!;
     expect(got.student).toMatchObject({ name: "Other One", roll: 1, father: "", house: "" });
     expect(await guardianPortal("S-404")).toBeNull();
+  });
+
+  it("shows only the student's own canteen wallet and purchases", async () => {
+    await pg.query(`INSERT INTO canteen_items (id, name, category, price, cost, stock, reorder)
+      VALUES ('F-1','Test snack','Snacks',80,50,10,1)`);
+    await pg.query(`INSERT INTO canteen_wallets (person_id, student_id, balance, daily_limit)
+      VALUES ('S-2','S-2',420,200), ('S-1','S-1',999,0)`);
+    await pg.query(`INSERT INTO canteen_wallet_entries
+      (id, person_id, kind, amount, ref, idempotency_key, by_id, at) VALUES
+      ('T-1','S-2','Recharge',500,'TEST-TOPUP','k1','EMP-1','2026-12-01T04:00:00Z'),
+      ('SL-1','S-2','Purchase',-80,'SL-1','k2','EMP-1','2026-12-02T04:00:00Z'),
+      ('T-9','S-1','Recharge',999,'OTHER-TOPUP','k3','EMP-1','2026-12-01T04:00:00Z')`);
+    await pg.query(`INSERT INTO canteen_sales
+      (id, idempotency_key, day, person_id, student_id, mode, total, tendered, by_id) VALUES
+      ('SL-1','s1','2026-12-02','S-2','S-2','Wallet',80,80,'EMP-1'),
+      ('SL-9','s9','2026-12-02','S-1','S-1','Cash',80,100,'EMP-1')`);
+    await pg.query(`INSERT INTO canteen_sale_lines (sale_id, item_id, name, qty, price, cost) VALUES
+      ('SL-1','F-1','Test snack',1,80,50), ('SL-9','F-1','Test snack',1,80,50)`);
+    const got = await guardianCanteen("S-2");
+    expect(got).toMatchObject({ studentId: "S-2", frozen: false, dailyLimit: 200 });
+    const view = guardianCanteenView(got);
+    expect(walletBalance("S-2", view)).toBe(420);
+    expect(view.entries.map((e) => e.id)).toEqual(["SL-1", "T-1"]);
+    expect(view.sales.map((x) => x.id)).toEqual(["SL-1"]);
+    const text = JSON.stringify(got);
+    for (const secret of ["OTHER-TOPUP", "SL-9", "EMP-1", "cost"])
+      expect(text).not.toContain(secret);
   });
 });

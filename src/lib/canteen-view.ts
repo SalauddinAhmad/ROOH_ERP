@@ -1,7 +1,7 @@
 // Turns what the server returns into the shape the canteen screens already use. Nothing here is
 // written to browser storage.
 import type { CanteenState } from "./canteen-store";
-import type { loadCanteen } from "./canteen.server";
+import type { guardianCanteen, loadCanteen } from "./canteen.server";
 
 export type CanteenData = Extract<Awaited<ReturnType<typeof loadCanteen>>, { ok: true }>;
 export type Customer = CanteenData["customers"][number];
@@ -107,6 +107,40 @@ export function canteenView(data: CanteenData): CanteenState {
         ...(r.decidedBy && r.decidedAt
           ? { decidedBy: r.decidedBy, date: r.decidedAt, shiftId: r.shiftId ?? undefined }
           : {}),
+      }))
+      .reverse(),
+  };
+}
+
+export type GuardianCanteen = Awaited<ReturnType<typeof guardianCanteen>>;
+
+/** The signed-in student's wallet and purchases in the shape the history tables use, newest first. */
+export function guardianCanteenView(
+  data: GuardianCanteen,
+): Pick<CanteenState, "entries" | "sales"> {
+  const own = { personId: data.studentId, studentId: data.studentId, byId: "", shiftId: "" };
+  return {
+    entries: data.entries
+      .map((e) => ({
+        id: e.id,
+        kind: e.kind as CanteenState["entries"][number]["kind"],
+        amount: e.amount,
+        ref: e.ref,
+        date: e.at,
+        ...own,
+      }))
+      .reverse(),
+    sales: data.sales
+      .map((x) => ({
+        id: x.id,
+        date: x.at,
+        mode: x.mode as CanteenState["sales"][number]["mode"],
+        total: x.total,
+        tendered: x.total,
+        change: 0,
+        refunded: x.refunded,
+        lines: x.lines.map((l) => ({ ...l, cost: 0 })),
+        ...own,
       }))
       .reverse(),
   };

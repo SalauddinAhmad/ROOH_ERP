@@ -1,6 +1,7 @@
 // Server functions for canteen wallet and stock (Batch 2). Each passes requireStaff(); the permission
 // for each action is checked again in canteen.server.ts against the database role, never the browser.
 import { createServerFn } from "@tanstack/react-start";
+import { getCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireStaff } from "./require-staff";
 
@@ -170,3 +171,14 @@ export const submitSettlementFn = createServerFn({ method: "POST" })
     const { submitSettlement } = await import("./canteen.server");
     return submitSettlement(data, context.staff);
   });
+
+/** Guardian portal: the signed-in student's wallet and purchases. Null when not signed in. */
+export const guardianCanteenFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { dbConfigured } = await import("./db/client.server");
+  if (!dbConfigured()) return null;
+  const { guardianFromToken, GUARDIAN_COOKIE } = await import("./guardian-session.server");
+  const g = await guardianFromToken(getCookie(GUARDIAN_COOKIE));
+  if (!g) return null;
+  const { guardianCanteen } = await import("./canteen.server");
+  return guardianCanteen(g.studentId);
+});

@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ServerDataNotice } from "./finance-ui";
-import { useCanteenWrite, useServerCanteen } from "./canteen-data";
+import { CANTEEN_FAILED, useCanteenWrite, useServerCanteen } from "./canteen-data";
 import {
   checkoutFn,
+  guardianCanteenFn,
   closeShiftFn,
   decideRefundFn,
   openShiftFn,
@@ -41,8 +42,8 @@ import { ModulePage } from "./ModulePage";
 import { PageHeader, Card, Pill, StatCard } from "./ui";
 import { Field, SelectField, DataTable, inputCls, matches } from "./forms";
 import { StudentIdLink } from "./StudentId";
-import { useEmployeeCtx } from "./context";
-import { customerOf } from "@/lib/canteen-view";
+import { useEmployeeCtx, usePortalStudent } from "./context";
+import { customerOf, guardianCanteenView, type GuardianCanteen } from "@/lib/canteen-view";
 import { can } from "@/lib/hr-store";
 import {
   walletBalance,
@@ -1222,7 +1223,13 @@ export function CanteenReportsPage() {
   );
 }
 
-export function CanteenHistory({ personId, s }: { personId: string; s: CanteenState }) {
+export function CanteenHistory({
+  personId,
+  s,
+}: {
+  personId: string;
+  s: Pick<CanteenState, "entries" | "sales">;
+}) {
   return (
     <div className="space-y-5">
       <Card title="Wallet transactions">
@@ -1260,6 +1267,20 @@ export function CanteenStudentRecord({ id }: { id: string }) {
   if (!moneyView)
     return <p className="text-sm text-muted-foreground">Your role cannot view canteen wallets.</p>;
   const w = s.wallets.find((x) => x.personId === id);
+  return <WalletView id={id} s={s} frozen={!!w?.frozen} dailyLimit={w?.dailyLimit ?? 0} />;
+}
+/** One person's balance, limit and history, on the staff record and in the guardian portal. */
+function WalletView({
+  id,
+  s,
+  frozen,
+  dailyLimit,
+}: {
+  id: string;
+  s: Pick<CanteenState, "entries" | "sales">;
+  frozen: boolean;
+  dailyLimit: number;
+}) {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3">
@@ -1267,12 +1288,12 @@ export function CanteenStudentRecord({ id }: { id: string }) {
           icon={Wallet}
           label="Canteen wallet"
           value={taka(walletBalance(id, s))}
-          sub={w?.frozen ? "Wallet frozen" : "Prepaid balance"}
+          sub={frozen ? "Wallet frozen" : "Prepaid balance"}
         />
         <StatCard
           icon={ShoppingBasket}
           label="Daily wallet limit"
-          value={w?.dailyLimit ? taka(w.dailyLimit) : "Not set"}
+          value={dailyLimit ? taka(dailyLimit) : "Not set"}
         />
       </div>
       <CanteenHistory personId={id} s={s} />
@@ -1280,16 +1301,38 @@ export function CanteenStudentRecord({ id }: { id: string }) {
   );
 }
 export function PortalCanteenPage() {
-  // Guardians have no server read yet. Browser figures would be wrong, so none are shown.
+  const student = usePortalStudent();
+  const [data, setData] = useState<GuardianCanteen | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(async () => {
+    setFailed(false);
+    try {
+      const next = await guardianCanteenFn();
+      setData(next);
+      setFailed(!next);
+    } catch {
+      setData(null);
+      setFailed(true);
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
   return (
     <div className="space-y-5">
       <PageHeader title="Canteen" />
-      <Card title="Wallet and purchases">
-        <p className="text-sm text-muted-foreground">
-          Canteen balance and purchase history are not available in the portal yet. Please ask the
-          school canteen counter.
-        </p>
-      </Card>
+      {failed ? (
+        <ServerDataNotice message={CANTEEN_FAILED} onRetry={() => void load()} />
+      ) : data?.studentId === student.id ? (
+        <WalletView
+          id={student.id}
+          s={guardianCanteenView(data)}
+          frozen={data.frozen}
+          dailyLimit={data.dailyLimit}
+        />
+      ) : (
+        <p className="text-sm text-muted-foreground">Loading canteen records…</p>
+      )}
     </div>
   );
 }
