@@ -101,6 +101,8 @@ const data = (over: Partial<WorkflowData>): WorkflowData => ({
   canAssign: [],
   canEditTemplates: true,
   openIncidents: 0,
+  people: [],
+  tasksTruncated: false,
   assignments: [],
   templates: [],
   tasks: [],

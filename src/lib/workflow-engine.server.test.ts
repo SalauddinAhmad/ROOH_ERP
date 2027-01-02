@@ -183,7 +183,7 @@ describe("workflow engine on the server", () => {
       ),
     );
     // The newest request is restricted: a limit of 1 must still return the older visible one.
-    const forPlain = await reads.listRequests(cover, 1);
+    const forPlain = await reads.listRequests(principal, 1);
     expect(forPlain.map((r) => r.type)).toEqual(["purchase"]);
     for (const viewer of [teacher, chairman, accounts])
       expect((await reads.listRequests(viewer)).some((r) => r.id === discount)).toBe(true);

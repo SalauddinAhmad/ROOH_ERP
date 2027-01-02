@@ -4,8 +4,15 @@ import { AlertTriangle, Eye, ShieldAlert, ThumbsDown, ThumbsUp, Undo2 } from "lu
 import { Card, PageHeader, Pill, StatCard } from "./ui";
 import { ServerState } from "./settings-ui";
 import { useEmployeeCtx } from "./context";
-import { btn, inp, StatusPill, useAction, useMyWorkflow, WorkflowState } from "./workflow-ui";
-import { useEmployeeName } from "@/lib/hr-store";
+import {
+  btn,
+  inp,
+  StatusPill,
+  useAction,
+  useMyWorkflow,
+  WorkflowState,
+  useWfName,
+} from "./workflow-ui";
 import { fmtDate } from "@/lib/portal-data";
 import { today } from "@/lib/dates";
 import {
@@ -102,6 +109,7 @@ export function RequestsPage() {
         title="Requests"
         subtitle="Leave, absence, purchase and complaints — one path, one decision"
       />
+      <PendingDecisions />
       <Card title="New request">
         <div className="mb-3 flex flex-wrap gap-1">
           {(Object.keys(REQ_FORMS) as (keyof typeof REQ_FORMS)[]).map((k) => (
@@ -253,11 +261,21 @@ export function AuditLogPage() {
   );
 }
 
+/**
+ * The decisions waiting for this person, shown to whoever has any: a Section Head or Head of Hifz
+ * approves leave without seeing the school-wide dashboard.
+ */
+export function PendingDecisions() {
+  const { data } = useMyWorkflow();
+  const count = data ? chairmanView(data).decisions.length : 0;
+  return count ? <DecisionsCard title={`My decisions (${count})`} /> : null;
+}
+
 export function DecisionsCard({ title }: { title: string }) {
   const { data, failed } = useMyWorkflow();
   const { busy, run } = useAction();
   const [comment, setComment] = useState<Record<string, string>>({});
-  const name = useEmployeeName();
+  const name = useWfName();
   const decisions = data ? chairmanView(data).decisions : [];
   const decide = (id: string, decision: Parameters<typeof workflow.decide>[1], done: string) =>
     void run(() => workflow.decide(id, decision, comment[id] ?? ""), done);
@@ -337,7 +355,7 @@ export function SafeguardingPage() {
   const [draft, setDraft] = useState<
     Record<string, { action: string; severity: string; followUp: string }>
   >({});
-  const name = useEmployeeName();
+  const name = useWfName();
   if (!data || data.me !== e.id)
     return (
       <div className="space-y-5">

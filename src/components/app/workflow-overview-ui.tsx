@@ -3,9 +3,16 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, CheckCircle2, Eye, ShieldAlert, Undo2 } from "lucide-react";
 import { Card, PageHeader, Pill, StatCard } from "./ui";
-import { btn, inp, StatusPill, useAction, useMyWorkflow, WorkflowState } from "./workflow-ui";
-import { DecisionsCard } from "./workflow-requests-ui";
-import { useEmployeeName, useHR } from "@/lib/hr-store";
+import {
+  btn,
+  inp,
+  StatusPill,
+  useAction,
+  useMyWorkflow,
+  useWfName,
+  WorkflowState,
+} from "./workflow-ui";
+import { DecisionsCard, PendingDecisions } from "./workflow-requests-ui";
 import { fmtDate } from "@/lib/portal-data";
 import { daysAgo, today } from "@/lib/dates";
 import { workflow } from "@/lib/workflow-client";
@@ -160,8 +167,7 @@ function Metric({ label, value, prev }: { label: string; value: string; prev: st
 export function RolesAdminPage() {
   const { data, failed } = useMyWorkflow();
   const { busy, run } = useAction();
-  const emps = useHR((x) => x.employees);
-  const name = useEmployeeName();
+  const name = useWfName();
   const [a, setA] = useState({
     empId: "",
     role: "" as string,
@@ -260,7 +266,9 @@ export function RolesAdminPage() {
           <div className="grid gap-2 sm:grid-cols-3">
             {sel(a.empId, (v) => setA({ ...a, empId: v }), [
               { v: "", l: "Select staff" },
-              ...emps.map((x) => ({ v: x.id as string, l: `${x.name} · ${x.id}` })),
+              ...data.people
+                .filter((x) => x.active)
+                .map((x) => ({ v: x.id, l: `${x.name} · ${x.id}` })),
             ])}
             {sel(post, (v) => setA({ ...a, role: v }), postOpts)}
             <input
@@ -439,39 +447,45 @@ export function RolesAdminPage() {
 
 export function PrincipalDashboardPage() {
   const { data, failed } = useMyWorkflow();
-  const emps = useHR((x) => x.employees);
   const [role, setRole] = useState("");
   const [dept, setDept] = useState("");
-  const name = useEmployeeName();
+  const name = useWfName();
   if (!data || !data.overseer)
     return (
       <div className="space-y-5">
         <PageHeader title="Principal Dashboard" />
         {data ? (
-          <Card>
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              Only the Chairman, Principal and Quality Reviewer can view the school's tasks.
-            </p>
-          </Card>
+          <>
+            <Card>
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                Only the Chairman, Principal and Quality Reviewer can view the school's tasks.
+              </p>
+            </Card>
+            <PendingDecisions />
+          </>
         ) : (
           <WorkflowState failed={failed} />
         )}
       </div>
     );
-  const deptOf = (id: string) => emps.find((x) => x.id === id)?.department ?? "—";
+  const deptOf = (id: string) => data.people.find((x) => x.id === id)?.department || "—";
   const d = data.today;
   const wk = executionStats(data.tasks, daysAgo(6), d, d);
   const problems = data.tasks
     .filter((t) => t.confidentiality === "normal" && (t.status === "blocked" || isOverdue(t, d)))
     .filter((t) => (!role || t.role === role) && (!dept || deptOf(t.assigneeId) === dept));
-  const depts = [...new Set(emps.map((x) => x.department))];
+  const depts = [...new Set(data.people.map((x) => x.department).filter(Boolean))];
   const complaints = data.requests.filter((r) => r.type === "complaint" && !r.closed);
   const { decisions } = chairmanView(data);
   return (
     <div className="space-y-5">
       <PageHeader
         title="Principal Dashboard"
-        subtitle="Daily execution, overdue and blocked work, open complaints"
+        subtitle={
+          data.tasksTruncated
+            ? "The oldest school-wide tasks are not shown: there are too many open. Daily figures may be low."
+            : "Daily execution, overdue and blocked work, open complaints"
+        }
       />
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard

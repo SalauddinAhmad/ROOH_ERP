@@ -147,6 +147,12 @@ export function approverFor(
 /** App roles (employees.role) that may see restricted finance records, besides the workflow roles. */
 export const FINANCE_APP_ROLES = ["super_admin", "head_accountant", "accountant"] as const;
 
+/** True when the request is about this person (the staff member warned, or the accused). */
+export const isAbout = (payload: Record<string, string>, empId: string) =>
+  [payload["staffId"], payload["accusedId"]].some(
+    (id) => !!id && id.toUpperCase() === empId.toUpperCase(),
+  );
+
 export interface RequestVisibility {
   type?: string;
   confidentiality: string;
@@ -327,6 +333,12 @@ export interface WfRequestView {
   closed: boolean;
   createdAt: string;
 }
+export interface WfPersonView {
+  id: string;
+  name: string;
+  department: string;
+  active: boolean;
+}
 export interface WfAuditView {
   id: number;
   entity: string;
@@ -349,6 +361,13 @@ export interface WorkflowData {
   canAssign: string[];
   canEditTemplates: boolean;
   openIncidents: number;
+  /**
+   * Names for the Employee IDs on these screens. Who may assign posts or oversees the school gets
+   * every employee; everyone else only the people named in what they were sent.
+   */
+  people: WfPersonView[];
+  /** True when older school-wide tasks were left out; the viewer's own are always complete. */
+  tasksTruncated: boolean;
   assignments: WfAssignmentView[];
   templates: WfTemplateView[];
   tasks: WfTaskView[];
@@ -412,7 +431,8 @@ export function chairmanView(data: WorkflowData, now: number = Date.now()) {
         r.approvalStatus === "pending" &&
         !!r.approverRole &&
         data.roles.includes(r.approverRole) &&
-        r.requesterId !== data.me,
+        r.requesterId !== data.me &&
+        !isAbout(r.payload, data.me),
     )
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const acks = data.requests.filter(

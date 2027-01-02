@@ -537,6 +537,90 @@ describe("workflow and settings on the server", () => {
     expect(bad.ok).toBe(false);
   });
 
+  it("nobody decides a warning about themselves; one about the Principal goes to the Chairman", async () => {
+    const warn = (staffId: string, key: string) =>
+      wf.createRequest(
+        {
+          type: "warning",
+          payload: { staffId, details: "Missed the duty", severity: "minor" },
+          idempotencyKey: key,
+        },
+        sectionHead,
+      );
+    const about = idOf(await warn("EMP-103", "warn-principal-1"));
+    expect((await requestRow(about)).approver_role).toBe("CHAIRMAN");
+    const decide = (id: string, by: StaffIdentity) =>
+      wf.decideRequest({ id, decision: "rejected", comment: "No" }, by);
+    expect((await decide(about, principal)).ok).toBe(false);
+    // Even when the subject holds the approver's post.
+    await pg.query(`UPDATE wf_requests SET approver_role='PRINCIPAL' WHERE id='${about}'`);
+    expect(await decide(about, principal)).toEqual({
+      ok: false,
+      message: "You cannot decide a request about yourself",
+    });
+    expect((await requestRow(about)).approval_status).toBe("pending");
+  });
+
+  it("the reporter of a safety concern never receives the investigation notes", async () => {
+    const id = idOf(
+      await wf.createRequest(
+        {
+          type: "incident",
+          payload: { details: "Seen at the gate" },
+          idempotencyKey: "safety-notes-1",
+        },
+        teacher,
+      ),
+    );
+    const note = "Interviewed the child; family suspected";
+    expect(
+      (await wf.updateSafetyCase({ id, action: note, close: false, idempotencyKey: "sn-1" }, dsl))
+        .ok,
+    ).toBe(true);
+    const mine = await wf.readRequest(id, teacher);
+    expect(mine.ok && mine.request.payload).toEqual({});
+    const theirs = await wf.readRequest(id, dsl);
+    expect(theirs.ok && JSON.stringify(theirs.request.payload)).toContain(note);
+  });
+
+  it("another person's submitted task reaches only its reviewer and the overseers", async () => {
+    await pg.query(`INSERT INTO wf_tasks (id, title, expected, role, assignee_id, due_on, task_status,
+        reviewer_role, note, source, created_by)
+      VALUES ('TK-VIS', 'Cash', 'Count', 'ACCOUNTS_OFFICER', 'EMP-106', '2000-01-03', 'submitted',
+        'PRINCIPAL', 'Bank short by 500', 'template', 'EMP-104')`);
+    const sees = async (viewer: StaffIdentity) =>
+      (await reads.loadWorkflow(viewer))!.tasks.some((t) => t.id === "TK-VIS");
+    expect(await sees(outsider)).toBe(false);
+    expect(await sees(teacher)).toBe(false);
+    expect(await sees(sectionHead)).toBe(false);
+    expect(await sees(principal)).toBe(true);
+    expect(await sees(chairman)).toBe(true);
+    // A vacant reviewer post rolls up to the line manager of the task's role.
+    await pg.query(`UPDATE wf_tasks SET role='CLASS_TEACHER', reviewer_role='HEAD_OF_HIFZ'
+      WHERE id='TK-VIS'`);
+    expect(await sees(sectionHead)).toBe(true);
+    expect(await sees(outsider)).toBe(false);
+  });
+
+  it("a long backlog of old tasks never pushes out the viewer's own task for today", async () => {
+    await pg.query(`INSERT INTO wf_tasks (id, title, expected, role, assignee_id, due_on, task_status,
+        reviewer_role, source, created_by)
+      SELECT 'TK-OLD-' || n, 'Old', 'Old', 'ADMIN_OFFICER', 'EMP-108', '2000-01-04', 'submitted',
+        'PRINCIPAL', 'template', 'EMP-104' FROM generate_series(1, 2001) n`);
+    await pg.query(`INSERT INTO wf_tasks (id, title, expected, role, assignee_id, due_on, source,
+        created_by)
+      VALUES ('TK-MINE', 'Today', 'Today', 'PRINCIPAL', 'EMP-103', '2099-01-01', 'template',
+        'EMP-104')`);
+    const data = (await reads.loadWorkflow(principal))!;
+    expect(data.tasksTruncated).toBe(true);
+    expect(data.tasks.some((t) => t.id === "TK-MINE")).toBe(true);
+    // Names and departments come with the data, from the server's staff records.
+    expect(data.people.find((p) => p.id === "EMP-101")).toMatchObject({ name: "Subject Teacher" });
+    const few = (await reads.loadWorkflow(outsider))!;
+    expect(few.tasksTruncated).toBe(false);
+    expect(few.people.some((p) => p.id === "EMP-106")).toBe(false);
+  });
+
   it("a fee discount request is hidden from HR and other staff, old rows included", async () => {
     const hr = who("EMP-107", "Outsider", "hr_admin");
     await pg.query(`INSERT INTO students (student_id, name) VALUES ('S-77', 'Test Student')`);

@@ -1,6 +1,6 @@
 // Server-only: what the workflow screens read. Visibility is applied in the query, before any limit,
 // and fails closed: an unknown confidentiality value matches no rule. Callers must already be signed in.
-import { and, asc, desc, eq, gte, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { getDb } from "./db/client.server";
 import {
   employees,
@@ -16,6 +16,8 @@ import type { StaffIdentity } from "./auth.server";
 import { addDays, today } from "./dates";
 import {
   assignableRoles,
+  managerRoleOf,
+  WF_ROLE_CODES,
   type UrgentAlert,
   type Viewer,
   type WfAuditView,
@@ -26,6 +28,7 @@ import { actorOf, auditLine, fieldLog, snapshot, viewOf, type Tx } from "./workf
 
 const LIMIT = 200;
 const AUDIT_LIMIT = 500;
+const OTHER_TASKS_LIMIT = 2000;
 const OVERSEER_ROLES = ["CHAIRMAN", "PRINCIPAL", "QUALITY_REVIEWER"];
 
 const flag = (on: boolean) => (on ? sql`true` : sql`false`);
@@ -79,7 +82,25 @@ async function requestRows(tx: Tx, where: SQL, limit: number) {
     .limit(limit);
 }
 
-/** Requests the viewer may see, newest first. */
+/**
+ * Of the requests the viewer may see, those that concern them: their own, restricted records, what
+ * they must decide or acknowledge, and for an overseer the school's.
+ */
+function concerns(v: Viewer, overseer: boolean): SQL {
+  const r = wfRequests;
+  return or(
+    eq(r.requesterId, v.empId),
+    ne(r.confidentiality, "normal"),
+    v.roles.length ? inArray(r.approverRole, [...v.roles]) : sql`false`,
+    v.roles.length ? inArray(r.ackToRole, [...v.roles]) : sql`false`,
+    flag(overseer),
+  )!;
+}
+
+const isOverseer = (appRole: string, roles: readonly string[]) =>
+  appRole === "super_admin" || roles.some((r) => OVERSEER_ROLES.includes(r));
+
+/** Requests that concern the viewer, newest first. */
 export async function listRequests(
   identity: StaffIdentity,
   limit = LIMIT,
@@ -89,7 +110,9 @@ export async function listRequests(
     const empId = await actorOf(tx, identity);
     if (!empId) return [];
     const snap = await snapshot(tx, empId);
-    return (await requestRows(tx, visibleTo(snap.viewer), limit)).map(listed);
+    const overseer = isOverseer(await appRoleOf(tx, empId), snap.viewer.roles);
+    const where = and(visibleTo(snap.viewer), concerns(snap.viewer, overseer))!;
+    return (await requestRows(tx, where, limit)).map(listed);
   });
 }
 
@@ -115,22 +138,15 @@ export async function loadWorkflow(identity: StaffIdentity): Promise<WorkflowDat
     const snap = await snapshot(tx, empId, day);
     const { roles, dsl } = snap.viewer;
     const appRole = await appRoleOf(tx, empId);
-    const overseer = appRole === "super_admin" || roles.some((r) => OVERSEER_ROLES.includes(r));
+    const overseer = isOverseer(appRole, roles);
 
     const r = wfRequests;
-    const forMe = or(
-      eq(r.requesterId, empId),
-      ne(r.confidentiality, "normal"),
-      roles.length ? inArray(r.approverRole, [...roles]) : sql`false`,
-      roles.length ? inArray(r.ackToRole, [...roles]) : sql`false`,
-      flag(overseer),
-    );
     // Open items are never pushed out of the list by newer closed ones.
     const requests = (
       await tx
         .select()
         .from(wfRequests)
-        .where(and(visibleTo(snap.viewer), forMe))
+        .where(and(visibleTo(snap.viewer), concerns(snap.viewer, overseer)))
         .orderBy(
           sql`(${r.approvalStatus} = 'pending' or ${r.closed} = false and ${r.type} in ('complaint','incident') or ${r.ackStatus} in ('pending','seen')) desc`,
           desc(r.createdAt),
@@ -144,25 +160,47 @@ export async function loadWorkflow(identity: StaffIdentity): Promise<WorkflowDat
     const t = wfTasks;
     const openStatus = inArray(t.taskStatus, ["open", "in_progress", "blocked", "returned"]);
     const recent = gte(t.dueOn, addDays(day, -13));
-    const tasks = await tx
+    // My own, never cut: everything still open, what waits for review, and the last two weeks.
+    const own = await tx
+      .select()
+      .from(wfTasks)
+      .where(and(eq(t.assigneeId, empId), or(openStatus, eq(t.taskStatus, "submitted"), recent)));
+    // Other people's: what waits for this person's review, and for an overseer the school's.
+    // Restricted tasks of other people are never listed.
+    const covered = WF_ROLE_CODES.filter((role) =>
+      roles.includes(managerRoleOf(role, snap.holders) ?? "CHAIRMAN"),
+    );
+    const vacant = snap.holders.size ? notInArray(t.reviewerRole, [...snap.holders]) : sql`true`;
+    const toReview = and(
+      eq(t.taskStatus, "submitted"),
+      sql`${t.reviewerRole} is not null`,
+      overseer
+        ? undefined
+        : or(
+            roles.length ? inArray(t.reviewerRole, [...roles]) : sql`false`,
+            covered.length ? and(inArray(t.role, covered), vacant) : sql`false`,
+          ),
+    );
+    const others = await tx
       .select()
       .from(wfTasks)
       .where(
-        or(
-          // My own: everything still open, what waits for review, and the last two weeks.
-          and(eq(t.assigneeId, empId), or(openStatus, eq(t.taskStatus, "submitted"), recent)),
-          // Restricted tasks of other people are never listed.
-          and(
-            eq(t.confidentiality, "normal"),
-            or(
-              and(eq(t.taskStatus, "submitted"), sql`${t.reviewerRole} is not null`),
-              and(flag(overseer), or(openStatus, recent)),
-            ),
-          ),
+        and(
+          ne(t.assigneeId, empId),
+          eq(t.confidentiality, "normal"),
+          or(toReview, and(flag(overseer), or(openStatus, recent))),
         ),
       )
-      .orderBy(asc(t.dueOn), asc(t.createdAt), asc(t.id))
-      .limit(2000);
+      // Newest first, so a long backlog cannot push today's tasks out.
+      .orderBy(desc(t.dueOn), desc(t.createdAt), desc(t.id))
+      .limit(OTHER_TASKS_LIMIT + 1);
+    const tasksTruncated = others.length > OTHER_TASKS_LIMIT;
+    const tasks = [...own, ...others.slice(0, OTHER_TASKS_LIMIT)].sort(
+      (a, b) =>
+        a.dueOn.localeCompare(b.dueOn) ||
+        a.createdAt.getTime() - b.createdAt.getTime() ||
+        a.id.localeCompare(b.id),
+    );
     const evidence = tasks.length
       ? await tx
           .select()
@@ -196,13 +234,43 @@ export async function loadWorkflow(identity: StaffIdentity): Promise<WorkflowDat
       );
 
     const top = roles.includes("CHAIRMAN") || roles.includes("PRINCIPAL");
+    const canAssign = [...assignableRoles(roles, appRole)];
+    const named = [
+      empId,
+      ...requests.map((x) => x.requesterId),
+      ...tasks.map((x) => x.assigneeId),
+      ...assignments.map((x) => x.employeeId),
+    ];
+    const people = (
+      await tx
+        .select({
+          id: employees.employeeId,
+          name: employees.name,
+          status: employees.status,
+          profile: employees.profile,
+        })
+        .from(employees)
+        .where(
+          overseer || canAssign.length
+            ? undefined
+            : inArray(employees.employeeId, [...new Set(named)]),
+        )
+        .orderBy(asc(employees.employeeId))
+    ).map((x) => ({
+      id: x.id,
+      name: x.name,
+      department: String((x.profile as Record<string, unknown> | null)?.["department"] ?? ""),
+      active: x.status === "active",
+    }));
     return {
       me: empId,
       today: day,
       roles: [...roles],
       dsl,
       overseer,
-      canAssign: [...assignableRoles(roles, appRole)],
+      canAssign,
+      people,
+      tasksTruncated,
       canEditTemplates: top,
       openIncidents: incidents?.n ?? 0,
       assignments: assignments.map((a) => ({

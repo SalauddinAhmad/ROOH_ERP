@@ -27,6 +27,7 @@ import {
   assignableRoles,
   canSeeRequest,
   EVIDENCE_TYPES,
+  isAbout,
   FINANCE_APP_ROLES,
   managerRoleOf,
   REQUEST_TYPES,
@@ -292,6 +293,18 @@ export async function createRequest(
       );
       if ("problem" in decided) return fail(decided.problem);
       const zeroTolerance = payload["severity"] === "zero_tolerance";
+      // Nobody handles their own case: a warning about the Principal goes to the Chairman.
+      const [aboutPrincipal] = await tx
+        .select({ id: wfAssignments.id })
+        .from(wfAssignments)
+        .where(
+          and(
+            eq(wfAssignments.employeeId, staffId),
+            eq(wfAssignments.role, "PRINCIPAL"),
+            activeOn(day),
+          ),
+        );
+      const handler = aboutPrincipal ? "CHAIRMAN" : "PRINCIPAL";
       payload["staffId"] = staffId;
       payload["priorWarnings"] = String(prior);
       row = {
@@ -299,15 +312,15 @@ export async function createRequest(
         title: `${zeroTolerance ? "Zero-tolerance" : prior ? "Final" : "First"} warning · ${staffId}`,
         confidentiality: "restricted_hr",
         priority: zeroTolerance ? "urgent" : "important",
-        approverRole: decided.approverRole,
+        approverRole: aboutPrincipal ? "CHAIRMAN" : decided.approverRole,
         approvalStatus: "pending",
       };
       if (zeroTolerance) {
         taskRows.push({
           title: "Record suspension (zero-tolerance)",
           expected: "Record suspension (zero-tolerance)",
-          role: "PRINCIPAL",
-          assigneeId: snap.holderOf("PRINCIPAL") ?? empId,
+          role: handler,
+          assigneeId: snap.holderOf(handler) ?? empId,
           dueOn: day,
           priority: "urgent",
           confidentiality: "restricted_hr",
@@ -455,6 +468,8 @@ export async function decideRequest(
     if (!canSeeRequest(viewOf(r), snap.viewer)) return fail("Nothing to decide");
     if (!snap.viewer.roles.includes(r.approverRole)) return fail("You cannot decide this request");
     if (r.requesterId === empId) return fail("You cannot approve your own request");
+    if (isAbout(r.payload as Record<string, string>, empId))
+      return fail("You cannot decide a request about yourself");
     if (input.decision !== "approved" && !input.comment.trim()) return fail("Write a reason");
     const comment = input.comment.trim() || null;
     await tx
@@ -519,7 +534,10 @@ export async function acknowledgeRequest(
   });
 }
 
-/** Reads one request if the viewer may see it. Restricted reads are written to the audit trail. */
+/**
+ * Reads one request if the viewer may see it. Restricted reads are written to the audit trail. The
+ * details of a child-safety case (the investigation notes) go only to the DSL and Chairman.
+ */
 export async function readRequest(id: string, identity: StaffIdentity): Promise<WfRead> {
   const { db } = getDb();
   return db.transaction(async (tx) => {
@@ -538,7 +556,14 @@ export async function readRequest(id: string, identity: StaffIdentity): Promise<
         confidentiality: r.confidentiality,
       });
     }
-    return { ok: true, request: viewOf(r) } as const;
+    const request = viewOf(r);
+    if (
+      r.confidentiality === "restricted_safety" &&
+      !snap.viewer.dsl &&
+      !snap.viewer.roles.includes("CHAIRMAN")
+    )
+      request.payload = {};
+    return { ok: true, request } as const;
   });
 }
 

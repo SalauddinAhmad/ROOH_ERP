@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { Card, PageHeader, Pill, StatCard } from "./ui";
 import { ServerState } from "./settings-ui";
 import { useEmployeeCtx } from "./context";
-import { useEmployeeName } from "@/lib/hr-store";
 import { fmtDate } from "@/lib/portal-data";
 import { refreshWorkflow, useUrgentAlerts, useWorkflowData, workflow } from "@/lib/workflow-client";
 import {
@@ -45,6 +44,12 @@ export function useMyWorkflow(): { data: WorkflowData | null; failed: boolean } 
   const e = useEmployeeCtx();
   const { data, failed } = useWorkflowData();
   return { data: data?.me === e.id ? data : null, failed };
+}
+
+/** Names come with the workflow data from the server, not from this browser's staff list. */
+export function useWfName() {
+  const { data } = useMyWorkflow();
+  return (id: string) => data?.people.find((p) => p.id === id)?.name ?? id;
 }
 
 export function WorkflowState({ failed }: { failed: boolean }) {
@@ -359,7 +364,7 @@ export function MyDayPage() {
 
 export function ReviewQueuePage() {
   const { data, failed } = useMyWorkflow();
-  const nameOf = useEmployeeName();
+  const nameOf = useWfName();
   const { busy, run } = useAction();
   const [comment, setComment] = useState<Record<string, string>>({});
   const q = data ? reviewQueue(data) : [];
