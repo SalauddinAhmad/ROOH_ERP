@@ -16,12 +16,15 @@ export const saveStudentFn = createServerFn({ method: "POST" })
           .string()
           .min(2)
           .max(RECORD_MAX_BYTES * 4),
+        legacyUpload: z.boolean().optional(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { saveStudentRecord } = await import("./student-records.server");
-    return saveStudentRecord(data.mode, data.studentId, data.record, context.staff);
+    return saveStudentRecord(data.mode, data.studentId, data.record, context.staff, {
+      legacyUpload: data.legacyUpload,
+    });
   });
 
 export const listStudentsFn = createServerFn({ method: "GET" })

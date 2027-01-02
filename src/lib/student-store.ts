@@ -664,7 +664,7 @@ export async function uploadLegacyRecords(): Promise<LegacyUploadReport | string
   }
   for (const st of plan.students) {
     const res = await saveStudentFn({
-      data: { mode: "admit", studentId: st.id, record: JSON.stringify(st) },
+      data: { mode: "admit", studentId: st.id, record: JSON.stringify(st), legacyUpload: true },
     }).catch(() => ({ ok: false as const, message: "server not reached" }));
     if (res.ok) report.studentsSent++;
     else report.studentsFailed.push(`${st.id}: ${res.message}`);

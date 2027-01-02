@@ -10,10 +10,17 @@ const records = vi.hoisted(() => ({
 }));
 const desk = vi.hoisted(() => ({ loadStudentDeskFn: vi.fn() }));
 vi.mock("./student-records.functions", () => records);
+vi.mock("./applicant-records.functions", () => records);
 vi.mock("./student-desk.functions", () => desk);
 
-const { getStudentSync, refreshApplicants, refreshStudentDesk, refreshStudents } =
-  await import("./student-store");
+const {
+  getStudentSync,
+  refreshApplicants,
+  refreshStudentDesk,
+  refreshStudents,
+  students,
+  uploadLegacyRecords,
+} = await import("./student-store");
 
 describe("student lists read from the server", () => {
   it("starts as loading, not as empty", () => {
@@ -42,5 +49,25 @@ describe("student lists read from the server", () => {
     await refreshStudents();
     expect(getStudentSync().students).toBe("ready");
     expect([...getStudentSync().serverIds]).toEqual(["RIS-2026-001"]);
+  });
+});
+
+describe("sending old browser records", () => {
+  it("marks the student save as a legacy upload", async () => {
+    records.listStudentsFn.mockResolvedValue({ ok: true, rows: [] });
+    records.listApplicantsFn.mockResolvedValue({ rows: [] });
+    records.saveStudentFn.mockResolvedValue({ ok: true });
+    students.admit({ id: "RIS-2019-007", status: "Alumni" } as Parameters<
+      typeof students.admit
+    >[0]);
+    await uploadLegacyRecords();
+    expect(records.saveStudentFn).toHaveBeenCalledWith({
+      data: {
+        mode: "admit",
+        studentId: "RIS-2019-007",
+        record: '{"id":"RIS-2019-007","status":"Alumni"}',
+        legacyUpload: true,
+      },
+    });
   });
 });

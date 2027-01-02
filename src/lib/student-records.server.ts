@@ -50,12 +50,17 @@ export function parseStudentRecord(
   return { record: parsed.data as z.infer<typeof CORE> & Record<string, unknown> };
 }
 
-/** Admit a new student, or update one that exists. Refuses to overwrite in the wrong direction. */
+/**
+ * Admit a new student, or update one that exists. Refuses to overwrite in the wrong direction.
+ * legacyUpload is set when old browser records are sent: a former student the server does not hold yet
+ * keeps Alumni. It changes nothing for a student the server already has.
+ */
 export async function saveStudentRecord(
   mode: SaveMode,
   studentId: string,
   recordJson: string,
   actor: StaffIdentity,
+  { legacyUpload = false }: { legacyUpload?: boolean | undefined } = {},
 ): Promise<StudentRecordResult> {
   if (!serverPermsOf(actor.role).includes("module.students"))
     return deny("You do not have permission to admit or edit students");
@@ -75,7 +80,9 @@ export async function saveStudentRecord(
     if (mode === "admit" && existing) return deny("This student ID already exists");
     if (mode === "update" && !existing) return deny("Student not found");
     // Only an approved exit (two people) moves a student to Alumni, so a save never changes status.
-    const status = existing ? existing.status : "Active";
+    // A former student first sent from an old browser record left before the server held them.
+    const legacy = legacyUpload && mode === "admit";
+    const status = existing ? existing.status : legacy ? rec.status : "Active";
     const values = {
       name: `${rec.firstName} ${rec.lastName}`.trim(),
       className: rec.className || null,
@@ -93,7 +100,12 @@ export async function saveStudentRecord(
       action: existing ? "students.updated" : "students.admitted",
       entity: "students",
       entityId: id,
-      details: { status, className: rec.className, section: rec.section },
+      details: {
+        status,
+        className: rec.className,
+        section: rec.section,
+        ...(legacy ? { legacyUpload: true } : {}),
+      },
     });
     // Admitting from an application marks that application Admitted in the same transaction.
     const fromForm: unknown = rec["fromForm"];

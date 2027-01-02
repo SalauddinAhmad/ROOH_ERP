@@ -125,6 +125,51 @@ describe("student records on the server", () => {
     ]);
   });
 
+  it("keeps Alumni only for a new record sent by the old-records upload, and audits it", async () => {
+    const { saveStudentRecord } = await import("./student-records.server");
+    const old = { id: "RIS-2019-007", status: "Alumni" };
+    const legacy = { legacyUpload: true };
+    expect(
+      await saveStudentRecord("admit", "RIS-2019-007", json(rec(old)), teacher, legacy),
+    ).toMatchObject({ ok: false });
+    expect(await saveStudentRecord("admit", "RIS-2019-007", json(rec(old)), admin, legacy)).toEqual(
+      { ok: true, studentId: "RIS-2019-007", created: true },
+    );
+    // A student the server already holds keeps their status, whatever the flag says.
+    const active = json(rec({ status: "Alumni" }));
+    expect(await saveStudentRecord("admit", "RIS-2026-001", active, admin, legacy)).toEqual({
+      ok: false,
+      message: "This student ID already exists",
+    });
+    expect(await saveStudentRecord("update", "RIS-2026-001", active, admin, legacy)).toMatchObject({
+      ok: true,
+    });
+    expect(
+      await saveStudentRecord(
+        "update",
+        "RIS-2019-007",
+        json(rec({ ...old, status: "Active" })),
+        admin,
+        legacy,
+      ),
+    ).toMatchObject({ ok: true });
+    const rows = await pg.query(
+      `SELECT student_id, status, profile->>'status' AS saved FROM students
+       WHERE student_id IN ('RIS-2019-007','RIS-2026-001') ORDER BY student_id`,
+    );
+    expect(rows.rows).toEqual([
+      { student_id: "RIS-2019-007", status: "Alumni", saved: "Alumni" },
+      { student_id: "RIS-2026-001", status: "Active", saved: "Active" },
+    ]);
+    const audit = await pg.query(
+      `SELECT action, actor_id, details->>'status' AS status, details->>'legacyUpload' AS legacy
+       FROM audit_log WHERE entity_id='RIS-2019-007' AND action='students.admitted'`,
+    );
+    expect(audit.rows).toEqual([
+      { action: "students.admitted", actor_id: "EMP-000", status: "Alumni", legacy: "true" },
+    ]);
+  });
+
   it("refuses a record whose ID does not match the request", async () => {
     const { saveStudentRecord } = await import("./student-records.server");
     expect(
